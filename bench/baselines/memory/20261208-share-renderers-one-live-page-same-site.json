@@ -1,0 +1,3359 @@
+{
+  "started": 1796766876,
+  "mode": "quick",
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 24,
+    "macos": "27.2.1",
+    "on_battery": false
+  },
+  "pages": [
+    "http://mail.localhost:63232/mail.html?seed=1",
+    "http://wiki.localhost:63232/article.html?seed=2",
+    "http://video.localhost:63232/video.html?seed=3",
+    "http://docs.localhost:63232/docs.html?seed=4",
+    "http://news.localhost:63232/feed.html?seed=5",
+    "http://chat.localhost:63232/chat.html?seed=6",
+    "http://forum.localhost:63232/forum.html?seed=7",
+    "http://app.localhost:63232/app.html?seed=8",
+    "http://wiki.localhost:63232/article.html?seed=9",
+    "http://photos.localhost:63232/photos.html?seed=10",
+    "http://wiki.localhost:63232/article.html?seed=11",
+    "http://forum.localhost:63232/forum.html?seed=12",
+    "http://wiki.localhost:63232/article.html?seed=13",
+    "http://docs.localhost:63232/docs.html?seed=14",
+    "http://news.localhost:63232/feed.html?seed=15",
+    "http://wiki.localhost:63232/article.html?seed=16",
+    "http://photos.localhost:63232/photos.html?seed=17",
+    "http://forum.localhost:63232/forum.html?seed=18",
+    "http://wiki.localhost:63232/article.html?seed=19",
+    "http://maps.localhost:63232/map.html?seed=20"
+  ],
+  "fixtures": true,
+  "dwell_ms": 1500,
+  "hold_secs": 30,
+  "idle_secs": [
+    180
+  ],
+  "interval_secs": 3,
+  "marks": [
+    {
+      "label": "20 tabs",
+      "tabs": 20,
+      "secs": 60
+    },
+    {
+      "label": "idle 3 min",
+      "tabs": 20,
+      "secs": 240
+    }
+  ],
+  "summaries": [
+    {
+      "browser": "tandem",
+      "version": "0.0.0",
+      "switches": null,
+      "runs": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 60,
+          "median": 2417920156,
+          "min": 2399987808,
+          "max": 2435852504
+        },
+        {
+          "label": "idle 3 min",
+          "tabs": 20,
+          "secs": 240,
+          "median": 968905880,
+          "min": 965866696,
+          "max": 971945064
+        }
+      ],
+      "peak": 3361533704,
+      "renderers": 4,
+      "roles": [
+        [
+          "browser",
+          219531676
+        ],
+        [
+          "renderer",
+          183442536
+        ],
+        [
+          "gpu",
+          547538576
+        ],
+        [
+          "utility",
+          18868204
+        ]
+      ],
+      "viewport": [
+        1280,
+        820
+      ]
+    },
+    {
+      "browser": "b",
+      "version": "0.0.0",
+      "switches": "TANDEM_SHARE_RENDERERS=1",
+      "runs": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 60,
+          "median": 2190767120,
+          "min": 2183148512,
+          "max": 2198385728
+        },
+        {
+          "label": "idle 3 min",
+          "tabs": 20,
+          "secs": 240,
+          "median": 1009725092,
+          "min": 1005940352,
+          "max": 1013509832
+        }
+      ],
+      "peak": 3238363032,
+      "renderers": 4,
+      "roles": [
+        [
+          "browser",
+          216729964
+        ],
+        [
+          "renderer",
+          207566620
+        ],
+        [
+          "gpu",
+          566765152
+        ],
+        [
+          "utility",
+          18532284
+        ]
+      ],
+      "viewport": [
+        1280,
+        820
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "browser": "tandem",
+      "run": 1,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 60,
+          "total": 2435852504
+        },
+        {
+          "label": "idle 3 min",
+          "tabs": 20,
+          "secs": 240,
+          "total": 971945064
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 603613816,
+          "renderers": 4,
+          "browser": 63882992,
+          "gpu": 307774952,
+          "largest_renderer": 171394560
+        },
+        {
+          "secs": 6,
+          "total": 1144946192,
+          "renderers": 7,
+          "browser": 111216464,
+          "gpu": 399050312,
+          "largest_renderer": 290375552
+        },
+        {
+          "secs": 9,
+          "total": 1206326344,
+          "renderers": 11,
+          "browser": 126306200,
+          "gpu": 500860560,
+          "largest_renderer": 172328496
+        },
+        {
+          "secs": 12,
+          "total": 1337925848,
+          "renderers": 13,
+          "browser": 139298712,
+          "gpu": 532563600,
+          "largest_renderer": 172328496
+        },
+        {
+          "secs": 15,
+          "total": 1718611304,
+          "renderers": 15,
+          "browser": 175704008,
+          "gpu": 575047360,
+          "largest_renderer": 220956208
+        },
+        {
+          "secs": 18,
+          "total": 2248817648,
+          "renderers": 17,
+          "browser": 292260024,
+          "gpu": 757597936,
+          "largest_renderer": 232752712
+        },
+        {
+          "secs": 21,
+          "total": 2409514992,
+          "renderers": 19,
+          "browser": 332843264,
+          "gpu": 776144624,
+          "largest_renderer": 246908512
+        },
+        {
+          "secs": 24,
+          "total": 2522141584,
+          "renderers": 21,
+          "browser": 374933856,
+          "gpu": 704087744,
+          "largest_renderer": 256951928
+        },
+        {
+          "secs": 27,
+          "total": 3084100216,
+          "renderers": 23,
+          "browser": 432933312,
+          "gpu": 794953480,
+          "largest_renderer": 323929984
+        },
+        {
+          "secs": 30,
+          "total": 3084889600,
+          "renderers": 25,
+          "browser": 505383504,
+          "gpu": 815417120,
+          "largest_renderer": 285476496
+        },
+        {
+          "secs": 33,
+          "total": 3186960888,
+          "renderers": 24,
+          "browser": 421726872,
+          "gpu": 1006356184,
+          "largest_renderer": 299845264
+        },
+        {
+          "secs": 36,
+          "total": 3059231224,
+          "renderers": 24,
+          "browser": 421661336,
+          "gpu": 916063960,
+          "largest_renderer": 314132112
+        },
+        {
+          "secs": 39,
+          "total": 2853693920,
+          "renderers": 24,
+          "browser": 421382808,
+          "gpu": 823936728,
+          "largest_renderer": 328435368
+        },
+        {
+          "secs": 42,
+          "total": 2859575800,
+          "renderers": 24,
+          "browser": 421382808,
+          "gpu": 829146840,
+          "largest_renderer": 342738600
+        },
+        {
+          "secs": 45,
+          "total": 2611096032,
+          "renderers": 24,
+          "browser": 421382808,
+          "gpu": 829343448,
+          "largest_renderer": 112166520
+        },
+        {
+          "secs": 48,
+          "total": 2586667392,
+          "renderers": 24,
+          "browser": 421448344,
+          "gpu": 829458136,
+          "largest_renderer": 115656288
+        },
+        {
+          "secs": 51,
+          "total": 2529011928,
+          "renderers": 24,
+          "browser": 421448344,
+          "gpu": 829408984,
+          "largest_renderer": 115541600
+        },
+        {
+          "secs": 54,
+          "total": 2516986120,
+          "renderers": 24,
+          "browser": 421415576,
+          "gpu": 829408984,
+          "largest_renderer": 114116192
+        },
+        {
+          "secs": 57,
+          "total": 2435852504,
+          "renderers": 24,
+          "browser": 421415576,
+          "gpu": 804259544,
+          "largest_renderer": 114525792
+        },
+        {
+          "secs": 60,
+          "total": 2379524144,
+          "renderers": 24,
+          "browser": 421415576,
+          "gpu": 804243160,
+          "largest_renderer": 114116192
+        },
+        {
+          "secs": 63,
+          "total": 2366335048,
+          "renderers": 24,
+          "browser": 412699288,
+          "gpu": 801605336,
+          "largest_renderer": 114181728
+        },
+        {
+          "secs": 66,
+          "total": 2366826592,
+          "renderers": 24,
+          "browser": 412273304,
+          "gpu": 801195736,
+          "largest_renderer": 114460256
+        },
+        {
+          "secs": 69,
+          "total": 2369497208,
+          "renderers": 24,
+          "browser": 412568216,
+          "gpu": 801195736,
+          "largest_renderer": 114247264
+        },
+        {
+          "secs": 72,
+          "total": 2369530000,
+          "renderers": 24,
+          "browser": 413551256,
+          "gpu": 801195736,
+          "largest_renderer": 111494752
+        },
+        {
+          "secs": 75,
+          "total": 2370414784,
+          "renderers": 24,
+          "browser": 412453528,
+          "gpu": 801179352,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 78,
+          "total": 2371168448,
+          "renderers": 24,
+          "browser": 412125848,
+          "gpu": 801179352,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 81,
+          "total": 2405132600,
+          "renderers": 24,
+          "browser": 442682080,
+          "gpu": 801179352,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 84,
+          "total": 2406230352,
+          "renderers": 24,
+          "browser": 441223904,
+          "gpu": 801179352,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 87,
+          "total": 2397579624,
+          "renderers": 24,
+          "browser": 441977568,
+          "gpu": 801179352,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 90,
+          "total": 2397596032,
+          "renderers": 24,
+          "browser": 441191136,
+          "gpu": 801179352,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 93,
+          "total": 2400200992,
+          "renderers": 24,
+          "browser": 441502432,
+          "gpu": 801048232,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 96,
+          "total": 2398775584,
+          "renderers": 24,
+          "browser": 439978720,
+          "gpu": 801048232,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 99,
+          "total": 2394646816,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 102,
+          "total": 2394827040,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 105,
+          "total": 2395023648,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 112510584
+        },
+        {
+          "secs": 108,
+          "total": 2397661472,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 111,
+          "total": 2396711200,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 114,
+          "total": 2396924192,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 117,
+          "total": 2397088032,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 120,
+          "total": 2396154144,
+          "renderers": 24,
+          "browser": 438438624,
+          "gpu": 801048232,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 123,
+          "total": 2109335504,
+          "renderers": 24,
+          "browser": 254757264,
+          "gpu": 697681576,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 126,
+          "total": 2089625552,
+          "renderers": 24,
+          "browser": 234998160,
+          "gpu": 697534120,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 129,
+          "total": 1828556704,
+          "renderers": 20,
+          "browser": 234047888,
+          "gpu": 668976808,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 132,
+          "total": 1723859824,
+          "renderers": 18,
+          "browser": 232737168,
+          "gpu": 648152744,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 135,
+          "total": 1723794288,
+          "renderers": 18,
+          "browser": 232540560,
+          "gpu": 648087208,
+          "largest_renderer": 115263096
+        },
+        {
+          "secs": 138,
+          "total": 1454975472,
+          "renderers": 14,
+          "browser": 229689744,
+          "gpu": 643712680,
+          "largest_renderer": 73532952
+        },
+        {
+          "secs": 141,
+          "total": 1455188464,
+          "renderers": 14,
+          "browser": 229689744,
+          "gpu": 643712680,
+          "largest_renderer": 73532952
+        },
+        {
+          "secs": 144,
+          "total": 1272322056,
+          "renderers": 11,
+          "browser": 228903312,
+          "gpu": 639665832,
+          "largest_renderer": 73156144
+        },
+        {
+          "secs": 147,
+          "total": 1073823800,
+          "renderers": 7,
+          "browser": 224528760,
+          "gpu": 595281552,
+          "largest_renderer": 72779312
+        },
+        {
+          "secs": 150,
+          "total": 1071333432,
+          "renderers": 7,
+          "browser": 221956472,
+          "gpu": 595183248,
+          "largest_renderer": 72779312
+        },
+        {
+          "secs": 153,
+          "total": 968832104,
+          "renderers": 5,
+          "browser": 221268344,
+          "gpu": 550848144,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 156,
+          "total": 968488040,
+          "renderers": 5,
+          "browser": 220825976,
+          "gpu": 550782608,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 159,
+          "total": 967881832,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550749840,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 162,
+          "total": 967898216,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550749840,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 165,
+          "total": 968094824,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550749840,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 168,
+          "total": 968275048,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550733456,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 171,
+          "total": 968635496,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550749840,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 175,
+          "total": 968766568,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550749840,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 178,
+          "total": 968946792,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550733456,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 181,
+          "total": 969143400,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550749840,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 184,
+          "total": 969307240,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550733456,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 187,
+          "total": 969471080,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550717072,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 190,
+          "total": 969602152,
+          "renderers": 5,
+          "browser": 219859320,
+          "gpu": 550717072,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 193,
+          "total": 969765992,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550717072,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 196,
+          "total": 969929832,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550717072,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 199,
+          "total": 970093672,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550717072,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 202,
+          "total": 970224744,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550635152,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 205,
+          "total": 970404968,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550635152,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 208,
+          "total": 970601576,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550635152,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 211,
+          "total": 970765416,
+          "renderers": 5,
+          "browser": 219826552,
+          "gpu": 550635152,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 214,
+          "total": 970929256,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550635152,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 217,
+          "total": 971109480,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550635152,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 220,
+          "total": 971125864,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 223,
+          "total": 971306088,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 226,
+          "total": 971355240,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 229,
+          "total": 971568232,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 232,
+          "total": 971748456,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 235,
+          "total": 971945064,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 238,
+          "total": 972108904,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 241,
+          "total": 972305512,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        },
+        {
+          "secs": 244,
+          "total": 972502120,
+          "renderers": 5,
+          "browser": 219810168,
+          "gpu": 550454928,
+          "largest_renderer": 69862960
+        }
+      ],
+      "last": {
+        "root": 79573,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 79573,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 219810168,
+            "peak": 554764952
+          },
+          {
+            "pid": 80575,
+            "parent": 79573,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 69862960,
+            "peak": 140560016
+          },
+          {
+            "pid": 80582,
+            "parent": 79573,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45041104,
+            "peak": 97683016
+          },
+          {
+            "pid": 79777,
+            "parent": 79573,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28427680,
+            "peak": 36701552
+          },
+          {
+            "pid": 79639,
+            "parent": 79573,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28231120,
+            "peak": 36636040
+          },
+          {
+            "pid": 80604,
+            "parent": 79573,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11764984,
+            "peak": 12567800
+          },
+          {
+            "pid": 79577,
+            "parent": 79573,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 550454928,
+            "peak": 1260685136
+          },
+          {
+            "pid": 79578,
+            "parent": 79573,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 12125216,
+            "peak": 15696976
+          },
+          {
+            "pid": 79580,
+            "parent": 79573,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 6783960,
+            "peak": 8127448
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 80575,
+          "role": "renderer",
+          "mb": 67,
+          "peak_mb": 134,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 80582,
+          "role": "renderer",
+          "mb": 43,
+          "peak_mb": 93,
+          "sites": [
+            "maps.localhost"
+          ]
+        },
+        {
+          "pid": 79777,
+          "role": "renderer",
+          "mb": 27,
+          "peak_mb": 35,
+          "sites": [
+            "docs.localhost"
+          ]
+        },
+        {
+          "pid": 79639,
+          "role": "renderer",
+          "mb": 27,
+          "peak_mb": 35,
+          "sites": [
+            "docs.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          16,
+          0
+        ],
+        "freed_mb": [
+          784,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    },
+    {
+      "browser": "b",
+      "run": 1,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 60,
+          "total": 2198385728
+        },
+        {
+          "label": "idle 3 min",
+          "tabs": 20,
+          "secs": 240,
+          "total": 1013509832
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 804665048,
+          "renderers": 6,
+          "browser": 130680680,
+          "gpu": 323782120,
+          "largest_renderer": 171427400
+        },
+        {
+          "secs": 6,
+          "total": 1200210912,
+          "renderers": 8,
+          "browser": 111314744,
+          "gpu": 418661960,
+          "largest_renderer": 289458096
+        },
+        {
+          "secs": 9,
+          "total": 1320933984,
+          "renderers": 12,
+          "browser": 138430336,
+          "gpu": 554927784,
+          "largest_renderer": 171820616
+        },
+        {
+          "secs": 12,
+          "total": 1614653024,
+          "renderers": 14,
+          "browser": 162432944,
+          "gpu": 587990696,
+          "largest_renderer": 218072624
+        },
+        {
+          "secs": 15,
+          "total": 2414899040,
+          "renderers": 15,
+          "browser": 257558640,
+          "gpu": 944834336,
+          "largest_renderer": 288098248
+        },
+        {
+          "secs": 18,
+          "total": 2235412296,
+          "renderers": 15,
+          "browser": 321505488,
+          "gpu": 791332568,
+          "largest_renderer": 237209184
+        },
+        {
+          "secs": 21,
+          "total": 2249618880,
+          "renderers": 16,
+          "browser": 360040728,
+          "gpu": 649561744,
+          "largest_renderer": 247367264
+        },
+        {
+          "secs": 24,
+          "total": 2352805576,
+          "renderers": 16,
+          "browser": 426690936,
+          "gpu": 600524504,
+          "largest_renderer": 261604984
+        },
+        {
+          "secs": 27,
+          "total": 2670590144,
+          "renderers": 16,
+          "browser": 490572344,
+          "gpu": 756188888,
+          "largest_renderer": 275973800
+        },
+        {
+          "secs": 30,
+          "total": 3253682120,
+          "renderers": 17,
+          "browser": 526584424,
+          "gpu": 1147684616,
+          "largest_renderer": 290227880
+        },
+        {
+          "secs": 33,
+          "total": 2781279512,
+          "renderers": 15,
+          "browser": 415926912,
+          "gpu": 936019648,
+          "largest_renderer": 304580264
+        },
+        {
+          "secs": 36,
+          "total": 2677699888,
+          "renderers": 15,
+          "browser": 415894144,
+          "gpu": 848086720,
+          "largest_renderer": 318883520
+        },
+        {
+          "secs": 39,
+          "total": 2515154152,
+          "renderers": 15,
+          "browser": 415632000,
+          "gpu": 781174464,
+          "largest_renderer": 333121216
+        },
+        {
+          "secs": 42,
+          "total": 2284008656,
+          "renderers": 15,
+          "browser": 415632000,
+          "gpu": 769590976,
+          "largest_renderer": 211601064
+        },
+        {
+          "secs": 45,
+          "total": 2273260704,
+          "renderers": 15,
+          "browser": 415681152,
+          "gpu": 769771200,
+          "largest_renderer": 211601064
+        },
+        {
+          "secs": 48,
+          "total": 2248258672,
+          "renderers": 15,
+          "browser": 415681152,
+          "gpu": 786564800,
+          "largest_renderer": 211601064
+        },
+        {
+          "secs": 51,
+          "total": 2210051184,
+          "renderers": 15,
+          "browser": 415697536,
+          "gpu": 786564800,
+          "largest_renderer": 174311080
+        },
+        {
+          "secs": 54,
+          "total": 2203300976,
+          "renderers": 15,
+          "browser": 415697536,
+          "gpu": 786564800,
+          "largest_renderer": 174311080
+        },
+        {
+          "secs": 57,
+          "total": 2198385728,
+          "renderers": 15,
+          "browser": 415697536,
+          "gpu": 786564800,
+          "largest_renderer": 168773288
+        },
+        {
+          "secs": 60,
+          "total": 2127573864,
+          "renderers": 15,
+          "browser": 405998208,
+          "gpu": 784041664,
+          "largest_renderer": 164480680
+        },
+        {
+          "secs": 63,
+          "total": 2130899816,
+          "renderers": 15,
+          "browser": 407751296,
+          "gpu": 784041664,
+          "largest_renderer": 164480680
+        },
+        {
+          "secs": 66,
+          "total": 2132603776,
+          "renderers": 15,
+          "browser": 407554688,
+          "gpu": 784008896,
+          "largest_renderer": 164480680
+        },
+        {
+          "secs": 69,
+          "total": 2128491392,
+          "renderers": 15,
+          "browser": 406538880,
+          "gpu": 783632064,
+          "largest_renderer": 164480680
+        },
+        {
+          "secs": 72,
+          "total": 2130326448,
+          "renderers": 15,
+          "browser": 406129280,
+          "gpu": 783632064,
+          "largest_renderer": 164480680
+        },
+        {
+          "secs": 75,
+          "total": 2159342584,
+          "renderers": 15,
+          "browser": 433851056,
+          "gpu": 783632064,
+          "largest_renderer": 164480680
+        },
+        {
+          "secs": 78,
+          "total": 2160178192,
+          "renderers": 15,
+          "browser": 434555568,
+          "gpu": 783648448,
+          "largest_renderer": 162973352
+        },
+        {
+          "secs": 81,
+          "total": 2161226768,
+          "renderers": 15,
+          "browser": 434539184,
+          "gpu": 783648448,
+          "largest_renderer": 163890856
+        },
+        {
+          "secs": 84,
+          "total": 2160833552,
+          "renderers": 15,
+          "browser": 433932976,
+          "gpu": 783599296,
+          "largest_renderer": 163890856
+        },
+        {
+          "secs": 87,
+          "total": 2161767440,
+          "renderers": 15,
+          "browser": 434997936,
+          "gpu": 783599296,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 90,
+          "total": 2163667984,
+          "renderers": 15,
+          "browser": 436767408,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 93,
+          "total": 2162422824,
+          "renderers": 15,
+          "browser": 434637488,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 96,
+          "total": 2160948264,
+          "renderers": 15,
+          "browser": 432982704,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 99,
+          "total": 2163356712,
+          "renderers": 15,
+          "browser": 432999088,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 102,
+          "total": 2163389480,
+          "renderers": 15,
+          "browser": 432999088,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 105,
+          "total": 2163586088,
+          "renderers": 15,
+          "browser": 432999088,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 108,
+          "total": 2163389480,
+          "renderers": 15,
+          "browser": 432999088,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 111,
+          "total": 2163569704,
+          "renderers": 15,
+          "browser": 432999088,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 114,
+          "total": 2154509352,
+          "renderers": 15,
+          "browser": 433015472,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 117,
+          "total": 2154771496,
+          "renderers": 15,
+          "browser": 433064624,
+          "gpu": 783582912,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 120,
+          "total": 1866150568,
+          "renderers": 15,
+          "browser": 248334688,
+          "gpu": 680183488,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 123,
+          "total": 1864725160,
+          "renderers": 15,
+          "browser": 248777056,
+          "gpu": 680183488,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 126,
+          "total": 1669439536,
+          "renderers": 12,
+          "browser": 228886880,
+          "gpu": 656885440,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 129,
+          "total": 1668259888,
+          "renderers": 12,
+          "browser": 227494240,
+          "gpu": 656885440,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 132,
+          "total": 1600887320,
+          "renderers": 11,
+          "browser": 227150176,
+          "gpu": 638453440,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 135,
+          "total": 1491817400,
+          "renderers": 10,
+          "browser": 227101048,
+          "gpu": 637306560,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 138,
+          "total": 1490654136,
+          "renderers": 10,
+          "browser": 225790328,
+          "gpu": 637241024,
+          "largest_renderer": 163907240
+        },
+        {
+          "secs": 141,
+          "total": 1329482952,
+          "renderers": 9,
+          "browser": 225675616,
+          "gpu": 636421824,
+          "largest_renderer": 161760936
+        },
+        {
+          "secs": 144,
+          "total": 1325927624,
+          "renderers": 9,
+          "browser": 221940064,
+          "gpu": 636405440,
+          "largest_renderer": 161760936
+        },
+        {
+          "secs": 147,
+          "total": 1214184232,
+          "renderers": 6,
+          "browser": 220776800,
+          "gpu": 614713000,
+          "largest_renderer": 162055848
+        },
+        {
+          "secs": 150,
+          "total": 1056206584,
+          "renderers": 4,
+          "browser": 219171168,
+          "gpu": 570312360,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 153,
+          "total": 1055239928,
+          "renderers": 4,
+          "browser": 218073440,
+          "gpu": 570246824,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 156,
+          "total": 1055272696,
+          "renderers": 4,
+          "browser": 217958752,
+          "gpu": 570197672,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 159,
+          "total": 1055485688,
+          "renderers": 4,
+          "browser": 217958752,
+          "gpu": 570197672,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 162,
+          "total": 1055174392,
+          "renderers": 4,
+          "browser": 217483616,
+          "gpu": 570197672,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 165,
+          "total": 1055272648,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570164904,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 168,
+          "total": 1055649480,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570164904,
+          "largest_renderer": 159352488
+        },
+        {
+          "secs": 171,
+          "total": 1011871432,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570164904,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 175,
+          "total": 1011920536,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 178,
+          "total": 1012100760,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 181,
+          "total": 1012313752,
+          "renderers": 4,
+          "browser": 217532768,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 184,
+          "total": 1012412056,
+          "renderers": 4,
+          "browser": 217532768,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 187,
+          "total": 1012608664,
+          "renderers": 4,
+          "browser": 217532768,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 190,
+          "total": 1010560664,
+          "renderers": 4,
+          "browser": 217516384,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 193,
+          "total": 1010757272,
+          "renderers": 4,
+          "browser": 217516384,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 196,
+          "total": 1010937496,
+          "renderers": 4,
+          "browser": 217516384,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 199,
+          "total": 1011150488,
+          "renderers": 4,
+          "browser": 217516384,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 202,
+          "total": 1011297944,
+          "renderers": 4,
+          "browser": 217516384,
+          "gpu": 570033784,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 205,
+          "total": 1011560136,
+          "renderers": 4,
+          "browser": 217516384,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 208,
+          "total": 1011756744,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 211,
+          "total": 1011953352,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 214,
+          "total": 1012133576,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 217,
+          "total": 1012297416,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 220,
+          "total": 1012494024,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 223,
+          "total": 1012674248,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 226,
+          "total": 1012887240,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 229,
+          "total": 1013051080,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 232,
+          "total": 1013231304,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 235,
+          "total": 1013509832,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570181288,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 238,
+          "total": 1013624520,
+          "renderers": 4,
+          "browser": 217500000,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 241,
+          "total": 1013739208,
+          "renderers": 4,
+          "browser": 217434464,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        },
+        {
+          "secs": 244,
+          "total": 1013100232,
+          "renderers": 4,
+          "browser": 216615264,
+          "gpu": 570115752,
+          "largest_renderer": 115459752
+        }
+      ],
+      "last": {
+        "root": 86661,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 86661,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 216615264,
+            "peak": 549096040
+          },
+          {
+            "pid": 87147,
+            "parent": 86661,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 115459752,
+            "peak": 266651400
+          },
+          {
+            "pid": 87574,
+            "parent": 86661,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45090280,
+            "peak": 97928800
+          },
+          {
+            "pid": 86728,
+            "parent": 86661,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 35587488,
+            "peak": 45188488
+          },
+          {
+            "pid": 87575,
+            "parent": 86661,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11683064,
+            "peak": 12567800
+          },
+          {
+            "pid": 86666,
+            "parent": 86661,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 570115752,
+            "peak": 1186055968
+          },
+          {
+            "pid": 86667,
+            "parent": 86661,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 11977688,
+            "peak": 15139848
+          },
+          {
+            "pid": 86669,
+            "parent": 86661,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 6570944,
+            "peak": 7390144
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 87147,
+          "role": "renderer",
+          "mb": 110,
+          "peak_mb": 254,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87574,
+          "role": "renderer",
+          "mb": 43,
+          "peak_mb": 93,
+          "sites": [
+            "maps.localhost"
+          ]
+        },
+        {
+          "pid": 86728,
+          "role": "renderer",
+          "mb": 34,
+          "peak_mb": 43,
+          "sites": [
+            "docs.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          16,
+          0
+        ],
+        "freed_mb": [
+          630,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    },
+    {
+      "browser": "b",
+      "run": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 60,
+          "total": 2183148512
+        },
+        {
+          "label": "idle 3 min",
+          "tabs": 20,
+          "secs": 240,
+          "total": 1005940352
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 776975680,
+          "renderers": 6,
+          "browser": 108119864,
+          "gpu": 324257112,
+          "largest_renderer": 169543168
+        },
+        {
+          "secs": 6,
+          "total": 1188610800,
+          "renderers": 8,
+          "browser": 111265592,
+          "gpu": 413238712,
+          "largest_renderer": 285132696
+        },
+        {
+          "secs": 9,
+          "total": 1332533928,
+          "renderers": 12,
+          "browser": 138413952,
+          "gpu": 563840560,
+          "largest_renderer": 170034688
+        },
+        {
+          "secs": 12,
+          "total": 1627285136,
+          "renderers": 14,
+          "browser": 162170800,
+          "gpu": 592676376,
+          "largest_renderer": 223053408
+        },
+        {
+          "secs": 15,
+          "total": 2398810024,
+          "renderers": 15,
+          "browser": 256264304,
+          "gpu": 943670952,
+          "largest_renderer": 269649840
+        },
+        {
+          "secs": 18,
+          "total": 2275700672,
+          "renderers": 15,
+          "browser": 321538256,
+          "gpu": 834176680,
+          "largest_renderer": 232408696
+        },
+        {
+          "secs": 21,
+          "total": 2246817264,
+          "renderers": 16,
+          "browser": 359958808,
+          "gpu": 656803400,
+          "largest_renderer": 232867448
+        },
+        {
+          "secs": 24,
+          "total": 2317694736,
+          "renderers": 16,
+          "browser": 404244856,
+          "gpu": 605570632,
+          "largest_renderer": 241305208
+        },
+        {
+          "secs": 27,
+          "total": 2635921504,
+          "renderers": 16,
+          "browser": 490277432,
+          "gpu": 750601824,
+          "largest_renderer": 250807952
+        },
+        {
+          "secs": 30,
+          "total": 3223043944,
+          "renderers": 17,
+          "browser": 526322280,
+          "gpu": 1157351008,
+          "largest_renderer": 255526544
+        },
+        {
+          "secs": 33,
+          "total": 2757047480,
+          "renderers": 15,
+          "browser": 415910552,
+          "gpu": 950617648,
+          "largest_renderer": 265062032
+        },
+        {
+          "secs": 36,
+          "total": 2644718776,
+          "renderers": 15,
+          "browser": 415697560,
+          "gpu": 862733872,
+          "largest_renderer": 269928104
+        },
+        {
+          "secs": 39,
+          "total": 2484024432,
+          "renderers": 15,
+          "browser": 415632024,
+          "gpu": 795838000,
+          "largest_renderer": 279430824
+        },
+        {
+          "secs": 42,
+          "total": 2294805616,
+          "renderers": 15,
+          "browser": 415632024,
+          "gpu": 784270896,
+          "largest_renderer": 209274536
+        },
+        {
+          "secs": 45,
+          "total": 2295444592,
+          "renderers": 15,
+          "browser": 415681176,
+          "gpu": 784451120,
+          "largest_renderer": 209274536
+        },
+        {
+          "secs": 48,
+          "total": 2248684584,
+          "renderers": 15,
+          "browser": 415681176,
+          "gpu": 784451120,
+          "largest_renderer": 209274536
+        },
+        {
+          "secs": 51,
+          "total": 2215932968,
+          "renderers": 15,
+          "browser": 415550104,
+          "gpu": 784451120,
+          "largest_renderer": 172197544
+        },
+        {
+          "secs": 54,
+          "total": 2204611624,
+          "renderers": 15,
+          "browser": 415550104,
+          "gpu": 784401968,
+          "largest_renderer": 172197544
+        },
+        {
+          "secs": 57,
+          "total": 2183148512,
+          "renderers": 15,
+          "browser": 415550104,
+          "gpu": 784418352,
+          "largest_renderer": 166872744
+        },
+        {
+          "secs": 60,
+          "total": 2128687928,
+          "renderers": 15,
+          "browser": 405703320,
+          "gpu": 781551152,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 63,
+          "total": 2134521568,
+          "renderers": 15,
+          "browser": 407784088,
+          "gpu": 781551152,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 66,
+          "total": 2131833656,
+          "renderers": 15,
+          "browser": 406735512,
+          "gpu": 781108784,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 69,
+          "total": 2160554904,
+          "renderers": 15,
+          "browser": 436243144,
+          "gpu": 781108784,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 72,
+          "total": 2164798408,
+          "renderers": 15,
+          "browser": 436128456,
+          "gpu": 781059632,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 75,
+          "total": 2166354912,
+          "renderers": 15,
+          "browser": 436226760,
+          "gpu": 781059632,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 78,
+          "total": 2168697824,
+          "renderers": 15,
+          "browser": 437095112,
+          "gpu": 781059632,
+          "largest_renderer": 162694824
+        },
+        {
+          "secs": 81,
+          "total": 2168812512,
+          "renderers": 15,
+          "browser": 436193992,
+          "gpu": 781059632,
+          "largest_renderer": 163645096
+        },
+        {
+          "secs": 84,
+          "total": 2169041888,
+          "renderers": 15,
+          "browser": 436193992,
+          "gpu": 781059632,
+          "largest_renderer": 163645096
+        },
+        {
+          "secs": 87,
+          "total": 2168812512,
+          "renderers": 15,
+          "browser": 436292296,
+          "gpu": 781059632,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 90,
+          "total": 2173285248,
+          "renderers": 15,
+          "browser": 436898504,
+          "gpu": 780781056,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 93,
+          "total": 2172990360,
+          "renderers": 15,
+          "browser": 435407560,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 96,
+          "total": 2171384728,
+          "renderers": 15,
+          "browser": 433769160,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 99,
+          "total": 2170729368,
+          "renderers": 15,
+          "browser": 433703624,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 102,
+          "total": 2170336152,
+          "renderers": 15,
+          "browser": 433097416,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 105,
+          "total": 2170516376,
+          "renderers": 15,
+          "browser": 433097416,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 108,
+          "total": 2170712984,
+          "renderers": 15,
+          "browser": 433097416,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 111,
+          "total": 2170909592,
+          "renderers": 15,
+          "browser": 433097416,
+          "gpu": 780731904,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 114,
+          "total": 2171089816,
+          "renderers": 15,
+          "browser": 433097416,
+          "gpu": 780715520,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 117,
+          "total": 2171270040,
+          "renderers": 15,
+          "browser": 433081032,
+          "gpu": 780715520,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 120,
+          "total": 1882124872,
+          "renderers": 15,
+          "browser": 247826808,
+          "gpu": 677316096,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 123,
+          "total": 1881584200,
+          "renderers": 15,
+          "browser": 247826808,
+          "gpu": 677332480,
+          "largest_renderer": 163661480
+        },
+        {
+          "secs": 126,
+          "total": 1676189888,
+          "renderers": 12,
+          "browser": 228870520,
+          "gpu": 650298880,
+          "largest_renderer": 160941760
+        },
+        {
+          "secs": 129,
+          "total": 1675731136,
+          "renderers": 12,
+          "browser": 228198776,
+          "gpu": 650298880,
+          "largest_renderer": 160941760
+        },
+        {
+          "secs": 132,
+          "total": 1608080064,
+          "renderers": 11,
+          "browser": 227854712,
+          "gpu": 631916032,
+          "largest_renderer": 160941760
+        },
+        {
+          "secs": 135,
+          "total": 1485771824,
+          "renderers": 10,
+          "browser": 227789176,
+          "gpu": 630769152,
+          "largest_renderer": 160564904
+        },
+        {
+          "secs": 138,
+          "total": 1484362800,
+          "renderers": 10,
+          "browser": 226183544,
+          "gpu": 630769152,
+          "largest_renderer": 160564904
+        },
+        {
+          "secs": 141,
+          "total": 1324764528,
+          "renderers": 9,
+          "browser": 226019704,
+          "gpu": 629999104,
+          "largest_renderer": 160974504
+        },
+        {
+          "secs": 144,
+          "total": 1321028976,
+          "renderers": 9,
+          "browser": 222087544,
+          "gpu": 629999104,
+          "largest_renderer": 160974504
+        },
+        {
+          "secs": 147,
+          "total": 1206188648,
+          "renderers": 6,
+          "browser": 220924280,
+          "gpu": 607978984,
+          "largest_renderer": 161236648
+        },
+        {
+          "secs": 150,
+          "total": 1046490704,
+          "renderers": 4,
+          "browser": 218892664,
+          "gpu": 563529192,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 153,
+          "total": 1045294672,
+          "renderers": 4,
+          "browser": 217565560,
+          "gpu": 563463656,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 156,
+          "total": 1045425744,
+          "renderers": 4,
+          "browser": 217500024,
+          "gpu": 563463656,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 159,
+          "total": 1045655120,
+          "renderers": 4,
+          "browser": 217500024,
+          "gpu": 563480040,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 162,
+          "total": 1045753424,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563480040,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 165,
+          "total": 1045999232,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563545624,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 168,
+          "total": 1046392448,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563545624,
+          "largest_renderer": 158795432
+        },
+        {
+          "secs": 172,
+          "total": 1002532480,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563545624,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 175,
+          "total": 1002663504,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563545624,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 178,
+          "total": 1002827344,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 181,
+          "total": 1003023952,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 184,
+          "total": 1003220560,
+          "renderers": 4,
+          "browser": 217434488,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 187,
+          "total": 1003253328,
+          "renderers": 4,
+          "browser": 217287032,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 190,
+          "total": 1003368016,
+          "renderers": 4,
+          "browser": 217287032,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 193,
+          "total": 1003646592,
+          "renderers": 4,
+          "browser": 217287032,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 196,
+          "total": 1003826816,
+          "renderers": 4,
+          "browser": 217287032,
+          "gpu": 563562008,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 199,
+          "total": 1003990656,
+          "renderers": 4,
+          "browser": 217270648,
+          "gpu": 563545624,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 202,
+          "total": 1004154496,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563545624,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 205,
+          "total": 1004318336,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563545624,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 208,
+          "total": 1004400256,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 211,
+          "total": 1004596864,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 214,
+          "total": 1004760704,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 217,
+          "total": 1004924544,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 220,
+          "total": 1005121152,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 223,
+          "total": 1005301376,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 226,
+          "total": 1005399680,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563430936,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 229,
+          "total": 1005579904,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563430936,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 232,
+          "total": 1005760128,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563430936,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 235,
+          "total": 1005940352,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 238,
+          "total": 1006136960,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 241,
+          "total": 1006333568,
+          "renderers": 4,
+          "browser": 217254264,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        },
+        {
+          "secs": 244,
+          "total": 1006087808,
+          "renderers": 4,
+          "browser": 216844664,
+          "gpu": 563414552,
+          "largest_renderer": 114820776
+        }
+      ],
+      "last": {
+        "root": 93305,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 93305,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 216844664,
+            "peak": 548719208
+          },
+          {
+            "pid": 94147,
+            "parent": 93305,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 114820776,
+            "peak": 263833376
+          },
+          {
+            "pid": 94232,
+            "parent": 93305,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45008336,
+            "peak": 97699376
+          },
+          {
+            "pid": 93351,
+            "parent": 93305,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 35571104,
+            "peak": 45172080
+          },
+          {
+            "pid": 94233,
+            "parent": 93305,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11912440,
+            "peak": 12748024
+          },
+          {
+            "pid": 93307,
+            "parent": 93305,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 563414552,
+            "peak": 1174750840
+          },
+          {
+            "pid": 93308,
+            "parent": 93305,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 11977760,
+            "peak": 15238224
+          },
+          {
+            "pid": 93310,
+            "parent": 93305,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 6538176,
+            "peak": 7357376
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 94147,
+          "role": "renderer",
+          "mb": 110,
+          "peak_mb": 252,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 94232,
+          "role": "renderer",
+          "mb": 43,
+          "peak_mb": 93,
+          "sites": [
+            "maps.localhost"
+          ]
+        },
+        {
+          "pid": 93351,
+          "role": "renderer",
+          "mb": 34,
+          "peak_mb": 43,
+          "sites": [
+            "docs.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          16,
+          0
+        ],
+        "freed_mb": [
+          455,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    },
+    {
+      "browser": "tandem",
+      "run": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 60,
+          "total": 2399987808
+        },
+        {
+          "label": "idle 3 min",
+          "tabs": 20,
+          "secs": 240,
+          "total": 965866696
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 826406160,
+          "renderers": 6,
+          "browser": 129992552,
+          "gpu": 346817928,
+          "largest_renderer": 171443736
+        },
+        {
+          "secs": 6,
+          "total": 1193509520,
+          "renderers": 8,
+          "browser": 110757736,
+          "gpu": 417220072,
+          "largest_renderer": 284395464
+        },
+        {
+          "secs": 9,
+          "total": 1317165448,
+          "renderers": 12,
+          "browser": 137660312,
+          "gpu": 549996056,
+          "largest_renderer": 171869720
+        },
+        {
+          "secs": 12,
+          "total": 1617585472,
+          "renderers": 14,
+          "browser": 143951768,
+          "gpu": 592414256,
+          "largest_renderer": 232523312
+        },
+        {
+          "secs": 15,
+          "total": 2304848984,
+          "renderers": 16,
+          "browser": 260950176,
+          "gpu": 843581072,
+          "largest_renderer": 242878360
+        },
+        {
+          "secs": 18,
+          "total": 2268152016,
+          "renderers": 18,
+          "browser": 322799872,
+          "gpu": 763561568,
+          "largest_renderer": 224462408
+        },
+        {
+          "secs": 21,
+          "total": 2321484912,
+          "renderers": 20,
+          "browser": 362318152,
+          "gpu": 645334576,
+          "largest_renderer": 228476488
+        },
+        {
+          "secs": 24,
+          "total": 2580027816,
+          "renderers": 22,
+          "browser": 408177064,
+          "gpu": 661522064,
+          "largest_renderer": 237995592
+        },
+        {
+          "secs": 27,
+          "total": 2928617208,
+          "renderers": 24,
+          "browser": 495192680,
+          "gpu": 801703640,
+          "largest_renderer": 242665032
+        },
+        {
+          "secs": 30,
+          "total": 3536106520,
+          "renderers": 26,
+          "browser": 532236976,
+          "gpu": 1189234416,
+          "largest_renderer": 252200520
+        },
+        {
+          "secs": 33,
+          "total": 3100780952,
+          "renderers": 24,
+          "browser": 420956872,
+          "gpu": 991446696,
+          "largest_renderer": 257050208
+        },
+        {
+          "secs": 36,
+          "total": 3000936880,
+          "renderers": 24,
+          "browser": 420809416,
+          "gpu": 907609768,
+          "largest_renderer": 266602104
+        },
+        {
+          "secs": 39,
+          "total": 2776902016,
+          "renderers": 24,
+          "browser": 420743880,
+          "gpu": 810305192,
+          "largest_renderer": 271304312
+        },
+        {
+          "secs": 42,
+          "total": 2607409584,
+          "renderers": 24,
+          "browser": 420743880,
+          "gpu": 803964584,
+          "largest_renderer": 109135504
+        },
+        {
+          "secs": 45,
+          "total": 2572986656,
+          "renderers": 24,
+          "browser": 420809416,
+          "gpu": 804144808,
+          "largest_renderer": 112871056
+        },
+        {
+          "secs": 48,
+          "total": 2527963328,
+          "renderers": 24,
+          "browser": 420809416,
+          "gpu": 804144808,
+          "largest_renderer": 111396472
+        },
+        {
+          "secs": 51,
+          "total": 2509629728,
+          "renderers": 24,
+          "browser": 420793032,
+          "gpu": 804144808,
+          "largest_renderer": 114591352
+        },
+        {
+          "secs": 54,
+          "total": 2430986528,
+          "renderers": 24,
+          "browser": 420793032,
+          "gpu": 778995368,
+          "largest_renderer": 113018488
+        },
+        {
+          "secs": 57,
+          "total": 2399987808,
+          "renderers": 24,
+          "browser": 420793032,
+          "gpu": 795788968,
+          "largest_renderer": 115082872
+        },
+        {
+          "secs": 60,
+          "total": 2361632888,
+          "renderers": 24,
+          "browser": 410946248,
+          "gpu": 793429672,
+          "largest_renderer": 110560888
+        },
+        {
+          "secs": 63,
+          "total": 2369185888,
+          "renderers": 24,
+          "browser": 414272200,
+          "gpu": 793429672,
+          "largest_renderer": 113313400
+        },
+        {
+          "secs": 66,
+          "total": 2368137312,
+          "renderers": 24,
+          "browser": 413600456,
+          "gpu": 792905384,
+          "largest_renderer": 110954104
+        },
+        {
+          "secs": 69,
+          "total": 2368366736,
+          "renderers": 24,
+          "browser": 413289160,
+          "gpu": 792905384,
+          "largest_renderer": 113706616
+        },
+        {
+          "secs": 72,
+          "total": 2367809704,
+          "renderers": 24,
+          "browser": 412961480,
+          "gpu": 792905384,
+          "largest_renderer": 112117368
+        },
+        {
+          "secs": 75,
+          "total": 2369251544,
+          "renderers": 24,
+          "browser": 413272776,
+          "gpu": 792905384,
+          "largest_renderer": 113116816
+        },
+        {
+          "secs": 78,
+          "total": 2399103336,
+          "renderers": 24,
+          "browser": 440863480,
+          "gpu": 792872616,
+          "largest_renderer": 113116816
+        },
+        {
+          "secs": 81,
+          "total": 2400512360,
+          "renderers": 24,
+          "browser": 441322232,
+          "gpu": 792872616,
+          "largest_renderer": 113116816
+        },
+        {
+          "secs": 84,
+          "total": 2400807272,
+          "renderers": 24,
+          "browser": 441060088,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 87,
+          "total": 2401872256,
+          "renderers": 24,
+          "browser": 441289464,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 90,
+          "total": 2403658064,
+          "renderers": 24,
+          "browser": 441060088,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 93,
+          "total": 2404034920,
+          "renderers": 24,
+          "browser": 440208120,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 96,
+          "total": 2400774504,
+          "renderers": 24,
+          "browser": 439552760,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 99,
+          "total": 2401642856,
+          "renderers": 24,
+          "browser": 440126200,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 102,
+          "total": 2399234408,
+          "renderers": 24,
+          "browser": 438586104,
+          "gpu": 792872616,
+          "largest_renderer": 115181200
+        },
+        {
+          "secs": 105,
+          "total": 2391665000,
+          "renderers": 24,
+          "browser": 438471416,
+          "gpu": 792872616,
+          "largest_renderer": 110708368
+        },
+        {
+          "secs": 108,
+          "total": 2386602344,
+          "renderers": 24,
+          "browser": 438471416,
+          "gpu": 792872616,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 111,
+          "total": 2384554344,
+          "renderers": 24,
+          "browser": 438471416,
+          "gpu": 792872616,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 114,
+          "total": 2384750952,
+          "renderers": 24,
+          "browser": 438471416,
+          "gpu": 792872616,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 117,
+          "total": 2384963944,
+          "renderers": 24,
+          "browser": 438471416,
+          "gpu": 792872616,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 120,
+          "total": 2095114288,
+          "renderers": 24,
+          "browser": 251824576,
+          "gpu": 689473192,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 123,
+          "total": 2095278128,
+          "renderers": 24,
+          "browser": 251824576,
+          "gpu": 689473192,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 126,
+          "total": 1825968176,
+          "renderers": 20,
+          "browser": 234080704,
+          "gpu": 664553128,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 129,
+          "total": 1824493616,
+          "renderers": 20,
+          "browser": 232393152,
+          "gpu": 664553128,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 132,
+          "total": 1720550352,
+          "renderers": 18,
+          "browser": 231623104,
+          "gpu": 643647144,
+          "largest_renderer": 105449104
+        },
+        {
+          "secs": 135,
+          "total": 1467919216,
+          "renderers": 14,
+          "browser": 230705600,
+          "gpu": 639289000,
+          "largest_renderer": 73745968
+        },
+        {
+          "secs": 138,
+          "total": 1466657648,
+          "renderers": 14,
+          "browser": 229247424,
+          "gpu": 639272616,
+          "largest_renderer": 73745968
+        },
+        {
+          "secs": 141,
+          "total": 1282119784,
+          "renderers": 11,
+          "browser": 228460992,
+          "gpu": 635242152,
+          "largest_renderer": 72189488
+        },
+        {
+          "secs": 144,
+          "total": 1276631144,
+          "renderers": 11,
+          "browser": 224922048,
+          "gpu": 635209384,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 147,
+          "total": 1081835576,
+          "renderers": 7,
+          "browser": 223742400,
+          "gpu": 589629072,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 150,
+          "total": 964883608,
+          "renderers": 5,
+          "browser": 220760512,
+          "gpu": 544982672,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 153,
+          "total": 964064408,
+          "renderers": 5,
+          "browser": 219793856,
+          "gpu": 544933520,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 156,
+          "total": 964277448,
+          "renderers": 5,
+          "browser": 219728320,
+          "gpu": 544933520,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 159,
+          "total": 964490440,
+          "renderers": 5,
+          "browser": 219728320,
+          "gpu": 544933520,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 162,
+          "total": 964654280,
+          "renderers": 5,
+          "browser": 219728320,
+          "gpu": 544933520,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 165,
+          "total": 964392136,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544933520,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 168,
+          "total": 964637848,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544802400,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 172,
+          "total": 964752536,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544802400,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 175,
+          "total": 964932760,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544802400,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 178,
+          "total": 965194952,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 181,
+          "total": 965424328,
+          "renderers": 5,
+          "browser": 219318720,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 184,
+          "total": 965637320,
+          "renderers": 5,
+          "browser": 219318720,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 187,
+          "total": 965833928,
+          "renderers": 5,
+          "browser": 219318720,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 190,
+          "total": 965948616,
+          "renderers": 5,
+          "browser": 219318720,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 193,
+          "total": 966128840,
+          "renderers": 5,
+          "browser": 219318720,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 196,
+          "total": 966309064,
+          "renderers": 5,
+          "browser": 219318720,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 199,
+          "total": 966489288,
+          "renderers": 5,
+          "browser": 219285952,
+          "gpu": 544884368,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 202,
+          "total": 966603976,
+          "renderers": 5,
+          "browser": 219285952,
+          "gpu": 544851600,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 205,
+          "total": 966784200,
+          "renderers": 5,
+          "browser": 219285952,
+          "gpu": 544851600,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 208,
+          "total": 965719240,
+          "renderers": 5,
+          "browser": 219285952,
+          "gpu": 544851600,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 211,
+          "total": 965899464,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544851600,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 214,
+          "total": 964850888,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544851600,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 217,
+          "total": 964687048,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 220,
+          "total": 964883656,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 223,
+          "total": 965063880,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 226,
+          "total": 965276872,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 229,
+          "total": 965440712,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 232,
+          "total": 965637320,
+          "renderers": 5,
+          "browser": 219269568,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 235,
+          "total": 965866696,
+          "renderers": 5,
+          "browser": 219302336,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 238,
+          "total": 966063304,
+          "renderers": 5,
+          "browser": 219302336,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 241,
+          "total": 966161608,
+          "renderers": 5,
+          "browser": 219253184,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        },
+        {
+          "secs": 244,
+          "total": 966259864,
+          "renderers": 5,
+          "browser": 219253184,
+          "gpu": 544622224,
+          "largest_renderer": 70338120
+        }
+      ],
+      "last": {
+        "root": 99988,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 99988,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 219253184,
+            "peak": 554715824
+          },
+          {
+            "pid": 1163,
+            "parent": 99988,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 70338120,
+            "peak": 140822208
+          },
+          {
+            "pid": 1179,
+            "parent": 99988,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44942824,
+            "peak": 97650248
+          },
+          {
+            "pid": 138,
+            "parent": 99988,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28345784,
+            "peak": 36635992
+          },
+          {
+            "pid": 1100,
+            "parent": 99988,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28165536,
+            "peak": 36685144
+          },
+          {
+            "pid": 1182,
+            "parent": 99988,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11764960,
+            "peak": 12600544
+          },
+          {
+            "pid": 99990,
+            "parent": 99988,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 544622224,
+            "peak": 1223395056
+          },
+          {
+            "pid": 99991,
+            "parent": 99988,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 12059680,
+            "peak": 15647824
+          },
+          {
+            "pid": 99993,
+            "parent": 99988,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 6767552,
+            "peak": 8111040
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 1163,
+          "role": "renderer",
+          "mb": 67,
+          "peak_mb": 134,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 1179,
+          "role": "renderer",
+          "mb": 42,
+          "peak_mb": 93,
+          "sites": [
+            "maps.localhost"
+          ]
+        },
+        {
+          "pid": 138,
+          "role": "renderer",
+          "mb": 27,
+          "peak_mb": 35,
+          "sites": [
+            "docs.localhost"
+          ]
+        },
+        {
+          "pid": 1100,
+          "role": "renderer",
+          "mb": 27,
+          "peak_mb": 35,
+          "sites": [
+            "docs.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          16,
+          0
+        ],
+        "freed_mb": [
+          530,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    }
+  ],
+  "failures": []
+}
