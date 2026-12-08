@@ -95,6 +95,19 @@ Memory moved within noise: end +0 to +4 MB, peak -16 to -22 MB.
 
 Picture book, links and tabs, 3 rounds, new decode against old: browser CPU -0.2 s (-0.2 to +0.0), all else within noise. Live paints level, memory end -5 MB (-31 to +67).
 
+Picture book on against off, with both changes, links and tabs, 3 rounds:
+
+| | Before (same session's build, earlier) | After |
+| --- | --- | --- |
+| CPU | +1.3 s (+0.9 to +1.6) | +0.5 s (+0.2 to +0.8) |
+| browser CPU | +0.8 s (+0.7 to +1.0) | +0.4 s (+0.2 to +0.5) |
+| GPU CPU | +0.4 s (+0.2 to +0.6) | +0.1 s (+0.1 to +0.2) |
+| GPU memory at end | +24 MB (+19 to +29) | +20 MB (-2 to +27) |
+| memory at end | +63 MB (+27 to +100) | +22 MB (-3 to +107) |
+| live paints | link again p50 +28 ms | link again p50 +14 ms (+8 to +15), the rest within noise |
+
+The before and after runs were hours apart with other workers' runs between, so the CPU drop is partly session noise: the decode A/B alone measured -0.2 s browser CPU. The GPU memory did not move, as expected, since it comes from the capture.
+
 So of the ghosts' +1.1 s, about 0.7 s was the bench polling a sleeping display and 0.2 s the decode and color match. What is left, about 0.2 s over 18 covers, is some 10 ms a cover, mostly the decode ahead and the veil's views. The live paint delay is now inside the noise.
 
 ## Not done, and why
