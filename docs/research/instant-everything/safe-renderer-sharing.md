@@ -8,6 +8,8 @@ Goal: the memory `--process-per-site` saved, without its two risks. It has no ca
 
 Update, later the same day: both costs below are gone, with the saving kept. See [Without the two costs](#without-the-two-costs).
 
+Update, after one live page went on in #423: the saving no longer lasts. It holds only while background tabs wait out the 120 s before they unload, and over a day it is about 2%. Leave the flag off. See [With one live page on](#with-one-live-page-on).
+
 Chromium's capped mode now works in tandem, behind `TANDEM_SHARE_RENDERERS`, off. It needs CEF patch 0011. Up to 3 tabs of one site share a renderer process while it stays under 2 GB. An agent's tab never shares with the human's.
 
 - Memory, 20 tabs on 10 sites: -251 MB (-11%), 24 renderers to 14. The same as uncapped `--process-per-site` last night.
@@ -163,6 +165,57 @@ The instant-bench saving was nearly all prerendered pages, which no longer share
 ### Recommendation
 
 The four bars hold. Turning `TANDEM_SHARE_RENDERERS` on is the human's call. The open risk is two accounts of one site, where the hidden one's notifications wait while the other is in front. A real Gmail and Slack check would settle it.
+
+## With one live page on
+
+A follow-up, 2026-12-08, after #423. Branch `t3/share-renderers-after-one-live-page`. The question: is sharing still worth turning on, now that quiet background tabs unload after 120 s and take their renderers with them?
+
+Every arm runs main's defaults: picture book, ghost history, one live page and discard keeps history all on. Only `TANDEM_SHARE_RENDERERS` differs. Release bundle on the shared CEF, which has #422's patch 0011. M4 Pro, 24 GB, display on.
+
+### Memory at 20 tabs
+
+`just mem-tabs 20 --pages <session> --hold 30 --idle 3 --runs 2 --fixtures-cacheable`. The 20 tabs mark is 60 s after the first tab opens, so every background tab is still inside its 120 s and live. The idle mark is 3 minutes later, when every background tab but the one left last has unloaded. `--fixtures-cacheable` is needed, or no tab has a picture and none unloads.
+
+| Session | Mark | Off | On | On minus off |
+| --- | --- | --- | --- | --- |
+| Same site | 20 tabs, inside 120 s | 2306 MB, 24 renderers | 2089 MB, 15 renderers | -217 MB, -9% |
+| Same site | idle 3 min, unloaded | 924 MB, 5 renderers | 963 MB, 4 renderers | +39 MB, +4% |
+| Own sites | 20 tabs, inside 120 s | 2339 MB, 24 renderers | 2289 MB, 24 renderers | -50 MB, noise |
+| Own sites | idle 3 min, unloaded | 924 MB, 5 renderers | 922 MB, 5 renderers | -2 MB |
+
+Ranges over 2 runs: same site off 2289 to 2323 and 921 to 927, on 2082 to 2097 and 959 to 967. Own sites off 2336 to 2341 and 919 to 930, on 2268 to 2309 and 920 to 925. On own sites nothing shares, 24 renderers in both arms, so its -50 MB is not sharing.
+
+Inside the 120 s, the saving is the one #422 measured. Once the tabs unload it turns into a small cost. One renderer fewer, but the shared wiki process that stays holds 110 MB against 67 MB off. A process that hosted three pages keeps some of their heap after two of them go.
+
+### A day
+
+`tandem-membench --day --runs 2 --fixtures-cacheable`, seed 1, 30 times faster.
+
+| | Mean | p95 | Idle unloads | Returns to an unloaded tab | Wait, median / p90 | Back steps missed |
+| --- | --- | --- | --- | --- | --- | --- |
+| off | 781 MB | 1249 MB | 34.5 | 26 | 172 / 207 ms | 3 of 17 |
+| on | 766 MB | 1228 MB | 36 | 26 | 164 / 194 ms | 3 of 17 |
+
+-15 MB mean, -2%. The day keeps only a few tabs open at once and most unload, so little is left to share.
+
+### Speed
+
+`just instant-bench --rounds 3 --ab "" "TANDEM_SHARE_RENDERERS=1"`. Level. Link click under 50 ms +17 pts (+0 to +50), typed p50 -13 ms, every other row within a few ms. Memory at the end +10 MB (+6 to +59), as in #422, since each site has one tab there.
+
+Results in `bench/baselines/memory/20261208-share-renderers-one-live-page-same-site.json`, `-own-sites.json`, `-day.json`, and `bench/baselines/instant/20261208-share-renderers-one-live-page.json`.
+
+### Recommendation
+
+Leave `TANDEM_SHARE_RENDERERS` off. With one live page, its saving only lasts the 120 s a background tab waits, and turns into +39 MB once tabs unload. A day saves 15 MB. That does not pay for the two-account cost: a hidden Gmail or Slack of the same site, frozen while the other is in front, gets its notifications late.
+
+What would change this:
+
+- **One live page off.** A human who turns it off, or a later default change, brings back the full -246 MB.
+- **Tabs that never unload.** Pinned tabs, Essentials, calls and pages with unsent input stay live. A human who pins many tabs of one site, such as several docs or project tabs, would save again. Not measured: mem-tabs pins nothing.
+- **A smaller Mac.** On 8 GB, memory pressure unloads sooner anyway, so the window where sharing helps likely shrinks further. Not measured.
+- **A longer `SOON_AFTER`.** Each minute the hold grows, sharing saves for longer.
+
+The patch and flag cost nothing while off, so keep them for those cases.
 
 ## Not done
 
