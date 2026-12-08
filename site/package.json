@@ -9,7 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "node --test src/lib/*.test.ts",
+    "test": "node --test src/lib/*.test.ts scripts/*.test.ts",
     "budget": "node scripts/check-budget.mjs",
     "bench:import": "node scripts/import-bench.mjs",
     "fonts": "scripts/subset-fonts.sh",
