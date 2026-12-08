@@ -133,13 +133,41 @@ fn next(controller: Weak<ChromeController>, mut reader: BufReader<UnixStream>, w
                 None => (format!("err unknown act {}", line.trim()), None),
             };
             drop(this);
-            reply_after_frame(controller, reader, writer, reply, frame, 0);
+            reply_after_frame(controller, reader, writer, reply, frame);
         },
     );
 }
 
-/// Most polls for the frame that shows an act, 2 ms apart.
-const FRAME_POLLS: u32 = 250;
+/// How long a reply waits for the frame that shows its act, in seconds of
+/// uptime. Bounded by time, not by polls: in a background run macOS throttles
+/// the app's timers, and a 2 ms sleep can take 100 ms.
+const FRAME_WAIT: f64 = 0.5;
+
+/// Between looks at the last frame.
+const FRAME_POLL: std::time::Duration = std::time::Duration::from_millis(2);
+
+/// What a reply waiting for its act's frame does next.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum FrameWait {
+    /// No frame yet and time left: look again.
+    Poll,
+    /// A frame showed the act, at this epoch ms.
+    Shown(f64),
+    /// No frame came in [`FRAME_WAIT`]: reply without one.
+    Missed,
+}
+
+/// Whether the frame at `last` uptime, read at `now` uptime, showed an act
+/// input at `uptime` and `epoch` ms.
+fn frame_wait(last: f64, now: f64, (uptime, epoch): (f64, f64)) -> FrameWait {
+    if last > uptime {
+        FrameWait::Shown(epoch + (last - uptime) * 1000.0)
+    } else if now - uptime < FRAME_WAIT {
+        FrameWait::Poll
+    } else {
+        FrameWait::Missed
+    }
+}
 
 /// Sends `reply`, once a frame after `frame` (input uptime and epoch ms) showed,
 /// with that frame's time, then reads the next act.
@@ -149,20 +177,23 @@ fn reply_after_frame(
     mut writer: UnixStream,
     mut reply: String,
     frame: Option<(f64, f64)>,
-    polls: u32,
 ) {
-    if let Some((uptime, epoch)) = frame {
+    if let Some(input) = frame {
         let last = crate::mac::frame_watch::last_frame();
-        if last <= uptime && polls < FRAME_POLLS {
-            crate::mac::main_queue::spawn(
-                "tandem-instant-driver",
-                || std::thread::sleep(std::time::Duration::from_millis(2)),
-                move |()| reply_after_frame(controller, reader, writer, reply, frame, polls + 1),
-            );
-            return;
-        }
-        if last > uptime {
-            reply.push_str(&format!(" {:.3}", epoch + (last - uptime) * 1000.0));
+        let now = NSProcessInfo::processInfo().systemUptime();
+        match frame_wait(last, now, input) {
+            FrameWait::Poll => {
+                crate::mac::main_queue::spawn(
+                    "tandem-instant-driver",
+                    || std::thread::sleep(FRAME_POLL),
+                    move |()| reply_after_frame(controller, reader, writer, reply, frame),
+                );
+                return;
+            }
+            FrameWait::Shown(at) => reply.push_str(&format!(" {at:.3}")),
+            FrameWait::Missed => {
+                tracing::debug!(%reply, last, input = input.0, "no frame showed the act");
+            }
         }
     }
     if writeln!(writer, "{reply}").is_err() {
@@ -338,5 +369,21 @@ mod tests {
         assert_eq!(parse("covered x"), None);
         assert_eq!(parse("select"), None);
         assert_eq!(parse("jump"), None);
+    }
+
+    #[test]
+    fn a_reply_waits_for_its_frame_a_bounded_time() {
+        let input = (100.0, 5_000.0);
+        assert_eq!(frame_wait(99.0, 100.1, input), FrameWait::Poll);
+        assert_eq!(
+            frame_wait(100.015_625, 100.02, input),
+            FrameWait::Shown(5_015.625)
+        );
+        // However few polls ran, as when a background app's timers are throttled.
+        assert_eq!(
+            frame_wait(100.0, 100.0 + FRAME_WAIT, input),
+            FrameWait::Missed
+        );
+        assert_eq!(frame_wait(100.25, 130.0, input), FrameWait::Shown(5_250.0));
     }
 }
