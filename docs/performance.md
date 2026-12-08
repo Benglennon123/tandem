@@ -233,6 +233,12 @@ The benchmark follows the tab's pages through its tab target, as Puppeteer does,
 
 `--phases walk` runs the history walk, which the default phases leave out. In one tab it opens each site's start page and clicks its link, without timing them, then goes back one step at a time to the first page (`walk back`) and forward again to the last (`walk forward`). Each step is timed as back and forward are. One step, as the link phase takes, rarely misses the back/forward cache. Deeper steps show where a small cache runs out. A step the cache did not serve keeps Chromium's reasons, from the DevTools event `Page.backForwardCacheNotUsed`, which every Chromium browser sends. The summary gives each browser's hit rate, back steps by depth, and the reasons counted. Six sites make 22 steps, about 20 s a run. `--ab` takes `TANDEM_CHROMIUM_SWITCHES=...` too, added to the switches each run sets, such as `--enable-features=BackForwardCacheSize:cache_size/4`.
 
+`--phases app --live` times clicks that stay in their document, as on YouTube and GitHub, which the other phases leave out since no new document paints. The sites and the links clicked in turn are in `apps/tandem-memstat/bench/instant-app-sites.txt`. Each site opens untimed and gets 2.5 s to boot. Then each link is clicked as the link phase clicks. The probe notes, from the button going up: `address`, when the page pushed its new address; `first change`, the first frame that added or removed nodes; `settled`, the last such frame before 600 ms with none, the headline number; the click's own Event Timing duration, which Chromium reports only from 16 ms; and the blocking time of long animation frames until settled. Pages loaded ahead are counted per click. It needs `--live`, since a recording cannot answer an app's API calls, so compare browsers in one session with several rounds. Both browsers get the same consent cookie for YouTube. The code is `app.rs`.
+
+```sh
+just instant-bench --phases app --live --browser tandem --browser chrome --rounds 3
+```
+
 A tab covered with its last frame (ADR 0062) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
 
 It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak and the CPU time of the whole process tree, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. Prerenders are counted apart: started, from those reports, and shown, from the link clicks served `ahead`. The rest were wasted. The CPU time leaves out processes that exited before the end, such as a cancelled prerender's renderer. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, in a rotating order each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Give it up to eight sets, labelled A to H, and each is compared with A. Compare variants this way, in one session, never against a number from earlier.
@@ -831,6 +837,21 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 - Small writes still on the main thread, rare and tiny: zoom levels and `settings.json` when the human changes a setting.
 - Command bar history lookups are out of scope here. They are being reworked separately.
 - The command bar's fuzzy matcher built its whole scoring table for every row, even rows that could never match, and lowercased each character through the Unicode tables. It now rejects a row that does not hold the pattern in one pass first, uses flat tables and folds ASCII directly. Scores are unchanged. In a debug build, typing 11 keys over 200 tabs and a 100,000 page history went from 640 to 740 ms to 55 to 131 ms, and matching 5000 URLs from 340 to 450 ms to 16 to 18 ms.
+
+### Clicks inside apps
+
+Measured 2026-12-08 with `--phases app --live`, release bundles, 3 rounds each, home broadband. GitHub: 5 clicks on rust-lang/rust (Issues, Pull requests, Code, two folders). YouTube: a video from a channel, then three related videos. tandem before ADR 0071, then after, then Chrome in the same session as after.
+
+| | Settled p50 | Settled p95 | Address p50 | First change p50 | Click response p50 | Blocking per click |
+| --- | --- | --- | --- | --- | --- | --- |
+| tandem before | 584 ms | 1803 ms | 34 ms | 51 ms | 24 ms | 3 ms |
+| tandem after | 578 ms | 1376 ms | 25 ms | 42 ms | 24 ms | 4 ms |
+| Chrome | 566 ms | 686 ms | 22 ms | 36 ms | 24 ms | 5 ms |
+
+- At the median, tandem matches Chrome on these clicks, inside the page. The page's own work, the network and the site's code set the time, not the browser.
+- The p95 gap is tandem's first clicks on GitHub in a run, with the address changing after 0.8 to 1.2 s: cold fetches of GitHub's code for that view. One live round per browser is noisy there. Run more rounds before reading the tail.
+- Before ADR 0071, each GitHub click prefetched the link's document, which the click never used. After, only the first click of the session does. No prerender started on either site in the bench, before or after, so the prerender cost ADR 0071 names is not shown here.
+- The probe runs in the page. It cannot see time spent before the input reaches the page or after the frame leaves it: tandem's window, its event routing and its compositing. That is the next place to measure if clicks still feel slower than Chrome.
 
 ### Tab switching
 

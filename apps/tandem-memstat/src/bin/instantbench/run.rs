@@ -17,7 +17,7 @@ use crate::hands::{Chrome, Hands, Tandem};
 use crate::pointer::{Point, Rng};
 use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
-use crate::{drive, replay, tabs, timing, walk};
+use crate::{app, drive, replay, tabs, timing, walk};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -50,6 +50,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) links: bool,
     /// Run the history walk, after the link phase. See `walk.rs`.
     pub(crate) walk: bool,
+    /// The app phase's sites, last of all, if it runs. See `app.rs`.
+    pub(crate) apps: &'a [app::AppSite],
     /// A history file each tandem profile starts with a copy of.
     pub(crate) seed_history: Option<&'a std::path::Path>,
     /// The seed of a human pointer's paths, or `None` for the straight one.
@@ -72,7 +74,12 @@ pub(crate) fn run(
     plan: &Plan<'_>,
 ) -> anyhow::Result<Run> {
     let started = Instant::now();
-    let first = plan.sites.first().context("no sites")?;
+    // With only the app phase, the run starts on its first site.
+    let only_app = !plan.tabs && !plan.links && !plan.walk;
+    let first = match plan.apps.first() {
+        Some(a) if only_app || plan.sites.is_empty() => a.start.clone(),
+        _ => plan.sites.first().context("no sites")?.start.clone(),
+    };
     let launched = drive::now_ms();
     let Started {
         pid,
@@ -80,12 +87,7 @@ pub(crate) fn run(
         port,
         dir,
         browser,
-    } = start(
-        browser,
-        &first.start,
-        &plan.replay_switches,
-        plan.seed_history,
-    )?;
+    } = start(browser, &first, &plan.replay_switches, plan.seed_history)?;
     let log = dir.path().join("browser.log");
     let peak = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));
@@ -117,7 +119,7 @@ pub(crate) fn run(
         let _ = std::fs::create_dir_all(plan.log_dir);
         let _ = std::fs::copy(&log, plan.log_dir.join(format!("{label}-{round}.log")));
     }
-    let (navs, launch_ms, ahead) = result?;
+    let (navs, launch_ms, ahead, app) = result?;
     let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
     let end_mb = end.as_ref().map_or(0.0, |r| mb(r.total()));
     let end_by_role_mb = end
@@ -144,6 +146,7 @@ pub(crate) fn run(
             end_by_role_mb,
         },
         ahead,
+        app,
     })
 }
 
@@ -270,6 +273,10 @@ fn spawn_sampler(
     })
 }
 
+/// What a visit found: the navigations, the first page's paint from launch,
+/// what was loaded ahead in the first tab, and the app phase's clicks.
+type Visited = (Vec<Nav>, Option<f64>, Ahead, Vec<app::AppNav>);
+
 /// Waits for the browser's first web page, then runs the tab phase on the
 /// sites after the first, then visits every site in the first tab.
 /// Returns the navigations, the time from launch to the first page's paint, and
@@ -280,7 +287,7 @@ fn visit(
     mut hands: Box<dyn Hands>,
     launched: f64,
     round: usize,
-) -> anyhow::Result<(Vec<Nav>, Option<f64>, Ahead)> {
+) -> anyhow::Result<Visited> {
     let sites = plan.sites;
     let mut page = first_page(port)?;
     let first_id = cdp::pages(port)?
@@ -312,7 +319,11 @@ fn visit(
     {
         tracing::warn!(error = %format!("{error:#}"), "history walk failed");
     }
-    Ok((navs, launch_ms, ahead))
+    let mut app_navs = Vec::new();
+    if !plan.apps.is_empty() {
+        app::run(&mut page, plan.apps, &mut app_navs);
+    }
+    Ok((navs, launch_ms, ahead, app_navs))
 }
 
 /// The link phase: on each site, a link, back and forward, then the link again.

@@ -24,12 +24,16 @@
 //! tells the renderer, which flips the script's switch. Before it prerenders,
 //! the script asks `browser` whether the tab would open the link in a new tab,
 //! as a pinned tab does. Then it only prefetches.
+//!
+//! A page that routes its own links, as YouTube and GitHub do, loads nothing
+//! ahead once it is seen doing so. See `routes`.
 
 #[cfg(feature = "cef")]
 pub(crate) mod browser;
 pub(crate) mod prerender;
 #[cfg(feature = "cef")]
 pub(crate) mod renderer;
+pub(crate) mod routes;
 pub(crate) mod rules;
 
 #[cfg(feature = "cef")]
@@ -47,9 +51,14 @@ const HELD_MESSAGE: &str = "tandem.link_ahead.held";
 /// prerendered. Its one argument is the link.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const ASK_MESSAGE: &str = "tandem.link_ahead.ask";
-/// The answer: the link, and whether it may be prerendered.
+/// The answer: the link, whether it may be prerendered, and whether its site
+/// routes its own links.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const ANSWER_MESSAGE: &str = "tandem.link_ahead.answer";
+/// Process message telling the browser process a page routed a link itself.
+/// Its one argument is the page's address.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const ROUTES_MESSAGE: &str = "tandem.link_ahead.routes";
 
 /// Name of the native function the renderer gives the script, for the browser
 /// side route. The script takes it and deletes it before the
@@ -119,6 +128,10 @@ mod tests {
         assert!(
             js.contains("securitypolicyviolation"),
             "no fallback for a strict policy"
+        );
+        assert!(
+            js.contains("'currententrychange'"),
+            "a page that routes its own links is not noticed"
         );
     }
 
