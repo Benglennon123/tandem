@@ -1,7 +1,6 @@
-# cargo-deny config. CI runs only the advisories check, against the RustSec database:
-# `just audit`, and the security workflow on every pull request that changes
-# dependencies and once a week. Licenses are checked by cargo-about instead, see
-# docs/licenses.md.
+# cargo-deny config. CI runs the advisories and sources checks: `just audit`, and the
+# security workflow every night and on pull requests that change dependencies.
+# Licenses are checked by cargo-about instead, see docs/licenses.md.
 
 [graph]
 all-features = true
@@ -12,3 +11,10 @@ unmaintained = "workspace"
 yanked = "deny"
 # Each ignore needs the advisory id and a reason.
 ignore = []
+
+[sources]
+# Crates come from crates.io only. A git or other registry source must be added here
+# on purpose, never slip in through a lockfile change.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

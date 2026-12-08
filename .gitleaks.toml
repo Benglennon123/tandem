@@ -1,0 +1,11 @@
+# gitleaks config for `just security` and the security workflow, which scan the whole git
+# history for secrets. See docs/security-checks.md.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Never tandem secrets: lockfile names and hashes, and third-party page traffic the site compatibility suite records"
+paths = [
+  '''^Cargo\.lock$''',
+  '''^bench/baselines/sites/''',
+]
