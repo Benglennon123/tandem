@@ -4,7 +4,7 @@ Overnight round, 2026-12-08. Spin-off from [activation paint](activation-paint.m
 
 ## Result
 
-The patch does what it set out to do, but the bench cannot yet show whether it helps, and it costs memory. It stays behind `TANDEM_PRERENDER_RASTER_AHEAD`, off, and by the round's keep rule it is not a keeper yet.
+The patch does what it set out to do. Traces show the swap after the click about 12 ms sooner, but the bench cannot yet time it, and it costs memory. It stays behind `TANDEM_PRERENDER_RASTER_AHEAD`, off, and by the round's keep rule it is not a keeper yet.
 
 - **It rasters ahead.** In a traced run, 9 of the 10 prerendered pages rastered every tile of their first viewport before the click, 5 to 39 tiles each, and drew and swapped it on their own hidden compositor. With early paint alone none did: 5 to 18 tiles each, all after the click.
 - **The bench reads it wrong.** The page now paints before the click, so the bench's probe takes the first frame after it turns visible, at the start of that frame, before its draw and swap. Early paint alone is read at its first contentful paint, after the swap. So the 5 ms p50 below is not comparable with 32 ms, and the 23 clicks it calls "live" were prerendered.
@@ -66,7 +66,23 @@ Early paint against flags off, A against C and D, is 86% against 78% and 83% und
 
 In A, from the breakdown script: activation 4.5 ms, first main frame 16.6 ms, swap 31.6 ms, first paint 34 ms after the button went up, at the median. In B the first main frame after the click ran 0.9 ms at the median instead of 4.5 ms, since nothing had changed since the dry run.
 
-The bench stops a click's trace once the probe reads the page as shown, which in B is the start of the first frame, 8 ms after activation, before its swap. So that trace does not hold B's swap after the click. `--trace` now keeps tracing 300 ms longer. A traced run with it was queued for the bench lock when this was written.
+The bench stops a click's trace once the probe reads the page as shown, which in B is the start of the first frame, 8 ms after activation, before its swap. So that trace does not hold B's swap after the click. `--trace` now keeps tracing 300 ms longer. A second traced run with it, 1 round, ms after the button went up, swap being the display's first draw and swap after the new page's first main frame:
+
+| Site | A, swap | B, swap |
+| --- | --- | --- |
+| bbc.co.uk | 26.3 | 153.7 |
+| developer.mozilla.org | 16.4 | 13.8 |
+| doc.rust-lang.org | 21.2 | 13.9 |
+| docs.python.org | 35.0 | none in 300 ms |
+| docs.rs | 39.2 | 26.6 |
+| go.dev | 43.9 | 52.9 |
+| kubernetes.io | 20.3 | 14.2 |
+| news.ycombinator.com | 32.4 | none in 300 ms |
+| postgresql.org | 27.3 | 14.6 |
+| sqlite.org | 25.7 | none in 300 ms |
+| Median | 26.8 | 14.6, of the 7 with one |
+
+Where B swapped, the swap came about 12 ms sooner on five of seven sites, the raster time this round set out to remove: 14 ms after the button goes up instead of 16 to 39. go.dev did not raster ahead and was no faster. bbc.co.uk's 154 ms is one click, not yet explained. On three sites B drew no new frame at all after the click: the activated view seems to show the frame its hidden compositor already drew. Whether that frame is on screen at once needs the display on. This is one round, read from traces, which cost time, so it is a direction, not a result.
 
 ## What it costs
 
@@ -76,7 +92,7 @@ The bench stops a click's trace once the probe reads the page as shown, which in
 
 ## Where next
 
-- **Measure the swap after the click.** The traced run with the longer tail, then the A/B again, with the bench reading a page that painted before the click at the swap of its first frame after it, not the start of that frame. Chromium's trace has it. The probe cannot see it from script.
+- **Make the bench read it.** The A/B again, with the bench reading a page that painted before the click at the swap of its first frame after it, not the start of that frame. Chromium's trace has it. The probe cannot see it from script.
 - **Measure with the display on.** If the activated view shows the hidden compositor's frame at once, the click needs no frame at all, and the 4 ms frame wait goes too.
 - **Hold less.** Keep the compositor visible only until the first viewport is rastered, then drop the display but keep the tiles, or raster only for the prerender started on press, not the one started on hover. Either cuts the +48 MB peak, most of which is prerenders the human never opens.
 - **go.dev.** Its prerender did not raster ahead. Its DOMContentLoaded likely came after the click, so the dry run never ran. A second hook at the load event, as activation paint suggests, would cover it.
