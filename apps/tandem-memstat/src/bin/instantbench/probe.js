@@ -50,4 +50,42 @@
   addEventListener('pageshow', (e) => {
     if (e.persisted) requestAnimationFrame(() => s.shows.push(origin + performance.now()));
   }, true);
+  // For the app phase, where a click stays in its document (see app.rs):
+  // when the address changed, each frame that drew new or removed nodes, the
+  // click's own event timing, and the main thread's long frames. Kept short.
+  const app = (s.app = { pushes: [], frames: [], events: [], loafs: [] });
+  const keep = (list, item) => { list.push(item); if (list.length > 600) list.shift(); };
+  const now = () => origin + performance.now();
+  try {
+    const nav = globalThis.navigation;
+    if (nav) {
+      nav.addEventListener('currententrychange', (e) => {
+        if (e.navigationType === 'push' || e.navigationType === 'replace') keep(app.pushes, now());
+      });
+    }
+  } catch (_) {}
+  try {
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; keep(app.frames, now()); });
+    }).observe(document, { childList: true, subtree: true });
+  } catch (_) {}
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.name === 'click' || e.name === 'pointerup' || e.name === 'pointerdown') {
+          keep(app.events, { name: e.name, start: origin + e.startTime, dur: e.duration });
+        }
+      }
+    }).observe({ type: 'event', durationThreshold: 16, buffered: true });
+  } catch (_) {}
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        keep(app.loafs, { start: origin + e.startTime, dur: e.duration, blocking: e.blockingDuration || 0 });
+      }
+    }).observe({ type: 'long-animation-frame', buffered: true });
+  } catch (_) {}
 })();

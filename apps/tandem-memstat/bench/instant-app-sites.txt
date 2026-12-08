@@ -1,0 +1,6 @@
+# The instant benchmark's app sites, for `--phases app --live`: a start page,
+# then the links to click in turn, split by ` | `. Each click should stay in
+# its document, as the site draws the next page itself. The first visible
+# match whose address differs from the page's is clicked. See app.rs.
+https://github.com/rust-lang/rust  a[data-tab-item="issues"] | a[data-tab-item="pull-requests"] | a[data-tab-item="code"] | a[href="/rust-lang/rust/tree/main/library"] | a[href="/rust-lang/rust/tree/main/library/std"]
+https://www.youtube.com/@YouTube/videos  #contents a[href^="/watch"] | ytd-watch-flexy a[href^="/watch"]:not([href*="t="]):not([href*="list="]) | ytd-watch-flexy a[href^="/watch"]:not([href*="t="]):not([href*="list="]) | ytd-watch-flexy a[href^="/watch"]:not([href*="t="]):not([href*="list="])

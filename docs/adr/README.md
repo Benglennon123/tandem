@@ -75,3 +75,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0068](0068-tidy-up-after-the-disk-image.md) | tandem moves itself to Applications and ejects its disk image | Proposed |
 | [0069](0069-an-update-ready-says-so.md) | An update that is ready says so | Proposed |
 | [0070](0070-sidebar-rows-load-ahead-on-hover.md) | Sidebar rows load ahead on hover | Accepted |
+| [0071](0071-pages-that-route-their-own-links-load-nothing-ahead.md) | Pages that route their own links load nothing ahead | Accepted |

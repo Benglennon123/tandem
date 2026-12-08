@@ -1,6 +1,6 @@
 # 0064. Prerender links on hover
 
-- Status: accepted
+- Status: accepted, amended by 0071 for pages that route their own links
 - Date: 2026-12-06
 
 ## Context

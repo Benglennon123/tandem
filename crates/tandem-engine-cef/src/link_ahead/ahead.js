@@ -10,6 +10,10 @@
 // touched. A link the pointer rests on for 120 ms, or presses, is prerendered
 // too, on tandem's patched CEF. A page whose policy refuses the rule hands
 // links to the browser process, which adds the rule itself.
+// A page that routes its own links, as YouTube and GitHub do, never uses what
+// is loaded ahead: its click shows the next page in the same document. Once
+// the page pushes a new address into its history, it loads nothing ahead, and
+// the browser process remembers the site for the session.
 // The script evaluates to a function that turns it on or off, which the
 // renderer calls while an agent holds the tab, and which takes the browser
 // process's answer to whether a link may be prerendered. The page never sees
@@ -36,6 +40,8 @@
   const NATIVE = __NATIVE__;
   const native = typeof globalThis[NATIVE] === 'function' ? globalThis[NATIVE] : null;
   delete globalThis[NATIVE];
+  // Taken before the page's scripts can replace it.
+  const nav = globalThis.navigation;
   // How long the pointer rests on a link before it loads ahead, in ms.
   const HOVER_MS = 80;
   // A round trip at least this long, in ms, outlasts a press: a person holds
@@ -74,6 +80,8 @@
   let cached = false;
   // Set instead when the browser process can add the rule.
   let routed = false;
+  // Set once the page routes its own links: nothing is loaded ahead.
+  let routes = false;
 
   const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   // Mirrors tandem_core::acting::acts.
@@ -157,7 +165,7 @@
   // Loads `href` ahead to at least `lvl`.
   const ahead = (href, lvl) => {
     if (cached) lvl = 1;
-    if (!on || !href || (href === current && level >= lvl)) return;
+    if (!on || routes || !href || (href === current && level >= lvl)) return;
     place(href, lvl);
   };
 
@@ -181,7 +189,7 @@
   // prerendered link skips that check. Asked each time, since a tab may be
   // pinned at any moment. The answer comes back through the switch.
   const deepen = (href) => {
-    if (!on || !href || cached || !native || asking.has(href)) return;
+    if (!on || routes || !href || cached || !native || asking.has(href)) return;
     if (href === current && level === 2) return;
     asking.add(href);
     native(href, false, true);
@@ -205,7 +213,30 @@
     level = 0;
   };
 
+  // The page routes its own links: drop what it holds, at once, so a
+  // prerender stops competing with the page the human sees.
+  const routing = (tell) => {
+    if (routes) return;
+    routes = true;
+    drop();
+    if (tell && native) native(location.href, false, false, true);
+  };
+
   const opts = { capture: true, passive: true };
+  // A push to a new address in the same document is a page routing itself.
+  // A new fragment is not, nor a replace, which pages use to tidy the address.
+  if (nav) {
+    nav.addEventListener('currententrychange', (e) => {
+      if (routes || e.navigationType !== 'push' || !e.from || !e.from.url) return;
+      try {
+        const from = new URL(e.from.url);
+        const to = new URL(location.href);
+        from.hash = '';
+        to.hash = '';
+        if (from.href !== to.href) routing(true);
+      } catch (_) {}
+    }, { passive: true });
+  }
   addEventListener('pagehide', drop, opts);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') drop();
@@ -246,10 +277,12 @@
   }, opts);
 
   // `next` turns it all on or off. With `href`, the browser process answers
-  // whether that link may be prerendered: the pointer must still be on it.
-  return (next, href, may) => {
+  // whether that link may be prerendered: the pointer must still be on it. It
+  // says too whether the link's site routes its own links.
+  return (next, href, may, site) => {
     if (typeof href === 'string') {
       asking.delete(href);
+      if (site) routing(false);
       if (may && on && href === hovered) ahead(href, 2);
       return;
     }

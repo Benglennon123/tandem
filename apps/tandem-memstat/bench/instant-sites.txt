@@ -3,7 +3,7 @@
 # is clicked. Sites with bot checks or a consent overlay over their links, such
 # as arstechnica.com, for browsers driven over DevTools, or whose
 # links change pages without loading a new document, such as github.com, are
-# left out.
+# left out. Those are in instant-app-sites.txt, for `--phases app`.
 # A run visits the first six by default, `--sites 12` all of them.
 https://en.wikipedia.org/wiki/Web_browser  p a[href*="/wiki/"][title]
 https://news.ycombinator.com/  a[href^="item?id="]
