@@ -77,12 +77,20 @@ B minus A, link clicks: p50 +5 ms (+1 to +5), slower in every round, under 50 ms
 
 - **lobste.rs never loads ahead.** Every click in every arm and round was served from the HTTP cache at about 105 ms, or 215 ms at 150 ms round trips. That is 8 points of under 50 ms on the bench. Its page has its own speculation rule, `prefetch` for `/*` at `moderate`, and the policy `default-src 'none'; script-src 'self' 'inline-speculation-rules'`. Link ahead's rule should be allowed by that policy. Not debugged tonight. It is worth a look in a background run with `just prerender-check`'s probe.
 - **The first click of a session's first site** landed on `chrome-error://chromewebdata/` in all three arms in round 1. It looks like the bench, not the browser.
-- **The tab phase fails on the nightly branch.** `just instant-bench --phases tabs` times out on the driver socket after the unloaded returns, with or without seeded history, so typed visits could not be measured tonight. Reported to the planning thread.
+- **The tab phase failed on the nightly branch** with a driver socket timeout. It was fixed in #406, and the typed visits below were measured after it.
 
 ## Getting to a site
 
 - **Spare renderer.** On. Chromium keeps a spare renderer in tandem, about 12 MB, seen in the memory breakdowns of [performance](../../performance.md) (the 60 tab and renderer sections). Turning it off with `--disable-features=SpareRendererForSitePerProcess` saved nothing measurable in `just mem-quick`. Nothing to change.
-- **Warm connections at launch and on wake.** Not built. With history, the command bar already warms the top match's connection 80 ms after it holds still while the human types, and loads a page visited twice or more ahead (ADR 0054). That is why `typed again` is 25 ms at the median. A never-visited site gets only a host lookup, by ADR 0054's choice, and launch warming would not change that, since it warms only visited sites. So for typed visits launch warming wins nothing. It could help only visits made without typing, such as an Essential or a link from another app, and only while Chromium keeps the idle connection, about the first few minutes after launch. Every launch and wake would send a few `HEAD` requests to the human's top sites. The bench cannot show it: its typed visits go through the bar, and the tab phase is broken tonight. If it returns, measure it on Essentials, not typing.
+- **Warm connections at launch and on wake.** Not built. With history, the command bar already warms the top match's connection 80 ms after it holds still while the human types, and loads a page visited twice or more ahead (ADR 0054). That is why `typed again` is 25 ms at the median. A never-visited site gets only a host lookup, by ADR 0054's choice, and launch warming would not change that, since it warms only visited sites. So for typed visits launch warming wins nothing. It could help only visits made without typing, such as an Essential or a link from another app, and only while Chromium keeps the idle connection, about the first few minutes after launch. Every launch and wake would send a few `HEAD` requests to the human's top sites. The bench cannot show it, since its typed visits go through the bar. If it returns, measure it on Essentials, not typing.
+- **Typed visits, measured after the tab phase fix (#406).** `just instant-bench --phases tabs --rounds 2`, once on a fresh profile and once with `--seed-history` holding five visits to each bench site, 8 navigations per row. The display was off, so frame waits missed and these are first paints. Compare the two runs with each other only.
+
+  | History | Typed, p50 | Typed, served | Typed revisit, p50 | Typed again, p50 |
+  | --- | --- | --- | --- | --- |
+  | None | 460 ms | cold 8 | 112 ms | 72 ms |
+  | Seeded | 322 ms | ahead 4, missed 4 | 107 ms | 82 ms |
+
+  With history, typing alone already loaded half the first typed visits ahead, and the rest were missed frame waits, not cold connections. A launch warm-up has no cold typed visit left to win. Tab return read 1010 ms in the seeded run, against 3 ms without history. That looks like the display-off frame wait, not the history, but was not checked.
 - **The history predictor** (`TANDEM_PREDICT_AHEAD`, PR #341, branch `t3/instant-predictor-wired`). Not retried. The brief allowed it only if pointer intent or warm connections gave it something new to win. Neither did. Its hook for a link under the pointer, `predict_confidence`, would rank guesses that do not change the result.
 
 ## Where the next gain is
