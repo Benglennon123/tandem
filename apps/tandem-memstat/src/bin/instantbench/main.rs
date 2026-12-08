@@ -103,6 +103,11 @@ struct Args {
     /// Sites in the tab phase, at most, from the second.
     #[arg(long, default_value_t = 4)]
     tab_sites: usize,
+    /// In the tab phase, each tab follows its link before it unloads, and after
+    /// the unloaded return steps back: `back after return`. Off by default, so
+    /// the unloaded return stays comparable with older runs.
+    #[arg(long)]
+    back_after_return: bool,
     /// Seeds each tandem run's fresh profile with a copy of this history file,
     /// so history-based loading ahead has something to go on. Local only: the
     /// copy lives in the run's temp profile and only its visit count is logged.
@@ -185,6 +190,7 @@ fn main() -> anyhow::Result<()> {
         keep_logs: args.keep_logs,
         tabs: args.phases.iter().any(|p| p == "tabs"),
         tab_sites: args.tab_sites,
+        back_after_return: args.back_after_return,
         links: args.phases.iter().any(|p| p == "links"),
         walk: args.phases.iter().any(|p| p == "walk"),
         apps: &apps,

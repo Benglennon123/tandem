@@ -26,6 +26,7 @@ mod ahead_request;
 mod blocking;
 mod client;
 pub(crate) mod devtools;
+mod discard;
 mod display;
 mod download;
 mod favicon_fetch;
@@ -58,6 +59,8 @@ use crate::browser_slot::{Arrival, Slot};
 use crate::prompts::OwnerSlot;
 
 pub(crate) use self::blocking::{PopupLoads, PopupRequests};
+pub(crate) use self::discard::discard_feature;
+pub use self::discard::{SetAside, keeps_history};
 pub use self::download::cancel_download;
 pub(crate) use self::download::started_in;
 pub use self::last_frame::PageFrame;
