@@ -54,6 +54,8 @@ mod page_tools;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod passkeys;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod picture_book;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod places;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod problems;
@@ -69,8 +71,6 @@ mod reliability;
 mod replay;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod responsiveness;
-#[cfg(all(feature = "cef", target_os = "macos"))]
-mod seen_frames;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]

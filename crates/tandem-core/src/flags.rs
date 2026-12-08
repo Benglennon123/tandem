@@ -196,13 +196,13 @@ pub const LOAD_AHEAD: Flag = flag(
     Some(54),
 );
 /// Shows a page opened again as it looked on an earlier visit while it loads.
-pub const SEEN_FRAMES: Flag = flag(
-    "TANDEM_SEEN_FRAMES",
+pub const PICTURE_BOOK: Flag = flag(
+    "TANDEM_PICTURE_BOOK",
     Kind::Product,
-    "A page opened again shows its frame from an earlier visit, kept in memory, until it paints.",
+    "Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints.",
     Unset::Off,
-    "apps/tandem-shell/src/seen_frames.rs",
-    None,
+    "apps/tandem-shell/src/picture_book/mod.rs",
+    Some(72),
 );
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
@@ -495,7 +495,7 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
-    SEEN_FRAMES,
+    PICTURE_BOOK,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
@@ -839,6 +839,7 @@ const ADR_FILES: &[(u16, &str)] = &[
     (53, "0053-hardened-runtime-entitlements-per-process.md"),
     (54, "0054-load-ahead-from-the-command-bar.md"),
     (63, "0063-a-tandem-account-through-workos.md"),
+    (72, "0072-seen-frames-are-kept-on-disk.md"),
 ];
 
 #[cfg(test)]

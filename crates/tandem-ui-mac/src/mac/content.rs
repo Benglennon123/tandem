@@ -61,6 +61,10 @@ pub trait ContentSource {
     /// command bar does this for its top match. See [`crate::model::ahead`].
     fn warm(&mut self, _origin: &str, _connect: bool, _profile: Option<SessionId>) {}
 
+    /// The human may soon open `url` in `profile`, such as the command bar's
+    /// top match. Get a picture of it ready, if one is kept.
+    fn intent(&mut self, _url: &str, _profile: Option<SessionId>) {}
+
     /// Whether a page may load ahead now. Say no under memory pressure or in Low
     /// Power Mode.
     fn may_load_ahead(&self) -> bool {

@@ -25,6 +25,7 @@ mod main_queue;
 mod menu;
 mod on_screen;
 mod page_veil;
+mod picture;
 #[cfg(test)]
 mod pointer_guard;
 pub mod probe;
@@ -62,6 +63,7 @@ use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
 pub use self::menu::{apply_shortcuts, rebuild_menu_bar};
 pub use self::page_veil::{PageVeil, appears_dark};
+pub use self::picture::Picture;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;

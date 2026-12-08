@@ -116,6 +116,8 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
         })
     });
 
+    // The picture book's index is read on its own thread, ready for the first page.
+    crate::picture_book::open();
     let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
     // History records normal windows only. A private window leaves no trace.
     // Writes run on the history writer's thread, so a commit never stalls input.
@@ -286,7 +288,7 @@ pub(crate) fn start_unloader() {
                         let squeezed = pressure::relieve(&windows, squeeze.as_ref());
                         live::after_unload([idle, squeezed]);
                         crate::last_frames::expire();
-                        crate::seen_frames::expire();
+                        crate::picture_book::expire();
                         live::check(&windows);
                         relief::check(minute);
                         if let Some(memory) = sample {

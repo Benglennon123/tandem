@@ -88,7 +88,7 @@ impl CefContent {
     fn drop_page(&self, tab: TabId) {
         lock(&self.shown).remove(&tab);
         crate::veils::detach(tab);
-        crate::seen_frames::detach(tab);
+        crate::picture_book::detach(tab);
         page_tools::detach(tab);
         problems::detach(tab);
         protected_media::detach(tab);
@@ -141,7 +141,12 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::PictureInPicture(report) => {
                     chrome.picture_in_picture(tab, pip_event(report));
                 }
-                PageEvent::LinkHover(url) => chrome.set_link_hover(tab, &url),
+                PageEvent::LinkHover(url) => {
+                    if !chrome.kind().is_private() && super::human_drives(chrome, tab) {
+                        crate::picture_book::prefetch_for_tab(tab, &url);
+                    }
+                    chrome.set_link_hover(tab, &url);
+                }
                 PageEvent::Place(place) => crate::places::noted(tab, place),
                 PageEvent::HistoryStep(step) => {
                     if !chrome.kind().is_private() {
@@ -189,7 +194,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     super::reloads::committed(tab);
                     crate::veils::load_started(tab, &url);
                     crate::last_frames::navigated(&url);
-                    crate::seen_frames::navigated(&url);
+                    crate::picture_book::navigated(&url);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                     protected_media::load_started(tab, &url);
@@ -204,7 +209,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     problems::history_changed(tab, can_go_back);
                     if !loading {
                         crate::veils::loaded(tab);
-                        crate::seen_frames::loaded(tab);
+                        crate::picture_book::loaded(tab);
                     }
                     if !chrome.kind().is_private() {
                         super::report::loading_changed(tab, loading);
@@ -274,7 +279,15 @@ impl PageStart {
         let background = tandem_ui_mac::model::page::CANVAS_ARGB;
         let events = events_for(self.tab);
         // The page sheet covers the browser until its first page commits.
-        crate::veils::cover(self.tab, &self.view, self.view.mtm());
+        // A page that loads again scrolled down would jump from a picture of its
+        // top, so only a page that opens at its top shows one.
+        let picture = || {
+            if self.private.is_some() || crate::places::scrolled(self.tab) {
+                return None;
+            }
+            crate::picture_book::picture_for(self.profile, url, &self.view)
+        };
+        crate::veils::cover(self.tab, &self.view, self.view.mtm(), picture);
         let made =
             crate::profiles::create(&self.view, url, background, events, context, self.profile);
         let Some(page) = made else {
@@ -290,7 +303,7 @@ impl PageStart {
         }));
         // Private windows keep no picture of their pages.
         if self.private.is_none() {
-            crate::seen_frames::attach(id, self.profile, self.view.clone(), page.handle());
+            crate::picture_book::attach(id, self.profile, self.view.clone(), page.handle());
         }
         page.with_live(move |live| {
             crate::veils::browser_arrived(id);
@@ -349,7 +362,7 @@ impl ContentSource for CefContent {
             profile,
         };
         if start.start(url_of(tab)) {
-            crate::seen_frames::shown(tab.id, lock(&self.shown).contains(&tab.id));
+            crate::picture_book::shown(tab.id, lock(&self.shown).contains(&tab.id));
             // A tab that unloaded comes back where the human left it.
             if let Some(place) = crate::places::take(tab.id) {
                 self.with_page(tab.id, move |page| page.return_to(place));
@@ -397,6 +410,12 @@ impl ContentSource for CefContent {
         }
         let private = self.private.as_ref().map(|p| &p.context);
         crate::profiles::warm(origin, connect, private, profile);
+    }
+
+    fn intent(&mut self, url: &str, profile: Option<SessionId>) {
+        if !self.kind.is_private() {
+            crate::picture_book::prefetch(profile, url, None);
+        }
     }
 
     fn may_load_ahead(&self) -> bool {
@@ -467,7 +486,7 @@ impl ContentSource for CefContent {
             super::reloads::shown(tab);
         }
         lock(&self.shown).insert(tab);
-        crate::seen_frames::shown(tab, true);
+        crate::picture_book::shown(tab, true);
         crate::last_frames::forget(tab);
         let shown = Arc::clone(&self.shown);
         self.with_page(tab, move |page| {
@@ -488,7 +507,7 @@ impl ContentSource for CefContent {
             super::reloads::hidden(tab);
         }
         lock(&self.shown).remove(&tab);
-        crate::seen_frames::shown(tab, false);
+        crate::picture_book::shown(tab, false);
         // Private windows keep no picture of their pages.
         if !self.kind.is_private() {
             if let Some(page) = self.pages.borrow().get(&tab) {
@@ -499,7 +518,7 @@ impl ContentSource for CefContent {
                     move || !lock(&shown).contains(&tab),
                     move |frame| {
                         let Some(frame) = frame else { return };
-                        crate::seen_frames::taken(tab, &frame);
+                        crate::picture_book::taken(tab, &frame);
                         // Shown again meanwhile: the tab is live, keep no last frame.
                         if !lock(&again).contains(&tab) {
                             crate::last_frames::keep(tab, frame.jpeg, &frame.url);
@@ -522,7 +541,7 @@ impl ContentSource for CefContent {
 
     fn history_cleared(&mut self) {
         crate::last_frames::forget_all("history cleared");
-        crate::seen_frames::forget_all("history cleared");
+        crate::picture_book::forget_all("history cleared");
     }
 
     fn find(&mut self, tab: TabId, request: &FindRequest) {
