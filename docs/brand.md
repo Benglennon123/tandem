@@ -43,7 +43,7 @@ The mark is two overlapping circles. The solid one is you. The open one is your 
 
 The app icon is the mark on a flat tile, with no gradient or accent. In light mode it is `ink` on `paper`. In dark mode it is `sheet` on dark `paper`, so the circles turn light and bright. The mark takes the system's glass highlight and a neutral shadow, so it looks lit in the Dock like other macOS 26 icons. This is the one place glass is allowed. The solid circle sits left, the open one right. Where the ring crosses the solid circle it leaves a gap, so both shapes read.
 
-While tandem is in alpha, a rounded ink pill sits in the top right corner, with "Alpha" cut out of it in Geist Medium. It is its own flat layer, `Assets/alpha.svg`, without the glass, so the word stays crisp at Dock size. The mark keeps its size and place. The pill is ink, like the mark, never the accent. It goes when tandem leaves alpha.
+While tandem is in alpha, a flat ink band runs across the top of the tile, with "ALPHA" cut out of it in Geist Medium capitals, tracked wide. It is its own flat layer, `Assets/alpha.svg`, without the glass, so the word stays crisp at Dock size. The mark keeps its size and sits 40 below centre, in `Assets/mark.svg`, to clear the band. The band is ink, like the mark, never the accent. It goes when tandem leaves alpha, and the mark moves back to centre.
 
 The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it in Icon Composer, or edit `icon.json` and `Assets/mark.svg` by hand. `just bundle-shell` compiles it with `actool`, which needs Xcode.
 
