@@ -156,13 +156,13 @@ pub(super) fn keep(key: &str, jpeg: Vec<u8>, fit: Fit, site: Option<String>) {
             file: kept.file,
             jpeg,
         });
-        let pushed_out = kept.gone.len();
+        let dropped = kept.gone.len();
         book.remove(kept.gone);
         book.changed();
-        (pushed_out, book.index().len(), book.index().bytes())
+        (dropped, book.index().len(), book.index().bytes())
     });
-    if let Some((pushed_out, pictures, bytes)) = kept {
-        tracing::debug!(pictures, kb = bytes >> 10, pushed_out, "picture kept");
+    if let Some((dropped, pictures, bytes)) = kept {
+        tracing::debug!(pictures, kb = bytes >> 10, dropped, "picture kept");
     }
 }
 
