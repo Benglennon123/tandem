@@ -11,8 +11,9 @@
 //! epoch ms>`, with the frame that showed it: that page painted while hidden, so
 //! the page itself cannot tell when it came on screen. A select that covered a
 //! tab loading again with its last frame replies `ok <epoch ms> frame <frame
-//! epoch ms>` the same way, as does a Return that covered the page with its seen
-//! frame.
+//! epoch ms>` the same way, as does a Return that covered the page with its
+//! picture, and a `back` or `forward` that covered the tab with the entry's
+//! ghost.
 //!
 //! `covered <epoch ms>` asks whether a seen frame covered a page since that
 //! time, as after a link click sent over DevTools. It replies `ok <epoch ms>
@@ -288,10 +289,20 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
             }
             Act::Back => {
                 s.perform(Command::Back);
+                // A step under the entry's ghost shows in the chrome's next
+                // frame, which no chrome action times.
+                if crate::mac::page_veil::frame_covers() > covers {
+                    s.frames.wake(&s.ui.root);
+                }
                 Ok("")
             }
             Act::Forward => {
                 s.perform(Command::Forward);
+                // A step under the entry's ghost shows in the chrome's next
+                // frame, which no chrome action times.
+                if crate::mac::page_veil::frame_covers() > covers {
+                    s.frames.wake(&s.ui.root);
+                }
                 Ok("")
             }
             Act::Covered(_) => Ok(""),
@@ -299,11 +310,12 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
     });
     this.flush_requests();
     this.feed_command();
-    // A Return whose page opened under its seen frame.
+    // A Return whose page opened under its picture, or a history step under
+    // the entry's ghost.
     let covered = crate::mac::page_veil::frame_covers() > covers;
     let done = done.map(|done| {
         done.map(|note| match note {
-            "" if *act == Act::Return && covered => " frame",
+            "" if matches!(act, Act::Return | Act::Back | Act::Forward) && covered => " frame",
             note => note,
         })
     });

@@ -81,9 +81,15 @@ fn step(
     navs: &mut Vec<Nav>,
 ) -> bool {
     let forward = source == Source::WalkForward;
-    let shown = hands
-        .history(page, forward)
-        .and_then(|input| drive::wait_shown(page, input));
+    let opened = match hands.history(page, forward) {
+        Ok(opened) => opened,
+        Err(error) => {
+            tracing::warn!(?source, depth, error = %format!("{error:#}"), "walk step failed");
+            return false;
+        }
+    };
+    let input = opened.input;
+    let shown = drive::wait_shown(page, input);
     let (shown, reading, offset) = match shown {
         Ok(found) => found,
         Err(error) => {
@@ -93,20 +99,27 @@ fn step(
     };
     drive::settle(page);
     let not_cached = reasons(&page.take_events());
+    // A ghost puts the page on screen before it is live.
+    let ghost = opened.frame.map(|frame| frame - input);
     let host = reading.url.split('/').nth(2).unwrap_or_default().to_owned();
-    tracing::debug!(site = host, ?source, depth, ms = ?shown.map(|s| s.ms), ?not_cached, "walk step");
+    let live_ms = shown.map(|s| s.ms);
+    tracing::debug!(site = host, ?source, depth, ms = ?live_ms, ?ghost, ?not_cached, "walk step");
     navs.push(Nav {
         site: host,
         source,
         url: reading.url.clone(),
-        ms: shown.map(|s| s.ms),
+        ms: ghost.or(live_ms),
         served: shown.map(|s| timing::history_served(s.served)),
         visible: reading.vis == "visible",
         clock_offset_ms: offset,
         error: shown.is_none().then(|| "never showed".to_owned()),
-        live_ms: None,
+        live_ms: ghost.and(live_ms),
         sent: true,
-        walk: Some(Walk { depth, not_cached }),
+        walk: Some(Walk {
+            depth,
+            not_cached,
+            ghost: ghost.is_some(),
+        }),
     });
     shown.is_some()
 }
@@ -141,6 +154,8 @@ pub(crate) struct Tally {
     pub(crate) steps: usize,
     /// Of those, served from the back/forward cache.
     pub(crate) cached: usize,
+    /// Of those, covered with their ghost while they loaded.
+    pub(crate) ghosts: usize,
     /// Back steps by depth: steps, and of those cached.
     pub(crate) back_by_depth: BTreeMap<usize, (usize, usize)>,
     /// Each reason a step missed the cache, with how many steps it held up.
@@ -155,6 +170,7 @@ pub(crate) fn tally<'a>(runs: impl IntoIterator<Item = &'a Run>) -> Option<Tally
         let cached = nav.served == Some(Served::BackForwardCache);
         t.steps += 1;
         t.cached += usize::from(cached);
+        t.ghosts += usize::from(walk.ghost);
         if nav.source == Source::WalkBack {
             let d = t.back_by_depth.entry(walk.depth).or_default();
             d.0 += 1;
@@ -179,10 +195,11 @@ pub(crate) fn render(label: &str, t: &Tally) -> String {
     };
     let _ = write!(
         out,
-        "{label:<10} cached {}/{} ({:.0}%); back by depth",
+        "{label:<10} cached {}/{} ({:.0}%), ghosts {}; back by depth",
         t.cached,
         t.steps,
-        pct(t.cached, t.steps)
+        pct(t.cached, t.steps),
+        t.ghosts
     );
     for (depth, (n, cached)) in &t.back_by_depth {
         let _ = write!(out, " {depth}:{cached}/{n}");

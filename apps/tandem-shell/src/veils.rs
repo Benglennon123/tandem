@@ -123,12 +123,28 @@ pub(crate) fn navigating(tab: TabId, url: &str) {
         }
         return;
     };
+    show_seen(tab, url, &image, &view, current.map(|(_, cover)| cover));
+}
+
+/// The tab steps back or forward to `url`, which shows as `image` in `view`:
+/// its ghost (see [`crate::ghost_history`]). Covers it until the page paints,
+/// over the page being left, as a picture of a page opened afresh does.
+pub(crate) fn stepping(tab: TabId, url: &str, image: &NSImage, view: &NSView) {
+    let current = VEILS.with(|v| v.borrow().get(&tab).map(|veil| veil.cover.clone()));
+    if current == Some(Cover::New) && shows_frame(tab) {
+        return;
+    }
+    show_seen(tab, url, image, view, current);
+}
+
+/// Covers the tab with `image`, the picture of `url`, in place of `current`.
+fn show_seen(tab: TabId, url: &str, image: &NSImage, view: &NSView, current: Option<Cover>) {
     let id = next_id();
     start_timers(tab, id);
-    let veil = PageVeil::cover_with_image(view.mtm(), &view, &image, move || reveal(tab));
+    let veil = PageVeil::cover_with_image(view.mtm(), view, image, move || reveal(tab));
     // A page on screen stays under the picture until the new one commits. A
     // browser yet to show a page keeps the sheet under it.
-    let over_live = current.is_none_or(|(_, cover)| {
+    let over_live = current.is_none_or(|cover| {
         matches!(
             cover,
             Cover::Seen {
@@ -200,6 +216,19 @@ fn reveal(tab: TabId) {
         Some(veil.committed || over_live)
     });
     if showing == Some(true) {
+        lift(tab);
+    }
+}
+
+/// A history step came from the back/forward cache, so the page is on show
+/// already. A ghost over it (see [`crate::ghost_history`]) gives way.
+pub(crate) fn restored(tab: TabId) {
+    let seen = VEILS.with(|v| {
+        v.borrow()
+            .get(&tab)
+            .is_some_and(|veil| matches!(veil.cover, Cover::Seen { .. }))
+    });
+    if seen {
         lift(tab);
     }
 }

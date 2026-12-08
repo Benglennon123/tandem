@@ -21,6 +21,7 @@ pub mod folder;
 pub mod frame_timing;
 pub mod fullscreen;
 pub mod fuzzy;
+pub mod ghost_history;
 pub mod glance;
 pub mod history;
 pub mod history_rows;

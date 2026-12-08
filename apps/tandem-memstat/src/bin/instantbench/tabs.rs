@@ -148,7 +148,7 @@ fn follow_link(tab: &mut Tab, sites: &[Site]) -> anyhow::Result<()> {
 fn step_back(navs: &mut Vec<Nav>, hands: &mut dyn Hands, tab: &mut Tab) {
     let shown = hands
         .history(&mut tab.page, false)
-        .and_then(|input| drive::wait_shown(&mut tab.page, input));
+        .and_then(|opened| drive::wait_shown(&mut tab.page, opened.input));
     let (ms, url, offset, error) = match shown {
         Ok((Some(shown), reading, offset)) => (Some(shown.ms), reading.url, offset, None),
         Ok((None, reading, offset)) => (None, reading.url, offset, Some("no back".to_owned())),

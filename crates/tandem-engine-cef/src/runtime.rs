@@ -298,6 +298,13 @@ fn append_browser_switches(command_line: &mut CommandLine) {
             value: Some(crate::embed::discard_feature().to_owned()),
         });
     }
+    // Hands trackpad history swipes to the app, with tandem's CEF patch 0008.
+    if tandem_core::flags::GHOST_HISTORY.is_on() {
+        extra.push(crate::switches::Switch {
+            name: crate::switches::HISTORY_SWIPE.to_owned(),
+            value: None,
+        });
+    }
     let switches = crate::switches::for_browser(present, extra);
     let extensions = EXTENSION_DIRS.get().map(Vec::as_slice).unwrap_or_default();
     for switch in crate::switches::with_extensions(switches, extensions) {

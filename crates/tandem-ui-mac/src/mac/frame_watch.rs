@@ -110,6 +110,14 @@ impl FrameWatch {
         link.setPaused(false);
     }
 
+    /// Stamps the next frame on the display that shows `view`, for the
+    /// instant benchmark's driver, without timing an action.
+    pub(crate) fn wake(&mut self, view: &NSView) {
+        if let Some(link) = self.link(view) {
+            link.setPaused(false);
+        }
+    }
+
     /// Whether an action already started from the input being dispatched.
     pub(crate) fn started_now(&self) -> bool {
         recorder::input_at().is_some_and(|at| self.timer.borrow().started_from(at))

@@ -117,6 +117,7 @@ impl CefContent {
         lock(&self.shown).remove(&tab);
         crate::veils::detach(tab);
         crate::picture_book::detach(tab);
+        crate::ghost_history::detach(tab);
         page_tools::detach(tab);
         problems::detach(tab);
         protected_media::detach(tab);
@@ -175,6 +176,10 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::Place(place) => crate::places::noted(tab, place),
                 PageEvent::HistoryStep(step) => {
+                    if step.cached {
+                        // Served at once: a ghost over it gives way.
+                        crate::veils::restored(tab);
+                    }
                     if !chrome.kind().is_private() {
                         super::reloads::step(step);
                     }
@@ -221,6 +226,8 @@ fn events_for(tab: TabId) -> PageEvents {
                     crate::veils::load_started(tab, &url);
                     crate::last_frames::navigated(&url);
                     crate::picture_book::navigated(&url);
+                    crate::ghost_history::navigated(&url);
+                    crate::ghost_history::committed(tab);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                     protected_media::load_started(tab, &url);
@@ -363,6 +370,7 @@ impl PageStart {
         // Private windows keep no picture of their pages.
         if self.private.is_none() {
             crate::picture_book::attach(id, self.profile, self.view.clone(), page.handle());
+            crate::ghost_history::attach(id, self.profile, self.view.clone(), page.handle());
         }
         page.with_live(move |live| {
             crate::veils::browser_arrived(id);
@@ -422,13 +430,17 @@ impl ContentSource for CefContent {
         };
         if let Some(kept) = super::set_aside::take(tab.id) {
             start.resume(kept, url_of(tab));
-            crate::picture_book::shown(tab.id, lock(&self.shown).contains(&tab.id));
+            let shown = lock(&self.shown).contains(&tab.id);
+            crate::picture_book::shown(tab.id, shown);
+            crate::ghost_history::shown(tab.id, shown);
             // Chromium puts the page back where it was itself.
             drop(crate::places::take(tab.id));
             page_tools::attach(tab.id, &view, mtm);
             problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
         } else if start.start(url_of(tab)) {
-            crate::picture_book::shown(tab.id, lock(&self.shown).contains(&tab.id));
+            let shown = lock(&self.shown).contains(&tab.id);
+            crate::picture_book::shown(tab.id, shown);
+            crate::ghost_history::shown(tab.id, shown);
             // A tab that unloaded comes back where the human left it.
             if let Some(place) = crate::places::take(tab.id) {
                 self.with_page(tab.id, move |page| page.return_to(place));
@@ -564,6 +576,7 @@ impl ContentSource for CefContent {
         }
         lock(&self.shown).insert(tab);
         crate::picture_book::shown(tab, true);
+        crate::ghost_history::shown(tab, true);
         crate::last_frames::forget(tab);
         let shown = Arc::clone(&self.shown);
         self.with_page(tab, move |page| {
@@ -585,6 +598,7 @@ impl ContentSource for CefContent {
         }
         lock(&self.shown).remove(&tab);
         crate::picture_book::shown(tab, false);
+        crate::ghost_history::shown(tab, false);
         // Private windows keep no picture of their pages.
         if !self.kind.is_private() {
             if let Some(page) = self.pages.borrow().get(&tab) {
@@ -596,6 +610,7 @@ impl ContentSource for CefContent {
                     move |frame| {
                         let Some(frame) = frame else { return };
                         crate::picture_book::taken(tab, &frame);
+                        crate::ghost_history::hidden_with(tab, &frame);
                         // Shown again meanwhile: the tab is live, keep no last frame.
                         if lock(&again).contains(&tab) {
                             return;
@@ -625,6 +640,7 @@ impl ContentSource for CefContent {
     fn history_cleared(&mut self) {
         crate::last_frames::forget_all("history cleared");
         crate::picture_book::forget_all("history cleared");
+        crate::ghost_history::forget_all("history cleared");
     }
 
     fn find(&mut self, tab: TabId, request: &FindRequest) {
@@ -669,8 +685,14 @@ impl ContentSource for CefContent {
             return;
         }
         match command {
-            Command::Back => self.with_page(tab, LiveBrowser::back),
-            Command::Forward => self.with_page(tab, LiveBrowser::forward),
+            Command::Back => {
+                crate::ghost_history::stepping(tab, false);
+                self.with_page(tab, LiveBrowser::back);
+            }
+            Command::Forward => {
+                crate::ghost_history::stepping(tab, true);
+                self.with_page(tab, LiveBrowser::forward);
+            }
             Command::Reload => self.with_page(tab, LiveBrowser::reload),
             Command::Stop => self.with_page(tab, LiveBrowser::stop),
             Command::ReloadWithoutTailors => {
