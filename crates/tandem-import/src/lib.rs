@@ -21,8 +21,11 @@
 //! belongs to Chrome, and Safari's are in the same protected folder. Reading another
 //! app's secrets is not something tandem does quietly.
 //!
-//! Passwords are not imported either. [`saved_logins`] only counts them, so setup can
-//! guide the human to move them into the Passwords app themselves. See ADR 0019.
+//! Saved passwords are imported only when the human asks, with [`read_passwords`]. It
+//! decrypts them in memory for tandem's password store and writes nothing. A Chromium
+//! browser's need its key from the login Keychain, which shows the macOS prompt. Zen's
+//! and Firefox's need only the profile's own files. See ADR 0073. [`saved_logins`]
+//! only counts them, for the guided move of ADR 0019.
 
 mod arc;
 mod chrome;
@@ -42,7 +45,8 @@ use serde::{Deserialize, Serialize};
 pub use logins::{SavedLogins, browsers_with_saved_logins, saved_logins};
 pub use merge::merge_saved;
 pub use passwords::{
-    Keychain, PasswordImport, SafeStorage, SavedPassword, can_import_passwords, read_passwords,
+    Keychain, PasswordImport, SafeStorage, SavedPassword, can_import_passwords,
+    passwords_need_keychain, read_passwords,
 };
 
 /// Format version of the files in `<profile>/import/`.
@@ -255,9 +259,13 @@ pub enum ImportError {
         /// Why.
         reason: String,
     },
-    /// tandem cannot import this browser's passwords yet.
-    #[error("importing passwords from {0} is not supported yet")]
+    /// tandem does not import this browser's passwords.
+    #[error("importing passwords from {0} is not supported")]
     PasswordsUnsupported(Source),
+    /// A Firefox or Zen profile protects its saved passwords with a primary password,
+    /// which tandem does not ask for.
+    #[error("{0} protects its saved passwords with a primary password")]
+    PrimaryPassword(Source),
     /// The human declined the macOS prompt for the browser's Safe Storage key.
     #[error("access to {0}'s saved passwords was not allowed")]
     KeychainDenied(Source),

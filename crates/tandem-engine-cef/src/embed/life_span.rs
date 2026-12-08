@@ -88,11 +88,10 @@ wrap_life_span_handler! {
                     live.fill_parent();
                     hang::track(browser, self.events.clone());
                     // The human's tabs fill and save passwords. A tab an agent opened
-                    // names its agent already, and stays off. See `passwords`.
+                    // names its agent already, and stays off until it is the human's.
+                    // See `passwords`.
                     let owned = self.owner.lock().map(|o| o.is_some()).unwrap_or(true);
-                    if !owned {
-                        crate::passwords::watch(&live, self.events.clone());
-                    }
+                    crate::passwords::arrived(&live, self.events.clone(), self.private, owned);
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {

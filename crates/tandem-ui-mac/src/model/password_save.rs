@@ -1,5 +1,5 @@
 //! The card a tab shows when the password manager offers to save the login the
-//! human just used. See ADR 0070.
+//! human just used. See ADR 0073.
 //!
 //! Chromium's password manager decides when to offer. [`copy`] is what the card
 //! says. The card itself is the prompt card, drawn by the app. It never shows a
@@ -17,6 +17,7 @@ pub fn copy(origin: &str, username: &str, update: bool) -> NoticeCopy {
     } else {
         format!("Save your password for {site}?")
     };
+    let username = shown(username);
     let message = if username.is_empty() {
         "tandem fills it in next time you sign in.".to_owned()
     } else {
@@ -30,9 +31,35 @@ pub fn copy(origin: &str, username: &str, update: bool) -> NoticeCopy {
     }
 }
 
+/// The most of a username the card shows.
+const USERNAME_MAX: usize = 64;
+
+/// A username as the card shows it. The page chose it, so it is kept to one short
+/// line: no control characters, and cut with an ellipsis past [`USERNAME_MAX`].
+fn shown(username: &str) -> String {
+    let mut clean = username.chars().filter(|c| !c.is_control());
+    let mut out: String = clean.by_ref().take(USERNAME_MAX).collect();
+    if clean.next().is_some() {
+        out.push('\u{2026}');
+    }
+    out.trim().to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_username_stays_one_short_line() {
+        let long = format!("ann\n{}", "x".repeat(200));
+        let card = copy("https://example.com", &long, false);
+        assert!(!card.message.contains('\n'));
+        assert!(card.message.starts_with("For annxxx"));
+        assert!(card.message.contains("\u{2026}. tandem fills it in"));
+        assert!(card.message.chars().count() < 120);
+        let blank = copy("https://example.com", "\u{7}\n", false);
+        assert_eq!(blank.message, "tandem fills it in next time you sign in.");
+    }
 
     #[test]
     fn names_the_site_and_the_username() {

@@ -1,35 +1,33 @@
 //! Saved passwords read from another browser and decrypted, for the import into
-//! tandem's own Chromium password store. See ADR 0070.
+//! tandem's own Chromium password store. See ADR 0073.
 //!
-//! Chromium browsers only for now: Chrome, Arc and Brave. Firefox and Zen need NSS
-//! decryption and come later. Safari's passwords already live in iCloud Keychain.
+//! Chrome, Arc and Brave keep Chromium's `Login Data`, encrypted with a key in the
+//! login keychain, so reading it shows the macOS prompt. Firefox and Zen keep
+//! `logins.json`, encrypted with a key in the profile's own `key4.db`, so reading it
+//! shows no prompt. A profile with a primary password is not read. Safari's passwords
+//! already live in iCloud Keychain.
 //!
 //! Every password stays in a [`Zeroizing`] buffer, wiped when dropped. Nothing here
-//! logs, writes or sends one. Stores are opened read only and `immutable`, in place,
-//! as the count in `logins` does.
+//! logs, writes or sends one. Every store is opened read only, in place.
 
+mod chromium;
 mod keychain;
+mod nss;
 mod os_crypt;
 
-use std::collections::HashSet;
 use std::fmt;
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags};
 use zeroize::Zeroizing;
 
-use crate::logins::{CHROMIUM_DBS, profiles, uri_path};
 use crate::{ImportError, Source};
 pub use keychain::{Keychain, SafeStorage};
-use os_crypt::Key;
 
 /// One saved login, password included.
 pub struct SavedPassword {
-    /// The page the login was saved on.
+    /// The page the login was saved on, such as `https://example.com/login`. The
+    /// login belongs to its site.
     pub url: String,
-    /// Chromium's signon realm: the origin the login belongs to, such as
-    /// `https://example.com/`.
-    pub signon_realm: String,
     /// The username, which may be empty.
     pub username: String,
     /// The password. Wiped when dropped.
@@ -39,7 +37,7 @@ pub struct SavedPassword {
 impl fmt::Debug for SavedPassword {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SavedPassword")
-            .field("signon_realm", &self.signon_realm)
+            .field("url", &self.url)
             .field("password", &"<hidden>")
             .finish_non_exhaustive()
     }
@@ -50,25 +48,35 @@ impl fmt::Debug for SavedPassword {
 pub struct PasswordImport {
     /// The logins, without duplicates across profiles and stores.
     pub passwords: Vec<SavedPassword>,
-    /// Rows that did not decrypt. Counted, never logged.
+    /// Logins that did not decrypt, or sit in a profile with a primary password next
+    /// to one without. Counted, never logged.
     pub unreadable: usize,
 }
 
-/// Whether tandem can import `source`'s passwords yet.
+/// Whether tandem can import `source`'s passwords.
 #[must_use]
 pub fn can_import_passwords(source: Source) -> bool {
+    !matches!(source, Source::Safari)
+}
+
+/// Whether importing `source`'s passwords reads its key from the login keychain,
+/// which shows the macOS prompt for the Mac's password.
+#[must_use]
+pub fn passwords_need_keychain(source: Source) -> bool {
     keychain::item(source).is_some()
 }
 
 /// Reads and decrypts every saved password `source` holds, for the home folder `home`.
-/// Asks `storage` for the browser's secret once, which shows the macOS prompt when
-/// `storage` is the real [`Keychain`].
+/// For a Chromium browser it asks `storage` for the browser's secret once, which shows
+/// the macOS prompt when `storage` is the real [`Keychain`]. Firefox and Zen need no
+/// secret from outside the profile.
 ///
 /// # Errors
 ///
-/// [`ImportError::PasswordsUnsupported`] for a browser not yet supported,
-/// [`ImportError::NotFound`] when it is not installed, the [`SafeStorage`] errors, and
-/// [`ImportError::Logins`] when a store cannot be read.
+/// [`ImportError::PasswordsUnsupported`] for a browser not supported,
+/// [`ImportError::NotFound`] when it is not installed, the [`SafeStorage`] errors,
+/// [`ImportError::PrimaryPassword`] when a Firefox or Zen profile has one and nothing
+/// else could be read, and [`ImportError::Logins`] when a store cannot be read.
 pub fn read_passwords(
     source: Source,
     home: &Path,
@@ -80,19 +88,13 @@ pub fn read_passwords(
     if !source.is_present(home) {
         return Err(ImportError::NotFound(source));
     }
-    let dbs: Vec<_> = profiles(source, &source.data_dir(home))?
-        .into_iter()
-        .flat_map(|profile| CHROMIUM_DBS.map(|name| profile.join(name)))
-        .filter(|db| db.exists())
-        .collect();
     let mut found = PasswordImport::default();
-    if dbs.is_empty() {
-        return Ok(found);
-    }
-    let key = Key::derive(&storage.secret(source)?);
-    let mut seen = HashSet::new();
-    for db in dbs {
-        read_db(source, &db, &key, &mut seen, &mut found)?;
+    match source {
+        Source::Chrome | Source::Arc | Source::Brave => {
+            chromium::read(source, home, storage, &mut found)?;
+        }
+        Source::Zen | Source::Firefox => nss::read(source, home, &mut found)?,
+        Source::Safari => return Err(ImportError::PasswordsUnsupported(source)),
     }
     tracing::info!(
         browser = source.key(),
@@ -103,235 +105,37 @@ pub fn read_passwords(
     Ok(found)
 }
 
-/// One row of a Chromium `logins` table, before decryption.
-struct Row {
-    url: String,
-    signon_realm: String,
-    username: String,
-    value: Vec<u8>,
-}
-
-/// Reads one Chromium store into `found`, skipping logins already seen.
-fn read_db(
-    source: Source,
-    db: &Path,
-    key: &Key,
-    seen: &mut HashSet<(String, String)>,
-    found: &mut PasswordImport,
-) -> Result<(), ImportError> {
-    std::fs::File::open(db).map_err(|e| source.io_error(db, e))?;
-    let err = |e: rusqlite::Error| ImportError::Logins {
-        path: db.to_owned(),
-        reason: e.to_string(),
-    };
-    let uri = format!("file:{}?immutable=1", uri_path(db));
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-        | OpenFlags::SQLITE_OPEN_URI
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(uri, flags).map_err(err)?;
-    // "Never save" entries and federated sign-ins hold no password.
-    let mut stmt = conn
-        .prepare(
-            "SELECT origin_url, signon_realm, username_value, password_value FROM logins \
-             WHERE blacklisted_by_user = 0 AND length(password_value) > 0 \
-             ORDER BY date_last_used DESC",
-        )
-        .map_err(err)?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok(Row {
-                url: row.get(0)?,
-                signon_realm: row.get(1)?,
-                username: row.get(2)?,
-                value: row.get(3)?,
-            })
-        })
-        .map_err(err)?;
-    for row in rows {
-        let row = row.map_err(err)?;
-        let Some(password) = os_crypt::decrypt(key, &row.value) else {
-            found.unreadable += 1;
-            continue;
-        };
-        if password.is_empty() || !seen.insert((row.signon_realm.clone(), row.username.clone())) {
-            continue;
-        }
-        found.passwords.push(SavedPassword {
-            url: row.url,
-            signon_realm: row.signon_realm,
-            username: row.username,
-            password,
-        });
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
-    use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
-
     use super::*;
 
-    const SECRET: &[u8] = b"peanuts";
+    /// No keychain at all.
+    struct Never;
 
-    /// A fixed secret, standing in for the Keychain.
-    struct Fixed;
-
-    impl SafeStorage for Fixed {
-        fn secret(&self, _: Source) -> Result<Zeroizing<Vec<u8>>, ImportError> {
-            Ok(Zeroizing::new(SECRET.to_vec()))
-        }
-    }
-
-    /// The human said no to the prompt.
-    struct Denied;
-
-    impl SafeStorage for Denied {
+    impl SafeStorage for Never {
         fn secret(&self, source: Source) -> Result<Zeroizing<Vec<u8>>, ImportError> {
-            Err(ImportError::KeychainDenied(source))
+            Err(ImportError::KeychainMissing(source))
         }
     }
 
-    /// Encrypts as Chromium does, so tests can build stores.
-    fn encrypt(plain: &str) -> Vec<u8> {
-        let mut key = [0u8; 16];
-        pbkdf2::pbkdf2_hmac::<sha1::Sha1>(SECRET, b"saltysalt", 1003, &mut key);
-        let enc = cbc::Encryptor::<aes::Aes128>::new(&key.into(), &[b' '; 16].into());
-        let mut buf = vec![0u8; plain.len() + 16];
-        buf[..plain.len()].copy_from_slice(plain.as_bytes());
-        let sealed = enc.encrypt_padded::<Pkcs7>(&mut buf, plain.len());
-        let sealed = sealed.unwrap_or_else(|e| panic!("{e:?}"));
-        [b"v10".as_slice(), sealed].concat()
-    }
-
-    /// One row: realm, username, stored value, "never save", last used.
-    type Login<'a> = (&'a str, &'a str, Vec<u8>, i64, i64);
-
-    fn store(path: &Path, logins: &[Login<'_>]) {
-        let conn = Connection::open(path).unwrap_or_else(|e| panic!("{e}"));
-        let made = conn.execute_batch(
-            "CREATE TABLE logins (origin_url TEXT, signon_realm TEXT, username_value TEXT, \
-               password_value BLOB, blacklisted_by_user INTEGER, date_last_used INTEGER);",
-        );
-        assert!(made.is_ok(), "{made:?}");
-        for (realm, user, value, never, used) in logins {
-            let added = conn.execute(
-                "INSERT INTO logins VALUES (?1, ?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![realm, user, value, never, used],
-            );
-            assert!(added.is_ok(), "{added:?}");
-        }
-    }
-
-    fn chrome_home(profiles: &[(&str, &str, &[Login<'_>])]) -> tempfile::TempDir {
+    #[test]
+    fn safari_is_never_imported() {
         let home = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
-        for (profile, db, logins) in profiles {
-            let dir = Source::Chrome.data_dir(home.path()).join(profile);
-            assert!(fs::create_dir_all(&dir).is_ok());
-            store(&dir.join(db), logins);
-        }
-        home
-    }
-
-    fn summary(found: &PasswordImport) -> Vec<(String, String, String)> {
-        found
-            .passwords
-            .iter()
-            .map(|p| {
-                (
-                    p.signon_realm.clone(),
-                    p.username.clone(),
-                    p.password.to_string(),
-                )
-            })
-            .collect()
-    }
-
-    #[test]
-    fn decrypts_every_profile_and_both_stores() {
-        let home = chrome_home(&[
-            (
-                "Default",
-                "Login Data",
-                &[("https://a.test/", "ann", encrypt("one"), 0, 1)],
-            ),
-            (
-                "Profile 1",
-                "Login Data For Account",
-                &[("https://b.test/", "bo", encrypt("two"), 0, 1)],
-            ),
-        ]);
-        let found = read_passwords(Source::Chrome, home.path(), &Fixed);
-        let found = found.unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(
-            summary(&found),
-            [
-                ("https://a.test/".into(), "ann".into(), "one".into()),
-                ("https://b.test/".into(), "bo".into(), "two".into()),
-            ]
-        );
-        assert_eq!(found.unreadable, 0);
-    }
-
-    #[test]
-    fn skips_never_save_duplicates_and_counts_unreadable_rows() {
-        let home = chrome_home(&[(
-            "Default",
-            "Login Data",
-            &[
-                ("https://a.test/", "ann", encrypt("newer"), 0, 2),
-                ("https://a.test/", "ann", encrypt("older"), 0, 1),
-                ("https://never.test/", "", encrypt("x"), 1, 1),
-                (
-                    "https://bad.test/",
-                    "cy",
-                    b"v10garbage-garbage".to_vec(),
-                    0,
-                    1,
-                ),
-                ("https://empty.test/", "di", Vec::new(), 0, 1),
-            ],
-        )]);
-        let found = read_passwords(Source::Chrome, home.path(), &Fixed);
-        let found = found.unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(
-            summary(&found),
-            [("https://a.test/".into(), "ann".into(), "newer".into())]
-        );
-        assert_eq!(found.unreadable, 1);
-    }
-
-    #[test]
-    fn a_denied_prompt_is_its_own_error() {
-        let home = chrome_home(&[(
-            "Default",
-            "Login Data",
-            &[("https://a.test/", "ann", encrypt("one"), 0, 1)],
-        )]);
-        let denied = read_passwords(Source::Chrome, home.path(), &Denied);
+        assert!(!can_import_passwords(Source::Safari));
+        let refused = read_passwords(Source::Safari, home.path(), &Never);
         assert!(matches!(
-            denied,
-            Err(ImportError::KeychainDenied(Source::Chrome))
+            refused,
+            Err(ImportError::PasswordsUnsupported(Source::Safari))
         ));
     }
 
     #[test]
-    fn asks_for_no_secret_when_nothing_is_saved() {
-        let home = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
-        assert!(fs::create_dir_all(Source::Chrome.data_dir(home.path()).join("Default")).is_ok());
-        let found = read_passwords(Source::Chrome, home.path(), &Denied);
-        assert!(found.is_ok_and(|f| f.passwords.is_empty()));
-    }
-
-    #[test]
-    fn only_chromium_browsers_for_now() {
-        let home = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
-        for source in [Source::Safari, Source::Firefox, Source::Zen] {
-            assert!(!can_import_passwords(source));
-            let refused = read_passwords(source, home.path(), &Fixed);
-            assert!(matches!(refused, Err(ImportError::PasswordsUnsupported(s)) if s == source));
+    fn only_chromium_browsers_read_the_keychain() {
+        for source in [Source::Chrome, Source::Arc, Source::Brave] {
+            assert!(can_import_passwords(source) && passwords_need_keychain(source));
+        }
+        for source in [Source::Zen, Source::Firefox] {
+            assert!(can_import_passwords(source) && !passwords_need_keychain(source));
         }
     }
 
@@ -339,7 +143,6 @@ mod tests {
     fn debug_never_shows_the_password() {
         let login = SavedPassword {
             url: "https://a.test/login".into(),
-            signon_realm: "https://a.test/".into(),
             username: "ann".into(),
             password: Zeroizing::new("hunter2".into()),
         };

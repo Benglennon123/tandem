@@ -5,7 +5,7 @@
 //! card near the top of the tab's page, and the answer goes back to Chromium. The
 //! card never shows a password, does not block the page and does not take focus.
 //! Chromium offers once the sign-in's next page loads, so a load leaves the card
-//! alone. A newer offer replaces it. See ADR 0070. Main thread only.
+//! alone. A newer offer replaces it. See ADR 0073. Main thread only.
 //!
 //! [`PageEvent::PasswordSaveOffered`]: tandem_engine_cef::embed::PageEvent::PasswordSaveOffered
 
@@ -43,6 +43,15 @@ pub(crate) fn detach(tab: TabId) {
         s.browsers.remove(&tab);
         s.cards.remove(&tab)
     });
+    if let Some((card, _)) = card {
+        card.dismiss();
+    }
+}
+
+/// An agent took the tab. The offer was made to the human and Chromium dropped it
+/// with the take, so its card goes too.
+pub(crate) fn withdraw(tab: TabId) {
+    let card = STATE.with(|s| s.borrow_mut().cards.remove(&tab));
     if let Some((card, _)) = card {
         card.dismiss();
     }
@@ -99,13 +108,13 @@ pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
 }
 
 /// Adds passwords another browser saved to tandem's password store, and returns how
-/// many it took. Blocks, so it runs on the import's own thread, never the main one.
-pub(crate) fn import(passwords: Vec<tandem_import::SavedPassword>) -> Option<usize> {
+/// many it took and how many it already had. Blocks, so it runs on the import's own
+/// thread, never the main one.
+pub(crate) fn import(passwords: Vec<tandem_import::SavedPassword>) -> Option<(usize, usize)> {
     let logins: Vec<_> = passwords
         .into_iter()
         .map(|p| tandem_engine_cef::passwords::ImportedLogin {
             url: p.url,
-            signon_realm: p.signon_realm,
             username: p.username,
             password: p.password,
         })
@@ -121,9 +130,13 @@ pub(crate) fn import(passwords: Vec<tandem_import::SavedPassword>) -> Option<usi
         }
     };
     match runtime.block_on(tandem_engine_cef::passwords::add_logins(logins)) {
-        Ok(added) => {
-            tracing::info!(added, "passwords imported");
-            Some(added)
+        Ok(done) => {
+            tracing::info!(
+                added = done.added,
+                skipped = done.skipped,
+                "passwords imported"
+            );
+            Some((done.added, done.skipped))
         }
         Err(error) => {
             tracing::warn!(%error, "passwords not imported");

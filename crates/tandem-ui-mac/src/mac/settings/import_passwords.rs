@@ -1,11 +1,13 @@
-//! Saved passwords from Chrome, Arc and Brave, below the import section's browsers.
-//! See ADR 0070.
+//! Saved passwords from Chrome, Arc, Brave, Zen and Firefox, below the import
+//! section's browsers. See ADR 0073.
 //!
 //! An import first asks for the browser's folder, as the bookmarks import does. On
-//! its own thread it then reads the browser's key from the Keychain, which shows the
-//! macOS prompt for the Mac's password, decrypts the saved passwords and hands them
-//! to the app's hook, which adds them to tandem's password store. No password is
-//! kept here, logged or written anywhere else.
+//! its own thread it then decrypts the saved passwords and hands them to the app's
+//! hook, which adds them to tandem's password store. For Chrome, Arc and Brave that
+//! reads the browser's key from the Keychain, which shows the macOS prompt for the
+//! Mac's password. Zen and Firefox keep their key in the profile, so no prompt shows,
+//! and a profile with a primary password is not read. No password is kept here,
+//! logged or written anywhere else.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -22,9 +24,8 @@ use crate::mac::style::{color, set_text};
 use crate::tokens::{Color, space, text};
 
 /// What the rows say above them.
-const INTRO: &str = "Bring your saved passwords too. macOS asks for your Mac's password \
-    so tandem can read them. Choose Allow. tandem fills them in for you on each site, \
-    and never for an agent.";
+const INTRO: &str = "Bring your saved passwords too. tandem fills them in for you on each \
+    site, and never for an agent.";
 
 /// Where one browser's password import stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,12 +34,19 @@ enum State {
     Ready,
     /// Running now.
     Running,
-    /// Finished: how many came across, and how many could not be read.
-    Done { added: usize, unreadable: usize },
+    /// Finished: how many came across, how many tandem already had, and how many
+    /// could not be read.
+    Done {
+        added: usize,
+        skipped: usize,
+        unreadable: usize,
+    },
     /// The browser has no saved passwords.
     Empty,
     /// The human did not allow the Keychain prompt.
     Denied,
+    /// A Zen or Firefox profile with a primary password, which tandem does not ask for.
+    PrimaryPassword,
     /// The human picked some other folder.
     WrongFolder,
     /// macOS blocked access even after the folder was picked.
@@ -50,10 +58,21 @@ enum State {
 impl State {
     fn line(&self, source: Source) -> (String, Color) {
         let s = match self {
+            Self::Ready if tandem_import::passwords_need_keychain(source) => {
+                "macOS asks for your Mac's password so tandem can read them. Choose Allow."
+                    .to_owned()
+            }
             Self::Ready => format!("Your saved passwords in {}.", source.name()),
             Self::Running => "Importing".to_owned(),
-            Self::Done { added, unreadable } => {
+            Self::Done {
+                added,
+                skipped,
+                unreadable,
+            } => {
                 let mut s = format!("Imported {}.", plural(*added, "password", "passwords"));
+                if *skipped > 0 {
+                    s.push_str(&format!(" {skipped} already here."));
+                }
                 if *unreadable > 0 {
                     s.push_str(&format!(" {unreadable} couldn't be read."));
                 }
@@ -61,6 +80,10 @@ impl State {
             }
             Self::Empty => "No saved passwords.".to_owned(),
             Self::Denied => "Access wasn't allowed. Try again and choose Allow.".to_owned(),
+            Self::PrimaryPassword => format!(
+                "{} has a primary password, so tandem can't read these yet.",
+                source.name()
+            ),
             Self::WrongFolder => format!("That wasn't the {} folder.", source.name()),
             Self::Blocked => "macOS blocked access.".to_owned(),
             Self::Failed => return ("Couldn't import. Try again.".to_owned(), Color::Danger),
@@ -80,19 +103,35 @@ impl State {
         }
     }
 
-    /// The state an import's outcome leaves.
-    fn after(outcome: Result<(usize, usize), ImportError>, added: Option<usize>) -> Self {
-        match (outcome, added) {
+    /// The state an import's outcome leaves: what was read and could not be, and what
+    /// the store did with it.
+    fn after(outcome: Result<(usize, usize), ImportError>, stored: Option<(usize, usize)>) -> Self {
+        match (outcome, stored) {
             (Ok((0, 0)), _) => Self::Empty,
-            (Ok((_, unreadable)), Some(added)) => Self::Done { added, unreadable },
+            // Nothing decrypted, so nothing went to the store.
+            (Ok((0, unreadable)), _) => Self::Done {
+                added: 0,
+                skipped: 0,
+                unreadable,
+            },
+            (Ok((_, unreadable)), Some((added, skipped))) => Self::Done {
+                added,
+                skipped,
+                unreadable,
+            },
             (Ok(_), None) => Self::Failed,
             (Err(ImportError::KeychainDenied(_)), _) => Self::Denied,
+            (Err(ImportError::PrimaryPassword(_)), _) => Self::PrimaryPassword,
             (Err(ImportError::NeedsFullDiskAccess(_)), _) => Self::Blocked,
             (Err(ImportError::KeychainMissing(_) | ImportError::NotFound(_)), _) => Self::Empty,
             (Err(_), _) => Self::Failed,
         }
     }
 }
+
+/// What an import read, how many logins and how many it could not read, and what the
+/// store did with them, how many it took and how many it already had.
+type Outcome = (Result<(usize, usize), ImportError>, Option<(usize, usize)>);
 
 struct Row {
     source: Source,
@@ -102,7 +141,7 @@ struct Row {
     state: RefCell<State>,
 }
 
-/// The password rows: one per Chromium browser on this Mac.
+/// The password rows: one per browser on this Mac that tandem can import from.
 pub(super) struct PasswordRows {
     cx: Rc<Cx>,
     intro: Retained<NSTextField>,
@@ -217,7 +256,7 @@ impl PasswordRows {
         let weak = Rc::downgrade(self);
         main_queue::spawn(
             "tandem-import-passwords",
-            move || {
+            move || -> Outcome {
                 let read = tandem_import::read_passwords(source, &home, &Keychain);
                 match read {
                     Ok(found) if found.passwords.is_empty() => (Ok((0, found.unreadable)), None),
@@ -230,7 +269,7 @@ impl PasswordRows {
                     Err(error) => (Err(error), None),
                 }
             },
-            move |(outcome, added): (Result<(usize, usize), ImportError>, Option<usize>)| {
+            move |(outcome, added): Outcome| {
                 if let Err(error) = &outcome {
                     tracing::warn!(browser = source.key(), %error, "password import failed");
                 }
@@ -249,14 +288,23 @@ mod tests {
     #[test]
     fn outcomes_say_what_happened() {
         assert_eq!(
-            State::after(Ok((156, 2)), Some(154)),
+            State::after(Ok((156, 2)), Some((150, 6))),
             State::Done {
-                added: 154,
+                added: 150,
+                skipped: 6,
                 unreadable: 2
             }
         );
         assert_eq!(State::after(Ok((0, 0)), None), State::Empty);
         assert_eq!(State::after(Ok((5, 0)), None), State::Failed);
+        assert_eq!(
+            State::after(Ok((0, 7)), None),
+            State::Done {
+                added: 0,
+                skipped: 0,
+                unreadable: 7
+            }
+        );
         assert_eq!(
             State::after(Err(ImportError::KeychainDenied(Source::Chrome)), None),
             State::Denied
@@ -265,22 +313,28 @@ mod tests {
             State::after(Err(ImportError::KeychainMissing(Source::Brave)), None),
             State::Empty
         );
+        assert_eq!(
+            State::after(Err(ImportError::PrimaryPassword(Source::Zen)), None),
+            State::PrimaryPassword
+        );
     }
 
     #[test]
     fn lines_are_calm_and_name_the_count() {
         let done = State::Done {
             added: 1,
+            skipped: 0,
             unreadable: 0,
         };
         assert_eq!(done.line(Source::Chrome).0, "Imported 1 password.");
         let some = State::Done {
             added: 3400,
+            skipped: 12,
             unreadable: 2,
         };
         assert_eq!(
             some.line(Source::Chrome).0,
-            "Imported 3,400 passwords. 2 couldn't be read."
+            "Imported 3,400 passwords. 12 already here. 2 couldn't be read."
         );
         assert!(!done.can_start());
         assert_eq!(State::Denied.button_title(), "Try again");
@@ -290,8 +344,24 @@ mod tests {
             State::Denied,
             State::Empty,
             State::WrongFolder,
+            State::PrimaryPassword,
         ] {
             assert!(!state.line(Source::Brave).0.contains('!'));
         }
+    }
+
+    #[test]
+    fn only_keychain_browsers_warn_of_the_macos_prompt() {
+        assert!(State::Ready.line(Source::Chrome).0.contains("Choose Allow"));
+        for source in [Source::Zen, Source::Firefox] {
+            let line = State::Ready.line(source).0;
+            assert!(!line.contains("macOS"));
+            assert!(line.contains(source.name()));
+        }
+        assert_eq!(
+            State::PrimaryPassword.line(Source::Zen).0,
+            "Zen has a primary password, so tandem can't read these yet."
+        );
+        assert!(State::PrimaryPassword.can_start());
     }
 }

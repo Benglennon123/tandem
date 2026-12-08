@@ -149,7 +149,7 @@ pub(super) struct ImportSection {
     sidebar: Retained<NSButton>,
     help: Retained<NSTextField>,
     open_settings: Retained<NSButton>,
-    /// Saved passwords from Chromium browsers, below the browsers. See ADR 0070.
+    /// Saved passwords from other browsers, below the browsers. See ADR 0073.
     passwords: Rc<PasswordRows>,
 }
 

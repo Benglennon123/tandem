@@ -1,17 +1,22 @@
-//! Saved passwords, through Chromium's own password manager. See ADR 0070.
+//! Saved passwords, through Chromium's own password manager. See ADR 0073.
 //!
 //! Chromium's password manager already runs in every Alloy tab. It finds login
-//! forms, matches saved logins to the site, fills and offers to save. CEF patch 0008
+//! forms, matches saved logins to the site, fills and offers to save. CEF patch 0012
 //! hands its save prompt to tandem, which draws it in the chrome, and lets tandem add
 //! imported logins to the profile's store. The store is Chromium's `Login Data` in
 //! the CEF profile, encrypted with the key Chromium keeps in the Keychain.
 //!
 //! The password manager is on only in the human's tabs. A tab starts with it off,
-//! [`watch`] turns it on in a human tab as it arrives, and [`hold`] turns it off
-//! while an agent drives the tab. Agents' own tabs never turn it on.
+//! [`arrived`] turns it on in a human tab as it arrives, and [`hold`] turns it off
+//! while an agent drives the tab. Turning it off also takes back, inside CEF, every
+//! login and filled value the tab's pages already hold, so an agent that takes a tab
+//! finds no password in it. A tab an agent opened turns it on only once the agent
+//! gives the tab to the human.
 //!
 //! Each human tab gets a message observer for the save offers. It never attaches a
-//! DevTools session: the `Tandem.*` methods are answered inside CEF.
+//! DevTools session: the `Tandem.*` methods are answered inside CEF. A CEF without the
+//! patch answers the first call with an error, and tandem then sends it nothing more:
+//! no call that would open a DevTools session, and never a login.
 
 mod wire;
 
@@ -45,10 +50,8 @@ pub enum SaveAnswer {
 
 /// A login to add to tandem's store, from another browser.
 pub struct ImportedLogin {
-    /// The page the login was saved on.
+    /// The page the login was saved on. Chromium files the login under its site.
     pub url: String,
-    /// Chromium's signon realm, such as `https://example.com/`.
-    pub signon_realm: String,
     /// The username, which may be empty.
     pub username: String,
     /// The password. Wiped when dropped.
@@ -58,10 +61,19 @@ pub struct ImportedLogin {
 impl fmt::Debug for ImportedLogin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ImportedLogin")
-            .field("signon_realm", &self.signon_realm)
+            .field("url", &self.url)
             .field("password", &"<hidden>")
             .finish_non_exhaustive()
     }
+}
+
+/// What the store did with an import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Added {
+    /// Logins the store took.
+    pub added: usize,
+    /// Logins it already held for the same site and username, left as they were.
+    pub skipped: usize,
 }
 
 #[cfg(feature = "cef")]
@@ -69,5 +81,6 @@ mod live;
 
 #[cfg(feature = "cef")]
 pub use live::{add_logins, answer};
+
 #[cfg(feature = "cef")]
-pub(crate) use live::{forget, hold, watch};
+pub(crate) use live::{arrived, forget, hold};

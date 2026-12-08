@@ -740,6 +740,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
+name = "des"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3313,7 +3322,10 @@ name = "tandem-import"
 version = "0.0.0"
 dependencies = [
  "aes",
+ "base64",
  "cbc",
+ "des",
+ "hmac",
  "pbkdf2",
  "plist",
  "rusqlite",
@@ -3321,6 +3333,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "sha2",
  "tandem-history",
  "tandem-workspace-hack",
  "tempfile",

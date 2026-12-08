@@ -80,10 +80,12 @@ pub(super) struct Prefs {
     on_passwords: RefCell<Option<PasswordsHook>>,
 }
 
-/// Adds imported passwords to tandem's password store and returns how many it took,
-/// or `None` when it took none. Called off the main thread, and may block.
-pub(super) type PasswordsHook =
-    std::sync::Arc<dyn Fn(Vec<tandem_import::SavedPassword>) -> Option<usize> + Send + Sync>;
+/// Adds imported passwords to tandem's password store and returns how many it took
+/// and how many it already had, or `None` when it could not. Called off the main
+/// thread, and may block.
+pub(super) type PasswordsHook = std::sync::Arc<
+    dyn Fn(Vec<tandem_import::SavedPassword>) -> Option<(usize, usize)> + Send + Sync,
+>;
 
 /// Adds an import's Pinned folders and Essentials to the window the human uses.
 type ImportHook = Box<dyn Fn(&ImportSetup) -> ImportedCounts>;
@@ -474,10 +476,13 @@ impl SettingsUi {
         *self.cx.prefs.on_import.borrow_mut() = Some(Box::new(hook));
     }
 
-    /// Sets how imported passwords reach tandem's password store. See ADR 0070.
+    /// Sets how imported passwords reach tandem's password store. See ADR 0073.
     pub fn set_passwords_hook(
         &self,
-        hook: impl Fn(Vec<tandem_import::SavedPassword>) -> Option<usize> + Send + Sync + 'static,
+        hook: impl Fn(Vec<tandem_import::SavedPassword>) -> Option<(usize, usize)>
+        + Send
+        + Sync
+        + 'static,
     ) {
         *self.cx.prefs.on_passwords.borrow_mut() = Some(std::sync::Arc::new(hook));
     }

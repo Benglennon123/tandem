@@ -31,7 +31,7 @@ pub(super) enum Access {
 pub(super) enum Reads {
     /// Bookmarks and history.
     BookmarksAndHistory,
-    /// Saved passwords. See ADR 0070.
+    /// Saved passwords. See ADR 0073.
     Passwords,
 }
 
