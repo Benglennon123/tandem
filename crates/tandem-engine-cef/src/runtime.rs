@@ -290,6 +290,7 @@ fn append_browser_switches(command_line: &mut CommandLine) {
     let mut extra = crate::switches::from_env();
     extra.extend(crate::link_ahead::prerender::switches(
         tandem_core::flags::PRERENDER_EARLY_PAINT.is_on(),
+        tandem_core::flags::PRERENDER_RASTER_AHEAD.is_on(),
     ));
     let switches = crate::switches::for_browser(present, extra);
     let extensions = EXTENSION_DIRS.get().map(Vec::as_slice).unwrap_or_default();

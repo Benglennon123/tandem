@@ -213,6 +213,15 @@ pub const PRERENDER_EARLY_PAINT: Flag = flag(
     "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
     Some(64),
 );
+/// Rasters a prerendered page's first viewport before the click.
+pub const PRERENDER_RASTER_AHEAD: Flag = flag(
+    "TANDEM_PRERENDER_RASTER_AHEAD",
+    Kind::Product,
+    "A prerendered link also commits and rasters its first viewport before the click, so the click only draws. Implies `TANDEM_PRERENDER_EARLY_PAINT`. Needs CEF patches 0010 and 0011.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
+    Some(64),
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -506,6 +515,7 @@ pub const ALL: &[Flag] = &[
     LOAD_AHEAD,
     SEEN_FRAMES,
     PRERENDER_EARLY_PAINT,
+    PRERENDER_RASTER_AHEAD,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

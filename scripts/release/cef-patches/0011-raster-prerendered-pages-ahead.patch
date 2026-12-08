@@ -1,0 +1,94 @@
+Rasters a prerendered page's first viewport before the click.
+
+With patch 0010 a prerendered page lays out and paints at DOMContentLoaded,
+but it is hidden, so it has no compositor and never commits: raster, draw and
+swap of its first viewport, about 12 ms, still wait for the click. GPU raster
+runs one tile at a time under the raster context's lock, so it does not get
+faster with more threads.
+
+This patch keeps two things on for a prerendered page, each behind its own
+feature, off by default:
+
+- TandemRasterAheadCompositor, in the browser: the hidden prerendered page's
+  RenderWidgetHostViewMac gets a compositor of its own, as a visible one does,
+  so its frame sink is parented and gets BeginFrames.
+- TandemRasterAheadVisible, in the renderer: after the dry run paint at
+  DOMContentLoaded, the main frame's compositor is made visible, so it
+  commits, rasters its visible tiles and keeps them.
+
+The page itself stays hidden: document.visibilityState is still "hidden"
+until activation. Both features need Prerender2EarlyDocumentLifecycleUpdate
+and patch 0010.
+
+diff --git a/content/browser/renderer_host/render_widget_host_view_mac.mm b/content/browser/renderer_host/render_widget_host_view_mac.mm
+index 85ec17b1f4..34472187a8 100644
+--- a/content/browser/renderer_host/render_widget_host_view_mac.mm
++++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
+@@ -4,6 +4,8 @@
+ 
+ #include "content/browser/renderer_host/render_widget_host_view_mac.h"
+ 
++#include "content/browser/renderer_host/frame_tree.h"
++
+ #import <Carbon/Carbon.h>
+ 
+ #include <limits>
+@@ -102,6 +104,9 @@ using input::ScopedInputDispatchPin;
+ 
+ namespace content {
+ 
++// tandem: see RenderWidgetHostViewMac's constructor.
++BASE_FEATURE(kTandemRasterAheadCompositor, base::FEATURE_DISABLED_BY_DEFAULT);
++
+ namespace {
+ 
+ // If enabled, when the text input state changes `[NSApp updateWindows]` is
+@@ -279,8 +284,15 @@ RenderWidgetHostViewMac::RenderWidgetHostViewMac(RenderWidgetHost* widget)
+ 
+   viz::FrameSinkId frame_sink_id = host()->GetFrameSinkId();
+ 
++  // tandem: a prerendered page's widget keeps a compositor while hidden, so
++  // its frames have a display to draw to and its first viewport is rastered
++  // before the click. Off by default.
++  const bool raster_ahead =
++      host()->IsHidden() &&
++      base::FeatureList::IsEnabled(kTandemRasterAheadCompositor) &&
++      host()->frame_tree() && host()->frame_tree()->is_prerendering();
+   browser_compositor_ = std::make_unique<BrowserCompositorMac>(
+-      this, this, host()->IsHidden(), frame_sink_id);
++      this, this, host()->IsHidden() && !raster_ahead, frame_sink_id);
+   CHECK(![GetInProcessNSView() window], base::NotFatalUntil::M152);
+ 
+   host()->SetView(this);
+diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
+index 26b38668d8..e7eff01f52 100644
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -431,6 +431,9 @@
+ 
+ namespace blink {
+ 
++// tandem: see Document::FinishedParsing.
++BASE_FEATURE(kTandemRasterAheadVisible, base::FEATURE_DISABLED_BY_DEFAULT);
++
+ namespace {
+ 
+ constexpr char kSelectName[] = "select";
+@@ -8173,6 +8176,17 @@ void Document::FinishedParsing() {
+             IsPrerendering() && GetFrame()->IsLocalRoot() &&
+             GetPage()->ShouldPreparePaintTreeOnPrerender()) {
+           View()->DryRunPaintingForPrerender();
++          // tandem: keep the prerendered page's compositor visible from
++          // here, so it commits and rasters its first viewport before the
++          // click. Off by default.
++          if (base::FeatureList::IsEnabled(kTandemRasterAheadVisible) &&
++              GetFrame()->IsOutermostMainFrame()) {
++            if (auto* web_frame = WebLocalFrameImpl::FromFrame(GetFrame())) {
++              if (auto* widget = web_frame->FrameWidgetImpl()) {
++                widget->SetCompositorVisible(true);
++              }
++            }
++          }
+         }
+       }
+     }

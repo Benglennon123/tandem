@@ -19,6 +19,12 @@
 //! on Chromium's `EARLY_PAINT_FEATURE`, which runs them at DOMContentLoaded.
 //! `cef-patches/0010-paint-prerendered-pages-early.patch` makes speculation
 //! rules ask for it. See `docs/research/instant-everything/activation-paint.md`.
+//!
+//! Raster, draw and swap of that first frame still wait for the click.
+//! `TANDEM_PRERENDER_RASTER_AHEAD=1` also turns on `RASTER_AHEAD_FEATURES`,
+//! from `cef-patches/0011-raster-prerendered-pages-ahead.patch`, which give the
+//! hidden page a compositor and keep it rastered. It implies early paint. See
+//! `docs/research/instant-everything/raster-ahead.md`.
 
 use crate::switches::Switch;
 
@@ -41,18 +47,32 @@ pub(crate) const SPECULATION_MESSAGE: &str = "cef-speculation";
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 pub(crate) const EARLY_PAINT_FEATURE: &str = "Prerender2EarlyDocumentLifecycleUpdate";
 
-/// The browser switches prerendering needs: `SWITCH`, and with `early_paint`
-/// the feature that paints a prerendered page before the click.
+/// The features of CEF patch 0011 that raster a prerendered page's first
+/// viewport before the click: one in the browser, one in the renderer.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
-pub(crate) fn switches(early_paint: bool) -> Vec<Switch> {
+pub(crate) const RASTER_AHEAD_FEATURES: [&str; 2] =
+    ["TandemRasterAheadCompositor", "TandemRasterAheadVisible"];
+
+/// The browser switches prerendering needs: `SWITCH`, with `early_paint` the
+/// feature that paints a prerendered page before the click, and with
+/// `raster_ahead` that feature and the ones that raster it too.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub(crate) fn switches(early_paint: bool, raster_ahead: bool) -> Vec<Switch> {
     let mut switches = vec![Switch {
         name: SWITCH.to_owned(),
         value: None,
     }];
-    if early_paint {
+    let mut features = Vec::new();
+    if early_paint || raster_ahead {
+        features.push(EARLY_PAINT_FEATURE);
+    }
+    if raster_ahead {
+        features.extend(RASTER_AHEAD_FEATURES);
+    }
+    if !features.is_empty() {
         switches.push(Switch {
             name: "enable-features".to_owned(),
-            value: Some(EARLY_PAINT_FEATURE.to_owned()),
+            value: Some(features.join(",")),
         });
     }
     switches
@@ -64,8 +84,8 @@ mod tests {
 
     #[test]
     fn early_paint_adds_its_feature() {
-        assert_eq!(switches(false).len(), 1);
-        let on = switches(true);
+        assert_eq!(switches(false, false).len(), 1);
+        let on = switches(true, false);
         assert_eq!(on[0].name, SWITCH);
         assert_eq!(on[1].name, "enable-features");
         assert_eq!(on[1].value.as_deref(), Some(EARLY_PAINT_FEATURE));
@@ -73,7 +93,7 @@ mod tests {
 
     #[test]
     fn early_paint_merges_with_the_other_features() {
-        let merged = crate::switches::for_browser(Vec::new(), switches(true));
+        let merged = crate::switches::for_browser(Vec::new(), switches(true, false));
         let enabled = merged
             .iter()
             .find(|s| s.name == "enable-features")
@@ -81,5 +101,19 @@ mod tests {
             .unwrap_or_default();
         assert!(enabled.contains(EARLY_PAINT_FEATURE));
         assert!(enabled.contains("BackForwardCacheSize"));
+    }
+
+    #[test]
+    fn raster_ahead_implies_early_paint() {
+        let merged = crate::switches::for_browser(Vec::new(), switches(false, true));
+        let enabled = merged
+            .iter()
+            .find(|s| s.name == "enable-features")
+            .and_then(|s| s.value.clone())
+            .unwrap_or_default();
+        assert!(enabled.contains(EARLY_PAINT_FEATURE));
+        for feature in RASTER_AHEAD_FEATURES {
+            assert!(enabled.contains(feature));
+        }
     }
 }
