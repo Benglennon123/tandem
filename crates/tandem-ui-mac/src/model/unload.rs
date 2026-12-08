@@ -41,7 +41,7 @@ pub const PRESSURE_MIN_BYTES: u64 = 32 << 20;
 /// With `TANDEM_ONE_LIVE_PAGE`, how long a quiet hidden tab stays loaded. Long
 /// enough for a quick look at another tab and back, short enough that a tab left
 /// for a while holds no renderer.
-pub const SOON_AFTER: Duration = Duration::from_secs(30);
+pub const SOON_AFTER: Duration = Duration::from_secs(120);
 
 /// When tabs unload. `None` keeps every tab loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -495,7 +495,12 @@ mod tests {
     fn tabs_the_window_keeps_live_wait_for_the_usual_time() {
         let (b, mut idle, hidden, start) = soon_setup(3);
         let keep = hidden[0];
-        let soon = idle.due_soon(&b, |_| true, |t| t == keep, start + MIN);
+        let soon = idle.due_soon(
+            &b,
+            |_| true,
+            |t| t == keep,
+            start + SOON_AFTER + Duration::from_secs(5),
+        );
         assert_eq!(soon, vec![hidden[1]]);
         assert_eq!(idle.due(&b, |_| true, start + 11 * MIN), hidden);
     }
