@@ -17,6 +17,13 @@ use tandem_memstat::pages::read_pages;
 use crate::browser::{Browser, Kind};
 use crate::schedule::Schedule;
 
+/// The quick dwell off screen. With the display asleep, Chrome hides the tab it
+/// leaves only about 1 s later, as no frame of the new tab ever reaches the
+/// screen. A tab that opens before then leaves the last one visible for good:
+/// at 1000 ms every tab stayed visible, at 1100 ms and more only the front one.
+/// See docs/research/instant-everything/chrome-mem-tabs.md.
+const OFF_SCREEN_DWELL_MS: u64 = 1500;
+
 /// Compare the memory tandem and other browsers use under the same load.
 #[derive(Debug, Parser)]
 #[command(version, about, args_override_self = true)]
@@ -61,7 +68,7 @@ pub(crate) struct Args {
     #[arg(long, value_delimiter = ',')]
     idle: Vec<u64>,
     /// Milliseconds each new tab is on screen before the next opens, in every
-    /// browser. 5000, or 1000 with --quick.
+    /// browser. 5000, or 1000 with --quick, or 1500 with --quick --off-screen.
     #[arg(long)]
     dwell: Option<u64>,
     /// Runs per browser. 3, or 2 with --quick.
@@ -196,7 +203,16 @@ impl Args {
             (steps, _) => steps.to_vec(),
         };
         Schedule {
-            dwell: Duration::from_millis(pick(self.dwell, 5000, 1000)),
+            // Every browser gets the same dwell.
+            dwell: Duration::from_millis(pick(
+                self.dwell,
+                5000,
+                if self.off_screen {
+                    OFF_SCREEN_DWELL_MS
+                } else {
+                    1000
+                },
+            )),
             steps,
             hold: Duration::from_secs(pick(self.hold, 60, 30)),
             idle: match (&self.idle[..], quick) {
@@ -289,6 +305,11 @@ mod tests {
         assert_eq!((quick.steps, quick.idle), (vec![6], Vec::new()));
         let live = Args::parse_from(["membench", "--steps", "10", "--idle", "0"]).schedule(10);
         assert_eq!((live.steps, live.idle), (vec![10], Vec::new()));
+        assert_eq!(quick.dwell, Duration::from_secs(1));
+        let off = Args::parse_from(["membench", "--quick", "--off-screen"]).schedule(20);
+        assert_eq!(off.dwell, Duration::from_millis(1500));
+        let given = Args::parse_from(["membench", "--quick", "--off-screen", "--dwell", "900"]);
+        assert_eq!(given.schedule(20).dwell, Duration::from_millis(900));
     }
 
     #[test]
