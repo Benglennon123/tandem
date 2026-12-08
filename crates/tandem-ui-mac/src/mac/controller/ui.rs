@@ -22,6 +22,10 @@ pub(super) struct Ui {
     pub(super) pages_clip: Retained<Surface>,
     /// Holds the Essentials tiles above the pages, so they stay put while spaces slide.
     pub(super) essentials: Retained<Surface>,
+    /// The scroll bar beside your tabs while they overflow.
+    pub(super) list_scroller: Retained<Surface>,
+    /// The hairline under "New tab" while your tabs are scrolled.
+    pub(super) list_edge: Retained<Surface>,
     pub(super) tiles: HashMap<TabId, super::essentials::TileViews>,
     /// The empty slots that complete the grid's shape, under the tiles.
     pub(super) slots: Vec<Retained<Surface>>,
@@ -186,6 +190,16 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let essentials = Surface::new(mtm, Fill::Clear, 0.0);
     essentials.set_clips(true);
     sidebar.addSubview(&essentials);
+    let list_edge = Surface::new(mtm, Fill::Separator, 0.0);
+    list_edge.setHidden(true);
+    sidebar.addSubview(&list_edge);
+    let list_scroller = Surface::new(
+        mtm,
+        Fill::Status(Color::Ink3),
+        layout::LIST_SCROLLER_WIDTH / 2.0,
+    );
+    list_scroller.setHidden(true);
+    sidebar.addSubview(&list_scroller);
     // Above the pages, hidden until a drag. Ink, because the drag is yours.
     let drop_line = Surface::new(mtm, Fill::Status(Color::Ink), layout::DROP_LINE / 2.0);
     drop_line.setHidden(true);
@@ -244,6 +258,8 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         strip,
         sidebar,
         pages_clip,
+        list_scroller,
+        list_edge,
         essentials,
         tiles: HashMap::new(),
         slots: Vec::new(),

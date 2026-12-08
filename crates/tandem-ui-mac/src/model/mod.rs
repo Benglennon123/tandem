@@ -52,6 +52,7 @@ pub mod settings_preview;
 pub mod shortcuts_page;
 pub mod side_page;
 pub mod sidebar;
+pub mod sidebar_scroll;
 pub mod sign_in_gate;
 pub mod site_icons;
 pub mod site_notices;

@@ -72,6 +72,9 @@ pub(crate) enum Pointer {
     Middle,
 }
 
+/// Points a mouse wheel moves per line, NSScrollView's default line scroll.
+const WHEEL_LINE: f64 = 10.0;
+
 /// Phase of a trackpad scroll.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ScrollPhase {
@@ -230,9 +233,15 @@ define_class!(
             } else {
                 ScrollPhase::Other
             };
+            // A mouse wheel counts in lines. Make them points, as NSScrollView does.
+            let unit = if event.hasPreciseScrollingDeltas() {
+                1.0
+            } else {
+                WHEEL_LINE
+            };
             let handled = self.emit(ViewEvent::Scroll {
-                dx: event.scrollingDeltaX(),
-                dy: event.scrollingDeltaY(),
+                dx: event.scrollingDeltaX() * unit,
+                dy: event.scrollingDeltaY() * unit,
                 phase,
             });
             if !handled {

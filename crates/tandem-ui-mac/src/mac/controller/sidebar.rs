@@ -5,6 +5,10 @@ use super::*;
 /// Views for one space's page in the sidebar.
 pub(super) struct PageViews {
     pub(super) view: Retained<Surface>,
+    /// Your tabs' list, clipped under the "New tab" row so its rows scroll
+    /// there. Its bounds start where its frame does, so rows in it and in
+    /// `view` share page coordinates.
+    pub(super) list: Retained<Surface>,
     /// The hairline over the agent tabs.
     pub(super) agent_rule: Retained<Surface>,
     /// Carries the active row to the sidebar's edge, so it joins the page.
@@ -50,16 +54,20 @@ impl State {
         for (space, layout) in spaces.iter().zip(&layouts) {
             let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
                 let view = Surface::new(mtm, Fill::Clear, 0.0);
+                let list = Surface::new(mtm, Fill::Clear, 0.0);
+                list.set_clips(true);
+                view.addSubview(&list);
                 // Behind every row, so rows draw over them.
                 let agent_rule = Surface::new(mtm, Fill::Separator, 0.0);
                 agent_rule.setHidden(true);
-                view.addSubview(&agent_rule);
+                list.addSubview(&agent_rule);
                 let bridge = Surface::new(mtm, Fill::Sheet, 0.0);
                 bridge.setHidden(true);
-                view.addSubview(&bridge);
+                list.addSubview(&bridge);
                 self.ui.pages_clip.addSubview(&view);
                 PageViews {
                     view,
+                    list,
                     agent_rule,
                     bridge,
                     rows: HashMap::new(),
@@ -357,10 +365,17 @@ impl State {
                 index, active, sb.width, foot.top, offset,
             )));
             let layout = self.space_layout(space, sb.width, None);
+            // The list runs from under "New tab" to the bottom of the pages.
+            let top = layout.list_top.min(pages.height);
+            page.list
+                .setFrame(ns_rect(Rect::new(0.0, top, sb.width, pages.height - top)));
+            page.list.setBoundsOrigin(NSPoint::new(0.0, top));
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);
+                self.apply_list_scroller(&layout, sb.width, pages.height, offset);
             }
+            hang_rows(page, &layout, dragged);
             for (item, rect) in &layout.items {
                 if Some(*item) == dragged || item.is_tile() {
                     continue;
@@ -404,6 +419,11 @@ impl State {
     /// Where everything in the sidebar's foot sits, for its frames and clicks.
     pub(super) fn foot(&self) -> layout::Foot {
         let (width, height) = self.sidebar_size();
+        self.foot_for(width, height)
+    }
+
+    /// Where the foot sits in a sidebar `width` by `height`, before its frames are set.
+    pub(super) fn foot_for(&self, width: f64, height: f64) -> layout::Foot {
         layout::foot(
             width,
             height,
@@ -412,5 +432,47 @@ impl State {
             crate::model::account::on(),
             crate::model::update::ready().is_some(),
         )
+    }
+}
+
+/// Puts each row of a page where it belongs: your tabs' rows in the list that
+/// scrolls, the rest in the page itself. The active row's bridge follows it.
+pub(super) fn hang_rows(
+    page: &PageViews,
+    layout: &layout::SpaceLayout,
+    dragged: Option<SidebarItem>,
+) {
+    for (n, (item, _)) in layout.items.iter().enumerate() {
+        if Some(*item) == dragged {
+            continue;
+        }
+        if let Some(row) = page.rows.get(item) {
+            let parent = if n < layout.fixed {
+                &page.view
+            } else {
+                &page.list
+            };
+            hang(&row.root, parent, false);
+        }
+    }
+}
+
+/// Moves `view` into `parent` unless it is there already. `back` puts it
+/// behind its new siblings.
+pub(super) fn hang(view: &NSView, parent: &NSView, back: bool) {
+    // SAFETY: reading the view hierarchy on the main thread.
+    let current = unsafe { view.superview() };
+    if current.is_some_and(|s| std::ptr::eq(&*s, parent)) {
+        return;
+    }
+    view.removeFromSuperview();
+    if back {
+        parent.addSubview_positioned_relativeTo(
+            view,
+            objc2_app_kit::NSWindowOrderingMode::Below,
+            None,
+        );
+    } else {
+        parent.addSubview(view);
     }
 }

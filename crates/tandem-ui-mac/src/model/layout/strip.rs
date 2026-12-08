@@ -182,9 +182,15 @@ pub fn layout_strip(page: &Space, essentials: &[TabId], width: f64, center: f64)
     };
     let mut placed = Placer::new(top, tab).run(page, essentials);
     placed.agents_to_the_end(width);
+    let (fixed, fixed_gaps) = (placed.items.len(), placed.gaps.len());
     SpaceLayout {
         items: placed.items,
         height: TRAFFIC_LIGHT_ZONE,
+        // The strip never scrolls, and every point is in its row.
+        list_top: f64::NEG_INFINITY,
+        scroll: 0.0,
+        fixed,
+        fixed_gaps,
         clear: None,
         grid: placed.grid,
         agents: placed.agents,

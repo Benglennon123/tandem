@@ -118,6 +118,12 @@ impl State {
             None => page.agent_rule.setHidden(true),
         }
         let active = space.active().map(SidebarItem::Tab);
+        // The bridge sits behind the active row, in the page or the list with it.
+        let in_list = active
+            .and_then(|a| layout.items.iter().position(|(i, _)| *i == a))
+            .is_some_and(|n| n >= layout.fixed);
+        let parent = if in_list { &page.list } else { &page.view };
+        super::sidebar::hang(&page.bridge, parent, true);
         let row = active
             // In the strip the address bar sits between the tabs and the page,
             // so no row joins it.

@@ -138,6 +138,12 @@ impl State {
 
     /// Frames the Closed row with its bottom at `bottom`, in sidebar
     /// coordinates. Returns the height it takes from the tab list.
+    /// The room the Closed row takes above `bottom`, without placing it.
+    pub(in super::super) fn closed_row_room(&self, width: f64, bottom: f64) -> f64 {
+        let open = self.closed.model.is_open();
+        closed_row(width, bottom, self.closed.total, open).map_or(0.0, |r| r.height + space::S4)
+    }
+
     pub(in super::super) fn apply_closed_row_frames(&self, width: f64, bottom: f64) -> f64 {
         let open = self.closed.model.is_open();
         match closed_row(width, bottom, self.closed.total, open) {

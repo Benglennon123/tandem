@@ -98,6 +98,7 @@ mod scripted;
 mod session;
 mod sidebar;
 mod sidebar_input;
+mod sidebar_scroll;
 pub(crate) mod sign_in;
 mod site_icons;
 mod space_name;
@@ -198,6 +199,8 @@ pub(crate) struct State {
     /// The tab row's context menu.
     menu: tab_menu::TabMenu,
     swipe: Option<f64>,
+    /// How far each space's tab list is scrolled.
+    list_scroll: crate::model::sidebar_scroll::SidebarScroll,
     shown_space: usize,
     quit_on_close: bool,
     session: Option<crate::store::WindowSession>,
@@ -460,6 +463,7 @@ impl State {
         // Create and remove views with no animation, so new rows appear in place.
         let sidebar_timed = Timed::start("sidebar sync");
         Timed::quiet("sidebar rows", || self.sync_pages(&chrome));
+        self.settle_list_scroll(&chrome);
         self.adopt_split_mate();
         Timed::quiet("mount tab", || self.mount_active_tab());
         self.sync_pip();
