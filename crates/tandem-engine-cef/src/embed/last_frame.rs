@@ -100,6 +100,10 @@ fn capture(
     then: impl FnOnce(&super::LiveBrowser) + Send + 'static,
     done: impl FnOnce(Option<PageFrame>) + Send + 'static,
 ) {
+    // A new answer replaces the last one. A page not asked holds unknown input.
+    if let Some(live) = handle.slot.live() {
+        frame_check::unasked(live.id());
+    }
     let owned = handle.owner.lock().map(|o| o.is_some()).unwrap_or(true);
     let no_store = handle.slot.live().is_none_or(|b| no_store::marked(b.id()));
     // The address as the capture starts. A page that moved on meanwhile may have

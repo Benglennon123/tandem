@@ -204,6 +204,24 @@ pub const PICTURE_BOOK: Flag = flag(
     "apps/tandem-shell/src/picture_book/mod.rs",
     Some(72),
 );
+/// Unloads quiet background tabs after 30 seconds, keeping the one left last.
+pub const ONE_LIVE_PAGE: Flag = flag(
+    "TANDEM_ONE_LIVE_PAGE",
+    Kind::Product,
+    "Quiet background tabs unload after 30 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input.",
+    Unset::Off,
+    "apps/tandem-shell/src/settings.rs",
+    None,
+);
+/// Unloaded tabs keep their browser and history, with CEF patch 0009.
+pub const DISCARD_KEEPS_HISTORY: Flag = flag(
+    "TANDEM_DISCARD_KEEPS_HISTORY",
+    Kind::Product,
+    "An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/embed/discard.rs",
+    None,
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -386,6 +404,15 @@ pub const BENCH_PRESSURE_AFTER_SECS: Flag = flag(
     "apps/tandem-shell/src/chrome/bench_day.rs",
     None,
 );
+/// Day-time seconds before a quiet tab unloads with one live page.
+pub const BENCH_SOON_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_SOON_AFTER_SECS",
+    Kind::Hook,
+    "Seconds off screen before a quiet tab unloads with `TANDEM_ONE_LIVE_PAGE`.",
+    Unset::Means("30"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
 /// The least a tab must hold to unload under pressure.
 pub const BENCH_PRESSURE_MIN_MB: Flag = flag(
     "TANDEM_BENCH_PRESSURE_MIN_MB",
@@ -496,6 +523,8 @@ pub const ALL: &[Flag] = &[
     WEB_PANELS,
     LOAD_AHEAD,
     PICTURE_BOOK,
+    ONE_LIVE_PAGE,
+    DISCARD_KEEPS_HISTORY,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
@@ -516,6 +545,7 @@ pub const ALL: &[Flag] = &[
     BENCH_TIME_SCALE,
     BENCH_UNLOAD_AFTER_SECS,
     BENCH_PRESSURE_AFTER_SECS,
+    BENCH_SOON_AFTER_SECS,
     BENCH_PRESSURE_MIN_MB,
     BENCH_BEHIND,
     MEMORY_SAMPLE_SECS,

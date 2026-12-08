@@ -217,6 +217,12 @@ impl PictureInPicture {
         !self.auto_off
     }
 
+    /// True while the tab's page uses the camera, microphone or screen: a call.
+    #[must_use]
+    pub fn in_call(&self, tab: TabId) -> bool {
+        self.calls.contains(&tab)
+    }
+
     /// A page reported its video or its state. Returns how the floating video ends,
     /// if this ends it.
     pub fn report(&mut self, tab: TabId, event: PipEvent) -> Option<End> {

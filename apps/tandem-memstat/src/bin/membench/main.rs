@@ -65,6 +65,7 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     let args = Args::parse();
+    fixtures::set_cacheable(args.fixtures_cacheable);
     if args.day {
         return day::run(&args);
     }

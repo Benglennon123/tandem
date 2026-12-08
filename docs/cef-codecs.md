@@ -60,7 +60,7 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## The patches
 
-Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback. It decodes AAC through FFmpeg, except xHE-AAC. Four small patches make macOS the only decoder. A fifth, not about codecs, lets tandem prerender links. A sixth shows macOS's screen sharing picker. A seventh lets tandem capture a page's frame without a DevTools session. Each file starts with a note on what it changes and why.
+Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback. It decodes AAC through FFmpeg, except xHE-AAC. Four small patches make macOS the only decoder. A fifth, not about codecs, lets tandem prerender links. A sixth shows macOS's screen sharing picker. A seventh lets tandem capture a page's frame without a DevTools session. A ninth lets an unloaded tab keep its history. Each file starts with a note on what it changes and why.
 
 | Patch | What it does |
 | --- | --- |
@@ -71,6 +71,7 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0005` | Lets the human's tabs prerender links, behind `--enable-cef-prerender`, which tandem always passes. Keeps a prerendered page out of the tab's main frame and its handlers until it is shown. See [ADR 0064](adr/0064-prerender-links-on-hover.md) |
 | `0006` | Shows macOS's screen sharing picker for `getDisplayMedia`, behind `UseSCContentSharingPicker`, rather than capturing the whole main display. `SCContentSharingPickerAnySource` lets it offer windows too. tandem turns both on. See [ADR 0067](adr/0067-screen-sharing-through-the-macos-picker.md) |
 | `0007` | Answers `Tandem.captureSurface` in CEF's DevTools controller with a copy of the page's surface, so last and seen frames open no DevTools session in the page's renderer. See `docs/research/instant-experiments.md` |
+| `0009` | Answers `Tandem.discard` in CEF's DevTools controller: discards a hidden page as Chrome's tab discarding does, keeping its browser and back and forward history. Needs the `WebContentsDiscard` feature, which tandem turns on only with `TANDEM_DISCARD_KEEPS_HISTORY`. See `docs/research/instant-everything/discard-keeps-history.md` |
 
 The sync and gen phases apply them, and skip one already applied. A patch that applies neither way stops the build there, before hours of compiling.
 

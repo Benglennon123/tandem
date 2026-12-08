@@ -26,6 +26,7 @@ mod ahead_request;
 mod blocking;
 mod client;
 pub(crate) mod devtools;
+mod discard;
 mod display;
 mod download;
 mod favicon_fetch;
@@ -58,6 +59,8 @@ use crate::browser_slot::{Arrival, Slot};
 use crate::prompts::OwnerSlot;
 
 pub(crate) use self::blocking::{PopupLoads, PopupRequests};
+pub(crate) use self::discard::discard_feature;
+pub use self::discard::{SetAside, keeps_history};
 pub use self::download::cancel_download;
 pub(crate) use self::download::started_in;
 pub use self::last_frame::PageFrame;
@@ -349,6 +352,14 @@ impl EmbeddedBrowser {
     pub fn renderer(&self) -> Option<i32> {
         let id = self.slot.live()?.id();
         crate::renderer_sites::with(|frames| frames.page_process(id))
+    }
+
+    /// Whether the page held input the human has not sent, such as a changed form
+    /// field, when it last left the screen. `None` when it was not asked since, as
+    /// for a page that said `no-store` or one an agent drives.
+    #[must_use]
+    pub fn holds_input(&self) -> Option<bool> {
+        frame_check::holds_input(self.slot.live()?.id())
     }
 
     /// Runs `f` on the browser now if it has arrived, or as soon as it does.

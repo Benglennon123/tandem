@@ -6,6 +6,9 @@
 //! 1. Each site opens in a new tab, typed: `typed`.
 //! 2. Each tab but the front one comes to the front again: `tab return`.
 //! 3. Each tab but the front one is unloaded, then returned to: `unloaded return`.
+//!    With `--back-after-return`, each first follows its link while hidden, and
+//!    the back button is pressed after the return: `back after return`. A tab
+//!    that lost its history on unloading does not go back, and is not timed.
 //! 4. The tabs close. Each address is typed twice more in a new tab that closes
 //!    after it loads. The second visit is `typed revisit`. The third is `typed
 //!    again`: tandem's command bar loads a page ahead once the human visited it
@@ -40,6 +43,7 @@ pub(crate) fn run(
     hands: &mut dyn Hands,
     port: u16,
     sites: &[Site],
+    back_after_return: bool,
     navs: &mut Vec<Nav>,
 ) -> anyhow::Result<()> {
     let mut tabs = Vec::new();
@@ -75,11 +79,21 @@ pub(crate) fn run(
         if tab.host == front {
             continue;
         }
+        if back_after_return {
+            follow_link(tab, sites)?;
+        }
         hands.unload(&tab.host, &tab.id)?;
         std::thread::sleep(AFTER_UNLOAD);
         let known = ids(port)?;
+        // A tab that keeps its browser when it unloads keeps its page's ID.
+        let kept = known.contains(&tab.id);
         let opened = hands.return_unloaded(&tab.host, &tab.url)?;
-        let Some(target) = find_new(port, &known, &tab.host) else {
+        let found = if kept {
+            cdp::pages(port)?.into_iter().find(|t| t.id == tab.id)
+        } else {
+            find_new(port, &known, &tab.host)
+        };
+        let Some(target) = found else {
             tracing::warn!(site = tab.host, "the unloaded tab never came back");
             continue;
         };
@@ -89,6 +103,9 @@ pub(crate) fn run(
         tab.id = target.id;
         push(navs, hands, tab, Source::UnloadedReturn, opened);
         front.clone_from(&tab.host);
+        if back_after_return {
+            step_back(navs, hands, tab);
+        }
     }
     for tab in tabs.iter().rev() {
         hands.select(&tab.host, &tab.id)?;
@@ -105,6 +122,53 @@ pub(crate) fn run(
         }
     }
     Ok(())
+}
+
+/// Opens the link `tab`'s site names in the tab, untimed, so it has a page to
+/// go back to.
+fn follow_link(tab: &mut Tab, sites: &[Site]) -> anyhow::Result<()> {
+    let Some(site) = sites.iter().find(|s| s.host() == tab.host) else {
+        return Ok(());
+    };
+    let selector = serde_json::to_string(&site.link)?;
+    let href = tab
+        .page
+        .evaluate(&format!("document.querySelector({selector})?.href ?? ''"))?;
+    let Some(href) = href.as_str().filter(|h| !h.is_empty()) else {
+        tracing::warn!(site = tab.host, "no link to follow before unloading");
+        return Ok(());
+    };
+    drive::open(&mut tab.page, href)?;
+    drive::settle(&mut tab.page);
+    Ok(())
+}
+
+/// Presses back in `tab`, just returned to, and records it as `back after
+/// return` if a page showed. A tab that lost its history shows none.
+fn step_back(navs: &mut Vec<Nav>, hands: &mut dyn Hands, tab: &mut Tab) {
+    let shown = hands
+        .history(&mut tab.page, false)
+        .and_then(|input| drive::wait_shown(&mut tab.page, input));
+    let (ms, url, offset, error) = match shown {
+        Ok((Some(shown), reading, offset)) => (Some(shown.ms), reading.url, offset, None),
+        Ok((None, reading, offset)) => (None, reading.url, offset, Some("no back".to_owned())),
+        Err(error) => (None, String::new(), 0.0, Some(format!("{error:#}"))),
+    };
+    tracing::debug!(site = tab.host, ?ms, "back after return");
+    navs.push(Nav {
+        site: tab.host.clone(),
+        source: Source::BackAfterReturn,
+        url,
+        ms,
+        served: None,
+        live_ms: None,
+        visible: true,
+        clock_offset_ms: offset,
+        error,
+        sent: true,
+        walk: None,
+    });
+    drive::settle(&mut tab.page);
 }
 
 /// Types `site`'s address in a new tab and attaches to the page that opens.

@@ -232,6 +232,27 @@ impl Index {
         self.drop_where(|e| e.site.as_deref() == Some(site))
     }
 
+    /// Drops every picture of a profile, given as it is in [`key_of`]. Returns
+    /// their files.
+    pub fn forget_profile(&mut self, profile: &str) -> Vec<u64> {
+        let prefix = format!("{profile}{SEPARATOR}");
+        let gone: Vec<String> = self
+            .entries
+            .keys()
+            .filter(|k| k.starts_with(&prefix))
+            .cloned()
+            .collect();
+        gone.iter()
+            .filter_map(|k| self.entries.remove(k))
+            .map(|e| e.file)
+            .collect()
+    }
+
+    /// Drops the picture of `key`, if there is one. Returns its file.
+    pub fn forget(&mut self, key: &str) -> Option<u64> {
+        self.entries.remove(key).map(|e| e.file)
+    }
+
     /// Drops every picture: history was cleared. Returns their files.
     pub fn forget_all(&mut self) -> Vec<u64> {
         self.entries.drain().map(|(_, e)| e.file).collect()
@@ -292,6 +313,14 @@ pub fn key_of(profile: &str, url: &str) -> Option<String> {
     }
     url.set_fragment(None);
     Some(format!("{profile}{SEPARATOR}{url}"))
+}
+
+/// The key a tab's last frame is kept under in `profile`, wherever its page was
+/// scrolled, so the tab can come back to it after it unloads. Only that tab
+/// shows it. `tab` is the tab's ID as text. See `TANDEM_ONE_LIVE_PAGE`.
+#[must_use]
+pub fn tab_key_of(profile: &str, tab: &str) -> String {
+    format!("{profile}{SEPARATOR}tab:{tab}")
 }
 
 #[cfg(test)]
@@ -442,5 +471,33 @@ mod tests {
             .unwrap()
             .replace(&format!("\"version\":{VERSION}"), "\"version\":999");
         assert!(Index::from_json(other.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn a_tab_keeps_its_own_picture_beside_its_address() {
+        let mut index = Index::default();
+        let tab = tab_key_of("", "6c1f");
+        let page = key("https://example.com/");
+        assert_ne!(tab, page);
+        assert!(
+            key_of("", "tab:6c1f").is_none(),
+            "no address makes a tab key"
+        );
+        index.keep(&page, 10, VIEW, Some("example.com".into()), 0);
+        let kept = index.keep(&tab, 10, VIEW, Some("example.com".into()), 0);
+        assert!(index.find(&tab, VIEW, 1).is_some());
+        assert_eq!(index.forget(&tab), Some(kept.file));
+        assert_eq!(index.forget(&tab), None);
+        assert!(index.find(&page, VIEW, 1).is_some());
+    }
+
+    #[test]
+    fn a_tabs_picture_goes_with_its_site_and_profile() {
+        let mut index = Index::default();
+        let tab = tab_key_of("work", "6c1f");
+        index.keep(&tab, 10, VIEW, Some("example.com".into()), 0);
+        assert_eq!(index.forget_site("example.com").len(), 1);
+        index.keep(&tab, 10, VIEW, Some("example.com".into()), 0);
+        assert_eq!(index.forget_profile("work").len(), 1);
     }
 }

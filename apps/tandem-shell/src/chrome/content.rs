@@ -86,6 +86,34 @@ impl CefContent {
 
     /// Closes a tab's browser and lets go of everything that served it.
     fn drop_page(&self, tab: TabId) {
+        super::set_aside::forget(tab);
+        self.detach_page(tab);
+        let page = self.pages.borrow_mut().remove(&tab);
+        drop(page);
+    }
+
+    /// Unloads a tab but keeps its browser and history, with
+    /// `TANDEM_DISCARD_KEEPS_HISTORY`. False if it cannot, and nothing changed.
+    fn set_page_aside(&self, tab: TabId) -> bool {
+        let Some(page) = self.pages.borrow_mut().remove(&tab) else {
+            return false;
+        };
+        match page.set_aside(move || super::set_aside::refused(tab)) {
+            Ok(kept) => {
+                self.detach_page(tab);
+                super::set_aside::keep(tab, kept);
+                tracing::info!(%tab, "tab unloaded, history kept");
+                true
+            }
+            Err(page) => {
+                self.pages.borrow_mut().insert(tab, page);
+                false
+            }
+        }
+    }
+
+    /// Lets go of everything that served a tab's page, but not its browser.
+    fn detach_page(&self, tab: TabId) {
         lock(&self.shown).remove(&tab);
         crate::veils::detach(tab);
         crate::picture_book::detach(tab);
@@ -95,8 +123,6 @@ impl CefContent {
         nearby_sign_in::detach(tab);
         crate::tailor_review::detach(tab);
         passkeys::untrack(tab);
-        let page = self.pages.borrow_mut().remove(&tab);
-        drop(page);
     }
 }
 
@@ -281,18 +307,7 @@ impl PageStart {
         // Light in every appearance: a page with no background of its own is light.
         let background = tandem_ui_mac::model::page::CANVAS_ARGB;
         let events = events_for(self.tab);
-        // The page sheet covers the browser until its first page commits.
-        // A page that loads again scrolled down would jump from a picture of its
-        // top, so only a page that opens at its top shows one.
-        let picture = || {
-            if self.private.is_some() || crate::places::scrolled(self.tab) {
-                return None;
-            }
-            let shown: Vec<TabId> = lock(&self.shown).iter().copied().collect();
-            let sized = shown.into_iter().find_map(crate::picture_book::view_of)?;
-            crate::picture_book::picture_for(self.profile, url, &sized)
-        };
-        crate::veils::cover(self.tab, &self.view, self.view.mtm(), picture);
+        self.cover(url);
         let made =
             crate::profiles::create(&self.view, url, background, events, context, self.profile);
         let Some(page) = made else {
@@ -300,6 +315,45 @@ impl PageStart {
             crate::veils::detach(self.tab);
             return false;
         };
+        self.adopt(page);
+        true
+    }
+
+    /// Puts the tab's browser, set aside when it unloaded, back in the view.
+    /// Chromium loads `url`, the entry it was on, again with its history.
+    fn resume(&self, kept: tandem_engine_cef::embed::SetAside, url: &str) {
+        self.cover(url);
+        self.adopt(kept.return_to(&self.view));
+        tracing::info!(tab = %self.tab, "unloaded tab back with its history");
+    }
+
+    /// Covers the view with the page sheet, and a picture where one is kept,
+    /// until the page paints.
+    fn cover(&self, url: &str) {
+        // The page sheet covers the browser until its first page commits.
+        // A page that loads again scrolled down would jump from a picture of its
+        // top, so only a page that opens at its top shows one.
+        let picture = || {
+            if self.private.is_some() {
+                return None;
+            }
+            // The tab's own picture shows it as it was left, scrolled or not.
+            if let Some(own) = crate::picture_book::tab_picture(self.profile, self.tab, &self.view)
+            {
+                return Some(own);
+            }
+            if crate::places::scrolled(self.tab) {
+                return None;
+            }
+            let shown: Vec<TabId> = lock(&self.shown).iter().copied().collect();
+            let sized = shown.into_iter().find_map(crate::picture_book::view_of)?;
+            crate::picture_book::picture_for(self.profile, url, &sized)
+        };
+        crate::veils::cover(self.tab, &self.view, self.view.mtm(), picture);
+    }
+
+    /// Wires the tab's new or returning browser to everything that serves it.
+    fn adopt(&self, page: EmbeddedBrowser) {
         let id = self.tab;
         // Pinned tabs and Essentials are start points. Asked at each click, so a tab
         // pinned or unpinned later answers for what it is then.
@@ -320,7 +374,6 @@ impl PageStart {
             passkeys::track(live.id(), id);
         });
         self.pages.borrow_mut().insert(id, page);
-        true
     }
 
     /// Replaces the tab's browser with a new one loading `url`. The old browser
@@ -367,7 +420,14 @@ impl ContentSource for CefContent {
             profile,
             shown: Arc::clone(&self.shown),
         };
-        if start.start(url_of(tab)) {
+        if let Some(kept) = super::set_aside::take(tab.id) {
+            start.resume(kept, url_of(tab));
+            crate::picture_book::shown(tab.id, lock(&self.shown).contains(&tab.id));
+            // Chromium puts the page back where it was itself.
+            drop(crate::places::take(tab.id));
+            page_tools::attach(tab.id, &view, mtm);
+            problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
+        } else if start.start(url_of(tab)) {
             crate::picture_book::shown(tab.id, lock(&self.shown).contains(&tab.id));
             // A tab that unloaded comes back where the human left it.
             if let Some(place) = crate::places::take(tab.id) {
@@ -440,6 +500,10 @@ impl ContentSource for CefContent {
         profile: Option<SessionId>,
         mtm: MainThreadMarker,
     ) -> Retained<NSView> {
+        // A tab that kept its browser loads its own entry again, history and all.
+        if super::set_aside::holds(tab.id) {
+            return self.view_for_tab(tab, profile, mtm);
+        }
         // Its first request must already say it loads ahead, so the page starts
         // blank and loads its URL once it is held.
         let blank = Tab {
@@ -471,6 +535,7 @@ impl ContentSource for CefContent {
     fn tab_closed(&mut self, tab: TabId) {
         crate::places::forget(tab);
         crate::last_frames::forget(tab);
+        crate::picture_book::forget_tab(tab);
         super::reloads::closed(tab);
         self.drop_page(tab);
     }
@@ -483,6 +548,12 @@ impl ContentSource for CefContent {
         if reason == UnloadReason::Profile {
             // It loads again in another profile: its picture belongs to this one.
             crate::last_frames::forget(tab);
+            crate::picture_book::forget_tab(tab);
+        }
+        // Private windows close their browsers, so nothing outlives the session.
+        let keep = reason != UnloadReason::Profile && !self.kind.is_private();
+        if keep && self.set_page_aside(tab) {
+            return;
         }
         self.drop_page(tab);
     }
@@ -526,7 +597,13 @@ impl ContentSource for CefContent {
                         let Some(frame) = frame else { return };
                         crate::picture_book::taken(tab, &frame);
                         // Shown again meanwhile: the tab is live, keep no last frame.
-                        if !lock(&again).contains(&tab) {
+                        if lock(&again).contains(&tab) {
+                            return;
+                        }
+                        // With one live page, the frame goes to disk, not memory.
+                        let on_disk = tandem_core::flags::ONE_LIVE_PAGE.is_on()
+                            && crate::picture_book::keep_tab(tab, &frame);
+                        if !on_disk {
                             crate::last_frames::keep(tab, frame.jpeg, &frame.url);
                         }
                     },
@@ -622,6 +699,19 @@ impl ContentSource for CefContent {
 
     fn tab_renderer(&self, tab: TabId) -> Option<i32> {
         self.pages.borrow().get(&tab)?.renderer()
+    }
+
+    fn must_stay_live(&self, tab: TabId) -> bool {
+        // A page that did not answer may hold anything, and one with no picture
+        // would come back to the sheet.
+        let quiet = self
+            .pages
+            .borrow()
+            .get(&tab)
+            .and_then(|page| page.holds_input())
+            == Some(false);
+        let picture = crate::last_frames::has(tab) || crate::picture_book::has_tab_picture(tab);
+        !quiet || !picture
     }
 
     fn site_blocking(&self, tab: &Tab) -> Option<bool> {

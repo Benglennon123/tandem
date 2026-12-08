@@ -106,6 +106,14 @@ impl LastFrames {
         (now.saturating_duration_since(kept.at) < MAX_AGE).then(|| kept.jpeg.clone())
     }
 
+    /// True when `tab` has a frame young enough to show, as [`Self::peek`] would.
+    #[must_use]
+    pub fn has(&self, tab: TabId, now: Instant) -> bool {
+        self.frames
+            .get(&tab)
+            .is_some_and(|kept| now.saturating_duration_since(kept.at) < MAX_AGE)
+    }
+
     /// Drops `tab`'s frame: it shows live again, closed, or moved profile.
     pub fn forget(&mut self, tab: TabId) {
         self.frames.remove(&tab);

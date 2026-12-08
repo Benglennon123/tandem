@@ -12,7 +12,7 @@
 pub mod index;
 pub mod store;
 
-pub use index::{Entry, Fit, Index, Kept, key_of};
+pub use index::{Entry, Fit, Index, Kept, key_of, tab_key_of};
 pub use store::Store;
 
 /// What can go wrong with the picture book.
