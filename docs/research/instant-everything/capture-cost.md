@@ -91,3 +91,15 @@ The variants sit behind a temporary `TANDEM_CAPTURE_TRY` switch on the local bra
 - Nothing to decide from this branch. Taking pictures is not where the picture book's remaining cost is.
 - If the book's CPU still matters, measure it in a quiet session with more rounds: tonight's book on against off ranged from -0.1 to +1.6 s within one session. The decodes ahead and the file thread are the next places to look, 142 and 59 ms a run in the parent's profile.
 - With the display on, frame-timed numbers would also show whether a capture 300 ms after load ever delays a frame. Not measured.
+
+## What would change this
+
+The result holds under these conditions: `just instant-bench` links and tabs on one M4 Pro, 3 rounds in one session, about 12 load captures a run at 1280x820 JPEG quality 70 through patch 0007, and the display asleep, so first paints, CPU and memory count and frame times do not.
+
+New data that would reopen it:
+
+- **A display-on run showing that a capture 300 ms after load delays a frame.** That was not measured. If it does, move the capture later or to idle time.
+- **Many more captures.** Scrollable pictures or a picture per route inside an app (backlog items 2 and 3) would take several captures per page. At about 4 ms each, the 640 px size or hardware encoding (VideoToolbox) would then be worth a CEF change.
+- **Slower Macs.** On an M1 Air or an Intel Mac the 4 ms may be several times larger. Measure there before ruling it out.
+- **Battery data.** A capture wakes the GPU for a draw and a 4 MB readback. If energy runs show the picture book costs battery, the capture is a candidate even at this CPU cost.
+- **The +20 MB of GPU memory at the end coming back.** It did not reproduce tonight. If it does, release Skia's scratch right after the capture.
