@@ -46,6 +46,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) tabs: bool,
     /// Sites in the tab phase, at most.
     pub(crate) tab_sites: usize,
+    /// Step back after each unloaded return. See `tabs.rs`.
+    pub(crate) back_after_return: bool,
     /// Run the link phase.
     pub(crate) links: bool,
     /// Run the history walk, after the link phase. See `walk.rs`.
@@ -56,6 +58,16 @@ pub(crate) struct Plan<'a> {
     pub(crate) seed_history: Option<&'a std::path::Path>,
     /// The seed of a human pointer's paths, or `None` for the straight one.
     pub(crate) human: Option<u64>,
+    /// Where to write a trace of each link click, if anywhere. See `trace.rs`.
+    pub(crate) trace: Option<&'a std::path::Path>,
+}
+
+/// Where one run writes its link clicks' traces.
+pub(crate) struct Traces {
+    /// The browser's DevTools port.
+    port: u16,
+    /// The run's own folder.
+    dir: std::path::PathBuf,
 }
 
 /// The pointer in the link phase.
@@ -98,11 +110,28 @@ pub(crate) fn run(
         }
         _ => Box::new(Chrome { port }),
     };
-    let result = visit(port, plan, hands, launched, round);
+    let traces = match plan.trace {
+        Some(root) => {
+            let name: String = label
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                .collect();
+            let dir = root.join(format!("{name}-r{round}"));
+            std::fs::create_dir_all(&dir)?;
+            Some(Traces { port, dir })
+        }
+        None => None,
+    };
+    let result = visit(port, plan, hands, launched, round, traces.as_ref());
     let end = tandem_memory::measure(pid).ok();
-    let cpu_s = tandem_energy::snapshot(pid).map_or(0.0, |s| {
-        s.processes.iter().map(|p| p.counters.cpu_ns).sum::<u64>() as f64 / 1e9
-    });
+    let cpu = tandem_energy::snapshot(pid);
+    let mut cpu_by_role_s = std::collections::BTreeMap::<String, f64>::new();
+    for process in cpu.iter().flat_map(|s| &s.processes) {
+        *cpu_by_role_s
+            .entry(process.role.label().to_owned())
+            .or_default() += process.counters.cpu_ns as f64 / 1e9;
+    }
+    let cpu_s = cpu_by_role_s.values().sum();
     stop.store(true, Ordering::Relaxed);
     let _ = sampler.join();
     let tree: Vec<(i32, String)> = end
@@ -144,6 +173,7 @@ pub(crate) fn run(
             peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
             cpu_s,
             end_by_role_mb,
+            cpu_by_role_s,
         },
         ahead,
         app,
@@ -287,6 +317,7 @@ fn visit(
     mut hands: Box<dyn Hands>,
     launched: f64,
     round: usize,
+    traces: Option<&Traces>,
 ) -> anyhow::Result<Visited> {
     let sites = plan.sites;
     let mut page = first_page(port)?;
@@ -305,14 +336,20 @@ fn visit(
     let mut ahead = Ahead::default();
     if plan.tabs {
         let tab_sites = &sites[1.min(sites.len())..sites.len().min(plan.tab_sites + 1)];
-        if let Err(error) = tabs::run(hands.as_mut(), port, tab_sites, &mut navs) {
+        if let Err(error) = tabs::run(
+            hands.as_mut(),
+            port,
+            tab_sites,
+            plan.back_after_return,
+            &mut navs,
+        ) {
             tracing::warn!(error = %format!("{error:#}"), "tab phase failed");
         }
         hands.select(&sites[0].host(), &first_id)?;
         drive::settle(&mut page);
     }
     if plan.links {
-        ahead = links(&mut page, plan, hands.as_mut(), round, &mut navs)?;
+        ahead = links(&mut page, plan, hands.as_mut(), round, &mut navs, traces)?;
     }
     if plan.walk
         && let Err(error) = walk::run(&mut page, hands.as_mut(), sites, &mut navs)
@@ -334,6 +371,7 @@ fn links(
     hands: &mut dyn Hands,
     round: usize,
     navs: &mut Vec<Nav>,
+    traces: Option<&Traces>,
 ) -> anyhow::Result<Ahead> {
     let sites = plan.sites;
     let mut ahead = Ahead::default();
@@ -352,7 +390,7 @@ fn links(
         // Count only what the site gets from the click on.
         let _ = replay::take_requests();
         let before = navs.len();
-        let clicked = visit_site(page, site, &mut hand, navs);
+        let clicked = visit_site(page, site, &mut hand, navs, traces);
         ahead.prerenders_shown += navs[before..]
             .iter()
             .filter(|n| n.source == Source::Link && n.served == Some(Served::Ahead))
@@ -400,10 +438,17 @@ fn visit_site(
     site: &Site,
     hand: &mut Hand,
     navs: &mut Vec<Nav>,
+    traces: Option<&Traces>,
 ) -> Option<String> {
     let host = site.host();
     let mut clicked = None;
     for source in Source::PAGE {
+        let tracer = match (source, traces) {
+            (Source::Link, Some(t)) => crate::trace::Tracer::start(t.port)
+                .inspect_err(|error| tracing::warn!(%error, "no trace"))
+                .ok(),
+            _ => None,
+        };
         let act = match source {
             Source::Link => click(page, site, hand, 0).map(|(href, t)| {
                 clicked = Some(href);
@@ -415,6 +460,12 @@ fn visit_site(
         };
         let nav = act.and_then(|input| {
             let (shown, reading, offset) = drive::wait_shown(page, input)?;
+            if let (Some(tracer), Some(t)) = (tracer, traces) {
+                let file = t.dir.join(format!("{host}.json"));
+                if let Err(error) = tracer.finish(&file) {
+                    tracing::warn!(%error, "trace not written");
+                }
+            }
             if shown.is_none() {
                 tracing::warn!(site = %host, ?source, state = %page.describe(), "never showed");
             }

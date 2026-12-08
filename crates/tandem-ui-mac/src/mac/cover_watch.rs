@@ -40,6 +40,7 @@ define_class!(
         #[unsafe(method(tick:))]
         fn tick(&self, link: &CADisplayLink) {
             let target = link.targetTimestamp();
+            tracing::debug!(target, "cover shown on screen");
             LAST.with(|last| {
                 if let Some((made, None)) = last.get() {
                     last.set(Some((made, Some(target))));
@@ -66,8 +67,10 @@ pub(crate) fn covered(view: &NSView) -> Option<Retained<CADisplayLink>> {
     let now = NSProcessInfo::processInfo().systemUptime();
     LAST.with(|last| last.set(Some((now, None))));
     if !view.respondsToSelector(sel!(displayLinkWithTarget:selector:)) {
+        tracing::debug!("cover not timed: no display link");
         return None;
     }
+    tracing::debug!(in_window = view.window().is_some(), "cover timing");
     let ticker = CoverTicker::new(view.mtm());
     // SAFETY: the ticker answers `tick:` with the link as its one argument. The
     // link holds the ticker until it is invalidated on its first tick.

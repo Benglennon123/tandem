@@ -18,6 +18,7 @@ mod pressure;
 mod relief;
 mod reloads;
 mod report;
+mod set_aside;
 pub(crate) mod sign_in;
 
 use std::cell::RefCell;
@@ -116,6 +117,8 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
         })
     });
 
+    // The picture book's index is read on its own thread, ready for the first page.
+    crate::picture_book::open();
     let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
     // History records normal windows only. A private window leaves no trace.
     // Writes run on the history writer's thread, so a commit never stalls input.
@@ -286,7 +289,7 @@ pub(crate) fn start_unloader() {
                         let squeezed = pressure::relieve(&windows, squeeze.as_ref());
                         live::after_unload([idle, squeezed]);
                         crate::last_frames::expire();
-                        crate::seen_frames::expire();
+                        crate::picture_book::expire();
                         live::check(&windows);
                         relief::check(minute);
                         if let Some(memory) = sample {
@@ -301,6 +304,40 @@ pub(crate) fn start_unloader() {
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "idle tabs will not unload");
+    }
+    if tandem_core::flags::ONE_LIVE_PAGE.is_on() {
+        start_soon_unloader();
+    }
+}
+
+/// How often to look for quiet tabs with `TANDEM_ONE_LIVE_PAGE`. A tab may unload
+/// up to this long after its 30 s.
+const SOON_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// With `TANDEM_ONE_LIVE_PAGE`, checks every window for quiet tabs to unload every
+/// few seconds, between the minute checks. See
+/// [`tandem_ui_mac::model::IdleTabs::due_soon`].
+fn start_soon_unloader() {
+    let spawned = std::thread::Builder::new()
+        .name("tandem-soon-unloader".to_owned())
+        .spawn(|| {
+            let every = bench_day::check_every(SOON_CHECK);
+            loop {
+                std::thread::sleep(every);
+                let posted = post_to_ui(|| {
+                    if let Some(windows) = windows() {
+                        let mut idle = 0;
+                        windows.each(|chrome| idle += chrome.unload_idle_tabs());
+                        live::after_unload([idle, 0]);
+                    }
+                });
+                if !posted {
+                    return;
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "quiet tabs will not unload soon");
     }
 }
 

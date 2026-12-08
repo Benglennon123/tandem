@@ -196,13 +196,40 @@ pub const LOAD_AHEAD: Flag = flag(
     Some(54),
 );
 /// Shows a page opened again as it looked on an earlier visit while it loads.
-pub const SEEN_FRAMES: Flag = flag(
-    "TANDEM_SEEN_FRAMES",
+pub const PICTURE_BOOK: Flag = flag(
+    "TANDEM_PICTURE_BOOK",
     Kind::Product,
-    "A page opened again shows its frame from an earlier visit, kept in memory, until it paints.",
+    "Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints.",
     Unset::Off,
-    "apps/tandem-shell/src/seen_frames.rs",
+    "apps/tandem-shell/src/picture_book/mod.rs",
+    Some(72),
+);
+/// Unloads quiet background tabs after 30 seconds, keeping the one left last.
+pub const ONE_LIVE_PAGE: Flag = flag(
+    "TANDEM_ONE_LIVE_PAGE",
+    Kind::Product,
+    "Quiet background tabs unload after 30 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input.",
+    Unset::Off,
+    "apps/tandem-shell/src/settings.rs",
     None,
+);
+/// Unloaded tabs keep their browser and history, with CEF patch 0009.
+pub const DISCARD_KEEPS_HISTORY: Flag = flag(
+    "TANDEM_DISCARD_KEEPS_HISTORY",
+    Kind::Product,
+    "An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/embed/discard.rs",
+    None,
+);
+/// Lays out and paints a prerendered page before the click.
+pub const PRERENDER_EARLY_PAINT: Flag = flag(
+    "TANDEM_PRERENDER_EARLY_PAINT",
+    Kind::Product,
+    "A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
+    Some(64),
 );
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
@@ -386,6 +413,15 @@ pub const BENCH_PRESSURE_AFTER_SECS: Flag = flag(
     "apps/tandem-shell/src/chrome/bench_day.rs",
     None,
 );
+/// Day-time seconds before a quiet tab unloads with one live page.
+pub const BENCH_SOON_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_SOON_AFTER_SECS",
+    Kind::Hook,
+    "Seconds off screen before a quiet tab unloads with `TANDEM_ONE_LIVE_PAGE`.",
+    Unset::Means("30"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
 /// The least a tab must hold to unload under pressure.
 pub const BENCH_PRESSURE_MIN_MB: Flag = flag(
     "TANDEM_BENCH_PRESSURE_MIN_MB",
@@ -495,7 +531,10 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
-    SEEN_FRAMES,
+    PICTURE_BOOK,
+    ONE_LIVE_PAGE,
+    DISCARD_KEEPS_HISTORY,
+    PRERENDER_EARLY_PAINT,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
@@ -516,6 +555,7 @@ pub const ALL: &[Flag] = &[
     BENCH_TIME_SCALE,
     BENCH_UNLOAD_AFTER_SECS,
     BENCH_PRESSURE_AFTER_SECS,
+    BENCH_SOON_AFTER_SECS,
     BENCH_PRESSURE_MIN_MB,
     BENCH_BEHIND,
     MEMORY_SAMPLE_SECS,
@@ -839,6 +879,8 @@ const ADR_FILES: &[(u16, &str)] = &[
     (53, "0053-hardened-runtime-entitlements-per-process.md"),
     (54, "0054-load-ahead-from-the-command-bar.md"),
     (63, "0063-a-tandem-account-through-workos.md"),
+    (64, "0064-prerender-links-on-hover.md"),
+    (72, "0072-seen-frames-are-kept-on-disk.md"),
 ];
 
 #[cfg(test)]

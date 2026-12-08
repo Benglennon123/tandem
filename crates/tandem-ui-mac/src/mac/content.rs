@@ -61,6 +61,10 @@ pub trait ContentSource {
     /// command bar does this for its top match. See [`crate::model::ahead`].
     fn warm(&mut self, _origin: &str, _connect: bool, _profile: Option<SessionId>) {}
 
+    /// The human may soon open `url` in `profile`, such as the command bar's
+    /// top match. Get a picture of it ready, if one is kept.
+    fn intent(&mut self, _url: &str, _profile: Option<SessionId>) {}
+
     /// Whether a page may load ahead now. Say no under memory pressure or in Low
     /// Power Mode.
     fn may_load_ahead(&self) -> bool {
@@ -115,6 +119,14 @@ pub trait ContentSource {
     /// and known. Memory pressure unloads the tabs whose renderers are largest.
     fn tab_renderer(&self, _tab: TabId) -> Option<i32> {
         None
+    }
+
+    /// True when the tab's page must not unload early: it may hold input the
+    /// human has not sent, or there is no picture to show when they come back.
+    /// Such a tab waits for the usual time off screen. See
+    /// [`crate::model::IdleTabs::due_soon`].
+    fn must_stay_live(&self, _tab: TabId) -> bool {
+        true
     }
 
     /// A command for the page itself: history, reload, zoom, print or DevTools.

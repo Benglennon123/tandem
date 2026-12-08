@@ -38,6 +38,11 @@ pub(super) struct Pip {
 }
 
 impl Pip {
+    /// True while the tab's page is in a call.
+    pub(super) fn in_call(&self, tab: TabId) -> bool {
+        self.model.in_call(tab)
+    }
+
     /// Nothing floating, reporting the window's events to `controller`.
     pub(super) fn new(controller: &ChromeController) -> Self {
         Self {

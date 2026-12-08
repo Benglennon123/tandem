@@ -36,7 +36,10 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_ACCOUNT` | The tandem account: sign in through WorkOS, kept in the Keychain. | Off | `crates/tandem-account/src/lib.rs` | [0063](adr/0063-a-tandem-account-through-workos.md) |
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
-| `TANDEM_SEEN_FRAMES` | A page opened again shows its frame from an earlier visit, kept in memory, until it paints. | Off | `apps/tandem-shell/src/seen_frames.rs` |  |
+| `TANDEM_PICTURE_BOOK` | Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints. | Off | `apps/tandem-shell/src/picture_book/mod.rs` | [0072](adr/0072-seen-frames-are-kept-on-disk.md) |
+| `TANDEM_ONE_LIVE_PAGE` | Quiet background tabs unload after 30 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input. | Off | `apps/tandem-shell/src/settings.rs` |  |
+| `TANDEM_DISCARD_KEEPS_HISTORY` | An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009. | Off | `crates/tandem-engine-cef/src/embed/discard.rs` |  |
+| `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. | Off | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` | [0064](adr/0064-prerender-links-on-hover.md) |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
 
@@ -68,6 +71,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_BENCH_TIME_SCALE` | Speeds the day script, the unload times and the unload check up this many times. | 1 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
 | `TANDEM_BENCH_UNLOAD_AFTER_SECS` | Seconds off screen before a tab unloads, for one benchmark variant. 0 never unloads. | The setting | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
 | `TANDEM_BENCH_PRESSURE_AFTER_SECS` | Seconds off screen before a tab can unload under memory pressure. | 60 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
+| `TANDEM_BENCH_SOON_AFTER_SECS` | Seconds off screen before a quiet tab unloads with `TANDEM_ONE_LIVE_PAGE`. | 30 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
 | `TANDEM_BENCH_PRESSURE_MIN_MB` | Megabytes a tab must hold to unload under memory pressure. | 32 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
 | `TANDEM_BENCH_BEHIND` | `1` makes every window transparent and click-through, and orders the first behind other apps. | Windows show | `crates/tandem-ui-mac/src/model/windows.rs` |  |
 | `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged, in seconds. | 60 | `apps/tandem-shell/src/main.rs` |  |

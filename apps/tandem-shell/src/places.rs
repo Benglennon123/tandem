@@ -38,6 +38,11 @@ pub(crate) fn take(tab: TabId) -> Option<Place> {
     place
 }
 
+/// True when the tab's page was scrolled down as it last left the screen.
+pub(crate) fn scrolled(tab: TabId) -> bool {
+    PLACES.with(|p| p.borrow().contains_key(&tab))
+}
+
 /// The tab closed.
 pub(crate) fn forget(tab: TabId) {
     PLACES.with(|p| p.borrow_mut().remove(&tab));

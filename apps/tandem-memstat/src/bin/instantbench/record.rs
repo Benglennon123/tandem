@@ -25,6 +25,9 @@ pub(crate) enum Source {
     TabReturn,
     /// Returning to a tab the browser unloaded.
     UnloadedReturn,
+    /// The back button, just after an unloaded return. Only a tab that kept
+    /// its history goes back.
+    BackAfterReturn,
     /// A back step in the history walk, one of many in a row.
     WalkBack,
     /// A forward step in the history walk.
@@ -33,7 +36,7 @@ pub(crate) enum Source {
 
 impl Source {
     /// Every source, in the order the table lists them.
-    pub(crate) const ALL: [Source; 11] = [
+    pub(crate) const ALL: [Source; 12] = [
         Source::Link,
         Source::Back,
         Source::Forward,
@@ -43,6 +46,7 @@ impl Source {
         Source::TypedAgain,
         Source::TabReturn,
         Source::UnloadedReturn,
+        Source::BackAfterReturn,
         Source::WalkBack,
         Source::WalkForward,
     ];
@@ -62,6 +66,7 @@ impl Source {
             Source::TypedAgain => "typed again",
             Source::TabReturn => "tab return",
             Source::UnloadedReturn => "unloaded return",
+            Source::BackAfterReturn => "back after return",
             Source::WalkBack => "walk back",
             Source::WalkForward => "walk forward",
         }
@@ -168,6 +173,9 @@ pub(crate) struct Memory {
     /// At the end of the run, by process role, in MB.
     #[serde(default)]
     pub(crate) end_by_role_mb: std::collections::BTreeMap<String, f64>,
+    /// CPU time by process role, in seconds, as [`Memory::cpu_s`] counts it.
+    #[serde(default)]
+    pub(crate) cpu_by_role_s: std::collections::BTreeMap<String, f64>,
 }
 
 /// One run of one browser, or one variant of tandem.

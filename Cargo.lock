@@ -1926,6 +1926,7 @@ checksum = "e022c9d066895efa1345f8e33e584b9f958da2fd4cd116792e15e07e4720a807"
 dependencies = [
  "bitflags",
  "dispatch2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
  "objc2-io-surface",
@@ -1994,6 +1995,16 @@ dependencies = [
  "block2",
  "objc2",
  "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-image-io"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32b0446e98cf4a784cc7a0177715ff317eeaa8463841c616cfc78aa4f953c4ea"
+dependencies = [
+ "objc2-core-foundation",
+ "objc2-core-graphics",
 ]
 
 [[package]]
@@ -3309,6 +3320,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-picture-book"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tandem-durable",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "tandem-recipes"
 version = "0.0.0"
 dependencies = [
@@ -3392,6 +3417,7 @@ dependencies = [
  "tandem-mcp",
  "tandem-memory",
  "tandem-passkeys",
+ "tandem-picture-book",
  "tandem-recipes",
  "tandem-responsiveness",
  "tandem-session",
@@ -3467,6 +3493,7 @@ dependencies = [
  "objc2-core-text",
  "objc2-core-video",
  "objc2-foundation",
+ "objc2-image-io",
  "objc2-quartz-core",
  "reqwest",
  "serde",
