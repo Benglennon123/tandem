@@ -1,25 +1,35 @@
 name: security
 
-# Checks every Rust dependency against the RustSec advisory database with cargo-deny.
-# Runs when dependencies change, and once a week, since new advisories land on code
-# that has not changed. Run it locally with `just audit`. Config: deny.toml.
+# The security suite: dependency advisories, workflow flaws, secrets in history, the
+# website's npm packages, and whether CEF is behind on Chromium's security fixes. Each job
+# takes about a minute. Runs every night, since new advisories land on code that has not
+# changed, and on pull requests that touch what it checks. Run it locally with
+# `just security`. See docs/security-checks.md.
 on:
   pull_request:
     paths:
       - Cargo.lock
       - "**/Cargo.toml"
       - deny.toml
-      - .github/workflows/security.yml
+      - .gitleaks.toml
+      - .github/**
+      - site/package.json
+      - site/pnpm-lock.yaml
+      - scripts/check/chromium-fresh.sh
   push:
     branches: [main]
     paths:
       - Cargo.lock
       - "**/Cargo.toml"
       - deny.toml
-      - .github/workflows/security.yml
+      - .gitleaks.toml
+      - .github/**
+      - site/package.json
+      - site/pnpm-lock.yaml
+      - scripts/check/chromium-fresh.sh
   schedule:
-    # Mondays at 06:00 UTC.
-    - cron: "0 6 * * 1"
+    # Every night at 04:00 UTC.
+    - cron: "0 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -30,7 +40,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  advisories:
+  rust-deps:
+    # RustSec advisories, yanked crates, and crates from anywhere but crates.io.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,4 +53,66 @@ jobs:
       - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-deny
-      - run: cargo deny check advisories
+      - run: cargo deny check advisories sources
+
+  workflows:
+    # zizmor: injection, credential leaks and unpinned actions in our GitHub workflows.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: zizmor@1.33.1
+      # The token turns on the online audits, such as actions with known advisories.
+      - run: zizmor --format github .github/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  secrets:
+    # gitleaks over the whole history, so a secret committed and then deleted is found too.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
+          rm gitleaks.tar.gz
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      - run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .'
+
+  site-deps:
+    # npm advisories in the website's packages. Dependabot opens the fixes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.24.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: pnpm --dir site audit --audit-level moderate
+
+  chromium:
+    # Fails when a newer stable CEF, and so newer Chromium security fixes, is out.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check/chromium-fresh.sh

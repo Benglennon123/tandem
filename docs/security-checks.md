@@ -1,0 +1,30 @@
+# Security checks
+
+The security suite looks for known holes in what tandem ships and how it is built. It runs every night at 04:00 UTC in `.github/workflows/security.yml`, and on pull requests that touch what it checks. Each check takes about a minute and none of them builds the app.
+
+Run it locally with `just security`. It needs `uv`, `gitleaks` and `pnpm`.
+
+## What it checks
+
+| Check | Tool | Fails when |
+| --- | --- | --- |
+| Rust dependencies | `cargo deny check advisories sources` | A crate has a RustSec advisory, is yanked, or comes from somewhere other than crates.io. |
+| Workflows | `zizmor` | A GitHub workflow can be injected into, leaks a credential, or uses an action with a known flaw. |
+| Secrets | `gitleaks` | A secret is anywhere in the git history, even one committed and then deleted. |
+| Website packages | `pnpm audit` | A package in `site/pnpm-lock.yaml` has a moderate or worse advisory. |
+| Chromium | `scripts/check/chromium-fresh.sh` | A newer stable CEF than the one tandem pins is out for macOS on Apple silicon. |
+
+The Chromium check matters most. Chromium is most of what tandem ships, and each CEF release carries its security fixes. The check also warns, without failing, when Chrome stable is a major version ahead of the newest CEF. Those fixes reach tandem once CEF ships them.
+
+## Alongside it
+
+- Dependabot opens weekly update pull requests for crates, actions and the site's packages, and a security update as soon as an advisory lands.
+- GitHub secret scanning with push protection blocks known provider keys at push time.
+
+## When a check fails
+
+GitHub emails a failed nightly run. Fix the cause rather than silence it.
+
+- An advisory: update the crate or package. If no fix exists and tandem is not affected, ignore it in `deny.toml` with its id and a reason.
+- A false positive from gitleaks: add the path to `.gitleaks.toml` only when that file can never hold one of tandem's secrets. A real secret must be revoked first, since the history is public.
+- CEF behind: bump CEF together with the codec build, see `docs/cef-codecs.md`.
