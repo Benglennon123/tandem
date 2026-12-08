@@ -6,8 +6,10 @@
 // names are real sites and not localhost, then counts renderers, crashes the first
 // tab and sees which tabs went with it. Then an agent opens a tab on the same site
 // through MCP, and the probe checks it got a process of its own and that crashing
-// it leaves the human's tabs alone. Last it busies a fresh tab's main thread and
-// times how long the site's other tabs and the other site take to answer. The
+// it leaves the human's tabs alone. Last it opens tabs from the command bar
+// through the instant driver, busies a hidden one's main thread and times the
+// key lag in the shown tab of its site. With sharing on, tandem freezes the
+// hidden one, and each page logs its freeze and resume events. The
 // second argument goes to TANDEM_CHROMIUM_SWITCHES, such as "--process-per-site".
 // TANDEM_SHARE_RENDERERS passes through, so `TANDEM_SHARE_RENDERERS=1` checks
 // tandem's capped sharing, which needs CEF patch 0011. Tabs open first and
@@ -15,6 +17,7 @@
 // DevTools attached unless patch 0011 is on. See
 // docs/research/instant-everything/safe-renderer-sharing.md and PR #412.
 import http from 'node:http';
+import net from 'node:net';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,7 +33,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html' });
-  res.end(`<!doctype html><title>${req.headers.host}${req.url}</title><p>${'text '.repeat(500)}</p>`);
+  res.end(`<!doctype html><title>${req.headers.host}${req.url}</title><script>window.__life = []; for (const e of ['freeze', 'resume']) document.addEventListener(e, () => __life.push(e));</script><p>${'text '.repeat(500)}</p>`);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const proxy = `127.0.0.1:${server.address().port}`;
@@ -39,7 +42,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tandem-share-'));
 const port = 9300 + Math.floor(Math.random() * 500);
 const env = [
   `TANDEM_PROFILE=${dir}/profile`, `TANDEM_SOCKET=${dir}/t.sock`, `TANDEM_CEF_CACHE=${dir}/cef`,
-  'TANDEM_LAUNCH_BACKGROUND=1', 'TANDEM_TELEMETRY=off', 'TANDEM_APPROVALS=0', 'NO_COLOR=1',
+  'TANDEM_LAUNCH_BACKGROUND=1', `TANDEM_INSTANT_DRIVER=${dir}/driver.sock`, 'TANDEM_TELEMETRY=off', 'TANDEM_APPROVALS=0', 'NO_COLOR=1',
   `TANDEM_SHARE_RENDERERS=${process.env.TANDEM_SHARE_RENDERERS || '0'}`,
   `TANDEM_CHROMIUM_SWITCHES=--remote-debugging-port=${port} --remote-allow-origins=* --proxy-server=http://${proxy} --proxy-bypass-list=<-loopback> ${extra}`,
 ];
@@ -174,13 +177,27 @@ console.log(`${agentLine}; a human d.test tab after it: renderers +${r5 - r4}`);
 
 // Input lag in the tab in front while a same-site tab in the background keeps
 // its main thread busy, in 50 ms tasks back to back, as a page syncing does.
-const fresh = {};
-fresh.c1 = await open('http://c.test/c1');
-fresh.b2 = await open('http://b.test/b2');
-fresh.c2 = await open('http://c.test/c2');
-const busy = {};
-for (const [name, t] of Object.entries(fresh)) busy[name] = await attach(t, name);
-console.log(`renderers after c.test x2 and b.test x1 more: ${await renderers()}`);
+// These tabs open from the command bar through the instant driver, as the human
+// opens them, so tandem shows and hides them. Tabs from /json/new above skip the
+// chrome.
+const driver = net.connect(`${dir}/driver.sock`);
+await new Promise((r, j) => { driver.once('connect', r); driver.once('error', j); });
+let driverBuf = '';
+const driverReplies = [];
+driver.on('data', (d) => {
+  driverBuf += d;
+  let n;
+  while ((n = driverBuf.indexOf('\n')) >= 0) { const line = driverBuf.slice(0, n); driverBuf = driverBuf.slice(n + 1); driverReplies.shift()?.(line); }
+});
+const act = (line) => new Promise((r) => { driverReplies.push(r); driver.write(`${line}\n`); });
+const typed = async (url) => {
+  await act('open');
+  await act(`type ${url}`);
+  await sleep(300);
+  await act('return');
+  for (let i = 0; i < 50; i++) { await sleep(100); const t = await pageTarget(url); if (t) { await sleep(800); return t; } }
+  bail(`${url} did not open`);
+};
 const keyLag = async (sess) => {
   await call('Runtime.evaluate', { expression: "window.__lag = []; addEventListener('keydown', (e) => __lag.push(performance.now() - e.timeStamp))" }, sess);
   for (let i = 0; i < 30; i++) {
@@ -193,13 +210,39 @@ const keyLag = async (sess) => {
   const at = (q) => Math.round(lags[Math.min(lags.length - 1, Math.floor(q * lags.length))] ?? NaN);
   return `p50 ${at(0.5)} ms, p95 ${at(0.95)} ms, max ${Math.round(lags.at(-1) ?? NaN)} ms (${lags.length} keys)`;
 };
-console.log(`key lag in front c2, c1 idle: ${await keyLag(busy.c2)}`);
-call('Runtime.evaluate', { expression: 'const ch = new MessageChannel(); ch.port1.onmessage = () => { const e = performance.now() + 50; while (performance.now() < e) {} ch.port2.postMessage(0); }; ch.port2.postMessage(0); 1' }, busy.c1, 100);
+const busyLoop = 'const ch = new MessageChannel(); ch.port1.onmessage = () => { const e = performance.now() + 50; while (performance.now() < e) {} ch.port2.postMessage(0); }; ch.port2.postMessage(0); 1';
+
+const rc = await renderers();
+const c1 = await attach(await typed('http://c.test/c1'), 'c1');
+const c2 = await attach(await typed('http://c.test/c2'), 'c2');
+console.log(`c.test x2 from the command bar: renderers +${(await renderers()) - rc}`);
+console.log(`key lag in front c2, c1 idle: ${await keyLag(c2)}`);
+call('Runtime.evaluate', { expression: busyLoop }, c1, 100);
 await sleep(500);
-console.log(`key lag in front c2, c1 busy in the background: ${await keyLag(busy.c2)}`);
-call('Runtime.evaluate', { expression: 'const e = Date.now() + 6000; while (Date.now() < e) {}' }, busy.c1, 100);
+console.log(`key lag in front c2, c1 busy in the background: ${await keyLag(c2)}`);
+call('Runtime.evaluate', { expression: 'const e = Date.now() + 6000; while (Date.now() < e) {}' }, c1, 100);
 await sleep(300);
-console.log(`c1 stuck for 6 s: c2 ${await answer(busy.c2)}, b2 ${await answer(busy.b2)}`);
+console.log(`c1 stuck for 6 s: c2 ${await answer(c2)}`);
+
+// The busy tab starts its loop while in front, then the human opens a new tab
+// of the site, which joins its process. A freeze has to land between two tasks.
+const re = await renderers();
+const e1 = await attach(await typed('http://e.test/e1'), 'e1');
+call('Runtime.evaluate', { expression: busyLoop }, e1, 100);
+await sleep(300);
+const e2 = await attach(await typed('http://e.test/e2'), 'e2');
+console.log(`e.test x2, e1 busy since it was in front: renderers +${(await renderers()) - re}; key lag in front e2: ${await keyLag(e2)}`);
+// Back to e1: it runs again, and e2 is now the hidden neighbour.
+await act('select e.test/e1');
+await sleep(500);
+const ticks = await call('Runtime.evaluate', { expression: 'new Promise((r) => { let n = 0; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (++n < 5) ch.port2.postMessage(0); else r(n); }; ch.port2.postMessage(0); })', awaitPromise: true, returnByValue: true }, e1, 3000);
+const life = async (sess) => (await call('Runtime.evaluate', { expression: '__life.join(" ")', returnByValue: true }, sess)).result?.result?.value || 'none';
+console.log(`e1 selected again: ${ticks.timeout ? 'no answer in 3 s' : 'runs'}; lifecycle c1: ${await life(c1)}, e1: ${await life(e1)}`);
+// Whether e1 and e2 share a main thread: a 2 s script in e2, now hidden, delays e1.
+call('Runtime.evaluate', { expression: 'const e = Date.now() + 2000; while (Date.now() < e) {}' }, e2, 100);
+await sleep(200);
+console.log(`e2 stuck for 2 s: e1 ${await answer(e1)}`);
+driver.end();
 
 ws.close();
 quit();

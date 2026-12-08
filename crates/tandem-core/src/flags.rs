@@ -246,7 +246,7 @@ pub const SHARE_RENDERERS: Flag = flag(
     Kind::Product,
     "Up to 3 tabs of one site share a renderer process while it stays under 2 GB, so a crash or End reaches at most 3 tabs. Agents' tabs never share. Needs CEF patch 0011.",
     Unset::Off,
-    "crates/tandem-engine-cef/src/share_renderers.rs",
+    "crates/tandem-engine-cef/src/share_renderers/mod.rs",
     None,
 );
 /// Forces the passkey bridge on without the entitlement.

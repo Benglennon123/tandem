@@ -39,5 +39,8 @@ pub(super) fn on_process_message(
     let url = CefString::from(&frame.url()).to_string();
     let main = frame.is_main() != 0;
     renderer_sites::with(|frames| frames.note(browser.identifier(), &id, main, pid, &url));
+    if main {
+        super::quiet_neighbours::settle();
+    }
     true
 }

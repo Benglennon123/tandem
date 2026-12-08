@@ -6,6 +6,8 @@ Goal: the memory `--process-per-site` saved, without its two risks. It has no ca
 
 ## Answer
 
+Update, later the same day: both costs below are gone, with the saving kept. See [Without the two costs](#without-the-two-costs).
+
 Chromium's capped mode now works in tandem, behind `TANDEM_SHARE_RENDERERS`, off. It needs CEF patch 0011. Up to 3 tabs of one site share a renderer process while it stays under 2 GB. An agent's tab never shares with the human's.
 
 - Memory, 20 tabs on 10 sites: -251 MB (-11%), 24 renderers to 14. The same as uncapped `--process-per-site` last night.
@@ -114,9 +116,56 @@ On the usual session nothing shares, with 24 renderers in every arm, so the swit
 
 Cap 3 is the default for the flag: all of the saving for one more tab in reach of a crash than cap 2. Cap 4 saves 31 MB more on this session and reaches 4 tabs. A cap given in `TANDEM_CHROMIUM_SWITCHES` wins over the flag's.
 
+## Without the two costs
+
+A follow-up, 2026-12-08, branch `t3/share-renderers-no-lag`. Goal: keep the saving, lose the typing lag and the slower first clicks.
+
+### What changed
+
+- **Prerendered pages never share.** Patch 0011's reuse check also skips a prerender frame tree. The page loaded for a click lays out on a main thread of its own, as before #418. After the click it stays in that process until its next navigation. One line in `UpdateProcessReusePolicyForMainFrame`.
+- **Hidden neighbours freeze.** While a page is shown, the hidden human pages in its renderer process are frozen. They run no task until they are shown, or no shown page shares their process. Chromium lets a page run again when it is shown. `share_renderers::quiet` decides and `embed::quiet_neighbours` sends `Tandem.freeze`, a new method in patch 0011 that calls `WebContents::SetPageFrozen` without a DevTools session, so it marks no tab. It runs again on every show, hide, agent hold, close and page load.
+- **Exempt from freezing.** Pages an agent holds, pages loading ahead, and pages that held unsent input when they left the screen, on the tandem side. In the patch, as Chrome's freezing policy: a page that is audible, has an audio stream even silent, captures media or is captured, holds a USB, Bluetooth, HID or serial device, holds a web lock, or has a WebRTC connection. IndexedDB is handled by Chromium itself, which lets a frozen page that blocks another give way.
+
+Leads (b) and (c), moving the front tab out or sharing only between hidden tabs, were not built. Freezing removes the lag whatever the order the tabs opened in, and neither of them could: any tabs that share will one day have one in front.
+
+### Results
+
+Release bundle on CEF with the new 0011, built in `/Volumes/cef-build/install-share-quiet`. Display on throughout.
+
+| Bar | Off | On, #418 | On, now |
+| --- | --- | --- | --- |
+| Key lag in front, same-site hidden tab busy in 50 ms tasks | p50 0, p95 1 ms | p50 27, p95 48 ms | p50 0, p95 1 ms |
+| The same, the tab busy before it left the screen | p50 0, p95 0 ms | not measured | p50 0, p95 1 ms |
+| Link clicks under 50 ms, B minus A, median of 3 rounds | | -17 pts (-33 to -17) | +0 pts (-17 to +0) |
+| Link again under 50 ms | | +33 pts | +0 pts |
+| Memory, 20 tabs on 10 sites (`session-same-site.txt`, 2 runs) | 2286 MB, 24 renderers | -251 MB | 2040 MB, -246 MB (-11%), 14 renderers |
+| Memory, `just instant-bench` at the end | 904 MB | -133 MB | -16 MB (-70 to +10) |
+| Crash of a1 | others answer | a2, a3 go | a2, a3 go, a4 and b1 answer |
+| Agent tab on a site with room | +1 renderer | +1 | +1, crashing it leaves the human tab |
+
+Results in `bench/baselines/instant/20261208-share-renderers-quiet.json` and `bench/baselines/memory/20261208-share-renderers-quiet-same-site.json`.
+
+Every other instant-bench row stayed within a few ms. Pooled link clicks under 50 ms were 72% off and 67% on, one click in 18. One round of three read -17 points, the other two 0.
+
+The instant-bench saving was nearly all prerendered pages, which no longer share. Each site has one tab there, so nothing else can share. The same-site session, where tabs of a site share, keeps its saving.
+
+### How it was measured
+
+`scripts/check/renderer-share-check.mjs` now opens the lag tabs from the command bar through `TANDEM_INSTANT_DRIVER`, so tandem shows and hides them as it does the human's. Tabs from `/json/new` skip the chrome, so they are never shown or hidden and never freeze. Each page logs its `freeze` and `resume` events: the busy hidden tab logs `freeze`, then `resume` when it is shown again, and runs at once. A 2 s script in the hidden tab still delays the shown one by 1.8 s, so the two do share a main thread. DevTools' `Runtime.evaluate` runs in a frozen page, which no page's own code can do.
+
+### What freezing costs
+
+- **Notifications.** A frozen page gets no messages until it runs again. It is only frozen while a page of its own site is shown in the same process, and that page usually gets the same mail or chat. Two accounts or two Slack workspaces on one site are the case that loses: the hidden one's notifications wait until the human leaves the shown one. Not measured on real Gmail or Slack.
+- **A page already in a long task.** Freezing lands between tasks. A page stuck in one task, as the 6 s probe, still holds the thread, and the hung page sheet still names the tabs that reload with it.
+- **Timers.** A frozen page's timers fire when it runs again, as after Chrome's own freezing.
+- Memory is unchanged by freezing.
+
+### Recommendation
+
+The four bars hold. Turning `TANDEM_SHARE_RENDERERS` on is the human's call. The open risk is two accounts of one site, where the hidden one's notifications wait while the other is in front. A real Gmail and Slack check would settle it.
+
 ## Not done
 
 - **Private windows and profiles in the app.** By the source only.
 - **A human tab with DevTools open.** The DevTools window does not go through CEF's controller, so it does not mark the tab. Pausing in the debugger then pauses the tabs that share its process. Chrome behaves the same for its search result tabs.
-- **Choosing a quieter process for the tab in front.** A patch could keep a tab shown at once out of a process whose main thread is busy right then. Left for when the lag shows up in use.
 - **Shipping 0011.** The human's call. With the patch built and the flag off, nothing changes.

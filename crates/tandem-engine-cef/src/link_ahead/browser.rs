@@ -31,6 +31,7 @@ pub(crate) fn hold(browser: &BrowserHandle, held: bool) {
             }
         });
         send(&live.browser, held);
+        crate::embed::quiet_neighbours::held(id, held);
     });
 }
 
