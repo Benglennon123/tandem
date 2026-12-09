@@ -166,6 +166,17 @@ write_app_plist() {
     "$plist" -c "Add :SUAllowsAutomaticUpdates bool true" "$1"
     "$plist" -c "Add :SUAutomaticallyUpdate bool true" "$1"
   fi
+  # A dev build's own profile goes in its plist. macOS reopens an app by itself, as
+  # after a screen recording grant, without the --env values it was opened with, and
+  # the build would then open the everyday profile. `open --env` still wins.
+  if [[ -n "${TANDEM_DEV_DIR:-}" ]]; then
+    local var
+    for var in TANDEM_PROFILE TANDEM_CEF_CACHE TANDEM_SOCKET; do
+      if [[ -n "${!var:-}" ]]; then
+        plutil -insert "LSEnvironment.$var" -string "${!var}" "$1"
+      fi
+    done
+  fi
 }
 
 # Writes a helper's Info.plist. $1: plist path, $2: executable name, $3: bundle id.
