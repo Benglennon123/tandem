@@ -10,19 +10,21 @@ use cef::*;
 use tandem_engine::EngineError;
 use tokio::sync::oneshot;
 
+use super::carrier::Carrier;
 use super::wire::{self, Incoming};
 use super::{Added, ImportedLogin, SaveAnswer};
-use crate::embed::{BrowserHandle, LiveBrowser, PageEvent, PageEvents, devtools, post_to_ui};
+use crate::embed::{BrowserHandle, LiveBrowser, PageEvent, PageEvents, devtools};
 
 /// How long an import may wait for the store.
 const ADD_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How long an import may wait for its page, and for the page's first answer.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// A tab that can belong to the human.
 struct Tab {
     /// Where its save offers go.
     events: PageEvents,
-    /// A private tab. Its profile keeps nothing, so no import goes through it.
-    private: bool,
     /// The observer for its offers, while the password manager is on.
     on: Option<Registration>,
 }
@@ -33,9 +35,11 @@ thread_local! {
     static TABS: RefCell<HashMap<i32, Tab>> = RefCell::new(HashMap::new());
 }
 
-/// Imports waiting for the store, by call ID.
-static WAITING: LazyLock<Mutex<HashMap<i32, oneshot::Sender<Option<Added>>>>> =
-    LazyLock::new(Mutex::default);
+/// An import's calls waiting for a reply, by call ID.
+static WAITING: LazyLock<Mutex<Waiting>> = LazyLock::new(Mutex::default);
+
+/// Who waits for each call's reply. `None` is an error reply.
+type Waiting = HashMap<i32, oneshot::Sender<Option<wire::Reply>>>;
 
 /// No call was answered yet.
 const UNKNOWN: u8 = 0;
@@ -47,7 +51,7 @@ const UNPATCHED: u8 = 2;
 /// Whether this CEF answers the password calls. A CEF without the patch would hand
 /// each call to DevTools, which opens a session in the page's process and sends the
 /// call there. So after its first error nothing more is sent, and an import, which
-/// carries passwords, is sent only once a call was answered.
+/// carries passwords, first asks for an answer of its own.
 static CEF: AtomicU8 = AtomicU8::new(UNKNOWN);
 
 /// The last call that turned the password manager on. Its reply tells which CEF this
@@ -58,16 +62,9 @@ static PROBE: AtomicI32 = AtomicI32::new(0);
 /// A tab arrived. Turns the password manager on if it is the human's, and sends its
 /// save offers to `events`. A tab an agent opened stays off until the agent gives it
 /// to the human. UI thread only.
-pub(crate) fn arrived(live: &LiveBrowser, events: PageEvents, private: bool, owned: bool) {
+pub(crate) fn arrived(live: &LiveBrowser, events: PageEvents, owned: bool) {
     TABS.with(|t| {
-        t.borrow_mut().insert(
-            live.id(),
-            Tab {
-                events,
-                private,
-                on: None,
-            },
-        );
+        t.borrow_mut().insert(live.id(), Tab { events, on: None });
     });
     if !owned {
         turn_on(live);
@@ -139,74 +136,75 @@ pub fn answer(live: &LiveBrowser, offer: i32, answer: SaveAnswer) {
     }
 }
 
-/// A tab an import can go through: the password manager is on, and the tab is in the
-/// Default profile, which uses Chromium's global request context. Never a private
-/// tab or a named profile's, so an import always lands in the same store.
-fn import_host() -> Option<BrowserHost> {
-    let candidates: Vec<i32> = TABS.with(|t| {
-        t.borrow()
-            .iter()
-            .filter(|(_, tab)| tab.on.is_some() && !tab.private)
-            .map(|(id, _)| *id)
-            .collect()
-    });
-    crate::browsers::all()
-        .into_iter()
-        .filter(|b| candidates.contains(&b.identifier()))
-        .filter_map(|b| b.host())
-        .find(|host| host.request_context().is_some_and(|c| c.is_global() != 0))
-}
-
-/// Adds `logins` to the Default profile's password store, through one of the human's
-/// tabs. A login the store already holds for the same site and username is left as
-/// it is. Returns how many the store took and how many it skipped.
+/// Adds `logins` to the Default profile's password store, through a hidden page of
+/// its own. See [`super::carrier`]. A login the store already holds for the same site
+/// and username is left as it is. Returns how many the store took and how many it
+/// skipped.
 ///
 /// # Errors
 ///
-/// [`EngineError::Closed`] with no tab of the human's open in the Default profile,
-/// and [`EngineError::Unsupported`] when passwords are off, the store refused them
-/// or this CEF lacks patch 0012. The logins are sent only to a CEF that has answered a password call.
+/// [`EngineError::Closed`] when CEF is not running or the page closed, and
+/// [`EngineError::Unsupported`] when passwords are off, the store refused them or
+/// this CEF lacks patch 0012. The logins are sent only once this CEF has answered a
+/// password call on the same page.
 pub async fn add_logins(logins: Vec<ImportedLogin>) -> Result<Added, EngineError> {
     if !super::enabled() {
-        return Err(EngineError::Unsupported {
-            what: "passwords are off".to_owned(),
-        });
+        return Err(unsupported("passwords are off"));
     }
-    if CEF.load(Ordering::Relaxed) != PATCHED {
-        return Err(EngineError::Unsupported {
-            what: "this CEF has no password store patch".to_owned(),
-        });
+    if CEF.load(Ordering::Relaxed) == UNPATCHED {
+        return Err(unsupported(NO_PATCH));
     }
+    let carrier = Carrier::open(OPEN_TIMEOUT).await?;
+    let answered = call(&carrier, OPEN_TIMEOUT, |id| wire::set(id, true)).await?;
+    if answered.and_then(|r| r.passwords) != Some(true) {
+        return Err(unsupported(NO_PATCH));
+    }
+    let reply = call(&carrier, ADD_TIMEOUT, move |id| {
+        wire::add_logins(id, &logins)
+    })
+    .await?;
+    reply
+        .and_then(|r| {
+            r.added.map(|added| Added {
+                added,
+                skipped: r.skipped,
+            })
+        })
+        .ok_or_else(|| unsupported("the password store took no logins"))
+}
+
+/// What an import says on a CEF without patch 0012.
+const NO_PATCH: &str = "this CEF has no password store patch";
+
+fn unsupported(what: &str) -> EngineError {
+    EngineError::Unsupported {
+        what: what.to_owned(),
+    }
+}
+
+/// Sends the message `message` builds for a call ID through `carrier`, and waits for
+/// its reply. `None` is an error reply.
+async fn call<M: AsRef<[u8]>>(
+    carrier: &Carrier,
+    within: Duration,
+    message: impl FnOnce(i32) -> M + Send + 'static,
+) -> Result<Option<wire::Reply>, EngineError> {
     let id = devtools::next_call_id();
     let (tx, rx) = oneshot::channel();
     waiting().insert(id, tx);
-    let posted = post_to_ui(move || {
-        let Some(host) = import_host() else {
-            drop(waiting().remove(&id));
-            return;
-        };
-        let message = wire::add_logins(id, &logins);
-        drop(logins);
-        send(&host, &message);
-    });
-    if !posted {
-        drop(waiting().remove(&id));
+    if !carrier.with_host(move |host| send(host, message(id).as_ref())) {
+        waiting().remove(&id);
+        return Err(EngineError::Closed);
     }
-    let added = match tokio::time::timeout(ADD_TIMEOUT, rx).await {
-        Ok(added) => added.map_err(|_| EngineError::Closed)?,
-        Err(_) => {
-            drop(waiting().remove(&id));
-            return Err(EngineError::Unsupported {
-                what: "the password store did not answer".to_owned(),
-            });
-        }
-    };
-    added.ok_or_else(|| EngineError::Unsupported {
-        what: "the password store took no logins".to_owned(),
-    })
+    let reply = tokio::time::timeout(within, rx).await;
+    waiting().remove(&id);
+    match reply {
+        Ok(reply) => reply.map_err(|_| EngineError::Closed),
+        Err(_) => Err(unsupported("the password store did not answer")),
+    }
 }
 
-fn waiting() -> std::sync::MutexGuard<'static, HashMap<i32, oneshot::Sender<Option<Added>>>> {
+fn waiting() -> std::sync::MutexGuard<'static, Waiting> {
     WAITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -217,7 +215,7 @@ fn expects_reply() -> bool {
 
 fn on_reply(id: i32, result: Option<wire::Reply>) {
     match result {
-        Some(reply) if reply.passwords.is_some() => {
+        Some(ref reply) if reply.passwords.is_some() => {
             CEF.store(PATCHED, Ordering::Relaxed);
         }
         // The patch never answers this call with an error. DevTools does, when it
@@ -232,13 +230,7 @@ fn on_reply(id: i32, result: Option<wire::Reply>) {
         _ => {}
     }
     if let Some(waiter) = waiting().remove(&id) {
-        let added = result.and_then(|r| {
-            r.added.map(|added| Added {
-                added,
-                skipped: r.skipped,
-            })
-        });
-        let _ = waiter.send(added);
+        let _ = waiter.send(result);
     }
 }
 

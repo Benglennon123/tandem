@@ -222,6 +222,8 @@ impl Default for TelemetrySettings {
 pub struct ImportSettings {
     /// Imported bookmark folders become Pinned folders, and favorites Essentials.
     pub add_to_sidebar: bool,
+    /// An import brings saved passwords too, in a build that keeps them.
+    pub with_passwords: bool,
     /// Set once Safari was imported.
     pub safari: Option<ImportRecord>,
     /// Set once Chrome was imported.
@@ -240,6 +242,7 @@ impl Default for ImportSettings {
     fn default() -> Self {
         Self {
             add_to_sidebar: true,
+            with_passwords: true,
             safari: None,
             chrome: None,
             arc: None,
@@ -260,6 +263,8 @@ pub struct ImportRecord {
     pub bookmarks: usize,
     /// History entries brought in.
     pub history: usize,
+    /// Saved passwords brought in. `None` until they were. See ADR 0073.
+    pub passwords: Option<usize>,
 }
 
 /// Everything that can go wrong in `tandem-settings`.

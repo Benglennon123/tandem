@@ -91,7 +91,7 @@ wrap_life_span_handler! {
                     // names its agent already, and stays off until it is the human's.
                     // See `passwords`.
                     let owned = self.owner.lock().map(|o| o.is_some()).unwrap_or(true);
-                    crate::passwords::arrived(&live, self.events.clone(), self.private, owned);
+                    crate::passwords::arrived(&live, self.events.clone(), owned);
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {

@@ -31,6 +31,8 @@ pub(super) enum Access {
 pub(super) enum Reads {
     /// Bookmarks and history.
     BookmarksAndHistory,
+    /// Bookmarks, history and saved passwords.
+    Everything,
     /// Saved passwords. See ADR 0073.
     Passwords,
 }
@@ -39,6 +41,7 @@ impl Reads {
     fn words(self) -> &'static str {
         match self {
             Self::BookmarksAndHistory => "bookmarks and history",
+            Self::Everything => "bookmarks, history and saved passwords",
             Self::Passwords => "saved passwords",
         }
     }

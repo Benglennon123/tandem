@@ -87,6 +87,8 @@ pub struct Added {
 }
 
 #[cfg(feature = "cef")]
+mod carrier;
+#[cfg(feature = "cef")]
 mod live;
 
 #[cfg(feature = "cef")]

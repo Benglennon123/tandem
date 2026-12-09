@@ -8,6 +8,10 @@
 //!
 //! When the human leaves the checkbox on, an import's bookmark folders also become
 //! Pinned folders, in the window they use. The plan is `model::import_setup`.
+//!
+//! Each browser on this Mac is one row with one button. In a build that keeps
+//! passwords a second checkbox brings those too, after the bookmarks and history.
+//! See `import_passwords`.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -22,7 +26,7 @@ use tandem_import::{ImportError, Imported, Source};
 use tandem_settings::{ImportRecord, Settings};
 
 use super::import_access::{self, Access, Reads};
-use super::import_passwords::PasswordRows;
+use super::import_passwords::{self, Passwords};
 use super::import_sources::{added_line, ready_line, record, set_record};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_right, place_text, plural};
 use crate::mac::main_queue;
@@ -70,9 +74,9 @@ impl State {
         }
     }
 
-    fn line(&self, source: Source) -> (String, Color) {
+    fn line(&self, source: Source, passwords: bool) -> (String, Color) {
         let s = match self {
-            Self::Ready => ready_line(source).to_owned(),
+            Self::Ready => ready_line(source, passwords).to_owned(),
             Self::WrongFolder => format!("That wasn't the {} folder.", source.name()),
             Self::Missing => "Not found on this Mac.".to_owned(),
             Self::Running => "Importing".to_owned(),
@@ -104,19 +108,31 @@ impl State {
     }
 }
 
-/// The checkbox that lets an import fill the sidebar.
-fn sidebar_checkbox(cx: &Cx) -> Retained<NSButton> {
+/// What the row's button says and whether it works. `passwords` is where the
+/// browser's passwords stand, or `None` when an import leaves them alone.
+fn button(state: &State, passwords: Option<&Passwords>) -> (&'static str, bool) {
+    if passwords == Some(&Passwords::Running) {
+        return (state.button_title(), false);
+    }
+    match (state, passwords) {
+        (State::Done(_) | State::Empty, Some(p)) if p.can_start() => (p.button_title(), true),
+        _ => (state.button_title(), state.can_start()),
+    }
+}
+
+/// One of the checkboxes above the browsers.
+fn checkbox(cx: &Cx, title: &str) -> Retained<NSButton> {
     // SAFETY: no target or action yet. `on_action` sets both.
     let checkbox = unsafe {
-        NSButton::checkboxWithTitle_target_action(
-            &NSString::from_str("Add bookmark folders to Pinned"),
-            None,
-            None,
-            cx.mtm,
-        )
+        NSButton::checkboxWithTitle_target_action(&NSString::from_str(title), None, None, cx.mtm)
     };
     checkbox.setFont(Some(&font(cx.mtm, text::BODY, Face::Ui)));
     checkbox
+}
+
+/// How many passwords an earlier import from `source` brought, if it did.
+fn kept(settings: &Settings, source: Source) -> Option<usize> {
+    record(&settings.import, source).and_then(|r| r.passwords)
 }
 
 /// Merges stored imports into history, so the command bar finds them at once.
@@ -136,6 +152,7 @@ struct Row {
     status: Retained<NSTextField>,
     button: Retained<NSButton>,
     state: RefCell<State>,
+    passwords: RefCell<Passwords>,
     /// What this import added to the sidebar, until the window closes.
     added: RefCell<ImportedCounts>,
 }
@@ -147,10 +164,12 @@ pub(super) struct ImportSection {
     rows: Vec<Row>,
     /// Turns imported folders into Pinned folders.
     sidebar: Retained<NSButton>,
+    /// Brings saved passwords too. Hidden in a build that keeps none. See ADR 0073.
+    with_passwords: Retained<NSButton>,
+    /// Shown when there is no browser to import from.
+    none: Retained<NSTextField>,
     help: Retained<NSTextField>,
     open_settings: Retained<NSButton>,
-    /// Saved passwords from other browsers, below the browsers. See ADR 0073.
-    passwords: Rc<PasswordRows>,
 }
 
 impl ImportSection {
@@ -173,6 +192,7 @@ impl ImportSection {
                         status: cx.paragraph("", text::SMALL, Color::Ink2),
                         button,
                         state: RefCell::new(State::initial(source, &settings, present)),
+                        passwords: RefCell::new(Passwords::initial(kept(&settings, source))),
                         added: RefCell::new(ImportedCounts::default()),
                     }
                 })
@@ -186,17 +206,24 @@ impl ImportSection {
                 cx: Rc::clone(cx),
                 view: Flipped::new(cx.mtm),
                 intro: cx.paragraph(
-                    "Bring your bookmarks and history over from another browser on this Mac. \
-                     macOS asks you to choose the browser's folder, so tandem reads only what \
+                    "macOS asks you to choose the browser's folder, so tandem reads only what \
                      you allow. Cookies stay where they are.",
                     text::BODY,
                     Color::Ink2,
                 ),
                 rows,
-                sidebar: sidebar_checkbox(cx),
+                sidebar: checkbox(cx, "Add bookmark folders to Pinned"),
+                with_passwords: checkbox(
+                    cx,
+                    "Bring saved passwords, filled in for you and never for an agent",
+                ),
+                none: cx.paragraph(
+                    "No other browser found on this Mac.",
+                    text::BODY,
+                    Color::Ink2,
+                ),
                 help: cx.paragraph(FULL_DISK_ACCESS_HELP, text::SMALL, Color::Ink2),
                 open_settings,
-                passwords: PasswordRows::new(cx),
             }
         });
         this.view.addSubview(&this.intro);
@@ -208,6 +235,17 @@ impl ImportSection {
                 this.cx.prefs.update(|s| s.import.add_to_sidebar = on);
             }
         });
+        this.view.addSubview(&this.with_passwords);
+        let weak = Rc::downgrade(&this);
+        cx.on_action(&this.with_passwords, move || {
+            if let Some(this) = weak.upgrade() {
+                let on = this.with_passwords.state() == NSControlStateValueOn;
+                this.cx.prefs.update(|s| s.import.with_passwords = on);
+                this.render();
+                this.cx.relayout();
+            }
+        });
+        this.view.addSubview(&this.none);
         for row in &this.rows {
             this.view.addSubview(&row.name);
             this.view.addSubview(&row.status);
@@ -215,7 +253,6 @@ impl ImportSection {
         }
         this.view.addSubview(&this.help);
         this.view.addSubview(&this.open_settings);
-        this.passwords.add_to(&this.view);
         this.render();
         this
     }
@@ -232,25 +269,41 @@ impl ImportSection {
         self.cx.relayout();
     }
 
+    /// Whether an import from `source` brings its passwords: the app keeps passwords,
+    /// the checkbox is on and tandem can read that browser's.
+    fn brings_passwords(&self, source: Source) -> bool {
+        tandem_import::can_import_passwords(source)
+            && self.cx.prefs.passwords_hook().is_some()
+            && self.cx.prefs.get().import.with_passwords
+    }
+
     fn start(self: &Rc<Self>, source: Source) {
-        if !self
-            .row(source)
-            .is_some_and(|r| r.state.borrow().can_start())
-        {
-            return;
-        }
-        match import_access::ask(
-            self.cx.mtm,
-            source,
-            &self.cx.home,
-            Reads::BookmarksAndHistory,
-        ) {
+        let Some(row) = self.row(source) else { return };
+        let passwords = self.brings_passwords(source) && row.passwords.borrow().can_start();
+        // After a finished import, or one that found nothing, only passwords are left.
+        let rest =
+            row.state.borrow().can_start() && !(passwords && *row.state.borrow() == State::Empty);
+        let reads = match (rest, passwords) {
+            (true, false) => Reads::BookmarksAndHistory,
+            (true, true) => Reads::Everything,
+            (false, true) => Reads::Passwords,
+            (false, false) => return,
+        };
+        match import_access::ask(self.cx.mtm, source, &self.cx.home, reads) {
             Access::Granted => {}
             Access::Cancelled => return,
-            Access::WrongFolder => {
+            Access::WrongFolder if rest => {
                 self.set_state(source, State::WrongFolder);
                 return;
             }
+            Access::WrongFolder => {
+                self.set_passwords(source, Passwords::Failed);
+                return;
+            }
+        }
+        if !rest {
+            self.start_passwords(source);
+            return;
         }
         self.set_state(source, State::Running);
         let home = self.cx.home.clone();
@@ -271,7 +324,47 @@ impl ImportSection {
             move |(now, result)| {
                 if let Some(this) = weak.upgrade() {
                     this.finished(source, now, result);
+                    let read = this.row(source).is_some_and(|r| {
+                        matches!(*r.state.borrow(), State::Done(_) | State::Empty)
+                    });
+                    if passwords && read {
+                        this.start_passwords(source);
+                    }
                 }
+            },
+        );
+    }
+
+    fn set_passwords(&self, source: Source, passwords: Passwords) {
+        if let Some(row) = self.row(source) {
+            *row.passwords.borrow_mut() = passwords;
+        }
+        self.render();
+        self.cx.relayout();
+    }
+
+    /// Reads the passwords and adds them. The folder was allowed already.
+    fn start_passwords(self: &Rc<Self>, source: Source) {
+        let Some(hook) = self.cx.prefs.passwords_hook() else {
+            return;
+        };
+        self.set_passwords(source, Passwords::Running);
+        let home = self.cx.home.clone();
+        let weak = Rc::downgrade(self);
+        main_queue::spawn(
+            "tandem-import-passwords",
+            move || import_passwords::run(source, &home, &hook),
+            move |passwords: Passwords| {
+                let Some(this) = weak.upgrade() else { return };
+                if let Some(added) = passwords.imported() {
+                    this.cx.prefs.update(|s| {
+                        if let Some(mut done) = record(&s.import, source) {
+                            done.passwords = Some(added);
+                            set_record(&mut s.import, source, done);
+                        }
+                    });
+                }
+                this.set_passwords(source, passwords);
             },
         );
     }
@@ -283,6 +376,7 @@ impl ImportSection {
                     at_unix: now,
                     bookmarks: data.bookmarks.len(),
                     history: data.history.len(),
+                    passwords: None,
                 };
                 self.cx
                     .prefs
@@ -309,29 +403,55 @@ impl ImportSection {
 
     fn render(&self) {
         let mut y = place_text(&self.intro, 0.0, 0.0, BODY_WIDTH) + space::S12;
-        let on = self.cx.prefs.get().import.add_to_sidebar;
-        self.sidebar.setState(if on {
-            NSControlStateValueOn
-        } else {
-            NSControlStateValueOff
-        });
-        self.sidebar.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(BODY_WIDTH, text::BODY.line),
-        ));
-        y += text::BODY.line + space::S16;
+        let import = self.cx.prefs.get().import;
+        let keeps_passwords = self.cx.prefs.passwords_hook().is_some();
+        self.with_passwords.setHidden(!keeps_passwords);
+        for (checkbox, on, shown) in [
+            (&self.sidebar, import.add_to_sidebar, true),
+            (&self.with_passwords, import.with_passwords, keeps_passwords),
+        ] {
+            if !shown {
+                continue;
+            }
+            checkbox.setState(if on {
+                NSControlStateValueOn
+            } else {
+                NSControlStateValueOff
+            });
+            checkbox.setFrame(NSRect::new(
+                NSPoint::new(0.0, y),
+                NSSize::new(BODY_WIDTH, text::BODY.line),
+            ));
+            y += text::BODY.line + space::S8;
+        }
+        y += space::S8;
         let mut blocked = false;
+        let mut any = false;
         for row in &self.rows {
             let state = row.state.borrow();
-            let (mut line, tint) = state.line(row.source);
+            // Only browsers on this Mac, or imported from before, get a row.
+            let shown = *state != State::Missing;
+            row.name.setHidden(!shown);
+            row.status.setHidden(!shown);
+            row.button.setHidden(!shown);
+            if !shown {
+                continue;
+            }
+            any = true;
+            let passwords = row.passwords.borrow();
+            let brings = self.brings_passwords(row.source);
+            let (mut line, tint) = state.line(row.source, brings && passwords.can_start());
             if let Some(added) = added_line(*row.added.borrow()) {
                 line = format!("{line} {added}");
             }
+            if let Some(more) = passwords.line(row.source) {
+                line = format!("{line} {more}");
+            }
+            let (title, enabled) = button(&state, brings.then_some(&*passwords));
             set_text(&row.status, &line);
             row.status.setTextColor(Some(&color(tint)));
-            row.button
-                .setTitle(&NSString::from_str(state.button_title()));
-            row.button.setEnabled(state.can_start());
+            row.button.setTitle(&NSString::from_str(title));
+            row.button.setEnabled(enabled);
             blocked |= *state == State::Blocked;
 
             let button_width = place_right(&row.button, y + space::S4, CONTROL_HEIGHT);
@@ -344,6 +464,10 @@ impl ImportSection {
                 place_text(&row.status, 0.0, y + text::BODY.line, text_width).max(text::SMALL.line);
             y += text::BODY.line + status + space::S12;
         }
+        self.none.setHidden(any);
+        if !any {
+            y += place_text(&self.none, 0.0, y, BODY_WIDTH) + space::S12;
+        }
         self.help.setHidden(!blocked);
         self.open_settings.setHidden(!blocked);
         if blocked {
@@ -355,8 +479,7 @@ impl ImportSection {
             ));
             y += CONTROL_HEIGHT + space::S12;
         }
-        y = self.passwords.render(y);
-        self.view.set_height(y);
+        self.view.set_height(y - space::S12);
     }
 }
 
@@ -375,7 +498,13 @@ impl Section for ImportSection {
             // Another window, such as the welcome, may have imported since.
             let present = row.source.is_present(&self.cx.home);
             match State::initial(row.source, &settings, present) {
-                done @ State::Done(_) => *state = done,
+                done @ State::Done(_) => {
+                    *state = done;
+                    let mut passwords = row.passwords.borrow_mut();
+                    if *passwords == Passwords::Ready {
+                        *passwords = Passwords::initial(kept(&settings, row.source));
+                    }
+                }
                 State::Ready if *state == State::Missing => *state = State::Ready,
                 _ => {}
             }
@@ -403,13 +532,40 @@ mod tests {
             at_unix: 1,
             bookmarks: 1,
             history: 3400,
+            passwords: None,
         };
         settings.import.chrome = Some(record);
         let done = State::initial(Source::Chrome, &settings, true);
         assert!(!done.can_start());
         assert_eq!(
-            done.line(Source::Chrome).0,
+            done.line(Source::Chrome, false).0,
             "Imported 1 bookmark and 3,400 pages."
+        );
+    }
+
+    #[test]
+    fn one_button_covers_the_passwords_too() {
+        let done = State::Done(ImportRecord::default());
+        assert_eq!(
+            button(&State::Ready, Some(&Passwords::Ready)),
+            ("Import", true)
+        );
+        // Bookmarks came over earlier, passwords did not.
+        assert_eq!(
+            button(&done, Some(&Passwords::Ready)),
+            ("Add passwords", true)
+        );
+        assert_eq!(button(&done, Some(&Passwords::Denied)), ("Try again", true));
+        assert_eq!(
+            button(&done, Some(&Passwords::Running)),
+            ("Imported", false)
+        );
+        assert_eq!(button(&done, Some(&Passwords::Empty)), ("Imported", false));
+        assert_eq!(button(&done, None), ("Imported", false));
+        // Passwords are left while the rest can still be tried again.
+        assert_eq!(
+            button(&State::Failed, Some(&Passwords::Ready)),
+            ("Try again", true)
         );
     }
 
@@ -420,7 +576,7 @@ mod tests {
         assert!(!State::Running.can_start());
         assert!(State::WrongFolder.can_start());
         assert_eq!(
-            State::WrongFolder.line(Source::Chrome).0,
+            State::WrongFolder.line(Source::Chrome, true).0,
             "That wasn't the Chrome folder."
         );
     }
