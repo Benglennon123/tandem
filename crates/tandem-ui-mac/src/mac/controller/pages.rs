@@ -21,7 +21,7 @@ impl State {
         if let Some((old, view)) = self.ui.mounted.take() {
             self.stale.seen(old, Instant::now());
             // A video floating in picture in picture keeps its page awake.
-            let floats = self.pip_tab() == Some(old) || self.pip_on_leave(old, &view);
+            let floats = self.pip_keeps(old, &view) || self.pip_on_leave(old, &view);
             if !floats {
                 view.removeFromSuperview();
                 // Tell the old page it is off screen, so Chromium throttles it.
@@ -40,6 +40,7 @@ impl State {
             .tab_views
             .view_for(tab.id, || content.view_for_tab(&tab, profile, mtm));
         self.note_view_profile(tab.id);
+        self.pip_gives_back(tab.id);
         // A page in the floating window stays there and flies home from it.
         if !self.pip_holds(&view) {
             view.setFrame(self.ui.clip.bounds());

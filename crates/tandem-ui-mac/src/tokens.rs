@@ -494,6 +494,15 @@ pub mod pip {
     pub const BUTTON: f64 = 28.0;
     /// Between a corner button and the window's edges. `pip-pad`.
     pub const PAD: f64 = 8.0;
+    /// The bar over a call, which holds its buttons and site. `pip-bar`.
+    pub const BAR: f64 = 36.0;
+    /// A call's page or window when it opens, unless the page asks. `pip-call`.
+    pub const CALL: (u32, u32) = (400, 300);
+    /// The smallest a call's page or window gets. `pip-call-min`.
+    pub const CALL_MIN: (f64, f64) = (240.0, 160.0);
+    /// The most of the screen a call's window takes when it opens, as a share of
+    /// each side. `pip-call-most`.
+    pub const CALL_MOST: f64 = 0.8;
     /// The symbol inside a button. `pip-symbol`.
     pub const SYMBOL: f64 = 12.0;
     /// Around a video of another shape than the window: Ink `paper`, in every

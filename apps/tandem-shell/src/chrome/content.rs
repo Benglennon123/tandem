@@ -276,6 +276,10 @@ fn pip_event(report: PipReport) -> PipEvent {
         PipReport::Video(s) => PipEvent::Video(s.map(size)),
         PipReport::Playing(on) => PipEvent::Playing(on),
         PipReport::Call(on) => PipEvent::Call(on),
+        PipReport::Enters(on) => PipEvent::Enters(on),
+        PipReport::NoDocument => PipEvent::NoDocument,
+        PipReport::Document(s) => PipEvent::Document(size(s)),
+        PipReport::DocumentClosed => PipEvent::DocumentClosed,
     }
 }
 
@@ -674,6 +678,18 @@ impl ContentSource for CefContent {
 
     fn leave_pip(&mut self, tab: TabId, pause: bool) {
         self.with_page(tab, move |page| page.leave_picture_in_picture(pause));
+    }
+
+    fn enter_pip(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::enter_picture_in_picture);
+    }
+
+    fn pip_document_view(&self, tab: TabId) -> Option<Retained<NSView>> {
+        self.pages.borrow().get(&tab)?.picture_in_picture_document()
+    }
+
+    fn close_pip_document(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::close_picture_in_picture_document);
     }
 
     fn toggle_pip(&mut self, tab: TabId) {
