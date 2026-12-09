@@ -2,9 +2,9 @@
 //!
 //! Calls go out through the browser host's `send_dev_tools_message`. A message
 //! observer, added the first time an agent asks for a page's [`DevTools`], hands
-//! replies back to their callers and fans events out to subscribers. Human tabs never
-//! get an observer, and a tab an agent took loses its observer when it is given back
-//! (see [`release`]). Everything is keyed by CEF browser ID, and forgotten when the
+//! replies back to their callers and fans events out to subscribers. Human tabs get no
+//! observer of this kind, only the password manager's (see [`crate::passwords`]), and a
+//! tab an agent took loses its observer when it is given back (see [`release`]). Everything is keyed by CEF browser ID, and forgotten when the
 //! browser closes, which fails any call still waiting.
 //!
 //! A page's cross-site frames run in their own processes. Once auto-attach is on,
@@ -59,6 +59,11 @@ static SESSIONS: LazyLock<Mutex<HashMap<i32, Session>>> = LazyLock::new(Mutex::d
 
 /// IDs for calls. Unique across pages, which keeps replies easy to trace in logs.
 static NEXT_ID: AtomicI32 = AtomicI32::new(1);
+
+/// A new call ID, for other modules that send calls on the same observer channel.
+pub(crate) fn next_call_id() -> i32 {
+    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+}
 
 fn sessions() -> MutexGuard<'static, HashMap<i32, Session>> {
     SESSIONS.lock().unwrap_or_else(PoisonError::into_inner)
@@ -249,6 +254,7 @@ pub(crate) fn send_once(host: &BrowserHost, method: &str, params: Value) {
 pub(crate) fn release(browser: &BrowserHandle) {
     *browser.owner.lock().unwrap_or_else(PoisonError::into_inner) = None;
     crate::link_ahead::browser::hold(browser, false);
+    crate::passwords::follow_owner(browser);
     let slot = browser.slot.clone();
     post_to_ui(move || {
         slot.run(|live| {

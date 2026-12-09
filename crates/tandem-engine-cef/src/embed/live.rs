@@ -58,6 +58,14 @@ impl BrowserHandle {
         self.slot.live().and_then(|live| live.url())
     }
 
+    /// Whether an agent drives this page now.
+    pub(crate) fn is_owned(&self) -> bool {
+        self.owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
     /// Sets the agent driving this page.
     pub(crate) fn set_owner(&self, owner: tandem_engine::PageOwner) {
         *self.owner.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);

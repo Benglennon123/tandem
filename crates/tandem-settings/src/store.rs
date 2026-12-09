@@ -152,6 +152,7 @@ mod tests {
                 at_unix: 1,
                 bookmarks: 2,
                 history: 3,
+                passwords: Some(4),
             });
         });
         assert!(result.is_ok(), "{result:?}");

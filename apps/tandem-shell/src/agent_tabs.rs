@@ -77,7 +77,11 @@ impl EngineBackend for AgentTabs {
         let (tx, rx) = oneshot::channel();
         let agent = owner.agent.clone();
         let posted = post_to_ui(move || {
-            let _ = tx.send(crate::chrome::take_human_tab(tab, &agent));
+            let taken = crate::chrome::take_human_tab(tab, &agent);
+            if taken.is_some() {
+                crate::passwords::withdraw(tab);
+            }
+            let _ = tx.send(taken);
         });
         if !posted {
             return Err(EngineError::Unsupported {

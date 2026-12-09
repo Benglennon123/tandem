@@ -23,7 +23,7 @@ use serde::de::IgnoredAny;
 use crate::{ImportError, Source};
 
 /// The Chromium databases that hold saved passwords, per profile.
-const CHROMIUM_DBS: [&str; 2] = ["Login Data", "Login Data For Account"];
+pub(crate) const CHROMIUM_DBS: [&str; 2] = ["Login Data", "Login Data For Account"];
 
 /// Saved passwords found in one browser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +95,7 @@ pub fn browsers_with_saved_logins(home: &Path) -> Vec<SavedLogins> {
 
 /// Profile folders that may hold passwords. Chromium: `Default` and `Profile N`.
 /// Firefox and Zen: every folder under `Profiles`.
-fn profiles(source: Source, dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
+pub(crate) fn profiles(source: Source, dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
     let entries = fs::read_dir(dir).map_err(|e| source.io_error(dir, e))?;
     let firefox = matches!(source, Source::Zen | Source::Firefox);
     let mut found: Vec<PathBuf> = entries
@@ -155,7 +155,7 @@ fn count_firefox(source: Source, profile: &Path) -> Result<usize, ImportError> {
 }
 
 /// Percent-encodes a path for a SQLite `file:` URI.
-fn uri_path(path: &Path) -> String {
+pub(crate) fn uri_path(path: &Path) -> String {
     let mut out = String::new();
     for byte in path.as_os_str().as_encoded_bytes() {
         match byte {

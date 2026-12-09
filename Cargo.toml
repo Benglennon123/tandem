@@ -124,6 +124,15 @@ sha2 = "0.11.1"
 getrandom = "0.4.3"
 security-framework = "3.7.0"
 
+# Saved password import (tandem-import): Chromium's os_crypt on macOS, and NSS's scheme for Firefox and Zen. See docs/adr/0073-import-and-fill-saved-passwords.md.
+aes = "0.9.4"
+cbc = "0.2.1"
+des = "0.9.0"
+hmac = "0.13.0"
+pbkdf2 = "0.13.0"
+sha1 = "0.11.0"
+zeroize = "1.9.2"
+
 # Process memory on macOS (tandem-memory): proc_pid_rusage and the process list.
 libc = "0.2.191"
 

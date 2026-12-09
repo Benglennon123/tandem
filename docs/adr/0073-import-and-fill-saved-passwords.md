@@ -1,0 +1,161 @@
+# 0073. Import and fill saved passwords with Chromium's password manager
+
+- Status: accepted on 2026-12-09. Passwords stay off until a signed build with the real key is checked. See "The store's key".
+- Date: 2026-12-07, reviewed for security and extended to Zen and Firefox on 2026-12-08
+
+Replaces decision 4 of [0011](0011-passwords-and-passkeys-through-the-system-manager.md), decisions 1 to 3 of [0019](0019-chrome-logins-move-to-passwords-during-setup.md), and decision 3 of [0046](0046-saved-passwords-through-extensions.md).
+
+## Context
+
+Most people switching to tandem keep their passwords in the browser they leave, usually Chrome's own password manager. None of them filled in tandem. ADR 0019 offered a guided move into the Passwords app, three or four steps per browser, and even then tandem did not fill them. ADR 0046 fills through password manager extensions, which helps people who use 1Password or Bitwarden and nobody else yet.
+
+### What other browsers do
+
+Importing another browser's passwords in one click is standard.
+
+- Brave, Edge, Vivaldi, Opera, Arc and Dia are Chromium forks with Chrome's password manager built in. Their importers decrypt Chrome's store after the macOS Keychain prompt.
+- Firefox, and so Zen, imports Chrome's passwords into its own store the same way. Orion does too.
+- Safari imports Chrome's passwords into iCloud Keychain, again after the prompt.
+
+ADR 0019 rejected this partly because the Keychain prompt is the one malware uses. Every major browser shows it on import. The stronger reasons were that tandem had nowhere good to keep the passwords and no way to fill them. Writing our own fill would be the riskiest part, since most password manager bugs are fill bugs: filling into a hidden form or a cross-site frame, matching the wrong subdomain, filling over plain HTTP.
+
+### Chromium's password manager already runs in tandem
+
+Checked on 2026-12-07 against tandem's CEF (158.0.6, Chromium 158.0.8127.89).
+
+- Chromium's `TabFeatures::Init` creates the autofill client and `ChromePasswordManagerClient` for each tab. CEF's `alloy_tab_features.patch` splits `Init` so Alloy tabs skip only the features that need a browser window. The password manager client comes before that split, so tandem's tabs get it.
+- tandem's profile already holds Chromium's password store, `cef/Default/Login Data`, with the schema and nothing in it.
+- A background run showed why nothing was ever saved. On a sign-in, Chromium decided to save and to prompt, then handed the offer to `ManagePasswordsUIController`. That controller exists in tandem's tabs too, but its bubble needs a Chrome browser window, which an Alloy tab has not. The offer was dropped without a word.
+
+So form parsing, matching by origin, filling, the save and update logic and the store are all there, and are Chromium's tested code. tandem draws only the save prompt.
+
+### What else the run found
+
+- On a sign-in, Chromium asked Google's servers whether the password had leaked (`passwordsleakcheck-pa.googleapis.com`). It sends a hash of the credential.
+- Chromium already sends form signatures to `content-autofill.googleapis.com` for field predictions, on any page with a form, with or without this change. That predates this record and is left to its own decision.
+- The store has no real key yet. tandem passes `--use-mock-keychain` in every build, signed releases included (`tandem-engine-cef/src/runtime.rs`, and "Real keychain" in `docs/flags.md`). Chromium then derives its key from a constant in its source, not from the Keychain. Cookies are encrypted the same way. Anything that can read the profile's files can decrypt them. An earlier draft of this record said the key was the `Chromium Safe Storage` Keychain item. That was wrong: the item on the human's Mac belongs to other Chromium builds. See "The store's key" below.
+- A page can ask for a saved password with `navigator.credentials.get({password: true})`. With Chromium's auto sign-in on, which is the default, a page's script gets the password with no click, as long as one login matches. Chrome shows a notice when that happens. tandem draws none.
+- A password filled when the page loads is held back from the page's scripts until the first click or key. An agent's click is such a click. So turning the password manager off when an agent takes a tab was not enough: the page already held the password, the next click released it, and the agent's script could read it. Checked in a background run before the fix: the agent read a 7 character password from a tab it had just taken.
+
+## Decision
+
+1. **tandem fills and saves passwords with Chromium's password manager.** No form detection, matching or store of our own. The store is Chromium's `Login Data` in the CEF profile, encrypted with Chromium's key. See decision 8 for where that key is kept.
+2. **tandem draws the save prompt.** CEF patch 0012 hands Chromium's save or update offer to tandem, instead of to the bubble that cannot show. It sends a `Tandem.passwordSaveOffered` event with the site and username, never the password, over the channel patch 0007 answers `Tandem.*` methods on, without a DevTools session. tandem shows the prompt card over the page: "Save your password for example.com?", with Save and Not now. The answer goes back as `Tandem.answerPasswordSave`.
+3. **Filling is Chromium's.** Chromium fills a saved login when the sign-in page loads, as Chrome does. The page's scripts cannot read the filled password until the human interacts with the page, which is Chromium's own guard. Patch 0012 also turns Chromium's auto sign-in off, so `navigator.credentials.get` never hands a script a password without the human. tandem adds no fill menu for now.
+4. **One-click import, with the Keychain prompt.** For Chrome, Arc and Brave, tandem reads `<Browser> Safe Storage` from the login keychain, derives the key as Chromium's `os_crypt` does on macOS, and decrypts `Login Data` and `Login Data For Account`, opened read only and `immutable`. The logins go into tandem's store through `Tandem.addLogins`. Plaintext lives only in wiped buffers on tandem's side, and is never logged, sent elsewhere or written to disk. Inside Chromium the message and the logins are ordinary strings, as every password Chromium handles is. Safari is never imported, since its passwords are already in iCloud Keychain.
+   - Only logins saved from a form come across. An HTTP sign-in's login would be filed as a form's.
+   - Chromium works out the site a login belongs to from its URL. The import cannot file a login under another site.
+   - A login tandem already holds for the same site and username is left as it is. Importing twice never puts an old password over a newer one.
+   - When the other browser holds the same login in several profiles or stores, the one it used last comes across.
+   - A damaged row or entry is counted as unreadable and the rest comes across. A file cannot hold the import for long: the keys read from one `key4.db` and the rounds each may ask for are capped.
+   - The other browser may be running. Its stores are read in place and never locked, so a login it is writing at that moment can be missed or the read can fail. The row then says so and the human tries again.
+   - The import goes to the Default profile, never to a private window's or a named profile's.
+   - tandem sends the logins only to a CEF that has answered a password call. A CEF without the patch would hand the message to DevTools, and so to a page's process.
+5. **One import per browser brings everything.** Settings > Import and the welcome's import step show one row and one button per browser on the Mac. A checkbox above them, on by default, brings saved passwords too. A click asks for the browser's folder once. Bookmarks and history come first, then the passwords, and for a Chromium browser the Keychain prompt shows at that point, with the row saying to choose Allow. A browser imported before without its passwords offers Add passwords. Nothing reads another browser's keychain item or key file before that click.
+   - The logins go through a hidden page of the import's own, on `about:blank` in the Default profile, closed when the import ends. It works with no tab open, as in the welcome, and no login passes through a tab that shows a site or that an agent may take. That page must answer a password call before any login is sent to it.
+   - Once the store is done, the logins are read back and only those found are counted. Chromium's store reports no failed write, and it writes nothing when it has no key, so a count of what was sent could say passwords were added when none were.
+6. **Agents never get a password.** The password manager is off in a tab until tandem turns it on with `Tandem.setPasswords`. tandem turns it on in the human's tabs as they arrive, off while an agent holds one, and on again when it is handed back. A tab an agent opened turns it on only once the agent gives the tab to the human.
+   - Turning a tab off takes back what its pages already hold. Each frame drops the logins it was given and every value it filled, including one still waiting for the first click. That covers pages in the back/forward cache and prerendered ones.
+   - A save offer made to the human goes when an agent takes the tab, and so does its card.
+   - Only tandem's own process can send the `Tandem.*` methods. They ride `CefBrowserHost::SendDevToolsMessage`, which no page, extension or MCP call reaches. An agent's DevTools calls use fixed method names, and its text travels only inside their parameters.
+   - Chromium's other ways to a saved password ask the same switch or are closed. Checked in Chromium 158: the HTTP sign-in dialog's autofill asks `IsFillingEnabled`. A prerendered page sits in the tab's own `WebContents`, so the take back reaches it, and its password messages wait until it is shown. `chrome.passwordsPrivate` is open only to Chromium's own extensions and to `chrome://password-manager`.
+   - The ADR 0046 guards still hold: password fields are cleared when an agent gains a tab, and snapshots leave password values out. No MCP or code mode call reads a saved login. Agents are kept off `chrome://` pages.
+7. **No credential leaves the Mac.** Patch 0012 turns off Chromium's leak check the first time tandem turns the password manager on. A background run with a network log showed no request about passwords: no leak check and no affiliation lookup.
+8. **The store's key sits in the data protection keychain, and passwords are on only with it.** A build signed with a keychain access group keeps Chromium's secret as the item `tandem Safe Storage` in the data protection keychain, where only tandem's own team can read it. tandem reads its own `keychain-access-groups` entitlement at launch to tell. Any other build, such as a dev build, runs Chromium on its mock keychain, and there filling, saving and the import stay off unless `TANDEM_PASSWORDS` is set, for made-up logins. With passwords off no tab turns the password manager on, the engine refuses an import, and Settings shows no passwords checkbox. See "The store's key" below.
+9. **Extensions stay.** People who use 1Password, Bitwarden or Apple Passwords keep the ADR 0046 route.
+10. **Zen and Firefox import with no prompt.** Their logins sit in `logins.json`, encrypted with a key in the profile's own `key4.db`. With no primary password that key opens with an empty one, so tandem needs nothing from the Keychain and macOS asks nothing. tandem reads `key4.db` read only and `immutable`, in place, and decrypts with NSS's scheme: PBKDF2-HMAC-SHA256 and AES-256-CBC for the keys, or NSS's older SHA-1 and 3DES form, then 3DES-CBC or AES-256-CBC for each login. No copy of the key is written anywhere.
+   - A profile with a primary password is not read. The row says so. Asking for the primary password is open, see below.
+
+## Work items
+
+1. Done: patch 0012, `scripts/release/cef-patches/0012-passwords-through-the-embedder.patch`. `TandemPasswordBridge` in `chrome/browser/password_manager` holds the switch, the offer, the take back and the import. `TandemPasswordChannel` in `libcef/browser/devtools` answers the methods. It shares no lines with patch 0007, so the build script checks each on its own.
+2. Done: `tandem-engine-cef/src/passwords/`. `wire.rs` builds and reads the messages, with tests. `live.rs` watches the human's tabs, holds a tab an agent drives, answers offers and adds logins. `carrier.rs` is the hidden page an import goes through.
+3. Done: the decrypt and read in `tandem-import/src/passwords/`. `chromium.rs` and `os_crypt.rs` are tested against a vector made with OpenSSL. `nss/` is tested against profiles NSS itself wrote: Firefox 161's own `libnss3`, driven on an empty folder by `fixtures/nss/make-with-nss.py`, with 3DES logins, AES logins and a primary password. The form from before Firefox 72 is tested against a vector made with Python and OpenSSL.
+4. Done: the save card, `apps/tandem-shell/src/passwords.rs`, with its copy in `tandem-ui-mac/src/model/password_save.rs`.
+5. Done: the import rows, `tandem-ui-mac/src/mac/settings/import.rs` and `import_passwords.rs`, in Settings and the welcome.
+6. A second review by another model on 2026-12-08 found the import issues above, now fixed, and raised four points about Chromium that the source ruled out. They are the "checked in Chromium 158" lines of decision 6.
+7. Checked in background runs with Chromium's mock keychain, on 2026-12-08 with patch 0012 as it is now:
+   - An import from a Zen fixture profile adds its logins. A second import adds none and skips them all.
+   - The human's tab fills on load, and its script reads nothing before a click. `navigator.credentials.get` answers nothing.
+   - An agent's own tab on the same page fills nothing.
+   - An agent takes the filled tab and clicks. The field is empty and stays empty. With the take back left out, the same click gave the agent the password.
+   - The same with the filled form in an iframe, and with the filled page in the back/forward cache when the agent takes the tab and then goes back to it. Both read nothing. Both gave the agent the password with the take back left out.
+   - With `TANDEM_PASSWORDS` unset, no tab turns the password manager on.
+   - A typed sign-in with the password manager on raises the save offer. The same sign-in in a tab an agent holds raises none.
+   - With a CEF that lacks the patch, tandem says so once in the log, sends no login and the import fails cleanly.
+8. To do: install the patched CEF as the shared build (`just build-cef-codecs --from gen`) before a release, so the shipped app carries patch 0012.
+9. To do: check on a real Chrome profile that it still uses `v10`, and Arc's and Brave's item names. This shows the Keychain prompt on the human's screen, so the human runs it.
+10. Later: a passwords page in Settings to list, reveal and delete. A "Never for this site" answer. A fill menu when several logins match. Asking for a Zen or Firefox primary password.
+11. Later: update the site's "Not yet" once a release fills.
+12. To do: try the Zen import on the human's own Zen profile. Only fixture profiles were read so far.
+13. To do: the steps under "The store's key", "Still to do". They block turning passwords on, not merging: until then they are off in every build without `TANDEM_PASSWORDS`.
+14. Later: a save card that is easier to notice. The human tried it on 2026-12-09 and it worked, but it blends into dark pages. Proposed: a `rule` hairline edge, the site's icon, a short question ("Save this password?") over the username and eight dots, and a toast once it is saved. Same place, and it still takes no focus. "Never here" waits for the passwords page, so it can be undone.
+
+## The store's key
+
+Decided on 2026-12-09: the data protection keychain. Nobody uses tandem yet, so nothing is migrated.
+
+### What was wrong
+
+- Chromium encrypts cookies and saved passwords with a key derived from a secret in the login keychain. With `--use-mock-keychain` the secret is the fixed string in `crypto/apple/fake_keychain_v2.mm`.
+- tandem passed that switch in every build from 2026-11-25, to spare unsigned dev builds a Keychain prompt at each launch. Release 0.1.0 shipped with it. A cookie in such a profile is readable by anything that can read the file.
+- Dropping the switch alone is not the fix. Chromium would then use `Chromium Safe Storage`, the item every unbranded Chromium shares. On the human's Mac its access list holds "Google Chrome for Testing" and old dev builds.
+- Even an item of tandem's own in the login keychain, which is what Chrome, Brave and Arc have, keeps an access list. Any app may ask to read it, and a person who chooses Always Allow lets that app in for good.
+
+### What tandem does
+
+1. **The item is tandem's.** CEF's `keychain_service_name` and `keychain_account_name` settings name it `tandem Safe Storage`, account `tandem`. No patch is needed for that.
+2. **It sits in the data protection keychain.** CEF patch 0013 adds `kSecUseDataProtectionKeychain` to the two places Chromium builds its keychain queries. An item there has no access list. It belongs to the keychain access group of the app that made it, which the signature and the provisioning profile grant. No other team's app can read it, or ask to.
+3. **It stays on this Mac.** The item is `AfterFirstUnlockThisDeviceOnly`: readable once the Mac was unlocked after a restart, never synced and never restored to another device.
+4. **The signature decides.** `scripts/release/sign-macos.sh` gives the app the access group when `TANDEM_PROVISIONING_PROFILE` is set. `tandem-engine-cef/src/keychain.rs` reads the entitlement at launch. With it, tandem does not pass `--use-mock-keychain`. Without it, it does, as before.
+5. **Asking for the mock keychain turns passwords off.** If `--use-mock-keychain` is on the command line or in `TANDEM_CHROMIUM_SWITCHES`, the run counts as mock, whatever the signature says.
+6. **No migration.** A profile made on the mock keychain loses its cookies the first time a build with the real key opens it. That is a sign-out, once.
+
+### What it does not cover
+
+- Software running as the human that can drive tandem or load code into it. The hardened runtime on signed builds is the defence there.
+- A person at the unlocked Mac. Asking for Touch ID before a password is shown or exported belongs with the passwords page.
+
+### Still to do
+
+- Done 2026-12-09: patches 0012 and 0013 build on CEF 158.0.7, Chromium 158.0.8127.108. A background run of an unsigned build on that CEF still imports, fills for the human and gives an agent nothing. That run is on the mock keychain, so it does not reach the new keychain code.
+- **Make the provisioning profile.** A Developer ID profile for tandem's bundle ID, from the Apple developer account. The human does this.
+- **Check a signed build.** `scripts/release/release-macos.sh 0.0.0 --try` with the profile. Correct: the log says `keychain for chromium's key real=true`, no Keychain prompt shows, sites stay signed in across a relaunch, and Keychain Access shows no `tandem Safe Storage` in the login keychain. Also check what happens when the item cannot be read: tandem must save nothing rather than fall back. By the source it does: Chromium 158 has no other key to fall back to, and with no key its encryptor refuses to encrypt.
+- **Then** remove `TANDEM_PASSWORDS` from signed builds' story: it stays only as the dev switch.
+
+## Open questions
+
+1. **Touch ID before a password is shown or exported.** With the passwords page.
+2. **A Zen or Firefox primary password.** tandem could ask for it in the import row, with a secure field, use it once in memory and keep nothing. The decrypt already takes a password and is tested against NSS with one set. The row and its copy are the human's call. Until then the row says the browser has a primary password.
+3. **Which profile an import goes to.** It goes to the Default profile. Someone who lives in a named profile gets nothing filled there. The alternative is the profile of the window Settings was opened from.
+4. **Scripted popups.** A sign-in popup a page opens is not one of the human's tabs to the password manager, so it neither fills nor offers to save. That is the safe side. Turning it on is a choice.
+5. **Private windows.** Chromium fills in a private window from the Default profile's store and never saves there, as Chrome does. tandem follows.
+6. **Chromium's own password pages.** If the human can open `chrome://password-manager`, that is a list and delete page today, with Chromium's look. Agents cannot open it.
+
+## Consequences
+
+Easier:
+
+- A Chrome user's logins fill in tandem after one click and one macOS prompt, as in every other browser they might switch to.
+- Filling, matching and saving are Chromium's code, with Chromium's security fixes, not ours.
+- No CSV of plaintext passwords on disk, which the ADR 0019 route left behind.
+
+Harder:
+
+- A CEF patch to keep across CEF updates, in code Chromium changes often.
+- A browser shared with agents now holds passwords. Every new agent capability must be checked against decision 6.
+- Anything that lets another process drive tandem's Chromium reads its passwords. `--remote-debugging-port` is one. Only the benchmark tools pass it, on temp profiles.
+- An import that takes over a minute reports a failure though the store goes on to take the logins. Importing again then says they are already here.
+- A page that submits a username over about 64,000 bytes gets no save card. It can only hide its own.
+- A human who chooses Always Allow on the import's prompt lets tandem read that browser's key from then on. The row says to choose Allow.
+- tandem's passwords do not appear in Apple's Passwords app or on the human's iPhone. People who want that keep using Apple Passwords through ADR 0046.
+- With no passwords page yet, the human cannot see or delete a saved login in tandem.
+- The import shows the same prompt malware uses. The row explains it as it appears.
+
+## Sources
+
+- Chromium `chrome/browser/ui/tabs/tab_features.cc`, `components/password_manager/core/browser/password_manager.cc` (`OnLoginSuccessful`) and `credential_manager_impl.cc`.
+- CEF `libcef/browser/alloy/alloy_tab_interface.cc`, `patch/patches/alloy_tab_features.patch` and `patch/patches/chrome_autofill_bubble_3796.patch`.
+- Chromium `components/os_crypt/async/browser/keychain_key_provider.mm`, `components/os_crypt/common/keychain_password_mac.mm` and `chrome/browser/browser_process_impl.cc` for the key and its providers on macOS.
+- Chromium `components/autofill/content/renderer/password_autofill_agent.cc` (`PasswordValueGatekeeper`, `InformNoSavedCredentials`) and `credential_manager_pending_request_task.cc` for what a page holds and when it is released.
+- What Firefox 161's own `libnss3` writes to `key4.db` and `logins.json`, kept as test vectors. `crates/tandem-import/fixtures/nss/` holds the scripts that made them.
