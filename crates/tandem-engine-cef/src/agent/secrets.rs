@@ -78,11 +78,25 @@ mod run {
                 }
             }
             tracing::debug!(cleared = total, "password fields cleared");
-            // The page's script may hold a copy no field shows. See `fresh`.
-            if total > 0 || self.given_login().await? {
-                self.load_fresh().await?;
+            let given = self.let_go_of_logins().await?;
+            let document = self.document().await?;
+            if total > 0 || given {
+                self.held_password = Some(document.clone());
+            }
+            // The page's script may hold a copy no field shows. See `fresh`. Remembered
+            // by document, so a load that failed or was cut short is tried again though
+            // the fields are empty by then.
+            if self.held_password.as_ref() == Some(&document) {
+                if let Err(error) = self.load_fresh().await
+                    && self.document().await? == document
+                {
+                    return Err(error);
+                }
+                // The load may have put the old document in the back/forward cache.
+                self.let_go_of_logins().await?;
                 tracing::info!("page that held a password loaded again");
             }
+            self.held_password = None;
             Ok(())
         }
     }

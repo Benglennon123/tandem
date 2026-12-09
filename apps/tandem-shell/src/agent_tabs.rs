@@ -46,9 +46,8 @@ impl EngineBackend for AgentTabs {
         let browser = rx.await.ok().flatten().ok_or(EngineError::Closed)?;
         tracing::info!(%tab, "agent tab opened in the chrome");
         Ok(Box::new(ChromeAgentPage {
-            tab,
             page: AgentPage::new(browser, owner),
-            taken: false,
+            _let_go: LetGo { tab, taken: false },
         }))
     }
 
@@ -95,18 +94,26 @@ impl EngineBackend for AgentTabs {
         })?;
         tracing::info!(%tab, "agent took a human tab");
         Ok(Box::new(ChromeAgentPage {
-            tab,
             page: AgentPage::new(browser, owner),
-            taken: true,
+            _let_go: LetGo { tab, taken: true },
         }))
     }
 }
 
 /// An agent's page in a chrome tab. When dropped, hands a tab the agent opened to the
 /// human, still open, and gives a taken tab back.
+///
+/// Fields drop in order. The engine lets go of the page before the chrome offers the tab
+/// again: the other way round, another agent could take it and then lose its name on the
+/// page, which would turn the password manager on in a tab it drives.
 struct ChromeAgentPage {
-    tab: TabId,
     page: AgentPage,
+    _let_go: LetGo,
+}
+
+/// Tells the chrome, when dropped, that the agent let go of `tab`.
+struct LetGo {
+    tab: TabId,
     taken: bool,
 }
 
@@ -155,7 +162,7 @@ impl Page for ChromeAgentPage {
     }
 }
 
-impl Drop for ChromeAgentPage {
+impl Drop for LetGo {
     fn drop(&mut self) {
         let tab = self.tab;
         // The tab may be gone already, if the human or the agent closed it.

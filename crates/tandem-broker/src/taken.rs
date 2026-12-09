@@ -65,7 +65,7 @@ impl Broker {
             let mut entry = TabEntry::new(agent);
             entry.taken = true;
             // The human may have filled a password here. See ADR 0050.
-            entry.scrub = true;
+            entry.scrub = 1;
             state.tabs.insert(tab, entry);
         }
         let url = at.and_then(|url| url::Url::parse(&url).ok());
