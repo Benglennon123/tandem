@@ -68,15 +68,21 @@ for (const e of [
   ...(process.env.TANDEM_PROBE_DIR ? [`TANDEM_PROBE_DIR=${process.env.TANDEM_PROBE_DIR}`] : []),
 ]) args.push('--env', e);
 args.push('--args', `${site}/call`);
-execFileSync('open', args);
 const shell = `${app}/Contents/MacOS/tandem-shell`;
+const running = () => {
+  try { return execFileSync('pgrep', ['-f', `^${shell}`]).toString().trim().split('\n'); } catch { return []; }
+};
+// The human may have this same build open. Only the one launched here is ours to quit.
+const theirs = new Set(running());
+execFileSync('open', args);
 let pid = '';
 for (let i = 0; i < 100 && !pid; i++) {
   await sleep(100);
-  try { pid = execFileSync('pgrep', ['-n', '-f', `^${shell}`]).toString().trim(); } catch {}
+  pid = running().find((p) => !theirs.has(p)) || '';
 }
 // SIGTERM, then SIGKILL after 15 s, as scripts/dev/launch-test.sh does.
 const quit = () => {
+  if (!pid) return false;
   try { execFileSync('kill', ['-TERM', pid]); } catch { return false; }
   for (let i = 0; i < 150; i++) {
     try { execFileSync('kill', ['-0', pid], { stdio: 'ignore' }); } catch { return true; }
