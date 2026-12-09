@@ -80,6 +80,7 @@ impl State {
         if self.side_report(tab, PageReport::Nav(nav)) {
             return;
         }
+        self.row_spinners.loading(tab, nav.loading);
         self.opened_nav(tab, nav);
         if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
             && self.browser.set_nav(tab, nav).is_ok()

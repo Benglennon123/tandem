@@ -47,6 +47,7 @@ pub mod profile;
 pub mod protected_media;
 pub mod quick;
 pub mod replay;
+pub mod row_spinner;
 pub mod saved;
 pub mod scripted_session;
 pub mod settings_page;
@@ -89,6 +90,7 @@ pub use history::HistoryLink;
 pub use keys::{Command, Shortcut};
 pub use pages::{Overcount, PageCounts, PageViews, live_page_views};
 pub use profile::{DEFAULT_PROFILE, Profile, Profiles};
+pub use row_spinner::RowSpinners;
 pub use saved::SavedSession;
 pub use sidebar::{Sidebar, SidebarMode};
 pub use split::{

@@ -58,7 +58,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Only apps wire the CEF engine into the broker. Broker and MCP tests use a small recording engine of their own, in `tandem-broker/src/test_engine.rs` and `tandem-mcp/tests/support/`. It records calls and pretends to load nothing. Page behaviour is tested in the engine's pure modules and in a background run.
 - MCP tools hold no state. Put logic in the broker and call it.
 - New shared types go in `tandem-core` only if two or more crates need them.
-- Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate. Then run `just hakari`. A new crate also gets `tandem-workspace-hack.workspace = true`, which `just hakari` adds. A new dependency must be under a license `about.toml` accepts, or `just ci` fails. Never widen the list yourself. See `docs/licenses.md`. Run `just audit` after adding or bumping one. It checks the RustSec advisories, and CI runs it weekly. Ignore an advisory in `deny.toml` only with its id and a reason.
+- Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate. Then run `just hakari`. A new crate also gets `tandem-workspace-hack.workspace = true`, which `just hakari` adds. A new dependency must be under a license `about.toml` accepts, or `just ci` fails. Never widen the list yourself. See `docs/licenses.md`. Run `just audit` after adding or bumping one. It checks the RustSec advisories and that the crate comes from crates.io. `just security` runs the whole security suite, which CI runs nightly. See `docs/security-checks.md`. Ignore an advisory in `deny.toml` only with its id and a reason.
 
 ## Structure and modules
 

@@ -1,0 +1,13 @@
+# Settings for the secrets job in .github/workflows/security.yml and `just security`.
+# gitleaks' default rules, with only paths that can never hold one of tandem's
+# secrets allowed. See docs/security-checks.md.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Cargo.lock holds package names and checksums, which the generic key rule mistakes for keys"
+paths = ['''(^|/)Cargo\.lock$''']
+
+[[allowlists]]
+description = "Site compatibility results record the requests public sites make from a fresh profile, such as their own analytics keys"
+paths = ['''^bench/baselines/sites/''']

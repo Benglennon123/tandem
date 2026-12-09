@@ -88,7 +88,10 @@ jobs:
           toolchain: 1.99.0
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo clippy ${{ needs.changes.outputs.packages }} --all-targets -- -D warnings
+      # Through env, not inlined into the script, so the value can't inject shell (zizmor).
+      - run: cargo clippy $PACKAGES --all-targets -- -D warnings
+        env:
+          PACKAGES: ${{ needs.changes.outputs.packages }}
 
   test:
     needs: changes
@@ -106,7 +109,9 @@ jobs:
         with:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test ${{ needs.changes.outputs.packages }}
+      - run: cargo test $PACKAGES
+        env:
+          PACKAGES: ${{ needs.changes.outputs.packages }}
 
   hakari:
     # The same check as `just hakari-check`: crates/tandem-workspace-hack matches the tree.

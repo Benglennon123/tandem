@@ -94,6 +94,7 @@ impl State {
             }
             self.tab_views.release(tab);
             self.idle.forget(tab);
+            self.row_spinners.rested(tab);
             self.content.tab_unloaded(tab, reason);
             unloaded += 1;
             log(tab);

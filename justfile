@@ -108,11 +108,20 @@ hakari:
 licenses-check:
     scripts/release/licenses.sh --check
 
-# Check every Rust dependency against the RustSec advisory database. Installs cargo-deny
-# on first use. The security workflow runs this weekly and on dependency changes.
+# Check every Rust dependency against the RustSec advisory database, and that each comes
+# from crates.io. Installs cargo-deny on first use. Part of `just security`.
 audit:
     @command -v cargo-deny >/dev/null || cargo install cargo-deny --locked
-    cargo deny check advisories
+    cargo deny check advisories sources
+
+# The security suite the security workflow runs nightly: Rust advisories, zizmor on the
+# workflows, gitleaks over the history, the site's npm packages, and CEF freshness.
+# Needs uv, gitleaks and pnpm. See docs/security-checks.md.
+security: audit
+    uvx zizmor@1.33.1 .github/workflows
+    gitleaks git --no-banner --redact .
+    pnpm --dir site audit --audit-level moderate
+    scripts/check/chromium-fresh.sh
 
 # CI also runs check-v8 as its own job when a code mode crate is affected, and check-site
 # when site/ changes (.github/workflows/site.yml).
