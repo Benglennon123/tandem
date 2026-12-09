@@ -76,7 +76,7 @@ pub(crate) fn arrived(live: &LiveBrowser, events: PageEvents, private: bool, own
 
 /// Turns the password manager on in a tab [`arrived`] knows. UI thread only.
 fn turn_on(live: &LiveBrowser) {
-    if CEF.load(Ordering::Relaxed) == UNPATCHED {
+    if !super::enabled() || CEF.load(Ordering::Relaxed) == UNPATCHED {
         return;
     }
     let Some(host) = live.browser.host() else {
@@ -164,9 +164,14 @@ fn import_host() -> Option<BrowserHost> {
 /// # Errors
 ///
 /// [`EngineError::Closed`] with no tab of the human's open in the Default profile,
-/// and [`EngineError::Unsupported`] when the store refused them or this CEF lacks
-/// patch 0012. The logins are sent only to a CEF that has answered a password call.
+/// and [`EngineError::Unsupported`] when passwords are off, the store refused them
+/// or this CEF lacks patch 0012. The logins are sent only to a CEF that has answered a password call.
 pub async fn add_logins(logins: Vec<ImportedLogin>) -> Result<Added, EngineError> {
+    if !super::enabled() {
+        return Err(EngineError::Unsupported {
+            what: "passwords are off".to_owned(),
+        });
+    }
     if CEF.load(Ordering::Relaxed) != PATCHED {
         return Err(EngineError::Unsupported {
             what: "this CEF has no password store patch".to_owned(),

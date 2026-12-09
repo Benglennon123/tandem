@@ -204,6 +204,15 @@ pub const PICTURE_BOOK: Flag = flag(
     "apps/tandem-shell/src/picture_book/mod.rs",
     Some(72),
 );
+/// Fills, saves and imports passwords with Chromium's password manager.
+pub const PASSWORDS: Flag = flag(
+    "TANDEM_PASSWORDS",
+    Kind::Product,
+    "Saved passwords fill in the human's tabs, a sign-in offers to save, and Settings > Import brings passwords from other browsers. Off until tandem keeps its key in the Keychain: with the mock keychain the store is encrypted with a constant, so turn it on only with made-up logins. Needs CEF patch 0012.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/passwords/mod.rs",
+    Some(73),
+);
 /// Unloads quiet background tabs after 2 minutes, keeping the one left last.
 pub const ONE_LIVE_PAGE: Flag = flag(
     "TANDEM_ONE_LIVE_PAGE",
@@ -550,6 +559,7 @@ pub const ALL: &[Flag] = &[
     WEB_PANELS,
     LOAD_AHEAD,
     PICTURE_BOOK,
+    PASSWORDS,
     ONE_LIVE_PAGE,
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
@@ -901,6 +911,7 @@ const ADR_FILES: &[(u16, &str)] = &[
     (63, "0063-a-tandem-account-through-workos.md"),
     (64, "0064-prerender-links-on-hover.md"),
     (72, "0072-seen-frames-are-kept-on-disk.md"),
+    (73, "0073-import-and-fill-saved-passwords.md"),
 ];
 
 #[cfg(test)]

@@ -194,9 +194,22 @@ impl PasswordRows {
         }
     }
 
+    /// Whether there is anything to show: a browser to import from, and a password
+    /// store to import into. The app sets no hook while passwords are off.
+    fn shown(&self) -> bool {
+        !self.rows.is_empty() && self.cx.prefs.passwords_hook().is_some()
+    }
+
     /// Lays the rows out from `y`, a gap below the browsers, and returns the bottom.
     pub(super) fn render(&self, mut y: f64) -> f64 {
-        if self.rows.is_empty() {
+        let shown = self.shown();
+        self.intro.setHidden(!shown);
+        for row in &self.rows {
+            row.name.setHidden(!shown);
+            row.status.setHidden(!shown);
+            row.button.setHidden(!shown);
+        }
+        if !shown {
             return y - space::S12;
         }
         y += space::S8;
