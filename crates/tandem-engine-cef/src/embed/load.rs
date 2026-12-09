@@ -129,6 +129,7 @@ wrap_load_handler! {
                 crate::tailors::on_load_start(browser);
                 crate::link_ahead::browser::on_load_start(browser);
                 hang::committed(browser.identifier());
+                document_pip::opener_left(browser.identifier(), &self.events);
                 process_sites::forget(browser.identifier());
                 place::committed(browser.identifier(), frame);
                 clock(browser.identifier(), |c| c.committed(Instant::now()));

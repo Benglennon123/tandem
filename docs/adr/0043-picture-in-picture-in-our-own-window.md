@@ -30,5 +30,5 @@ tandem floats the tab's own page view in a small `NSPanel`, and the page lifts i
 - A video inside an iframe, such as an embedded player, is not covered. Its request still rejects with `NotSupportedError`.
 - Only one video floats per window. A second window's video replaces nothing in the first.
 - The page sees its own `requestPictureInPicture` replaced. A page that checks for the native function by its source would notice.
-- A tab in a call floats its whole page instead, with nothing lifted. See ADR 0067.
+- A tab in a call floats the window its page opens, or its whole page, with nothing lifted. See ADR 0074.
 - If tandem moves to the Chrome runtime style, Chromium's own window manager can take over the standard API and this script part goes. The automatic float on leaving a tab, its setting and the rules in `model::pip` stay, and would call Chromium's auto picture in picture instead of moving the view.

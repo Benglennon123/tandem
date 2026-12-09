@@ -28,6 +28,7 @@ mod client;
 pub(crate) mod devtools;
 mod discard;
 mod display;
+mod document_pip;
 mod download;
 mod favicon_fetch;
 mod find;
@@ -350,6 +351,12 @@ impl EmbeddedBrowser {
             slot: self.slot.clone(),
             owner: self.owner.clone(),
         }
+    }
+
+    /// CEF's ID for the browser, once it has arrived. See [`LiveBrowser::id`].
+    #[must_use]
+    pub fn id(&self) -> Option<i32> {
+        self.slot.live().map(|live| live.id())
     }
 
     /// The process ID of the renderer that runs this page's main frame, once the

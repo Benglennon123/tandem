@@ -3,13 +3,17 @@
 //! A page asks for it with `requestPictureInPicture()`, or it starts by itself when
 //! you leave a tab whose video plays with sound, unless that is turned off in
 //! settings. Leaving a tab in a call, one using the camera, microphone or screen,
-//! floats its whole page instead, so you still see the call. One tab floats at a
+//! opens the window the page made for it, with the call's own buttons, as Chrome
+//! does. A call whose page has no such window floats its whole page. A page may
+//! also open its window itself, from a click, with
+//! `documentPictureInPicture.requestWindow()`. One tab floats at a
 //! time. The window closes, and the video goes
 //! back to its page, when you return to its tab, press its back button, close it,
 //! or the page leaves picture in picture. Closing it pauses the video.
 //!
 //! The window floats in the bottom right corner of the screen, at the video's
-//! shape. Its buttons show while the pointer is over it. The AppKit side is
+//! shape. Its buttons show while the pointer is over it. A call takes clicks and
+//! keys, so its buttons sit in a bar over it instead. The AppKit side is
 //! `mac::controller::pip`.
 
 use std::collections::{HashMap, HashSet};
@@ -17,7 +21,9 @@ use std::collections::{HashMap, HashSet};
 use tandem_core::TabId;
 
 use super::layout::Rect;
-use crate::tokens::pip::{BUTTON, MIN_WIDTH, PAD, SCREEN_INSET, WIDTH};
+use crate::tokens::pip::{
+    BAR, BUTTON, CALL, CALL_MIN, CALL_MOST, MIN_WIDTH, PAD, SCREEN_INSET, WIDTH,
+};
 
 /// Shown on the page sheet while its video floats.
 pub const PLACEHOLDER: &str = "Playing in picture in picture";
@@ -39,6 +45,14 @@ pub enum PipEvent {
     Playing(bool),
     /// The page started or stopped using the camera, microphone or screen.
     Call(bool),
+    /// The page has, or no longer has, its own way into picture in picture.
+    Enters(bool),
+    /// The page was asked to open its own window, and did not.
+    NoDocument,
+    /// The page opened a window of its own, of this size in points.
+    Document(VideoSize),
+    /// The window the page opened closed.
+    DocumentClosed,
 }
 
 /// What floats.
@@ -48,12 +62,24 @@ pub enum Kind {
     Video,
     /// A call: the whole page, as it lays out at the window's size.
     Call,
+    /// A window the page opened and filled itself, such as a call's with its mute,
+    /// camera and share buttons. The tab's page stays in its tab.
+    Document,
 }
 
-/// The shape a call's window opens at.
-pub const CALL_SHAPE: VideoSize = VideoSize {
-    width: 16,
-    height: 10,
+impl Kind {
+    /// True when the content takes clicks and keys, so the buttons sit in a bar
+    /// over it.
+    #[must_use]
+    pub fn has_bar(self) -> bool {
+        self != Self::Video
+    }
+}
+
+/// The size a call's whole page opens at.
+pub const CALL_SIZE: VideoSize = VideoSize {
+    width: CALL.0,
+    height: CALL.1,
 };
 
 /// A video's natural size, in pixels.
@@ -154,6 +180,8 @@ pub struct Floating {
     pub video: VideoSize,
     /// Whether it plays, for the play button.
     pub playing: bool,
+    /// The page was asked for its own window, which has not come yet.
+    pub waiting: bool,
 }
 
 /// What the chrome knows about a tab when it decides.
@@ -181,6 +209,20 @@ pub enum Answer {
     Refuse,
 }
 
+/// The answer to a window a page opened itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocumentAnswer {
+    /// Put it in a new floating window. End the one in `replaces` first, if any.
+    Show {
+        /// What floated before.
+        replaces: Option<Floating>,
+    },
+    /// Put it in the window already open for this tab.
+    Fill,
+    /// Close it.
+    Refuse,
+}
+
 /// Every tab's video, and the one floating.
 #[derive(Debug, Clone, Default)]
 pub struct PictureInPicture {
@@ -188,6 +230,11 @@ pub struct PictureInPicture {
     videos: HashMap<TabId, VideoSize>,
     /// The tabs in a call. Each floats its whole page if you leave it.
     calls: HashSet<TabId>,
+    /// The tabs whose page opens its own window when asked.
+    enters: HashSet<TabId>,
+    /// The tabs asked for their window that stopped waiting for it. It is closed
+    /// if it still comes.
+    late: HashSet<TabId>,
     floating: Option<Floating>,
     /// Automatic picture in picture is off.
     auto_off: bool,
@@ -254,10 +301,26 @@ impl PictureInPicture {
                     None
                 }
             }
-            PipEvent::Exit if self.floating.is_some_and(|f| f.kind == Kind::Call) => None,
+            PipEvent::Enters(true) => {
+                self.enters.insert(tab);
+                None
+            }
+            PipEvent::Enters(false) => {
+                self.enters.remove(&tab);
+                None
+            }
+            PipEvent::DocumentClosed => {
+                let document = self.floating.is_some_and(|f| f.kind == Kind::Document);
+                if document {
+                    self.end_if(tab, End::PageLeft)
+                } else {
+                    None
+                }
+            }
+            PipEvent::Exit if self.floating.is_some_and(|f| f.kind != Kind::Video) => None,
             PipEvent::Exit => self.end_if(tab, End::PageLeft),
-            // Answered with `request`.
-            PipEvent::Request(_) => None,
+            // Answered with `request`, `document` and `no_document`.
+            PipEvent::Request(_) | PipEvent::Document(_) | PipEvent::NoDocument => None,
         }
     }
 
@@ -271,10 +334,46 @@ impl PictureInPicture {
         Answer::Show { replaces }
     }
 
+    /// A page opened a window of its own, of `size`: from a click in the tab on
+    /// screen, or because it was asked as you left it. Never for an agent's tab.
+    pub fn document(&mut self, tab: TabId, size: VideoSize, state: TabState) -> DocumentAnswer {
+        if self.late.remove(&tab) || state.agent {
+            return DocumentAnswer::Refuse;
+        }
+        if let Some(f) = self
+            .floating
+            .as_mut()
+            .filter(|f| f.tab == tab && f.kind == Kind::Document)
+        {
+            f.video = size;
+            f.waiting = false;
+            return DocumentAnswer::Fill;
+        }
+        if !state.shown {
+            return DocumentAnswer::Refuse;
+        }
+        let replaces = self.start(tab, Kind::Document, Origin::Asked, size);
+        DocumentAnswer::Show { replaces }
+    }
+
+    /// The page was asked for its own window and opened none. Returns true if its
+    /// whole page floats instead.
+    pub fn no_document(&mut self, tab: TabId) -> bool {
+        self.late.remove(&tab);
+        let Some(f) = self.floating.as_mut().filter(|f| f.tab == tab && f.waiting) else {
+            return false;
+        };
+        f.kind = Kind::Call;
+        f.video = CALL_SIZE;
+        f.waiting = false;
+        true
+    }
+
     /// You left `tab` for another. Returns the floating video it replaces, as
     /// `Some(old)`, when the tab starts floating, and `None` when it does not.
     /// `Some(None)` means it floats and nothing was floating before. A call
-    /// floats its whole page, ahead of any video.
+    /// floats ahead of any video: the window its page opens, which the chrome now
+    /// asks for, or its whole page if it has none.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
         if self.auto_off || state.agent || state.split || state.fullscreen {
             return None;
@@ -283,27 +382,40 @@ impl PictureInPicture {
             return None;
         }
         if self.calls.contains(&tab) {
-            return Some(self.start(tab, Kind::Call, Origin::Auto, CALL_SHAPE));
+            let kind = if self.enters.contains(&tab) {
+                Kind::Document
+            } else {
+                Kind::Call
+            };
+            return Some(self.start(tab, kind, Origin::Auto, CALL_SIZE));
         }
         let video = *self.videos.get(&tab)?;
         Some(self.start(tab, Kind::Video, Origin::Auto, video))
     }
 
-    /// `tab` came on screen. Its floating video comes back to it.
+    /// `tab` came on screen. Its floating video comes back to it. A window you
+    /// opened from the page stays, as in Chrome.
     pub fn shown(&mut self, tab: TabId) -> Option<End> {
+        let stays = |f: Floating| f.kind == Kind::Document && f.origin == Origin::Asked;
+        if self.floating.is_some_and(stays) {
+            return None;
+        }
         self.end_if(tab, End::Returned)
     }
 
     /// Ends the floating video for `why`, whatever its tab.
     pub fn end(&mut self, why: End) -> Option<(Floating, End)> {
-        self.floating.take().map(|f| (f, why))
+        self.take().map(|f| (f, why))
     }
 
     /// The tab closed, unloaded or moved away. Forgets its video.
     pub fn forget(&mut self, tab: TabId) -> Option<End> {
         self.videos.remove(&tab);
         self.calls.remove(&tab);
-        self.end_if(tab, End::TabGone)
+        self.enters.remove(&tab);
+        let end = self.end_if(tab, End::TabGone);
+        self.late.remove(&tab);
+        end
     }
 
     fn start(
@@ -313,22 +425,36 @@ impl PictureInPicture {
         origin: Origin,
         video: VideoSize,
     ) -> Option<Floating> {
-        let before = self.floating.take().filter(|f| f.tab != tab);
+        // A tab's own video or page moves on. The window its page opened does not.
+        let before = self
+            .take()
+            .filter(|f| f.tab != tab || f.kind == Kind::Document);
+        self.late.remove(&tab);
         self.floating = Some(Floating {
             tab,
             kind,
             origin,
             video,
             playing: true,
+            waiting: kind == Kind::Document && origin == Origin::Auto,
         });
         before
+    }
+
+    /// Takes what floats. A window still on its way is not wanted any more.
+    fn take(&mut self) -> Option<Floating> {
+        let floating = self.floating.take();
+        if let Some(f) = floating.filter(|f| f.waiting) {
+            self.late.insert(f.tab);
+        }
+        floating
     }
 
     fn end_if(&mut self, tab: TabId, why: End) -> Option<End> {
         if self.tab() != Some(tab) {
             return None;
         }
-        self.floating = None;
+        self.take();
         Some(why)
     }
 }
@@ -395,6 +521,22 @@ pub fn min_size(video: VideoSize) -> (f64, f64) {
     }
 }
 
+/// Where a call's window opens, its bar included, for content of `size`: in the
+/// bottom right of `visible`, as [`window_frame`] does. Never under the smallest
+/// size, nor over its share of the screen, whatever the page asks for.
+#[must_use]
+pub fn call_frame(visible: Rect, size: VideoSize) -> Rect {
+    let fit = |asked: u32, min: f64, room: f64| f64::from(asked).min(room * CALL_MOST).max(min);
+    let width = fit(size.width, CALL_MIN.0, visible.width);
+    let height = fit(size.height, CALL_MIN.1, visible.height) + BAR;
+    Rect::new(
+        visible.x + visible.width - width - SCREEN_INSET,
+        visible.y + SCREEN_INSET,
+        width,
+        height,
+    )
+}
+
 /// A button over the floating video.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
@@ -416,16 +558,22 @@ impl Button {
     pub fn over(kind: Kind) -> &'static [Self] {
         match kind {
             Kind::Video => &Self::ALL,
-            Kind::Call => &Self::ALL[..2],
+            Kind::Call | Kind::Document => &Self::ALL[..2],
         }
     }
 
-    /// Where the button sits in a window `width` by `height`, top-left origin.
+    /// Where the button over `kind` sits, top-left origin: in a video's window
+    /// `width` by `height`, or in a call's bar of that size.
     #[must_use]
-    pub fn frame(self, width: f64, height: f64) -> Rect {
+    pub fn frame(self, kind: Kind, width: f64, height: f64) -> Rect {
+        let pad = if kind.has_bar() {
+            (BAR - BUTTON) / 2.0
+        } else {
+            PAD
+        };
         match self {
-            Self::Close => Rect::new(PAD, PAD, BUTTON, BUTTON),
-            Self::Back => Rect::new(width - PAD - BUTTON, PAD, BUTTON, BUTTON),
+            Self::Close => Rect::new(pad, pad, BUTTON, BUTTON),
+            Self::Back => Rect::new(width - pad - BUTTON, pad, BUTTON, BUTTON),
             Self::Play => Rect::new(
                 (width - BUTTON) / 2.0,
                 (height - BUTTON) / 2.0,
@@ -440,7 +588,7 @@ impl Button {
     #[must_use]
     pub fn at(kind: Kind, width: f64, height: f64, x: f64, y: f64) -> Option<Self> {
         Self::over(kind).iter().copied().find(|b| {
-            let r = b.frame(width, height);
+            let r = b.frame(kind, width, height);
             x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height
         })
     }
@@ -734,13 +882,122 @@ mod tests {
 
     #[test]
     fn a_call_has_no_play_button() {
-        let (w, h) = (400.0, 250.0);
-        assert_eq!(Button::over(Kind::Call), &[Button::Close, Button::Back]);
-        assert_eq!(Button::at(Kind::Call, w, h, w / 2.0, h / 2.0), None);
+        for kind in [Kind::Call, Kind::Document] {
+            let at = |x| Button::at(kind, 400.0, BAR, x, BAR / 2.0);
+            assert_eq!(Button::over(kind), &[Button::Close, Button::Back]);
+            assert_eq!(at(BAR / 2.0), Some(Button::Close));
+            assert_eq!(at(200.0), None);
+            assert_eq!(at(400.0 - BAR / 2.0), Some(Button::Back));
+        }
+    }
+
+    const ASKED: VideoSize = VideoSize {
+        width: 360,
+        height: 420,
+    };
+
+    /// A tab in a call whose page opens its own window, just left.
+    fn left_a_call() -> (PictureInPicture, TabId) {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Call(true));
+        pip.report(tab, PipEvent::Enters(true));
+        assert_eq!(pip.left(tab, TabState::default()), Some(None));
+        (pip, tab)
+    }
+
+    #[test]
+    fn leaving_a_call_shows_the_window_its_page_opens() {
+        let (mut pip, tab) = left_a_call();
+        let waiting = |p: &PictureInPicture| p.floating().map(|f| (f.kind, f.waiting));
+        assert_eq!(waiting(&pip), Some((Kind::Document, true)));
+        let answer = pip.document(tab, ASKED, TabState::default());
+        assert_eq!(answer, DocumentAnswer::Fill);
+        assert_eq!(waiting(&pip), Some((Kind::Document, false)));
+        // Muting both the camera and the microphone does not close it.
+        assert_eq!(pip.report(tab, PipEvent::Call(false)), None);
+        assert_eq!(pip.shown(tab), Some(End::Returned));
+    }
+
+    #[test]
+    fn a_handler_alone_is_not_a_call() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Enters(true));
+        assert_eq!(pip.left(tab, TabState::default()), None);
+    }
+
+    #[test]
+    fn a_call_that_opens_no_window_floats_whole() {
+        let (mut pip, tab) = left_a_call();
+        assert!(pip.no_document(tab));
+        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Call));
+        assert!(!pip.no_document(tab));
+    }
+
+    #[test]
+    fn a_window_that_comes_after_you_returned_is_closed() {
+        let (mut pip, tab) = left_a_call();
+        assert_eq!(pip.shown(tab), Some(End::Returned));
+        let late = pip.document(tab, ASKED, on_screen());
+        assert_eq!(late, DocumentAnswer::Refuse);
+        // One you open from the page after that shows.
+        let asked = pip.document(tab, ASKED, on_screen());
+        assert_eq!(asked, DocumentAnswer::Show { replaces: None });
+    }
+
+    #[test]
+    fn a_window_you_opened_stays_when_you_return() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.document(tab, ASKED, on_screen());
+        assert_eq!(pip.left(tab, TabState::default()), None);
+        assert_eq!(pip.shown(tab), None);
         assert_eq!(
-            Button::at(Kind::Call, w, h, PAD + 1.0, PAD + 1.0),
-            Some(Button::Close)
+            pip.report(tab, PipEvent::DocumentClosed),
+            Some(End::PageLeft)
         );
+    }
+
+    #[test]
+    fn a_window_from_an_agents_or_hidden_tab_is_closed() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        let agent = TabState {
+            agent: true,
+            ..on_screen()
+        };
+        for state in [agent, TabState::default()] {
+            assert_eq!(pip.document(tab, ASKED, state), DocumentAnswer::Refuse);
+        }
+        assert!(pip.floating().is_none());
+    }
+
+    #[test]
+    fn a_video_takes_the_place_of_its_pages_window() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.document(tab, ASKED, on_screen());
+        let Answer::Show { replaces } = pip.request(tab, HD, on_screen()) else {
+            unreachable!()
+        };
+        assert_eq!(replaces.map(|f| f.kind), Some(Kind::Document));
+        // The old window closing late does not end the video.
+        assert_eq!(pip.report(tab, PipEvent::DocumentClosed), None);
+    }
+
+    #[test]
+    fn a_calls_window_keeps_to_the_screen() {
+        let screen = Rect::new(0.0, 0.0, 1000.0, 800.0);
+        let size = |width, height| {
+            let r = call_frame(screen, VideoSize { width, height });
+            (r.width, r.height - BAR)
+        };
+        assert_eq!(size(360, 420), (360.0, 420.0));
+        assert_eq!(size(9000, 9000), (800.0, 640.0));
+        assert_eq!(size(1, 1), CALL_MIN);
+        let r = call_frame(screen, ASKED);
+        assert_eq!((r.x + r.width, r.y), (1000.0 - SCREEN_INSET, SCREEN_INSET));
     }
 
     #[test]
@@ -752,7 +1009,7 @@ mod tests {
         let f = pip.floating().unwrap_or_else(|| unreachable!());
         assert_eq!(
             (f.kind, f.origin, f.video),
-            (Kind::Call, Origin::Auto, CALL_SHAPE)
+            (Kind::Call, Origin::Auto, CALL_SIZE)
         );
     }
 

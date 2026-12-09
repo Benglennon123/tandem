@@ -27,6 +27,19 @@ impl LiveBrowser {
         self.run_in_main_frame(&pip::toggle_script());
     }
 
+    /// Runs the page's own handler for entering picture in picture, as Chrome does
+    /// when you leave a call's tab, so the page opens its own window. The handler
+    /// counts as a user gesture, which opening the window needs and uses up.
+    pub fn enter_picture_in_picture(&self) {
+        if let Some(host) = self.browser.host() {
+            let params = serde_json::json!({
+                "expression": pip::enter_script(),
+                "userGesture": true,
+            });
+            devtools::send_once(&host, "Runtime.evaluate", params);
+        }
+    }
+
     fn run_in_main_frame(&self, script: &str) {
         if let Some(frame) = self.browser.main_frame() {
             frame.execute_java_script(Some(&CefString::from(script)), None, 0);
@@ -49,4 +62,5 @@ pub(super) fn pip_page_changed(events: &PageEvents) {
     events(PageEvent::PictureInPicture(PipReport::Video(None)));
     events(PageEvent::PictureInPicture(PipReport::Exit));
     events(PageEvent::PictureInPicture(PipReport::Call(false)));
+    events(PageEvent::PictureInPicture(PipReport::Enters(false)));
 }

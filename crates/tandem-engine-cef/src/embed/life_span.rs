@@ -31,11 +31,26 @@ wrap_life_span_handler! {
             _no_javascript_access: Option<&mut i32>,
         ) -> i32 {
             // A page loading ahead opens nothing.
-            if browser.is_some_and(|b| crate::ahead::refuse(b.identifier(), Holdback::Popup)) {
+            let id = browser.map(|b| b.identifier());
+            if id.is_some_and(|id| crate::ahead::refuse(id, Holdback::Popup)) {
                 return 1;
             }
             // Popups are tailored like any page.
             let agent = crate::prompts::owner_of(&self.owner);
+            if target_disposition == WindowOpenDisposition::NEW_PICTURE_IN_PICTURE {
+                // Picture in picture is the human's. An agent's page never floats.
+                let Some(id) = id.filter(|_| agent.is_none()) else {
+                    return 1;
+                };
+                return document_pip::on_before_popup(
+                    id,
+                    &self.events,
+                    self.private,
+                    user_gesture,
+                    window_info,
+                    client,
+                );
+            }
             if let Some(extra) = extra_info {
                 crate::tailors::add_extra_info(extra);
                 // A human's popup shows in a tab and is watched for media like one.
@@ -113,6 +128,7 @@ wrap_life_span_handler! {
             if let Some(browser) = browser {
                 tracing::info!(browser = browser.identifier(), "embedded browser closed");
                 hang::untrack(browser.identifier());
+                document_pip::forget(browser.identifier());
                 crate::ahead::release(browser.identifier());
                 load::forget(browser.identifier());
                 crate::link_ahead::browser::forget(browser.identifier());

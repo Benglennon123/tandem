@@ -53,6 +53,10 @@ impl State {
     pub(super) fn pip_finish(&mut self, tab: TabId, why: End) {
         tracing::info!(%tab, ?why, "picture in picture ended");
         self.pip_land_now();
+        if let Some(window) = self.pip.document.take() {
+            self.pip_finish_document(window, tab, why);
+            return;
+        }
         let Some(mut window) = self.pip.window.take() else {
             if why.tells_page() {
                 self.content.leave_pip(tab, why.pauses());
@@ -70,11 +74,11 @@ impl State {
                 return;
             }
             (Exit::Fly, Some(home)) => {
-                let from = window.content_on_screen();
+                let from = window.shell.stage_on_screen();
                 // A call's whole page grows onto the whole sheet.
-                let video = match window.kind() {
+                let video = match window.shell.kind() {
                     Kind::Video => window.video(),
-                    Kind::Call => page_shape(home),
+                    Kind::Call | Kind::Document => page_shape(home),
                 };
                 let flight = Flight::start(
                     self.mtm,
@@ -90,7 +94,7 @@ impl State {
                 Going::Flying(flight)
             }
             (Exit::Fly | Exit::Fade, _) => {
-                window.fade(done);
+                window.shell.fade_out(done);
                 Going::Fading(window)
             }
         };

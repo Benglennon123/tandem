@@ -25,13 +25,14 @@ wrap_display_handler! {
             line: i32,
         ) -> i32 {
             let message = message.map(CefString::to_string).unwrap_or_default();
+            let browser = browser.map_or(0, |b| b.identifier());
             // 1 keeps the watcher's own messages out of the page's console.
             let ours = audio_message(&self.audible, &self.events, &message)
                 || drm_message(&self.events, &message)
+                || document_pip::size_message(browser, &message)
                 || pip_message(&self.events, &message);
             if !ours {
                 let source = source.map(CefString::to_string).unwrap_or_default();
-                let browser = browser.map_or(0, |b| b.identifier());
                 if level == LogSeverity::ERROR {
                     // Off unless asked for: the site compatibility suite reads these.
                     tracing::debug!(target: "tandem::console", browser, ?source, line, text = ?message, "console error");

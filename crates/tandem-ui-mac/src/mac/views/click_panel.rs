@@ -3,7 +3,8 @@
 //! On a titled panel that is not key, AppKit's title bar code takes the first
 //! click in the title bar's band for itself, so a button there needed two. This
 //! panel looks at each click before the window handles it, and sends a click on
-//! one of its buttons straight to its event view.
+//! one of its buttons straight to its event view. A page in it gets the first
+//! click too.
 
 use std::cell::{Cell, RefCell};
 
@@ -47,6 +48,13 @@ define_class!(
             }
             // SAFETY: passes the event on to NSWindow's own sendEvent:.
             let () = unsafe { msg_send![super(self), sendEvent: event] };
+        }
+
+        /// CEF asks a page's window whether the first click reaches the page, with 1
+        /// for yes. A call floats over other apps, so one click on mute is enough.
+        #[unsafe(method(acceptsFirstMouse))]
+        fn accepts_first_mouse(&self) -> i32 {
+            1
         }
     }
 

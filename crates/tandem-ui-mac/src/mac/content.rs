@@ -173,6 +173,18 @@ pub trait ContentSource {
     /// pause it if `pause`.
     fn leave_pip(&mut self, _tab: TabId, _pause: bool) {}
 
+    /// The human left a call's tab. Run the page's own handler for entering picture
+    /// in picture, so it opens its window.
+    fn enter_pip(&mut self, _tab: TabId) {}
+
+    /// The view of the window the tab's page opened, to put on screen.
+    fn pip_document_view(&self, _tab: TabId) -> Option<Retained<NSView>> {
+        None
+    }
+
+    /// The floating window is done with the window the tab's page opened. Close it.
+    fn close_pip_document(&mut self, _tab: TabId) {}
+
     /// The human pressed play or pause on the floating window.
     fn toggle_pip(&mut self, _tab: TabId) {}
 
