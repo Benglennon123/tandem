@@ -109,7 +109,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_APP_NAME` | The dev build's name, from `dev-env.sh`. The disk image unsets it. | `tandem` | `scripts/release/bundle-shell-macos.sh` | [0016](adr/0016-dev-build-icon-and-dmg-packaging.md) |
 | `TANDEM_APP_ICON` | The dev build's icon, from `dev-env.sh`. The disk image unsets it. | `AppIcon` | `scripts/release/bundle-shell-macos.sh` | [0016](adr/0016-dev-build-icon-and-dmg-packaging.md) |
 | `TANDEM_PASSKEYS_ENTITLED` | `1` signs with the passkey entitlement and embeds the provisioning profile. | Off | `scripts/release/bundle-shell-macos.sh` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
-| `TANDEM_PROVISIONING_PROFILE` | The provisioning profile that grants the passkey entitlement. | Required with the entitlement | `scripts/release/bundle-shell-macos.sh` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
+| `TANDEM_PROVISIONING_PROFILE` | The Developer ID provisioning profile. It grants the keychain access group, and the passkey entitlement. | Mock keychain. Required for a release and for passkeys | `scripts/release/sign-macos.sh` | [0073](adr/0073-import-and-fill-saved-passwords.md) |
 | `TANDEM_SIGN_IDENTITY` | The Developer ID Application identity. | Ad hoc signing | `scripts/release/sign-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
 | `TANDEM_RELEASE_SIGN` | `1` signs for notarization. `release-macos.sh` sets it. | Off | `scripts/release/make-dmg-macos.sh` | [0053](adr/0053-hardened-runtime-entitlements-per-process.md) |
 | `TANDEM_LICENSES_RUST` | `1` runs cargo-about for the Rust licenses. Release builds always do. | Off in debug builds | `scripts/release/licenses.sh` |  |
@@ -171,7 +171,7 @@ One flag hides in here. `PanelSettings::enabled` is `#[serde(skip)]` and set at 
 
 A build from `just release` has:
 
-- On: approvals, ad and tracker blocking, code mode, telemetry (if built with the key), Sparkle updates, the fixed Chromium switches above, mock keychain.
+- On: approvals, ad and tracker blocking, code mode, telemetry (if built with the key), Sparkle updates, the fixed Chromium switches above, and Chromium's key in the data protection keychain. Release 0.1.0 shipped on the mock keychain. `just release` now refuses to.
 - On only with the entitlement: passkeys. Apple has not granted it, so passkeys are off.
 - Off, behind a flag: recipes, tailors, extensions, web panels, load ahead.
 - Present but idle: every test switch and dev hook above. They do nothing unless the variable is set.
@@ -204,14 +204,14 @@ Should they be reachable? Test runs need them, and every test run uses a temp pr
 All of it runs on the release Mac by a human. CI builds and tests on Linux and macOS, and never builds a bundle, signs or publishes.
 
 1. One time: Developer ID certificate, notarytool profile `tandem`, `just update-keys`, and the exports in `~/.zshrc` listed in `releasing.md` in the private tandem-notes repo.
-2. `just release <version>` runs `scripts/release/release-macos.sh`. It needs a clean tree and an untagged version. It calls `make-dmg-macos.sh` with `TANDEM_UPDATES=1`, `TANDEM_RELEASE_SIGN=1` and our CEF build from `~/.local/share/cef-codecs`, which calls `bundle-shell-macos.sh --release` then `sign-macos.sh`.
-3. The disk image is signed, notarized with `notarytool --wait` and stapled, and the app is stapled.
+2. `just release <version>` runs `scripts/release/release-macos.sh`. It needs a clean tree, an untagged version and `TANDEM_PROVISIONING_PROFILE`. It calls `make-dmg-macos.sh` with `TANDEM_UPDATES=1`, `TANDEM_RELEASE_SIGN=1` and our CEF build from `~/.local/share/cef-codecs`, which calls `bundle-shell-macos.sh --release` then `sign-macos.sh`.
+3. `check-keychain-signing.sh` checks that the signed app holds the keychain access group and the profile. The disk image is signed, notarized with `notarytool --wait` and stapled, and the app is stapled.
 4. The app is zipped into `TANDEM_RELEASES_DIR`. Sparkle's `generate_appcast` writes deltas from the last three releases and signs `appcast.xml` with the key in the login keychain.
 5. The commit is tagged `v<version>`. Nothing leaves the Mac.
 6. By hand: `git push origin v<version>`, then `just publish <version>`, which uploads to GitHub Releases in `TANDEM_RELEASES_REPO`, feed last.
 7. Copies out there check `https://tandem-browser.com/appcast.xml` once a day. The site, on Vercel, redirects it to GitHub's latest release through `RELEASES_URL`.
 
-`just release 0.0.0 --try` signs and notarizes without a tag, archive or feed. `--unsigned` signs ad hoc, for trying updates on this Mac.
+`just release 0.0.0 --try` signs and notarizes without a tag, archive or feed. It works without the profile, on the mock keychain. With one it gets the same checks as a release. `--unsigned` signs ad hoc, for trying updates on this Mac.
 
 ### What is manual, and what could go wrong
 
@@ -232,14 +232,14 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 | Extensions | Step 1 of 4: install from the Web Store, helper extension, updates at launch | Step 2, an Extensions pane and buttons and popups, needs brand work first. Step 3, a CEF patch for the `tabs` and `windows` APIs. Step 4, the agent guard that keeps agents out of `chrome-extension://` frames, which must ship before any password manager. Chromium's own CRX fetch never finishes, cause unknown |
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
 | Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
-| Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A Developer ID provisioning profile, and a check on a signed build. Until then every build is on the mock keychain and passwords stay off behind `TANDEM_PASSWORDS` |
+| Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A check on a signed build. `just release` refuses a real release without the provisioning profile. Any build without it is on the mock keychain, with passwords off behind `TANDEM_PASSWORDS` |
 
 ## Findings
 
 1. There was no single list. Now `crates/tandem-core/src/flags.rs` is one, checked by `cargo test` against the code, the scripts and this doc.
 2. Values differed: `1` only for extensions, passkeys and background, `1`, `true` or `on` for recipes, tailors and panels, `off` only for approvals. They now all take `1` or `0`, through `Flag::is_on`, and the app warns at launch about any other value. Load ahead keeps its own modes, and telemetry its own opt-out.
 3. Three switches would let something outside the human turn off a safety feature on the human's own profile, through `tandem-mcp`. See [reachable in a release](#reachable-in-a-release).
-4. The mock keychain ships in release builds, against its own comment and the README.
+4. The mock keychain shipped in release 0.1.0, against its own comment and the README. `just release` now refuses to build without the profile that replaces it.
 5. A release can ship without telemetry by mistake.
 6. All seven ADRs behind the product flags are still "proposed", including approvals, which is on. Their status does not say whether the feature has shipped.
 7. No feature has a way to be tried by a person outside a terminal. Someone who does not use one cannot turn on panels or load ahead.
