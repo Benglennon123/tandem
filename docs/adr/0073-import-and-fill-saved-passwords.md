@@ -60,6 +60,8 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - The switch is asked each time a value goes to a page, not only when Chromium first sees the form. Chromium fills again when a form changes or its logins arrive late, and the tab may have changed hands since.
    - A page an agent held stays off after the tab goes back to the human, until the tab loads its next document. A script the agent ran may still be in it. The human reloads to have a login filled there.
    - A tab stays off while a tab an agent holds shares openers with it, as a popup the agent's page opened does. Pages of one site can reach each other that way.
+   - A page that was given a login, or had a filled password field, is loaded again before the agent's first call. Its own scripts may hold a copy that no field shows. Unsaved work on that page is lost. It is loaded by its address, so a form the human sent is not sent again.
+   - An agent's scripts do not stay where the human signs in. When the human gets a tab, by a request, a takeover or the agent letting go, a page the agent ran a script in is loaded again if it has a field for a password, a username or a one-time code. Other pages stay as they are. A sign-in that only appears later in the same document is not caught.
    - Clearing a password field tells the page even when Chromium emptied the field first, so a framework drops its own copy.
    - A save offer made to the human goes when an agent takes the tab, and so does its card.
    - Only tandem's own process can send the `Tandem.*` methods. They ride `CefBrowserHost::SendDevToolsMessage`, which no page, extension or MCP call reaches. An agent's DevTools calls use fixed method names, and its text travels only inside their parameters.

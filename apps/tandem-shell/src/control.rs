@@ -105,6 +105,12 @@ impl ControlReporter {
         match result {
             Ok(()) => {
                 tracing::info!(%tab, ?control, "control change reported to broker");
+                if matches!(control, Control::Human)
+                    && let Some(runtime) = self.runtime.get()
+                {
+                    let broker = Arc::clone(broker);
+                    runtime.spawn(async move { broker.shed_scripts(tab).await });
+                }
                 let to = match control {
                     Control::Agent => tandem_telemetry::Actor::Agent,
                     _ => tandem_telemetry::Actor::Human,

@@ -78,6 +78,11 @@ mod run {
                 }
             }
             tracing::debug!(cleared = total, "password fields cleared");
+            // The page's script may hold a copy no field shows. See `fresh`.
+            if total > 0 || self.given_login().await? {
+                self.load_fresh().await?;
+                tracing::info!("page that held a password loaded again");
+            }
             Ok(())
         }
     }

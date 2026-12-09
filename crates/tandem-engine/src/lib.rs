@@ -227,6 +227,15 @@ pub trait Page: Send + Sync {
         })
     }
 
+    /// Loads the page again if an agent's script ran in its document and the human may
+    /// sign in there, so no script of the agent's sees what the human types. The broker
+    /// calls it when the human gains control. See ADR 0073.
+    async fn shed_scripts(&mut self) -> Result<(), EngineError> {
+        Err(EngineError::Unsupported {
+            what: "shed_scripts".to_owned(),
+        })
+    }
+
     /// Whether the page looks signed in, judged from its cookies on this Mac. Only
     /// the yes or no is returned, never the site or a cookie. For usage telemetry.
     async fn signed_in(&mut self) -> Result<bool, EngineError> {
