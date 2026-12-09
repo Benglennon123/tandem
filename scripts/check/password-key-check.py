@@ -187,7 +187,7 @@ def import_twice(app, dir_, site):
                        "import": {"zen": {"at_unix": 1, "bookmarks": 0, "history": 0}}}, f)
         print(f"\n{turn} import. In the tandem window that opens: click Add passwords next "
               "to Zen, then Allow in the folder panel. Nothing else. It closes itself.\n")
-        pid, log, _ = agent_check.launch(app, dir_, False, extra={"HOME": home}, front=True)
+        pid, log, _ = agent_check.launch(app, dir_, False, extra={"HOME": home, "TANDEM_PASSWORDS": "1"}, front=True)
         line = ""
         for _ in range(1200):
             with open(log) as f:
