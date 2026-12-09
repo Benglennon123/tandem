@@ -49,6 +49,8 @@ pub(crate) struct TabEntry {
     /// The agent just gained control, so the page may hold a password the human
     /// filled. Its password fields are cleared before the agent's next call.
     pub(crate) scrub: bool,
+    /// The agent ran a script in this tab, which may still run in its page.
+    pub(crate) scripted: bool,
 }
 
 impl TabEntry {
@@ -73,6 +75,7 @@ impl TabEntry {
             held: None,
             outcome: None,
             scrub: false,
+            scripted: false,
         }
     }
 

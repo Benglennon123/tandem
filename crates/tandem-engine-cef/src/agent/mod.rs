@@ -32,6 +32,7 @@ pub(crate) mod evaluate;
 pub(crate) mod forms;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod frames;
+pub(crate) mod fresh;
 pub(crate) mod inflight;
 pub(crate) mod journal;
 pub(crate) mod navigation;

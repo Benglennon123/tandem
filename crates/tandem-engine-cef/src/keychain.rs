@@ -20,33 +20,20 @@ pub(crate) const MOCK_SWITCH: &str = "use-mock-keychain";
 #[cfg(all(feature = "cef", target_os = "macos"))]
 const ENTITLEMENT: &str = "keychain-access-groups";
 
-/// Whether this run keeps Chromium's secret in the Keychain. Worked out once.
+/// Whether this run keeps Chromium's secret in the Keychain. The signature alone
+/// decides. Such a build takes no Chromium switch from its command line or from
+/// `TANDEM_CHROMIUM_SWITCHES`, so nothing that launches it can open a debugging port on
+/// the human's passwords or put them under the mock keychain's constant. See
+/// [`crate::switches::from_env`]. Worked out once.
 #[must_use]
 pub fn real() -> bool {
     static REAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *REAL.get_or_init(|| {
-        let real = decide(
-            entitled(),
-            std::env::args(),
-            std::env::var(crate::switches::ENV).ok().as_deref(),
-        );
+        let real = entitled();
         #[cfg(feature = "cef")]
         tracing::info!(real, "keychain for chromium's key");
         real
     })
-}
-
-/// A real key needs the entitlement, and nobody asking for the mock keychain: the
-/// switch on the command line or in the extra switches would make Chromium use the
-/// constant whatever tandem set, so the run counts as mock.
-fn decide(entitled: bool, args: impl IntoIterator<Item = String>, extra: Option<&str>) -> bool {
-    let asked = |word: &str| {
-        word.strip_prefix("--")
-            .is_some_and(|w| w == MOCK_SWITCH || w.starts_with("use-mock-keychain="))
-    };
-    entitled
-        && !args.into_iter().any(|a| asked(&a))
-        && !extra.is_some_and(|e| e.split_whitespace().any(asked))
 }
 
 /// True if this process is signed with a keychain access group.
@@ -69,44 +56,4 @@ fn entitled() -> bool {
 #[cfg(not(all(feature = "cef", target_os = "macos")))]
 fn entitled() -> bool {
     false
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn args(words: &[&str]) -> Vec<String> {
-        words.iter().map(|w| (*w).to_owned()).collect()
-    }
-
-    #[test]
-    fn a_real_key_needs_the_entitlement() {
-        assert!(decide(true, args(&["tandem-shell"]), None));
-        assert!(!decide(false, args(&["tandem-shell"]), None));
-    }
-
-    #[test]
-    fn asking_for_the_mock_keychain_wins() {
-        assert!(!decide(
-            true,
-            args(&["tandem-shell", "--use-mock-keychain"]),
-            None
-        ));
-        assert!(!decide(
-            true,
-            args(&["tandem-shell"]),
-            Some("--show-fps-counter --use-mock-keychain")
-        ));
-        // Another switch that only starts the same way does not count.
-        assert!(decide(
-            true,
-            args(&["tandem-shell", "--use-mock-keychains"]),
-            Some("--show-fps-counter")
-        ));
-        assert!(decide(
-            true,
-            args(&["tandem-shell", "use-mock-keychain"]),
-            None
-        ));
-    }
 }

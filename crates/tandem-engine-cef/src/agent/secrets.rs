@@ -4,7 +4,8 @@
 //! The script runs in the page's own world, the one an agent's scripts run in, and in
 //! each cross-site frame's. It clears password fields in the document, in open shadow
 //! roots and in same-origin frames, as the page would see a person clear them, so a
-//! framework's copy of the value is emptied too. It answers how many it cleared, never
+//! framework's copy of the value is emptied too. Chromium may have emptied a field
+//! already, without telling the page, so an empty field is announced as well. It answers how many it cleared, never
 //! what they held.
 
 use serde_json::{Value, json};
@@ -19,11 +20,11 @@ const SCRIPT: &str = r#"(() => {
   let cleared = 0;
   const walk = (root) => {
     for (const input of root.querySelectorAll(fields)) {
-      if (!input.value) continue;
-      setter.call(input, "");
+      const held = input.value !== "";
+      if (held) setter.call(input, "");
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      cleared += 1;
+      if (held) cleared += 1;
     }
     for (const el of root.querySelectorAll("*")) {
       if (el.shadowRoot) walk(el.shadowRoot);
@@ -77,6 +78,11 @@ mod run {
                 }
             }
             tracing::debug!(cleared = total, "password fields cleared");
+            // The page's script may hold a copy no field shows. See `fresh`.
+            if total > 0 || self.given_login().await? {
+                self.load_fresh().await?;
+                tracing::info!("page that held a password loaded again");
+            }
             Ok(())
         }
     }
@@ -95,6 +101,10 @@ mod tests {
         assert!(expression.contains("shadowRoot"));
         assert!(expression.contains("contentDocument"));
         assert!(!expression.contains("console"), "never logs what it clears");
+        assert!(
+            !expression.contains("continue"),
+            "a field Chromium emptied is still announced to the page"
+        );
     }
 
     #[test]

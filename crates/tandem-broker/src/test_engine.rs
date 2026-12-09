@@ -231,6 +231,11 @@ impl Page for RecordedPage {
         Ok(())
     }
 
+    async fn shed_scripts(&mut self) -> Result<(), EngineError> {
+        push(&self.calls, "shed_scripts".to_owned());
+        Ok(())
+    }
+
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
         push(&self.calls, "frame".to_owned());
         Ok(tandem_core::trail::Frame {

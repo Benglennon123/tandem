@@ -101,19 +101,21 @@ impl Broker {
     /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`], or
     /// [`BrokerError::NotTaken`] for a tab the agent opened itself.
     pub fn release_tab(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
-        let page = {
+        let (scripted, page) = {
             let mut state = self.state();
             let entry = state.tabs.get(&tab).ok_or(BrokerError::UnknownTab(tab))?;
             entry.check_owner(agent, tab)?;
             if !entry.taken {
                 return Err(BrokerError::NotTaken(tab));
             }
-            release(&mut state, tab)
+            (entry.scripted, release(&mut state, tab))
         };
         self.log.append(agent, tab, LogEntry::ReleaseTab);
         tracing::info!(%agent, %tab, "agent gave a tab back");
         // Dropping the page gives the tab back. Outside the lock, as it posts to the UI.
-        drop(page);
+        if let Some(page) = page {
+            crate::scripts::let_go(page, scripted);
+        }
         Ok(())
     }
 
@@ -135,23 +137,25 @@ impl Broker {
 
     /// Lets go of every tab `agent` holds, as [`Broker::agent_gone`] says.
     pub(crate) fn let_go_of_all(&self, agent: AgentId) {
-        let pages: Vec<PageHandle> = {
+        let pages: Vec<(bool, PageHandle)> = {
             let mut state = self.state();
-            let held: Vec<TabId> = state
+            let held: Vec<(TabId, bool)> = state
                 .tabs
                 .iter()
                 .filter(|(_, t)| t.owner == agent)
-                .map(|(id, _)| *id)
+                .map(|(id, t)| (*id, t.scripted))
                 .collect();
             held.into_iter()
-                .filter_map(|tab| release(&mut state, tab))
+                .filter_map(|(tab, scripted)| Some((scripted, release(&mut state, tab)?)))
                 .collect()
         };
         if !pages.is_empty() {
             tracing::info!(%agent, tabs = pages.len(), "agent gone. its tabs went to the human");
         }
         // Dropping the pages hands the tabs over. Outside the lock, as it posts to the UI.
-        drop(pages);
+        for (scripted, page) in pages {
+            crate::scripts::let_go(page, scripted);
+        }
     }
 }
 

@@ -30,6 +30,9 @@ impl Broker {
         self.check_script(agent, tab)?;
         self.record(agent, tab, LogEntry::Evaluate)?;
         let mut page = self.agent_page(tab, crate::secrets::Reads::Values).await?;
+        if let Some(entry) = self.state().tabs.get_mut(&tab) {
+            entry.scripted = true;
+        }
         let started = Instant::now();
         let answer = page.evaluate(script::watched(&script)).await;
         let slow = started.elapsed().as_millis() >= script::SLOW_MS;

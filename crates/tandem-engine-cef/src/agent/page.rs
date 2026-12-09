@@ -106,6 +106,8 @@ pub struct AgentPage {
     pub(super) aimed: Option<(Located, MarkShape)>,
     /// Scripts a tailor preview added for new documents, to take off again.
     pub(super) previews: Vec<String>,
+    /// The last document an agent's script ran in, by its loader. See [`super::fresh`].
+    pub(super) scripted: Option<String>,
 }
 
 impl AgentPage {
@@ -138,6 +140,7 @@ impl AgentPage {
             idle_action: None,
             aimed: None,
             previews: Vec::new(),
+            scripted: None,
         }
     }
 
@@ -182,7 +185,7 @@ impl AgentPage {
 
     /// Loads `url`, waits for its document's `load`, then for the page to settle, as
     /// an app that fetches or draws its content after `load` does.
-    async fn navigate(&mut self, url: Url) -> Result<ActionResult, EngineError> {
+    pub(super) async fn navigate(&mut self, url: Url) -> Result<ActionResult, EngineError> {
         // A new document, maybe in a new process, numbers its nodes afresh.
         self.known.clear();
         self.track_network(true).await?;
@@ -485,7 +488,12 @@ impl Page for AgentPage {
 
     async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError> {
         self.off_browser_pages().await?;
+        self.note_script().await?;
         self.run_script(script).await
+    }
+
+    async fn shed_scripts(&mut self) -> Result<(), EngineError> {
+        self.shed_agent_scripts().await
     }
 
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {

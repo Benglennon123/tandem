@@ -132,6 +132,10 @@ impl Page for ChromeAgentPage {
         self.page.clear_secrets().await
     }
 
+    async fn shed_scripts(&mut self) -> Result<(), EngineError> {
+        self.page.shed_scripts().await
+    }
+
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
         self.page.frame().await
     }

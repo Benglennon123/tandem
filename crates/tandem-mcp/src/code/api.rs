@@ -328,7 +328,9 @@ pub async fn dispatch(
         }
         "requestHuman" => {
             let reason = arg::<String>(op, args, 1, "reason")?;
-            broker.request_human(agent, tab()?, reason).map_err(err)?;
+            let tab = tab()?;
+            broker.request_human(agent, tab, reason).map_err(err)?;
+            broker.shed_scripts(tab).await;
             Ok(Value::Null)
         }
         "addSiteRule" => {

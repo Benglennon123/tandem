@@ -5,7 +5,8 @@
 //! `TANDEM_CHROMIUM_SWITCHES="--show-fps-counter --enable-gpu-benchmarking"` adds
 //! those switches to the browser process, and Chromium passes them on to its
 //! helpers. It lets the human or an agent try a switch without a rebuild. Nothing
-//! sets it by default.
+//! sets it by default. A build that keeps real passwords ignores it: see
+//! [`crate::keychain::real`].
 #![cfg_attr(not(feature = "cef"), allow(dead_code))]
 
 /// The environment variable that holds extra switches.
@@ -254,15 +255,33 @@ pub fn back_forward_cache_size_now() -> usize {
     back_forward_cache_size(&for_browser(Vec::new(), from_env()))
 }
 
-/// The switches set in [`ENV`], if any.
+/// The switches set in [`ENV`], if any. None in a build with a real key.
 #[must_use]
 pub(crate) fn from_env() -> Vec<Switch> {
-    std::env::var(ENV).map(|v| parse(&v)).unwrap_or_default()
+    allowed(crate::keychain::real(), std::env::var(ENV).ok().as_deref())
+}
+
+/// The switches in `text` this build takes. With `real_key` the profile holds secrets
+/// that a switch such as `--remote-debugging-port` would open to any process on the
+/// Mac, so it takes none.
+fn allowed(real_key: bool, text: Option<&str>) -> Vec<Switch> {
+    match text {
+        Some(text) if !real_key => parse(text),
+        _ => Vec::new(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_build_with_a_real_key_takes_no_extra_switches() {
+        let text = Some("--remote-debugging-port=9222 --use-mock-keychain");
+        assert!(allowed(true, text).is_empty());
+        assert_eq!(allowed(false, text).len(), 2);
+        assert!(allowed(false, None).is_empty());
+    }
 
     #[test]
     fn reads_names_and_values() {

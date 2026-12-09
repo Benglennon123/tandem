@@ -50,6 +50,7 @@ mod page_prompts;
 mod pages;
 mod recipes;
 mod screenshot;
+mod scripts;
 mod secrets;
 mod signed_in;
 mod site_rules;
