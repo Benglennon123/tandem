@@ -84,6 +84,12 @@ define_class!(
                     open_window(&shared, kind, None, true);
                 }
                 other => {
+                    // A floating call takes typing, so ⌘W can be meant for it.
+                    if other == Command::CloseTab
+                        && all_chromes(&shared).iter().any(|c| c.close_key_pip())
+                    {
+                        return;
+                    }
                     if run_in_quick_window(&shared, other) {
                         return;
                     }

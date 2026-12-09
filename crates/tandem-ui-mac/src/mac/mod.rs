@@ -278,6 +278,20 @@ impl BrowserChrome {
             .with_state(|s| s.picture_in_picture(tab, event));
     }
 
+    /// A tab's page shows a prompt over itself. Goes back to the tab if its page
+    /// waits behind its own picture in picture window, where nobody would see it.
+    pub fn reveal_prompt(&self, tab: TabId) {
+        self.controller.with_state(|s| s.pip_reveal(tab));
+    }
+
+    /// Closes the picture in picture window if it is key. Returns true if it did.
+    #[must_use]
+    pub fn close_key_pip(&self) -> bool {
+        self.controller
+            .with_state(|s| s.pip_close_key())
+            .unwrap_or(false)
+    }
+
     /// Turns automatic picture in picture on or off: a video playing with sound
     /// floats when you leave its tab.
     pub fn set_auto_pip(&self, on: bool) {

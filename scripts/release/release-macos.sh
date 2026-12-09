@@ -27,6 +27,10 @@
 #   TANDEM_WORKOS_CLIENT_ID the production WorkOS client the tandem account signs in
 #                           with. A real release refuses to build without it, or with
 #                           the staging client. See docs/adr/0063.
+#   TANDEM_PROVISIONING_PROFILE  the Developer ID provisioning profile for tandem's
+#                           bundle ID. A real release refuses to build without it, since
+#                           the app would encrypt cookies with a constant in Chromium's
+#                           public source. Optional with --try. See docs/adr/0073.
 #   docs/release-notes/<version>.md  the release notes, committed and no longer a
 #                           draft. A real release refuses to build without them. Draft
 #                           them with `just release-notes <version>`. See
@@ -71,6 +75,7 @@ if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
     echo "TANDEM_WORKOS_CLIENT_ID is the staging client. A release signs in with production." >&2
     exit 1
   fi
+  : "${TANDEM_PROVISIONING_PROFILE:?set TANDEM_PROVISIONING_PROFILE to the Developer ID provisioning profile. Without it the app encrypts cookies with a constant in the public Chromium source. See docs/adr/0073-import-and-fill-saved-passwords.md.}"
   # The notes go into the appcast, so Sparkle's update window shows them, and onto the
   # GitHub release. An --unsigned try borrows them only if they exist.
   if [[ ! -s "$notes" ]]; then
@@ -84,6 +89,11 @@ if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
   export TANDEM_TELEMETRY_CHANNEL=release
 else
   export TANDEM_TELEMETRY_CHANNEL=dev
+fi
+
+# A wrong profile fails here, not after the build or as an app macOS won't launch.
+if [[ "$unsigned" == 0 && -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
+  scripts/release/check-keychain-signing.sh "$TANDEM_PROVISIONING_PROFILE"
 fi
 
 # An unsigned try never lands among real releases, so it can't reach their appcast.
@@ -124,6 +134,12 @@ fi
 dmg="$(CEF_PATH="$cef_root" TANDEM_VERSION="$version" TANDEM_UPDATES="$updates" TANDEM_RELEASE_SIGN="$sign" \
   scripts/release/make-dmg-macos.sh "$out")"
 app="$out/dmg-app/tandem-shell.app"
+
+# The signed app itself must hold the keychain access group and the profile, or it runs
+# on Chromium's mock keychain. Only a --try without a profile may. See ADR 0073.
+if [[ "$unsigned" == 0 ]] && [[ "$try" == 0 || -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
+  scripts/release/check-keychain-signing.sh "$app"
+fi
 
 if [[ "$unsigned" == 0 ]]; then
   # The image is signed too, so Gatekeeper checks it as a whole before it mounts.

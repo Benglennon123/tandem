@@ -359,6 +359,25 @@ pub(super) fn windows() -> Option<Rc<BrowserWindows>> {
     WINDOWS.with(|w| w.borrow().clone())
 }
 
+/// Brings the tab of `browser` back on screen if a prompt over its page would hide
+/// behind the picture in picture window the page opened. Runs soon, outside the CEF
+/// callback that asked.
+pub(crate) fn reveal_prompt(browser: i32) {
+    post_to_ui(move || {
+        let tab = PAGES.with(|p| {
+            let pages = p.borrow();
+            let pages = pages.as_ref()?.borrow();
+            pages
+                .iter()
+                .find(|(_, page)| page.id() == Some(browser))
+                .map(|(tab, _)| *tab)
+        });
+        if let (Some(tab), Some(windows)) = (tab, windows()) {
+            windows.with_tab(tab, |chrome| chrome.reveal_prompt(tab));
+        }
+    });
+}
+
 /// Opens an agent's tab under the broker's ID, in the agent group of the normal
 /// window the human used last, and returns its browser for the agent to drive.
 /// `None` if the chrome is not up or the page could not be made.

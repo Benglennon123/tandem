@@ -20,10 +20,21 @@
 //! - `exit` when the page leaves it, or the video it showed is gone,
 //! - `video:W:H` or `video:none` for the largest video playing with sound, the one an
 //!   automatic picture in picture would show,
-//! - `playing:1` or `playing:0` while a video is in picture in picture.
+//! - `playing:1` or `playing:0` while a video is in picture in picture,
+//! - `enters:1` or `enters:0` as the page sets or clears its own media session
+//!   handler for entering picture in picture, as a call does,
+//! - `nowindow` when that handler, run by [`enter_script`], opened no window,
+//! - `window:W:H` as the page asks for a window of its own, 0 for no size, as CEF
+//!   does not pass its size on. See [`parse_window`].
 //!
 //! The app answers with [`show_script`], [`refuse_script`], [`leave_script`] and
-//! [`toggle_script`]. Known gap: a video inside an iframe, such as an embedded
+//! [`toggle_script`]. A window the page opens itself, with
+//! `documentPictureInPicture.requestWindow()`, is Chromium's own API and needs no
+//! script. The embedded page's `document_pip` hosts it.
+//!
+//! Blink adds `MediaSession` and `DocumentPictureInPicture` to a page right after the
+//! watcher runs, so the script wraps them when the document gets its first node. The
+//! parser runs no script of the page's before that. Known gap: a video inside an iframe, such as an embedded
 //! player, keeps the Alloy behavior and rejects.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
@@ -43,7 +54,22 @@ pub enum PipReport {
     /// The page started or stopped using the camera, microphone or screen, as
     /// CEF's display handler reports it, not the script.
     Call(bool),
+    /// The page set, or cleared, its own handler for entering picture in picture.
+    Enters(bool),
+    /// The page's handler ran and opened no window.
+    NoDocument,
+    /// The page opened a window of its own, of this size in points, as CEF
+    /// reports it, not the script. Its view waits for the app.
+    Document(VideoSize),
+    /// The window the page opened closed.
+    DocumentClosed,
 }
+
+/// The size of a page's own window when it asked for none, in points.
+pub(crate) const WINDOW_SIZE: VideoSize = VideoSize {
+    width: 400,
+    height: 300,
+};
 
 /// A video's natural size, in pixels. Never zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,7 +230,38 @@ pub(crate) const WATCHER_PART: &str = r"
     };
     const exitWas = Document.prototype.exitPictureInPicture;
     Document.prototype.exitPictureInPicture = exitWas ? native(exitWas, exit) : exit;
+    let enter = null;
+    const ownWindow = () => {
+      if (typeof MediaSession === 'function') {
+        const setWas = MediaSession.prototype.setActionHandler;
+        MediaSession.prototype.setActionHandler = native(setWas, function (...args) {
+          setWas.apply(this, args);
+          if (args[0] !== 'enterpictureinpicture') return;
+          enter = typeof args[1] === 'function' ? args[1] : null;
+          send('enters:' + (enter ? '1' : '0'));
+        });
+      }
+      if (typeof DocumentPictureInPicture === 'function') {
+        const openWas = DocumentPictureInPicture.prototype.requestWindow;
+        DocumentPictureInPicture.prototype.requestWindow = native(openWas, function (...args) {
+          const o = args[0] || {};
+          send('window:' + (Math.round(o.width) || 0) + ':' + (Math.round(o.height) || 0));
+          return openWas.apply(this, args);
+        });
+      }
+    };
+    const added = new MutationObserver(() => { added.disconnect(); ownWindow(); });
+    added.observe(document, { childList: true });
     Object.defineProperty(window, Symbol.for(key + 'pip'), { value: {
+      enter() {
+        const check = () => {
+          const pip = window.documentPictureInPicture;
+          if (!pip || !pip.window) send('nowindow');
+        };
+        if (!enter) { check(); return; }
+        setTimeout(check, 1000);
+        enter({ action: 'enterpictureinpicture', enterPictureInPictureReason: 'contentoccluded' });
+      },
       show(bg) {
         const v = asked && asked.isConnected ? asked : candidate();
         asked = null;
@@ -258,8 +315,19 @@ pub(crate) fn parse(message: &str, marker: &str) -> Option<PipReport> {
         "video" => size_of(detail).map(|s| PipReport::Video(Some(s))),
         "playing" if detail == "1" => Some(PipReport::Playing(true)),
         "playing" if detail == "0" => Some(PipReport::Playing(false)),
+        "enters" if detail == "1" => Some(PipReport::Enters(true)),
+        "enters" if detail == "0" => Some(PipReport::Enters(false)),
+        "nowindow" if detail.is_empty() => Some(PipReport::NoDocument),
         _ => None,
     }
+}
+
+/// Reads the size a page asked for its own window, in points: `Some(None)` when it
+/// named none. `None` for any other console message.
+#[must_use]
+pub(crate) fn parse_window(message: &str, marker: &str) -> Option<Option<VideoSize>> {
+    let (_, rest) = message.strip_prefix(marker)?.split_once(':')?;
+    Some(size_of(rest.strip_prefix("pip:window:")?))
 }
 
 /// Reads `W:H`.
@@ -287,6 +355,12 @@ pub(crate) fn show_script(letterbox: u32) -> String {
 /// one playing, as the context menu's item does. It needs no click in the page.
 pub(crate) fn ask_script(x: i32, y: i32) -> String {
     on_hooks(&format!("ask({x}, {y})"))
+}
+
+/// Runs the page's own handler for entering picture in picture. It answers with a
+/// window, or with `nowindow` a second later.
+pub(crate) fn enter_script() -> String {
+    on_hooks("enter()")
 }
 
 /// Turns down the page's request.
@@ -340,6 +414,36 @@ mod tests {
             parse("tandem-media-1:4-A:pip:playing:0", M),
             Some(PipReport::Playing(false))
         );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:enters:1", M),
+            Some(PipReport::Enters(true))
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:enters:0", M),
+            Some(PipReport::Enters(false))
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:nowindow", M),
+            Some(PipReport::NoDocument)
+        );
+    }
+
+    #[test]
+    fn reads_the_size_of_a_pages_own_window() {
+        let read = |m| parse_window(m, M);
+        assert_eq!(
+            read("tandem-media-1:4-A:pip:window:360:420"),
+            Some(Some(size(360, 420)))
+        );
+        assert_eq!(read("tandem-media-1:4-A:pip:window:0:0"), Some(None));
+        assert_eq!(read("tandem-media-1:4-A:pip:exit"), None);
+        assert_eq!(read("tandem-media-2:4-A:pip:window:360:420"), None);
+    }
+
+    #[test]
+    fn a_page_cannot_fake_its_own_window() {
+        assert_eq!(parse("tandem-media-1:4-A:pip:document:400:300", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:pip:enters:2", M), None);
     }
 
     #[test]

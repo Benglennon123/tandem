@@ -134,6 +134,7 @@ impl PromptHost for Host {
         });
         let shown = TabPrompt::show(mtm, &view, &spec, on_answer);
         OPEN.with(|open| open.borrow_mut().insert(id, (browser, shown)));
+        crate::chrome::reveal_prompt(browser);
     }
 
     fn dismiss(&self, id: PromptId) {

@@ -78,3 +78,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0071](0071-pages-that-route-their-own-links-load-nothing-ahead.md) | Pages that route their own links load nothing ahead | Accepted |
 | [0072](0072-seen-frames-are-kept-on-disk.md) | Seen frames are kept on disk | Proposed |
 | [0073](0073-import-and-fill-saved-passwords.md) | Import and fill saved passwords with Chromium's password manager | Accepted |
+| [0074](0074-calls-float-in-their-own-window.md) | Calls float in their own window | Proposed |

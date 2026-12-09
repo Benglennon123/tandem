@@ -117,6 +117,7 @@ Decided on 2026-12-09: the data protection keychain. Nobody uses tandem yet, so 
 4. **The signature decides.** `scripts/release/sign-macos.sh` gives the app the access group when `TANDEM_PROVISIONING_PROFILE` is set. `tandem-engine-cef/src/keychain.rs` reads the entitlement at launch. With it, tandem does not pass `--use-mock-keychain`. Without it, it does, as before. `sign-macos.sh` refuses the access group to an app whose CEF was not built with patches 0012 and 0013 as they are in the checkout, which `check-password-patches.sh` reads from checksums in the framework.
 5. **A build with the real key takes no Chromium switches from outside.** It ignores `TANDEM_CHROMIUM_SWITCHES` and every switch on its command line. So another process cannot start the human's tandem with a debugging port, or with the mock keychain and have new logins saved under its constant.
 6. **No migration.** A profile made on the mock keychain loses its cookies the first time a build with the real key opens it. That is a sign-out, once.
+7. **A real release refuses the mock keychain.** `scripts/release/release-macos.sh` stops before it builds when `TANDEM_PROVISIONING_PROFILE` is unset, or is not a Developer ID profile for tandem's team and bundle ID that is still valid. Before notarizing, it checks that the signed app holds the access group and such a profile. `check-keychain-signing.sh` does both. A `--try` without a profile still builds on the mock keychain, with a warning. With one it gets the same checks.
 
 ### What it does not cover
 
@@ -126,7 +127,7 @@ Decided on 2026-12-09: the data protection keychain. Nobody uses tandem yet, so 
 ### Still to do
 
 - Done 2026-12-09: patches 0012 and 0013 build on CEF 158.0.7, Chromium 158.0.8127.108. A background run of an unsigned build on that CEF still imports, fills for the human and gives an agent nothing. That run is on the mock keychain, so it does not reach the new keychain code.
-- **Make the provisioning profile.** A Developer ID profile for tandem's bundle ID, from the Apple developer account. The human does this.
+- Done 2026-12-09: the provisioning profile. A Developer ID profile for tandem's bundle ID, made by the human. It passes `check-keychain-signing.sh`, names the release certificate and lasts until 2044.
 - **Check a signed build.** `scripts/release/release-macos.sh 0.0.0 --try` with the profile. Correct: the log says `keychain for chromium's key real=true`, no Keychain prompt shows, sites stay signed in across a relaunch, and Keychain Access shows no `tandem Safe Storage` in the login keychain. Also check what happens when the item cannot be read: tandem must save nothing rather than fall back. By the source it does: Chromium 158 has no other key to fall back to, and with no key its encryptor refuses to encrypt.
 - **Then** remove `TANDEM_PASSWORDS` from signed builds' story: it stays only as the dev switch.
 

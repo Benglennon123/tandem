@@ -3,30 +3,39 @@
 //! The tab's own page view moves into the window, and the page lifts its video
 //! over the whole view, so the window shows only the video, with its sound. It
 //! starts when the page asks, or when you leave a tab whose video plays with
-//! sound. Leaving a tab in a call floats its whole page, with nothing lifted. It ends when you return to the tab, press the back button, close the
+//! sound. Leaving a tab in a call shows the window its page opens for
+//! it (see [`document`]), or its whole page, with nothing lifted. It ends when you return to the tab, press the back button, close the
 //! window, or the page leaves. While the page asked from the tab on screen, the
 //! page sheet says the video plays in picture in picture. The rules live in
 //! [`crate::model::pip`].
 
+mod document;
 mod flight;
 mod leave;
+mod shell;
 mod window;
 
 use objc2::Message as _;
 use objc2_app_kit::{NSApplication, NSScreen, NSTextAlignment};
 
+use self::document::DocumentWindow;
 use self::leave::Leaving;
+use self::shell::Shell;
 use self::window::PipWindow;
 use super::*;
 use crate::model::pip::{
-    Answer, Button, End, Kind, PLACEHOLDER, PictureInPicture, PipEvent, TabState, window_frame,
+    Answer, Button, End, Kind, PLACEHOLDER, PictureInPicture, PipEvent, TabState, call_frame,
+    window_frame,
 };
 use crate::tokens::pip::LETTERBOX;
 
 /// The floating video, its window, and every tab's video.
 pub(super) struct Pip {
     model: PictureInPicture,
+    /// Holds the floating tab's page view. Never open along with `document`.
     window: Option<PipWindow>,
+    /// Holds the window the floating tab's page opened.
+    document: Option<DocumentWindow>,
     /// The window on its way out, until it lands.
     leaving: Option<Leaving>,
     /// Counts ways out, so a late landing knows it was overtaken.
@@ -43,11 +52,23 @@ impl Pip {
         self.model.in_call(tab)
     }
 
+    /// The floating window, whatever it holds.
+    fn shell(&self) -> Option<&Shell> {
+        let document = self.document.as_ref().map(|d| &d.shell);
+        document.or(self.window.as_ref().map(|w| &w.shell))
+    }
+
+    fn shell_mut(&mut self) -> Option<&mut Shell> {
+        let document = self.document.as_mut().map(|d| &mut d.shell);
+        document.or(self.window.as_mut().map(|w| &mut w.shell))
+    }
+
     /// Nothing floating, reporting the window's events to `controller`.
     pub(super) fn new(controller: &ChromeController) -> Self {
         Self {
             model: PictureInPicture::default(),
             window: None,
+            document: None,
             leaving: None,
             generation: 0,
             placeholder: None,
@@ -97,11 +118,16 @@ impl State {
             }
             return;
         }
+        match event {
+            PipEvent::Document(size) => return self.pip_document(tab, size),
+            PipEvent::NoDocument => return self.pip_no_document(tab),
+            _ => {}
+        }
         let end = self.pip.model.report(tab, event);
         if let (PipEvent::Playing(playing), Some(window)) = (event, &self.pip.window)
             && self.pip.model.tab() == Some(tab)
         {
-            window.set_playing(playing);
+            window.shell.set_playing(playing);
         }
         if let Some(end) = end {
             self.pip_finish(tab, end);
@@ -123,6 +149,10 @@ impl State {
         };
         if let Some(old) = replaces {
             self.pip_finish(old.tab, End::Replaced);
+        }
+        if self.pip.model.floating().map(|f| f.kind) == Some(Kind::Document) {
+            self.pip_ask_document(tab, view);
+            return self.pip.document.is_some();
         }
         self.pip_float(tab, view);
         true
@@ -155,7 +185,13 @@ impl State {
     /// its video floats. Called from render.
     pub(super) fn sync_pip(&mut self) {
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
-        let show = self.pip.model.tab().is_some() && self.pip.model.tab() == mounted;
+        // A page that opened its own window stays on its sheet.
+        let away = self
+            .pip
+            .model
+            .floating()
+            .filter(|f| f.kind != Kind::Document);
+        let show = away.is_some() && away.map(|f| f.tab) == mounted;
         match (show, &self.pip.placeholder) {
             (true, None) => {
                 let note = label(self.mtm, PLACEHOLDER, text::BODY, Face::Ui, Color::Ink2);
@@ -185,7 +221,7 @@ impl State {
 
     /// An event from the floating window.
     pub(super) fn pip_event(&mut self, event: ViewEvent) -> bool {
-        let Some(window) = self.pip.window.as_mut() else {
+        let Some(window) = self.pip.shell_mut() else {
             return false;
         };
         match event {
@@ -241,6 +277,10 @@ impl State {
                     self.pip_close_now(End::Returned);
                 } else if self.browser.activate(tab).is_ok() {
                     self.render(0.0);
+                    // A window you opened from the page stays until you go back.
+                    if self.pip.model.tab() == Some(tab) {
+                        self.pip_close_now(End::Returned);
+                    }
                 } else {
                     self.pip_close_now(End::Returned);
                 }
@@ -277,23 +317,21 @@ impl State {
         let Some(controller) = self.pip.controller.load() else {
             return;
         };
-        let screen = self
-            .ui
-            .window
-            .screen()
-            .or_else(|| NSScreen::mainScreen(self.mtm));
-        let Some(screen) = screen else {
+        let Some(visible) = self.pip_screen() else {
             tracing::warn!("no screen for picture in picture");
             return;
         };
-        let v = screen.visibleFrame();
-        let visible = Rect::new(v.origin.x, v.origin.y, v.size.width, v.size.height);
-        let frame = ns_rect(window_frame(visible, f.video));
+        let frame = ns_rect(if f.kind.has_bar() {
+            call_frame(visible, f.video)
+        } else {
+            window_frame(visible, f.video)
+        });
         let window = PipWindow::open(
             self.mtm,
             view,
             frame,
             (f.video, f.kind),
+            &self.pip_site(tab),
             handler(&controller),
         );
         self.pip.window = Some(window);
@@ -303,6 +341,24 @@ impl State {
         }
         self.sync_pip();
         tracing::info!(%tab, origin = ?f.origin, kind = ?f.kind, "picture in picture started");
+    }
+
+    /// The part of the window's screen clear of the Dock and menu bar.
+    fn pip_screen(&self) -> Option<Rect> {
+        let screen = self.ui.window.screen();
+        let v = screen
+            .or_else(|| NSScreen::mainScreen(self.mtm))?
+            .visibleFrame();
+        let (at, size) = (v.origin, v.size);
+        Some(Rect::new(at.x, at.y, size.width, size.height))
+    }
+
+    /// The name a call's bar shows: its page's host.
+    fn pip_site(&self, tab: TabId) -> String {
+        self.browser
+            .tab(tab)
+            .map(crate::model::Tab::host)
+            .unwrap_or_default()
     }
 
     /// The showing tab's page view, if it is `tab`'s and sits on its sheet.

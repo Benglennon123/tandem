@@ -11,7 +11,8 @@
 # TANDEM_PROVISIONING_PROFILE, a Developer ID provisioning profile for the app's
 # bundle ID, is embedded and gives the app its keychain access group, so Chromium's
 # key for cookies and saved passwords sits in the Keychain. Without it the app runs
-# on Chromium's mock keychain and saved passwords stay off. See ADR 0073.
+# on Chromium's mock keychain and saved passwords stay off. release-macos.sh refuses
+# a real release without it. See ADR 0073.
 # TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement, and needs the profile.
 set -euo pipefail
 
