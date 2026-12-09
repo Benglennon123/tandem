@@ -171,7 +171,7 @@ impl State {
                 }
                 self.update_agent_line(tab.agent.as_ref(), row);
                 if let Some(spinner) = &row.spinner {
-                    let loading = tab.nav.loading;
+                    let loading = self.row_spinners.shows(tab.id, tab.nav.loading);
                     if spinner.isHidden() == loading {
                         spinner.setHidden(!loading);
                         // SAFETY: both accept a nil sender.

@@ -88,6 +88,7 @@ impl State {
         self.tab_ahead_done(tab);
         self.pip_forget(tab);
         self.idle.forget(tab);
+        self.row_spinners.forget(tab);
         self.content.tab_closed(tab);
         if self.hover == Some(SidebarHit::Close(tab)) {
             self.hover = None;
