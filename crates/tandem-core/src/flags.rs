@@ -704,10 +704,10 @@ pub const ALL: &[Flag] = &[
     flag(
         "TANDEM_PROVISIONING_PROFILE",
         Kind::Build,
-        "The provisioning profile that grants the passkey entitlement.",
-        Unset::Means("Required with the entitlement"),
-        "scripts/release/bundle-shell-macos.sh",
-        Some(11),
+        "The Developer ID provisioning profile. It grants the keychain access group, and the passkey entitlement.",
+        Unset::Means("Mock keychain. Required for a release and for passkeys"),
+        "scripts/release/sign-macos.sh",
+        Some(73),
     ),
     flag(
         "TANDEM_SIGN_IDENTITY",
