@@ -254,7 +254,7 @@ pub(crate) fn send_once(host: &BrowserHost, method: &str, params: Value) {
 pub(crate) fn release(browser: &BrowserHandle) {
     *browser.owner.lock().unwrap_or_else(PoisonError::into_inner) = None;
     crate::link_ahead::browser::hold(browser, false);
-    crate::passwords::hold(browser, false);
+    crate::passwords::follow_owner(browser);
     let slot = browser.slot.clone();
     post_to_ui(move || {
         slot.run(|live| {

@@ -23,11 +23,11 @@ pub(super) enum Passwords {
     /// Running now.
     Running,
     /// Finished: how many came across, how many tandem already had, and how many
-    /// could not be read.
+    /// could not be read or stored.
     Done {
         added: usize,
         skipped: usize,
-        unreadable: usize,
+        lost: usize,
     },
     /// The browser has no saved passwords.
     Empty,
@@ -50,7 +50,7 @@ impl Passwords {
             Some(added) => Self::Done {
                 added,
                 skipped: 0,
-                unreadable: 0,
+                lost: 0,
             },
         }
     }
@@ -66,14 +66,14 @@ impl Passwords {
             Self::Done {
                 added,
                 skipped,
-                unreadable,
+                lost,
             } => {
                 let mut s = format!("Added {}.", plural(*added, "password", "passwords"));
                 if *skipped > 0 {
                     s.push_str(&format!(" {} already here.", count(*skipped)));
                 }
-                if *unreadable > 0 {
-                    s.push_str(&format!(" {} couldn't be read.", count(*unreadable)));
+                if *lost > 0 {
+                    s.push_str(&format!(" {} couldn't be added.", count(*lost)));
                 }
                 s
             }
@@ -119,12 +119,12 @@ impl Passwords {
             (Ok((0, unreadable)), _) => Self::Done {
                 added: 0,
                 skipped: 0,
-                unreadable,
+                lost: unreadable,
             },
-            (Ok((_, unreadable)), Some((added, skipped))) => Self::Done {
+            (Ok((read, unreadable)), Some((added, skipped))) => Self::Done {
                 added,
                 skipped,
-                unreadable,
+                lost: unreadable + read.saturating_sub(added + skipped),
             },
             (Ok(_), None) => Self::Failed,
             (Err(ImportError::KeychainDenied(_)), _) => Self::Denied,
@@ -162,14 +162,19 @@ mod tests {
 
     #[test]
     fn outcomes_say_what_happened() {
-        let done = |added, skipped, unreadable| Passwords::Done {
+        let done = |added, skipped, lost| Passwords::Done {
             added,
             skipped,
-            unreadable,
+            lost,
         };
         assert_eq!(
             Passwords::after(Ok((156, 2)), Some((150, 6))),
             done(150, 6, 2)
+        );
+        // The store took 150 of 156 and held none of the rest.
+        assert_eq!(
+            Passwords::after(Ok((156, 2)), Some((150, 0))),
+            done(150, 0, 8)
         );
         assert_eq!(Passwords::after(Ok((0, 0)), None), Passwords::Empty);
         assert_eq!(Passwords::after(Ok((5, 0)), None), Passwords::Failed);
@@ -197,11 +202,11 @@ mod tests {
         let some = Passwords::Done {
             added: 3400,
             skipped: 12,
-            unreadable: 2,
+            lost: 2,
         };
         assert_eq!(
             some.line(Source::Chrome).as_deref(),
-            Some("Added 3,400 passwords. 12 already here. 2 couldn't be read.")
+            Some("Added 3,400 passwords. 12 already here. 2 couldn't be added.")
         );
         assert_eq!(Passwords::Ready.line(Source::Chrome), None);
         for state in [

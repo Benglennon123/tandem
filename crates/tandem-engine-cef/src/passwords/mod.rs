@@ -7,7 +7,7 @@
 //! the CEF profile, encrypted with the key Chromium keeps in the Keychain.
 //!
 //! The password manager is on only in the human's tabs. A tab starts with it off,
-//! [`arrived`] turns it on in a human tab as it arrives, and [`hold`] turns it off
+//! [`arrived`] turns it on in a human tab as it arrives, and [`follow_owner`] turns it off
 //! while an agent drives the tab. Turning it off also takes back, inside CEF, every
 //! login and filled value the tab's pages already hold, so an agent that takes a tab
 //! finds no password in it. A tab an agent opened turns it on only once the agent
@@ -95,4 +95,4 @@ mod live;
 pub use live::{add_logins, answer};
 
 #[cfg(feature = "cef")]
-pub(crate) use live::{arrived, forget, hold};
+pub(crate) use live::{arrived, follow_owner, forget};

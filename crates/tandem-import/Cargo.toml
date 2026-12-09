@@ -15,7 +15,6 @@ cbc.workspace = true
 des.workspace = true
 hmac.workspace = true
 pbkdf2.workspace = true
-security-framework.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 zeroize.workspace = true
@@ -27,6 +26,9 @@ tandem-history.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tandem-workspace-hack.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

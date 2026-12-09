@@ -1,9 +1,9 @@
 # 0073. Import and fill saved passwords with Chromium's password manager
 
-- Status: proposed. A draft for the human to decide on.
+- Status: accepted on 2026-12-09. Passwords stay off until a signed build with the real key is checked. See "The store's key".
 - Date: 2026-12-07, reviewed for security and extended to Zen and Firefox on 2026-12-08
 
-Would replace decision 4 of [0011](0011-passwords-and-passkeys-through-the-system-manager.md), decisions 1 to 3 of [0019](0019-chrome-logins-move-to-passwords-during-setup.md), and decision 3 of [0046](0046-saved-passwords-through-extensions.md).
+Replaces decision 4 of [0011](0011-passwords-and-passkeys-through-the-system-manager.md), decisions 1 to 3 of [0019](0019-chrome-logins-move-to-passwords-during-setup.md), and decision 3 of [0046](0046-saved-passwords-through-extensions.md).
 
 ## Context
 
@@ -53,6 +53,7 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - tandem sends the logins only to a CEF that has answered a password call. A CEF without the patch would hand the message to DevTools, and so to a page's process.
 5. **One import per browser brings everything.** Settings > Import and the welcome's import step show one row and one button per browser on the Mac. A checkbox above them, on by default, brings saved passwords too. A click asks for the browser's folder once. Bookmarks and history come first, then the passwords, and for a Chromium browser the Keychain prompt shows at that point, with the row saying to choose Allow. A browser imported before without its passwords offers Add passwords. Nothing reads another browser's keychain item or key file before that click.
    - The logins go through a hidden page of the import's own, on `about:blank` in the Default profile, closed when the import ends. It works with no tab open, as in the welcome, and no login passes through a tab that shows a site or that an agent may take. That page must answer a password call before any login is sent to it.
+   - Once the store is done, the logins are read back and only those found are counted. Chromium's store reports no failed write, and it writes nothing when it has no key, so a count of what was sent could say passwords were added when none were.
 6. **Agents never get a password.** The password manager is off in a tab until tandem turns it on with `Tandem.setPasswords`. tandem turns it on in the human's tabs as they arrive, off while an agent holds one, and on again when it is handed back. A tab an agent opened turns it on only once the agent gives the tab to the human.
    - Turning a tab off takes back what its pages already hold. Each frame drops the logins it was given and every value it filled, including one still waiting for the first click. That covers pages in the back/forward cache and prerendered ones.
    - A save offer made to the human goes when an agent takes the tab, and so does its card.
@@ -87,7 +88,8 @@ So form parsing, matching by origin, filling, the save and update logic and the 
 10. Later: a passwords page in Settings to list, reveal and delete. A "Never for this site" answer. A fill menu when several logins match. Asking for a Zen or Firefox primary password.
 11. Later: update the site's "Not yet" once a release fills.
 12. To do: try the Zen import on the human's own Zen profile. Only fixture profiles were read so far.
-13. To do: the three steps under "The store's key", "Still to do". They block shipping.
+13. To do: the steps under "The store's key", "Still to do". They block turning passwords on, not merging: until then they are off in every build without `TANDEM_PASSWORDS`.
+14. Later: a save card that is easier to notice. The human tried it on 2026-12-09 and it worked, but it blends into dark pages. Proposed: a `rule` hairline edge, the site's icon, a short question ("Save this password?") over the username and eight dots, and a toast once it is saved. Same place, and it still takes no focus. "Never here" waits for the passwords page, so it can be undone.
 
 ## The store's key
 
@@ -143,8 +145,8 @@ Harder:
 - A CEF patch to keep across CEF updates, in code Chromium changes often.
 - A browser shared with agents now holds passwords. Every new agent capability must be checked against decision 6.
 - Anything that lets another process drive tandem's Chromium reads its passwords. `--remote-debugging-port` is one. Only the benchmark tools pass it, on temp profiles.
-- An import that takes over a minute, or whose tab an agent takes meanwhile, reports a failure though the store goes on to take the logins. Importing again then says they are already here.
-- A page that submits a username over about 2,000 bytes gets no save card. It can only hide its own.
+- An import that takes over a minute reports a failure though the store goes on to take the logins. Importing again then says they are already here.
+- A page that submits a username over about 64,000 bytes gets no save card. It can only hide its own.
 - A human who chooses Always Allow on the import's prompt lets tandem read that browser's key from then on. The row says to choose Allow.
 - tandem's passwords do not appear in Apple's Passwords app or on the human's iPhone. People who want that keep using Apple Passwords through ADR 0046.
 - With no passwords page yet, the human cannot see or delete a saved login in tandem.

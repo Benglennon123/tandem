@@ -31,8 +31,10 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
 
-/// Records a tab's browser once it arrives.
+/// Records a tab's browser once it arrives. It may replace one that stopped
+/// responding, whose offer went with it, so a card left from it goes too.
 pub(crate) fn set_browser(tab: TabId, browser: LiveBrowser) {
+    withdraw(tab);
     STATE.with(|s| s.borrow_mut().browsers.insert(tab, browser));
 }
 

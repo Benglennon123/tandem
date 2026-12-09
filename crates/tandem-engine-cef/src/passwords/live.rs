@@ -99,11 +99,14 @@ fn turn_on(live: &LiveBrowser) {
 }
 
 /// Turns the password manager off while an agent holds the tab, or on again when the
-/// tab goes to the human. Off also takes back what the tab's pages already hold: see
-/// the module docs. Safe from any thread.
-pub(crate) fn hold(browser: &BrowserHandle, held: bool) {
+/// tab goes to the human. Call after each change of owner. The owner is read here on
+/// the UI thread, not passed in, so a hand back that races another agent's take never
+/// leaves it on in a tab an agent drives. Off also takes back what the tab's pages
+/// already hold: see the module docs. Safe from any thread.
+pub(crate) fn follow_owner(browser: &BrowserHandle) {
+    let handle = browser.clone();
     browser.run_on_ui(move |live: &LiveBrowser| {
-        if !held {
+        if !handle.is_owned() {
             turn_on(live);
             return;
         }

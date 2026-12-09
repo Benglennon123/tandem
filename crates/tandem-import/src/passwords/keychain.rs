@@ -32,18 +32,29 @@ pub(crate) fn item(source: Source) -> Option<(&'static str, &'static str)> {
     }
 }
 
-/// The login keychain, through Keychain Services.
+/// The login keychain, through Keychain Services. Off macOS there is none, and every
+/// browser's item is missing.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Keychain;
 
 /// `errSecUserCanceled`.
+#[cfg(target_os = "macos")]
 const ERR_SEC_USER_CANCELED: i32 = -128;
 /// `errSecAuthFailed`, also what a denied prompt returns.
+#[cfg(target_os = "macos")]
 const ERR_SEC_AUTH_FAILED: i32 = -25293;
 /// `errSecItemNotFound`.
+#[cfg(target_os = "macos")]
 const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
 
 impl SafeStorage for Keychain {
+    #[cfg(not(target_os = "macos"))]
+    fn secret(&self, source: Source) -> Result<Zeroizing<Vec<u8>>, ImportError> {
+        item(source).ok_or(ImportError::PasswordsUnsupported(source))?;
+        Err(ImportError::KeychainMissing(source))
+    }
+
+    #[cfg(target_os = "macos")]
     fn secret(&self, source: Source) -> Result<Zeroizing<Vec<u8>>, ImportError> {
         let (service, account) = item(source).ok_or(ImportError::PasswordsUnsupported(source))?;
         match security_framework::passwords::get_generic_password(service, account) {

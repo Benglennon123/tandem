@@ -20,10 +20,16 @@ const ADD: &str = "Tandem.addLogins";
 /// The event CEF sends when the password manager wants to offer a save.
 const OFFERED: &str = "Tandem.passwordSaveOffered";
 
-/// Messages from CEF longer than this are never ours. A frame capture's reply on
+/// Replies from CEF longer than this are never ours. A frame capture's reply on
 /// the same observer runs to megabytes, so it is skipped before parsing.
 pub(super) const MAX_MESSAGE: usize = 2048;
 
+/// The longest save offer read. The page chose the username in it, at any length.
+const MAX_OFFER: usize = 64 * 1024;
+
+/// How a save offer starts. Chromium writes a message's keys in order, so `method`
+/// comes before `params`, and nothing a page chose comes before either.
+const OFFER_START: &[u8] = br#"{"method":"Tandem.passwordSaveOffered","#;
 /// How a reply with a result starts, from the patch or from DevTools.
 const RESULT_START: &[u8] = br#"{"id":"#;
 /// How the patch's own error reply starts. Chromium writes a message's keys in
@@ -140,16 +146,13 @@ pub(super) fn is_reply(message: &[u8]) -> bool {
 
 /// Whether `message` could be a save offer, told without parsing it.
 pub(super) fn is_offer(message: &[u8]) -> bool {
-    message.len() <= MAX_MESSAGE
-        && message
-            .windows(OFFERED.len())
-            .any(|w| w == OFFERED.as_bytes())
+    message.len() <= MAX_OFFER && message.starts_with(OFFER_START)
 }
 
 /// Reads one message. `None` for anything else, including messages too long to be
 /// ours.
 pub(super) fn read(message: &[u8]) -> Option<Incoming> {
-    if message.len() > MAX_MESSAGE {
+    if !is_offer(message) && message.len() > MAX_MESSAGE {
         return None;
     }
     // Other events on the observer may carry params of other shapes.
@@ -289,6 +292,24 @@ mod tests {
             "A".repeat(MAX_MESSAGE)
         );
         assert_eq!(read(huge.as_bytes()), None);
+    }
+
+    #[test]
+    fn a_long_username_still_offers() {
+        let offer = |username: &str| {
+            format!(
+                r#"{{"method":"Tandem.passwordSaveOffered","params":{{"offer":1,"origin":"https://example.com","update":false,"username":"{username}"}}}}"#
+            )
+        };
+        let long = offer(&"\u{5b57}".repeat(1000));
+        assert!(long.len() > MAX_MESSAGE);
+        assert!(matches!(read(long.as_bytes()), Some(Incoming::Offered(_))));
+        let endless = offer(&"x".repeat(MAX_OFFER));
+        assert_eq!(read(endless.as_bytes()), None);
+        // Another event that only mentions the name is no offer.
+        assert!(!is_offer(
+            br#"{"method":"Page.x","params":{"url":"Tandem.passwordSaveOffered"}}"#
+        ));
     }
 
     #[test]
