@@ -62,6 +62,11 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// when a page asks for one. claude.ai's sign-in page did, with Google signed in,
 /// and tandem crashed on every launch that restored it. Without FedCM, Google's
 /// sign-in script falls back to its own iframe and popup.
+///
+/// `ClearUndecryptablePasswords` deletes every saved login Chromium's key does not
+/// open when it reads the store, passwords on or off. So one launch of a build on the
+/// mock keychain would wipe the logins of a signed build's profile.
+/// `SkipUndecryptablePasswords` below leaves them and reads the rest. See ADR 0073.
 pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "MacAppCodeSignClone",
     "UserMediaElement",
@@ -69,6 +74,7 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "GeolocationElement",
     "WebAppInstallation",
     "FedCm",
+    "ClearUndecryptablePasswords",
 ];
 
 /// Chromium features the browser process always turns on, with their parameters.
@@ -85,10 +91,14 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
 /// and window in it, rather than capturing the whole main display. Both need
 /// tandem's CEF patch 0006. Without it they change nothing. See
 /// docs/adr/0067-screen-sharing-through-the-macos-picker.md.
+///
+/// `SkipUndecryptablePasswords` lets the logins the key opens be read and filled when
+/// the store also holds some it does not. Without it, one such login fails them all.
 pub(crate) const ENABLED_FEATURES: &[&str] = &[
     "BackForwardCacheSize:cache_size/2",
     "UseSCContentSharingPicker",
     "SCContentSharingPickerAnySource",
+    "SkipUndecryptablePasswords",
 ];
 
 /// Hands a trackpad history swipe to the app as notifications, in place of
@@ -367,7 +377,7 @@ mod tests {
             s[1].value.as_deref(),
             Some(
                 "BackForwardCacheSize:cache_size/1,UseSCContentSharingPicker,\
-                 SCContentSharingPickerAnySource,Foo,Bar<Trial"
+                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,Foo,Bar<Trial"
             )
         );
     }
@@ -378,7 +388,7 @@ mod tests {
             Vec::new(),
             parse(
                 "--disable-features=BackForwardCacheSize,UseSCContentSharingPicker,\
-                 SCContentSharingPickerAnySource",
+                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords",
             ),
         );
         assert_eq!(
@@ -387,7 +397,7 @@ mod tests {
                 name: "disable-features".into(),
                 value: Some(format!(
                     "{},BackForwardCacheSize,UseSCContentSharingPicker,\
-                     SCContentSharingPickerAnySource",
+                     SCContentSharingPickerAnySource,SkipUndecryptablePasswords",
                     DISABLED_FEATURES.join(",")
                 ))
             }]
