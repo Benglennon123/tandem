@@ -47,7 +47,7 @@ fi
 # The image always carries the everyday identity, even from a shell that sourced
 # dev-env.sh. It bundles into its own folder, so it never replaces a dev build that
 # `just shell` left running in target/bundle.
-unset TANDEM_APP_NAME TANDEM_APP_ICON TANDEM_BUNDLE_ID
+unset TANDEM_APP_NAME TANDEM_APP_ICON TANDEM_BUNDLE_ID TANDEM_DEV_DIR
 app_dir="$out_dir/dmg-app"
 # Prints its progress on stderr, so stdout is only the app path.
 app="$(TANDEM_VERSION="$version" scripts/release/bundle-shell-macos.sh \

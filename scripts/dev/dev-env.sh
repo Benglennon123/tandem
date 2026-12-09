@@ -11,6 +11,9 @@
 #   TANDEM_APP_ICON   the badged dev icon, so a dev build is told apart in the Dock
 #   TANDEM_BUNDLE_ID  a bundle id of its own, so macOS keeps the builds apart
 #
+# bundle-shell-macos.sh also writes the three paths into the bundle, so the build keeps
+# them when macOS reopens it by itself.
+#
 # A new checkout starts signed in wherever your everyday tandem is (seed-dev-profile.sh).
 # Set TANDEM_DEV_FRESH=1 to start signed out instead.
 # Set TANDEM_DEV_SHARED=1 to keep the defaults and use your everyday profile.
