@@ -1,0 +1,6 @@
+# Findings gitleaks reports that are not secrets, one fingerprint per line. See docs/security-checks.md.
+# NSS key material from an empty, throwaway Firefox profile, test fixtures for the password import (#400).
+38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:154
+38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:178
+38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:203
+38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:229

@@ -1,11 +1,13 @@
-# gitleaks config for `just security` and the security workflow, which scan the whole git
-# history for secrets. See docs/security-checks.md.
+# Settings for the secrets job in .github/workflows/security.yml and `just security`.
+# gitleaks' default rules, with only paths that can never hold one of tandem's
+# secrets allowed. See docs/security-checks.md.
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Never tandem secrets: lockfile names and hashes, and third-party page traffic the site compatibility suite records"
-paths = [
-  '''^Cargo\.lock$''',
-  '''^bench/baselines/sites/''',
-]
+description = "Cargo.lock holds package names and checksums, which the generic key rule mistakes for keys"
+paths = ['''(^|/)Cargo\.lock$''']
+
+[[allowlists]]
+description = "Site compatibility results record the requests public sites make from a fresh profile, such as their own analytics keys"
+paths = ['''^bench/baselines/sites/''']
