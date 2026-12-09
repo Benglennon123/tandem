@@ -26,5 +26,5 @@ The Chromium check matters most. Chromium is most of what tandem ships, and each
 A failed check shows on the pull request. GitHub emails a failed nightly run. Fix the cause rather than silence it.
 
 - An advisory: update the crate or package. If no fix exists and tandem is not affected, ignore it in `deny.toml` with its id and a reason.
-- A false positive from gitleaks: add the path to `.gitleaks.toml` only when that file can never hold one of tandem's secrets. A real secret must be revoked first, since the history is public.
+- A false positive from gitleaks: add the path to `.gitleaks.toml` only when that file can never hold one of tandem's secrets. For a single finding in a file that could, such as a test fixture, add its fingerprint to `.gitleaksignore`. A real secret must be revoked first, since the history is public.
 - CEF behind: bump CEF together with the codec build, see `docs/cef-codecs.md`.
