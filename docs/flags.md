@@ -37,6 +37,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_PICTURE_BOOK` | Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints. | On | `apps/tandem-shell/src/picture_book/mod.rs` | [0072](adr/0072-seen-frames-are-kept-on-disk.md) |
+| `TANDEM_PASSWORDS` | Saved passwords fill in the human's tabs, a sign-in offers to save, and Settings > Import brings passwords from other browsers. On by itself in a build signed with a keychain access group, which keeps the store's key in the Keychain. In any other build the key is a constant, so set this only with made-up logins. Needs CEF patch 0012. | Off | `crates/tandem-engine-cef/src/passwords/mod.rs` | [0073](adr/0073-import-and-fill-saved-passwords.md) |
 | `TANDEM_ONE_LIVE_PAGE` | Quiet background tabs unload after 120 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input. | On | `apps/tandem-shell/src/settings.rs` |  |
 | `TANDEM_DISCARD_KEEPS_HISTORY` | An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009. | On | `crates/tandem-engine-cef/src/embed/discard.rs` |  |
 | `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. | Off | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` | [0064](adr/0064-prerender-links-on-hover.md) |
@@ -143,7 +144,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 
 Set in code for every build, release included:
 
-- `--use-mock-keychain`, in `tandem-engine-cef/src/runtime.rs`. Its comment says "until the app is signed", and the README says dev builds. In fact it is unconditional, so signed releases store Chromium's cookie key in the mock keychain too. See [not ready yet](#not-ready-yet).
+- `--use-mock-keychain`, in `tandem-engine-cef/src/runtime.rs`, in every build not signed with a keychain access group. Dev builds are such builds. A release signed with `TANDEM_PROVISIONING_PROFILE` keeps Chromium's key in the data protection keychain instead. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md).
 - `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation,FedCm`, in `switches.rs`.
 - `--enable-features=BackForwardCacheSize:cache_size/2`, in `switches.rs`.
 - `--load-extension` with the helper and installed extensions.
@@ -231,7 +232,7 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 | Extensions | Step 1 of 4: install from the Web Store, helper extension, updates at launch | Step 2, an Extensions pane and buttons and popups, needs brand work first. Step 3, a CEF patch for the `tabs` and `windows` APIs. Step 4, the agent guard that keeps agents out of `chrome-extension://` frames, which must ship before any password manager. Chromium's own CRX fetch never finishes, cause unknown |
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
 | Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
-| Real keychain | Nothing | Releases use the mock keychain, so Chromium's cookie key is not in the login keychain. Moving a profile off it loses its cookies unless they are migrated. Decide before the first public release, since every later move needs a migration |
+| Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A Developer ID provisioning profile, and a check on a signed build. Until then every build is on the mock keychain and passwords stay off behind `TANDEM_PASSWORDS` |
 
 ## Findings
 

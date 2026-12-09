@@ -110,6 +110,10 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     });
     window.set_import_hook(crate::imports::apply_import);
     window.set_open_hook(|url| crate::chrome::open_urls(&[url.to_owned()]));
+    // No hook, no import rows. See `tandem_engine_cef::passwords::enabled`.
+    if tandem_engine_cef::passwords::enabled() {
+        window.set_passwords_hook(crate::passwords::import);
+    }
     if window.welcome_pending() {
         resume_welcome(&window);
     }

@@ -57,6 +57,8 @@ for step in "${list[@]}"; do
     TANDEM_LAUNCH_BACKGROUND=1 TANDEM_TELEMETRY=off NO_COLOR=1 "TANDEM_PROBE_DIR=$out/$step"; do
     open_args+=(--env "$e")
   done
+  # The import step shows its passwords checkbox only with passwords on.
+  if [[ -n "${TANDEM_PASSWORDS:-}" ]]; then open_args+=(--env "TANDEM_PASSWORDS=$TANDEM_PASSWORDS"); fi
   open "${open_args[@]}"
   pid=""
   for _ in $(seq 1 60); do

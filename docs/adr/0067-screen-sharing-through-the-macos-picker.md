@@ -23,7 +23,7 @@ Leaving a call's tab hid the call. Automatic picture in picture (ADR 0043) float
 - The menu bar shows macOS's sharing indicator, and the human can change what is shared from it.
 - macOS before 15.2 keeps the old behaviour: the whole main display.
 - The patch has to be redone with each CEF update, like the others. Without it, the features do nothing.
-- A floating call was not interactive. ADR 0073 makes it so.
+- A floating call was not interactive. ADR 0074 makes it so.
 - A call whose page lays out poorly at a small size looks cramped. The window can be resized.
-- Document Picture-in-Picture, which Meet's own button uses, came with ADR 0073.
+- Document Picture-in-Picture, which Meet's own button uses, came with ADR 0074.
 - A share carries no system audio. When a site asked for it, tandem used to grant the whole system's output, the call's own sound included, so the other side heard themselves echo. Chrome on macOS shares none by default either. Sharing a video's sound would need tab audio, which tandem does not capture yet.

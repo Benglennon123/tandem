@@ -7,7 +7,7 @@
 // button into the window it opens with `documentPictureInPicture.requestWindow()`.
 // The capture is Chromium's own fake one, so macOS asks for nothing. The instant
 // driver switches tabs and DevTools looks at the page. The human's windows may cover
-// tandem's, so Chromium is told that a covered page is not a hidden one. See ADR 0073.
+// tandem's, so Chromium is told that a covered page is not a hidden one. See ADR 0074.
 import http from 'node:http';
 import net from 'node:net';
 import { execFileSync } from 'node:child_process';

@@ -1,4 +1,4 @@
-# 0073. Calls float in their own window
+# 0074. Calls float in their own window
 
 - Status: proposed
 - Date: 2026-12-09

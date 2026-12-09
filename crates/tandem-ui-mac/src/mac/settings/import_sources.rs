@@ -35,12 +35,12 @@ pub(super) fn set_record(settings: &mut ImportSettings, source: Source, record: 
 }
 
 /// What an import from `source` brings, shown before it runs.
-pub(super) fn ready_line(source: Source) -> &'static str {
-    match source {
-        Source::Safari => "Bookmarks and history.",
-        Source::Chrome | Source::Brave => "Bookmarks and history from every profile.",
-        Source::Arc => "Spaces, pinned tabs, favorites and history.",
-        Source::Zen | Source::Firefox => "Bookmarks and history from every profile.",
+pub(super) fn ready_line(source: Source, passwords: bool) -> &'static str {
+    match (source, passwords) {
+        (Source::Arc, false) => "Spaces, pinned tabs, favorites and history.",
+        (Source::Arc, true) => "Spaces, pinned tabs, favorites, history and passwords.",
+        (_, false) => "Bookmarks and history.",
+        (_, true) => "Bookmarks, history and passwords.",
     }
 }
 
@@ -65,6 +65,7 @@ mod tests {
             at_unix: 1,
             bookmarks: 2,
             history: 3,
+            passwords: None,
         };
         for (i, source) in Source::ALL.into_iter().enumerate() {
             assert_eq!(record(&settings, source), None);
@@ -85,8 +86,11 @@ mod tests {
     #[test]
     fn lines_are_calm() {
         for source in Source::ALL {
-            let line = ready_line(source);
-            assert!(line.ends_with('.') && !line.contains('!'));
+            for passwords in [false, true] {
+                let line = ready_line(source, passwords);
+                assert!(line.ends_with('.') && !line.contains('!'));
+                assert_eq!(line.contains("passwords"), passwords);
+            }
         }
     }
 

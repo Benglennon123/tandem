@@ -4,7 +4,7 @@
 
 ## How it works
 
-- `scripts/check/visual-check.sh` launches the app bundle once per welcome step, in the background, on a fresh temp profile. It starts each run at a step by writing a welcome left open there into `settings.json`. `--seed DIR` copies a profile folder in first, so the Essentials step has history to suggest from.
+- `scripts/check/visual-check.sh` launches the app bundle once per welcome step, in the background, on a fresh temp profile. It starts each run at a step by writing a welcome left open there into `settings.json`. `--seed DIR` copies a profile folder in first, so the Essentials step has history to suggest from. Set `TANDEM_PASSWORDS=1` to check the import step with its passwords checkbox.
 - `TANDEM_PROBE_DIR` arms the probe in `crates/tandem-ui-mac/src/mac/probe.rs`. 2.5 seconds after launch, the app draws each visible window to a PNG and writes every window and view to `probe.json`. It draws its own views, so it needs no screen recording permission and never reads the human's screen. Chromium pages may draw blank.
 - `scripts/check/visual-rules.py` checks the probe files and writes `target/visual/report.md`, with the PNGs beside it.
 

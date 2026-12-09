@@ -121,6 +121,7 @@ impl CefContent {
         page_tools::detach(tab);
         problems::detach(tab);
         protected_media::detach(tab);
+        crate::passwords::detach(tab);
         nearby_sign_in::detach(tab);
         crate::tailor_review::detach(tab);
         passkeys::untrack(tab);
@@ -211,6 +212,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     }
                 }
                 PageEvent::ProtectedMediaRefused => protected_media::refused(tab),
+                PageEvent::PasswordSaveOffered(offer) => crate::passwords::offered(tab, offer),
                 PageEvent::NearbySignIn { frame_url, top_url } => {
                     let allowed = super::sign_in::check(tab, &frame_url, &top_url);
                     nearby_sign_in::started(tab, allowed.err());
@@ -381,6 +383,7 @@ impl PageStart {
             page_tools::set_tools(id, live.tools());
             problems::set_browser(id, live.clone());
             protected_media::set_browser(id, live.clone());
+            crate::passwords::set_browser(id, live.clone());
             nearby_sign_in::set_browser(id, live.clone());
             crate::tailor_review::set_browser(id, live.clone());
             passkeys::track(live.id(), id);

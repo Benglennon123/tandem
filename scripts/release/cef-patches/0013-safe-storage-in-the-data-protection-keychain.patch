@@ -1,0 +1,62 @@
+Keeps Chromium's Safe Storage secret in the data protection keychain.
+
+Chromium derives the key for cookies and saved passwords from a secret it
+keeps as a generic password in the login keychain file. An item there has an
+access list: any app may ask to read it, and a person who chooses Always
+Allow lets that app in for good.
+
+The data protection keychain has no access list. An item belongs to the
+keychain access group of the app that made it, which the app's signature and
+provisioning profile grant, so no other team's app can read it or ask to.
+The item is also kept to this device.
+
+An app without the keychain-access-groups entitlement cannot use it. tandem
+passes --use-mock-keychain in such a build, which never reaches this code.
+See tandem's docs/adr/0073-import-and-fill-saved-passwords.md.
+
+diff --git a/crypto/apple/keychain_v2.mm b/crypto/apple/keychain_v2.mm
+--- a/crypto/apple/keychain_v2.mm
++++ b/crypto/apple/keychain_v2.mm
+@@ -121,6 +121,14 @@
+     CFToNSPtrCast(kSecMatchLimit) : CFToNSPtrCast(kSecMatchLimitOne),
+     CFToNSPtrCast(kSecReturnData) : @YES,
+     CFToNSPtrCast(kSecReturnAttributes) : @YES,
++
++#if BUILDFLAG(IS_MAC)
++    // tandem: the data protection keychain, not the login keychain file. An
++    // item there belongs to the app's keychain access group, so no other
++    // team's app can read it or ask to, and it has no access list for a
++    // person to add an app to.
++    CFToNSPtrCast(kSecUseDataProtectionKeychain) : @YES,
++#endif
+   };
+   return base::apple::ScopedCFTypeRef<CFDictionaryRef>(
+       NSToCFOwnershipCast(query));
+@@ -145,8 +153,15 @@
+       CFToNSPtrCast(kSecValueData) : password,
+     };
+   } else {
++#if BUILDFLAG(IS_MAC)
++    // tandem: readable once the Mac was unlocked after a restart, so a tandem
++    // that starts at login still has its key, and never copied to another
++    // device or into a backup that leaves this Mac.
++    CFStringRef attr_accessible = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
++#else
+     CFStringRef attr_accessible =
+         crypto::apple::GetKeychainAccessibilityAttribute();
++#endif
+     keychain_data = @{
+       // Set the password.
+       CFToNSPtrCast(kSecValueData) : password,
+@@ -162,6 +177,11 @@
+ 
+       // Set the account name.
+       CFToNSPtrCast(kSecAttrAccount) : base::SysUTF8ToNSString(accountName),
++
++#if BUILDFLAG(IS_MAC)
++      // tandem: see MakeGenericPasswordQuery.
++      CFToNSPtrCast(kSecUseDataProtectionKeychain) : @YES,
++#endif
+     };
+   }
+ 
