@@ -4,8 +4,8 @@
 //! [`SERVICE`]. With CEF patch 0013 that is the data protection keychain, where only
 //! tandem's own team can read it. Any other build, such as a dev build, cannot have
 //! such an item, so it runs Chromium on its mock keychain: the secret is then a
-//! constant in Chromium's source, and what it encrypts is not secret. Saved passwords
-//! stay off there. See ADR 0073.
+//! constant in Chromium's source, and what it encrypts is not secret. Whether passwords
+//! are on is a separate switch, [`crate::passwords::enabled`]. See ADR 0073.
 #![cfg_attr(not(feature = "cef"), allow(dead_code))]
 
 /// The Keychain item's service name.
@@ -23,7 +23,7 @@ const ENTITLEMENT: &str = "keychain-access-groups";
 /// Whether this run keeps Chromium's secret in the Keychain. The signature alone
 /// decides. Such a build takes no Chromium switch from its command line or from
 /// `TANDEM_CHROMIUM_SWITCHES`, so nothing that launches it can open a debugging port on
-/// the human's passwords or put them under the mock keychain's constant. See
+/// the human's cookies and passwords or put them under the mock keychain's constant. See
 /// [`crate::switches::from_env`]. Worked out once.
 #[must_use]
 pub fn real() -> bool {

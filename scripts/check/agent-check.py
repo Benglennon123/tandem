@@ -42,7 +42,9 @@ import time
 CALL_TIMEOUT = 30
 
 
-def launch(app, dir_, early, urls=()):
+def launch(app, dir_, early, urls=(), extra=None, opened=None, front=False):
+    """Launches `app` on `dir_` and waits for it. `extra` adds to its environment.
+    `opened` is a bundle that starts `app` itself. `front` is for a human's own run."""
     shell = os.path.join(app, "Contents/MacOS/tandem-shell")
     log = os.path.join(dir_, "app.log")
     env = {
@@ -59,11 +61,18 @@ def launch(app, dir_, early, urls=()):
     for key in ("TANDEM_UPLOAD_DIRS", "TANDEM_CHROMIUM_SWITCHES", "TANDEM_PASSWORDS"):
         if os.environ.get(key):
             env[key] = os.environ[key]
-    args = ["open", "-g", "-j", "-n", "-a", app, "--stdout", log, "--stderr", log]
+    env.update(extra or {})
+    if front:
+        del env["TANDEM_LAUNCH_BACKGROUND"]
+    quiet = [] if front else ["-g", "-j"]
+    args = ["open", *quiet, "-n", "-a", opened or app, "--stdout", log, "--stderr", log]
     for k, v in env.items():
         args += ["--env", f"{k}={v}"]
     if urls:
         args += ["--args", *urls]
+    # `open` appends, and an earlier launch's lines would pass for this one's.
+    if os.path.exists(log):
+        os.remove(log)
     before = newest_pid(shell)
     subprocess.run(args, check=True)
     pid = None

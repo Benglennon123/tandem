@@ -1,9 +1,9 @@
 """Makes the NSS vectors in src/passwords/nss/mod.rs with Firefox's own NSS.
 
-    python3 make-with-nss.py /Applications/Firefox.app/Contents/MacOS <new folder> <primary password or ''> <3des|aes>
+    python3 make-with-nss.py /Applications/Firefox.app/Contents/MacOS <new folder> <primary password or ''> <3des|aes> [site]
 
 Loads libnss3 from the Firefox app, makes a fresh NSS database in the new folder and
-encrypts three made-up logins. It starts no browser and touches no real profile. It
+encrypts three made-up logins, and a fourth for `site` if given. It starts no browser and touches no real profile. It
 prints the key4.db rows the tests hold.
 """
 import ctypes, sys, os, base64, json, sqlite3
@@ -40,6 +40,7 @@ def enc(text):
     assert rv == 0, nss.PORT_GetError()
     return base64.b64encode(ctypes.string_at(res.data, res.len)).decode()
 logins = [("https://example.com", "ada", "hunter2"), ("https://news.example.org", "", "correct horse battery staple"), ("https://münchen.example", "zoë", "pässwörd-✓")]
+logins += [(site, "made-up-user", "made-up-password") for site in sys.argv[5:6]]
 doc = {"nextId": len(logins) + 1, "logins": [
     {"id": i + 1, "hostname": h, "httpRealm": None, "formSubmitURL": h, "usernameField": "u", "passwordField": "p",
      "encryptedUsername": enc(u), "encryptedPassword": enc(p), "guid": "{%d}" % i, "encType": 1,

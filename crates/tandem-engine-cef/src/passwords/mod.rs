@@ -20,14 +20,16 @@
 
 mod wire;
 
-/// Whether tandem fills, saves and imports passwords at all. On in a build that
-/// keeps Chromium's key in the Keychain. Anywhere else the store's key is a constant
-/// anyone can derive, and a real password must not be kept under it, so passwords
-/// are off unless `TANDEM_PASSWORDS` is set, for development with made-up logins.
-/// Read by the app too, to hide the import. See [`crate::keychain`] and ADR 0073.
+/// Whether tandem fills, saves and imports passwords at all. Off in every build unless
+/// `TANDEM_PASSWORDS=1`, until there is a page to see and delete logins. The one place
+/// that decides: the app reads it too, to hide the import.
+///
+/// To ship passwords, make this `crate::keychain::real() || PASSWORDS.is_on()`, never
+/// on for all: without the real key a saved password is encrypted with a constant
+/// anyone can derive. See [`crate::keychain`] and ADR 0073.
 #[must_use]
 pub fn enabled() -> bool {
-    crate::keychain::real() || tandem_core::flags::PASSWORDS.is_on()
+    tandem_core::flags::PASSWORDS.is_on()
 }
 
 use std::fmt;
@@ -96,3 +98,15 @@ pub use live::{add_logins, answer};
 
 #[cfg(feature = "cef")]
 pub(crate) use live::{arrived, follow_owner, forget};
+
+#[cfg(test)]
+mod tests {
+    use tandem_core::flags::{PASSWORDS, Unset};
+
+    /// On by default would keep real passwords under the mock keychain's constant.
+    /// See [`super::enabled`] for how to ship them.
+    #[test]
+    fn the_flag_leaves_passwords_off_unless_set() {
+        assert_eq!(PASSWORDS.unset, Unset::Off);
+    }
+}

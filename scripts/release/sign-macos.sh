@@ -11,8 +11,8 @@
 # TANDEM_PROVISIONING_PROFILE, a Developer ID provisioning profile for the app's
 # bundle ID, is embedded and gives the app its keychain access group, so Chromium's
 # key for cookies and saved passwords sits in the Keychain. Without it the app runs
-# on Chromium's mock keychain and saved passwords stay off. release-macos.sh refuses
-# a real release without it. See ADR 0073.
+# on Chromium's mock keychain. release-macos.sh refuses a real release without it.
+# Saved passwords are a separate switch, TANDEM_PASSWORDS. See ADR 0073.
 # TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement, and needs the profile.
 set -euo pipefail
 
@@ -47,7 +47,7 @@ fi
 # without one, so it is added only when there is a profile. tandem reads the
 # entitlement at launch to choose the Keychain over the mock keychain.
 if [[ -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
-  # With the group, tandem keeps real passwords. The framework must then carry the
+  # With the group, tandem may keep real passwords. The framework must then carry the
   # password patches as they are in this checkout: without 0013 the key would sit in
   # the login keychain, and without 0012 an agent's tab would not be kept apart.
   scripts/release/check-password-patches.sh "$app"
@@ -62,7 +62,7 @@ if [[ -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
     -c "Add :keychain-access-groups:0 string $team.$bundle_id" \
     "$app_entitlements"
 else
-  echo "TANDEM_PROVISIONING_PROFILE is not set. This build uses the mock keychain and saves no passwords." >&2
+  echo "TANDEM_PROVISIONING_PROFILE is not set. This build uses the mock keychain, so its cookies are not secret." >&2
 fi
 
 frameworks="$app/Contents/Frameworks"
