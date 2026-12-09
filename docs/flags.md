@@ -232,7 +232,7 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 | Extensions | Step 1 of 4: install from the Web Store, helper extension, updates at launch | Step 2, an Extensions pane and buttons and popups, needs brand work first. Step 3, a CEF patch for the `tabs` and `windows` APIs. Step 4, the agent guard that keeps agents out of `chrome-extension://` frames, which must ship before any password manager. Chromium's own CRX fetch never finishes, cause unknown |
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
 | Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
-| Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013, written but not compiled. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | Building patch 0013, a Developer ID provisioning profile, and a check on a signed build. Until then every build is on the mock keychain and passwords stay off behind `TANDEM_PASSWORDS` |
+| Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A Developer ID provisioning profile, and a check on a signed build. Until then every build is on the mock keychain and passwords stay off behind `TANDEM_PASSWORDS` |
 
 ## Findings
 

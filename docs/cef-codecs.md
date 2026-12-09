@@ -73,7 +73,7 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0007` | Answers `Tandem.captureSurface` in CEF's DevTools controller with a copy of the page's surface, so last and seen frames open no DevTools session in the page's renderer. See `docs/research/instant-experiments.md` |
 | `0009` | Answers `Tandem.discard` in CEF's DevTools controller: discards a hidden page as Chrome's tab discarding does, keeping its browser and back and forward history. Needs the `WebContentsDiscard` feature, which tandem turns on only with `TANDEM_DISCARD_KEEPS_HISTORY`. See `docs/research/instant-everything/discard-keeps-history.md` |
 | `0012` | Hands the password manager's save offer to tandem, answers `Tandem.setPasswords`, `Tandem.answerPasswordSave` and `Tandem.addLogins`, and keeps the password manager off in tabs tandem did not turn on. Turning a tab off takes back the logins and filled values its pages hold. Turns off the leak check and auto sign-in. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md) |
-| `0013` | Keeps Chromium's Safe Storage secret, the key for cookies and saved passwords, in the data protection keychain, where only tandem's keychain access group reads it. Not compiled yet. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md) |
+| `0013` | Keeps Chromium's Safe Storage secret, the key for cookies and saved passwords, in the data protection keychain, where only tandem's keychain access group reads it. Built on CEF 158.0.7, not yet run in a signed build. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md) |
 
 The sync and gen phases apply them, and skip one already applied. A patch that applies neither way stops the build there, before hours of compiling.
 

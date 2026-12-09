@@ -115,9 +115,9 @@ Decided on 2026-12-09: the data protection keychain. Nobody uses tandem yet, so 
 
 ### Still to do
 
-- **Build patch 0013.** It is written against Chromium 158.0.8127.108 and applies, but it is not compiled yet: the shared CEF tree was busy with the move to CEF 158.0.7.
+- Done 2026-12-09: patches 0012 and 0013 build on CEF 158.0.7, Chromium 158.0.8127.108. A background run of an unsigned build on that CEF still imports, fills for the human and gives an agent nothing. That run is on the mock keychain, so it does not reach the new keychain code.
 - **Make the provisioning profile.** A Developer ID profile for tandem's bundle ID, from the Apple developer account. The human does this.
-- **Check a signed build.** `scripts/release/release-macos.sh 0.0.0 --try` with the profile. Correct: the log says `keychain for chromium's key real=true`, no Keychain prompt shows, sites stay signed in across a relaunch, and Keychain Access shows no `tandem Safe Storage` in the login keychain. Also check what happens when the item cannot be read: tandem must save nothing rather than fall back.
+- **Check a signed build.** `scripts/release/release-macos.sh 0.0.0 --try` with the profile. Correct: the log says `keychain for chromium's key real=true`, no Keychain prompt shows, sites stay signed in across a relaunch, and Keychain Access shows no `tandem Safe Storage` in the login keychain. Also check what happens when the item cannot be read: tandem must save nothing rather than fall back. By the source it does: Chromium 158 has no other key to fall back to, and with no key its encryptor refuses to encrypt.
 - **Then** remove `TANDEM_PASSWORDS` from signed builds' story: it stays only as the dev switch.
 
 ## Open questions
