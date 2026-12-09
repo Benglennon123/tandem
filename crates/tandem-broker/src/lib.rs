@@ -82,6 +82,7 @@ pub use tailors::{TailorDraft, TailorProposal};
 pub use trail::TrailHook;
 pub use upload::{UploadPolicy, UploadRefused};
 
+use secrets::{By, Reads};
 use tab::TabEntry;
 
 type PageHandle = Arc<AsyncMutex<Box<dyn Page>>>;
@@ -281,7 +282,7 @@ impl Broker {
                 ..trail::Look::default()
             },
         );
-        let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
+        let mut page = self.agent_page(By::Agent(agent), tab, Reads::Shown).await?;
         let mut snapshot = page.snapshot(options).await?;
         self.trail_read(tab, step, Some(&snapshot));
         let _ = self.first_rules(agent, self.tab_url(tab).as_ref());
@@ -306,7 +307,7 @@ impl Broker {
         self.authorize(agent, tab)?;
         self.hold_commit(agent, tab, &action).await?;
         self.record(agent, tab, LogEntry::Act(action.clone()))?;
-        let mut result = self.run(tab, action).await?;
+        let mut result = self.run(By::Agent(agent), tab, action).await?;
         let reached = result.url.clone().or_else(|| self.tab_url(tab));
         result.site_rules = self.first_rules(agent, reached.as_ref());
         let outcome = self
@@ -326,6 +327,7 @@ impl Broker {
     /// Runs an action the broker already let through, logged by the caller.
     pub(crate) async fn run(
         &self,
+        by: By,
         tab: TabId,
         mut action: Action,
     ) -> Result<ActionResult, BrokerError> {
@@ -342,7 +344,7 @@ impl Broker {
             Action::PressKey { target, .. } => target.clone(),
             _ => None,
         };
-        let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
+        let mut page = self.agent_page(by, tab, Reads::of(&action)).await?;
         let mut closed = false;
         let mut result = match page.act(action).await {
             // A popup closes itself once it is done, as on a sign-in's "Allow".

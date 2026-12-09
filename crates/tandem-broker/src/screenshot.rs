@@ -2,6 +2,7 @@
 
 use tandem_core::{AgentId, LogEntry, Screenshot, ScreenshotOptions, TabId};
 
+use crate::secrets::{By, Reads};
 use crate::{Broker, BrokerError};
 
 impl Broker {
@@ -25,7 +26,7 @@ impl Broker {
                 ..crate::trail::Look::default()
             },
         );
-        let mut page = self.agent_page(tab, crate::secrets::Reads::Shown).await?;
+        let mut page = self.agent_page(By::Agent(agent), tab, Reads::Shown).await?;
         let shot = page.screenshot(options).await?;
         self.trail_read(tab, step, None);
         Ok(shot)

@@ -13,6 +13,7 @@ use tandem_core::trail::Step;
 use tandem_core::{ActiveTailor, AgentId, LogEntry, RunAt, SitePattern, Snapshot, TabId};
 use tandem_tailors::{Body, MadeBy, Tailor, TailorStore, TailorsError};
 
+use crate::secrets::{By, Reads};
 use crate::{Broker, BrokerError};
 
 /// Code an agent tries on its tab.
@@ -111,8 +112,11 @@ impl Broker {
         };
         let trying = tailor.is_some();
         self.record(agent, tab, LogEntry::Tailor)?;
-        let page = self.page(tab)?;
-        let errors = page.lock().await.preview_tailor(tailor).await?;
+        // A draft runs in the page and on its next loads, so it counts as a script.
+        let mut page = self
+            .agent_page(By::Agent(agent), tab, Reads::Values)
+            .await?;
+        let errors = page.preview_tailor(tailor).await?;
         if trying {
             self.trail_read(tab, Step::TriedTailor, None);
         }
@@ -289,6 +293,35 @@ mod tests {
         assert!(errors.is_empty());
         let logged = broker.log().for_agent(agent);
         assert!(logged.iter().any(|r| r.entry == LogEntry::Tailor));
+    }
+
+    #[tokio::test]
+    async fn a_preview_waits_for_the_clearing_and_is_shed_for_the_human() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Recorder::default();
+        let calls = engine.calls();
+        let human = TabId::new();
+        engine.set_human_tabs(&[human]);
+        let broker = Broker::new()
+            .with_backend(Arc::new(engine))
+            .with_approvals(false)
+            .with_tailors(Arc::new(TailorStore::open(dir.path())));
+        let agent = AgentId::new();
+        broker.take_tab(agent, human).await.unwrap();
+        let draft = TailorDraft {
+            js: Some("go()".to_owned()),
+            ..TailorDraft::default()
+        };
+        broker
+            .preview_tailor(agent, human, Some(draft))
+            .await
+            .unwrap();
+        broker.human_takeover(human).unwrap();
+        broker.shed_scripts(human).await;
+        let calls = calls.lock().unwrap().clone();
+        let at = |what: &str| calls.iter().position(|c| c.starts_with(what)).unwrap();
+        assert!(at("clear_secrets") < at("preview_tailor"), "{calls:?}");
+        assert!(at("preview_tailor") < at("shed_scripts"), "{calls:?}");
     }
 
     #[tokio::test]

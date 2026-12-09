@@ -10,6 +10,7 @@ use tandem_core::trail::Step;
 use tandem_core::{AgentId, Evaluate, LogEntry, TabId};
 use tandem_engine::EngineError;
 
+use crate::secrets::{By, Reads};
 use crate::trail::script;
 use crate::{Broker, BrokerError};
 
@@ -29,10 +30,9 @@ impl Broker {
         self.authorize(agent, tab)?;
         self.check_script(agent, tab)?;
         self.record(agent, tab, LogEntry::Evaluate)?;
-        let mut page = self.agent_page(tab, crate::secrets::Reads::Values).await?;
-        if let Some(entry) = self.state().tabs.get_mut(&tab) {
-            entry.scripted = true;
-        }
+        let mut page = self
+            .agent_page(By::Agent(agent), tab, Reads::Values)
+            .await?;
         let started = Instant::now();
         let answer = page.evaluate(script::watched(&script)).await;
         let slow = started.elapsed().as_millis() >= script::SLOW_MS;
@@ -40,6 +40,10 @@ impl Broker {
         // trail, so a failure here costs the agent nothing.
         let report = page.evaluate(script::end()).await.unwrap_or(Value::Null);
         let answer = answer?;
+        // The human may have taken the tab while the script ran. What it saw since is theirs.
+        if self.human_has(tab) {
+            return Err(BrokerError::Paused { tab });
+        }
         check_answer(&answer).map_err(EngineError::Script)?;
         let did = script::did(&report, &answer, slow);
         self.trail_read(tab, Step::Ran(did), None);

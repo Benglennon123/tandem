@@ -44,6 +44,19 @@ mod run {
     use crate::tailors::script::{self, PREVIEW_KEY};
 
     impl AgentPage {
+        /// Keeps the last preview off the tab's next loads. The page shown now keeps it.
+        pub(crate) async fn remove_previews(&mut self) -> Result<(), EngineError> {
+            while let Some(identifier) = self.previews.last().cloned() {
+                let params = json!({ "identifier": identifier });
+                self.devtools()
+                    .await?
+                    .call("Page.removeScriptToEvaluateOnNewDocument", params)
+                    .await?;
+                self.previews.pop();
+            }
+            Ok(())
+        }
+
         /// Puts `tailor` on the page, or takes the last preview off. Returns what its
         /// CSS or script raised.
         pub(crate) async fn preview(
@@ -52,12 +65,7 @@ mod run {
         ) -> Result<Vec<String>, EngineError> {
             self.blocked().await?;
             let devtools = self.devtools().await?;
-            for identifier in std::mem::take(&mut self.previews) {
-                let params = json!({ "identifier": identifier });
-                devtools
-                    .call("Page.removeScriptToEvaluateOnNewDocument", params)
-                    .await?;
-            }
+            self.remove_previews().await?;
             devtools
                 .call(
                     "Runtime.evaluate",

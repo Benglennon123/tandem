@@ -2,16 +2,22 @@
 //!
 //! A script an agent ran goes on running in the page's document. When the human gains
 //! the tab, by a request, a takeover or the agent letting go, the engine loads a sign-in
-//! page the agent scripted again. A tab no script ran in is left alone.
+//! page the agent scripted again. A tailor the agent tried counts as a script, and is
+//! taken off. A tab no script ran in is left alone.
 
 use std::time::Duration;
 
-use tandem_core::TabId;
+use tandem_core::{Control, TabId};
+use tandem_engine::Page;
 
 use crate::{Broker, PageHandle};
 
-/// How long the page may take, before the human gets it as it is.
-const WAIT: Duration = Duration::from_secs(10);
+/// How long the page may take once no call holds it, before the human gets it as it is.
+const WAIT: Duration = if cfg!(test) {
+    Duration::from_millis(20)
+} else {
+    Duration::from_secs(10)
+};
 
 impl Broker {
     /// Rids a tab the human now controls of the agent's scripts. Call it after
@@ -19,13 +25,20 @@ impl Broker {
     pub async fn shed_scripts(&self, tab: TabId) {
         let scripted = self.state().tabs.get(&tab).is_some_and(|t| t.scripted);
         if let (true, Ok(page)) = (scripted, self.page(tab)) {
-            shed(&page).await;
+            let mut page = page.lock().await;
+            // The agent may have the tab back by now.
+            let control = self.state().tabs.get(&tab).map(|t| t.control.clone());
+            if control.is_some_and(|c| c != Control::Agent) {
+                shed(&mut **page).await;
+            }
         }
     }
 }
 
-async fn shed(page: &PageHandle) {
-    let done = tokio::time::timeout(WAIT, async { page.lock().await.shed_scripts().await }).await;
+/// A script may hold the page for as long as [`WAIT`], so the caller waits for the page
+/// first and the time counts from there.
+async fn shed(page: &mut dyn Page) {
+    let done = tokio::time::timeout(WAIT, page.shed_scripts()).await;
     match done {
         Ok(Ok(())) => {}
         Ok(Err(error)) => tracing::warn!(%error, "an agent's script may still run in the page"),
@@ -39,7 +52,7 @@ pub(crate) fn let_go(page: PageHandle, scripted: bool) {
     match tokio::runtime::Handle::try_current() {
         Ok(runtime) if scripted => {
             runtime.spawn(async move {
-                shed(&page).await;
+                shed(&mut **page.lock().await).await;
                 drop(page);
             });
         }
@@ -83,6 +96,22 @@ mod tests {
             b.shed_scripts(tab).await;
             assert_eq!(at(&calls, "shed_scripts").is_some(), scripted);
         }
+    }
+
+    #[tokio::test]
+    async fn a_takeover_sheds_after_the_script_that_holds_the_page() {
+        let (b, calls, _, tab) = tab(true).await;
+        let b = Arc::new(b);
+        let held = b.page(tab).unwrap().lock_owned().await;
+        b.human_takeover(tab).unwrap();
+        let shed = tokio::spawn({
+            let b = Arc::clone(&b);
+            async move { b.shed_scripts(tab).await }
+        });
+        tokio::time::sleep(WAIT * 2).await;
+        drop(held);
+        shed.await.unwrap();
+        assert!(at(&calls, "shed_scripts").is_some());
     }
 
     #[tokio::test]
