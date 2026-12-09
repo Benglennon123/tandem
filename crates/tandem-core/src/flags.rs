@@ -281,7 +281,7 @@ pub const APPROVALS: Flag = flag(
 pub const CHROMIUM_SWITCHES: Flag = flag(
     "TANDEM_CHROMIUM_SWITCHES",
     Kind::Test,
-    "Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own.",
+    "Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. A build signed with a keychain access group ignores it.",
     Unset::Means("None"),
     "crates/tandem-engine-cef/src/switches.rs",
     None,

@@ -48,6 +48,7 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - A login tandem already holds for the same site and username is left as it is. Importing twice never puts an old password over a newer one.
    - When the other browser holds the same login in several profiles or stores, the one it used last comes across.
    - A damaged row or entry is counted as unreadable and the rest comes across. A file cannot hold the import for long: the keys read from one `key4.db` and the rounds each may ask for are capped.
+   - Only plain files up to 256 MB are read from the other browser's folder.
    - The other browser may be running. Its stores are read in place and never locked, so a login it is writing at that moment can be missed or the read can fail. The row then says so and the human tries again.
    - The import goes to the Default profile, never to a private window's or a named profile's.
    - tandem sends the logins only to a CEF that has answered a password call. A CEF without the patch would hand the message to DevTools, and so to a page's process.
@@ -55,7 +56,11 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - The logins go through a hidden page of the import's own, on `about:blank` in the Default profile, closed when the import ends. It works with no tab open, as in the welcome, and no login passes through a tab that shows a site or that an agent may take. That page must answer a password call before any login is sent to it.
    - Once the store is done, the logins are read back and only those found are counted. Chromium's store reports no failed write, and it writes nothing when it has no key, so a count of what was sent could say passwords were added when none were.
 6. **Agents never get a password.** The password manager is off in a tab until tandem turns it on with `Tandem.setPasswords`. tandem turns it on in the human's tabs as they arrive, off while an agent holds one, and on again when it is handed back. A tab an agent opened turns it on only once the agent gives the tab to the human.
-   - Turning a tab off takes back what its pages already hold. Each frame drops the logins it was given and every value it filled, including one still waiting for the first click. That covers pages in the back/forward cache and prerendered ones.
+   - Turning a tab off takes back what its pages already hold. Each frame drops the logins it was given and every value it filled, including one still waiting for the first click. The tab's back/forward cache is dropped too, since a kept page may hold a password the human typed. Going back loads it again.
+   - The switch is asked each time a value goes to a page, not only when Chromium first sees the form. Chromium fills again when a form changes or its logins arrive late, and the tab may have changed hands since.
+   - A page an agent held stays off after the tab goes back to the human, until the tab loads its next document. A script the agent ran may still be in it. The human reloads to have a login filled there.
+   - A tab stays off while a tab an agent holds shares openers with it, as a popup the agent's page opened does. Pages of one site can reach each other that way.
+   - Clearing a password field tells the page even when Chromium emptied the field first, so a framework drops its own copy.
    - A save offer made to the human goes when an agent takes the tab, and so does its card.
    - Only tandem's own process can send the `Tandem.*` methods. They ride `CefBrowserHost::SendDevToolsMessage`, which no page, extension or MCP call reaches. An agent's DevTools calls use fixed method names, and its text travels only inside their parameters.
    - Chromium's other ways to a saved password ask the same switch or are closed. Checked in Chromium 158: the HTTP sign-in dialog's autofill asks `IsFillingEnabled`. A prerendered page sits in the tab's own `WebContents`, so the take back reaches it, and its password messages wait until it is shown. `chrome.passwordsPrivate` is open only to Chromium's own extensions and to `chrome://password-manager`.
@@ -107,8 +112,8 @@ Decided on 2026-12-09: the data protection keychain. Nobody uses tandem yet, so 
 1. **The item is tandem's.** CEF's `keychain_service_name` and `keychain_account_name` settings name it `tandem Safe Storage`, account `tandem`. No patch is needed for that.
 2. **It sits in the data protection keychain.** CEF patch 0013 adds `kSecUseDataProtectionKeychain` to the two places Chromium builds its keychain queries. An item there has no access list. It belongs to the keychain access group of the app that made it, which the signature and the provisioning profile grant. No other team's app can read it, or ask to.
 3. **It stays on this Mac.** The item is `AfterFirstUnlockThisDeviceOnly`: readable once the Mac was unlocked after a restart, never synced and never restored to another device.
-4. **The signature decides.** `scripts/release/sign-macos.sh` gives the app the access group when `TANDEM_PROVISIONING_PROFILE` is set. `tandem-engine-cef/src/keychain.rs` reads the entitlement at launch. With it, tandem does not pass `--use-mock-keychain`. Without it, it does, as before.
-5. **Asking for the mock keychain turns passwords off.** If `--use-mock-keychain` is on the command line or in `TANDEM_CHROMIUM_SWITCHES`, the run counts as mock, whatever the signature says.
+4. **The signature decides.** `scripts/release/sign-macos.sh` gives the app the access group when `TANDEM_PROVISIONING_PROFILE` is set. `tandem-engine-cef/src/keychain.rs` reads the entitlement at launch. With it, tandem does not pass `--use-mock-keychain`. Without it, it does, as before. `sign-macos.sh` refuses the access group to an app whose CEF was not built with patches 0012 and 0013 as they are in the checkout, which `check-password-patches.sh` reads from checksums in the framework.
+5. **A build with the real key takes no Chromium switches from outside.** It ignores `TANDEM_CHROMIUM_SWITCHES` and every switch on its command line. So another process cannot start the human's tandem with a debugging port, or with the mock keychain and have new logins saved under its constant.
 6. **No migration.** A profile made on the mock keychain loses its cookies the first time a build with the real key opens it. That is a sign-out, once.
 
 ### What it does not cover
@@ -144,7 +149,7 @@ Harder:
 
 - A CEF patch to keep across CEF updates, in code Chromium changes often.
 - A browser shared with agents now holds passwords. Every new agent capability must be checked against decision 6.
-- Anything that lets another process drive tandem's Chromium reads its passwords. `--remote-debugging-port` is one. Only the benchmark tools pass it, on temp profiles.
+- Anything that lets another process drive tandem's Chromium reads its passwords. `--remote-debugging-port` is one. Only the benchmark tools pass it, on temp profiles, and a build with the real key ignores it. So those tools cannot measure such a build.
 - An import that takes over a minute reports a failure though the store goes on to take the logins. Importing again then says they are already here.
 - A page that submits a username over about 64,000 bytes gets no save card. It can only hide its own.
 - A human who chooses Always Allow on the import's prompt lets tandem read that browser's key from then on. The row says to choose Allow.

@@ -134,6 +134,9 @@ pub fn run_browser(
         // Read only when `keychain::real`.
         keychain_service_name: CefString::from(crate::keychain::SERVICE),
         keychain_account_name: CefString::from(crate::keychain::ACCOUNT),
+        // With a real key, Chromium reads no switch from the command line. tandem's own
+        // are added after. The app reads its URLs itself. See `keychain::real`.
+        command_line_args_disabled: i32::from(crate::keychain::real()),
         ..Default::default()
     };
     // On macOS `on_context_initialized` runs inside `initialize`, before the message

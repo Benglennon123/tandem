@@ -6,12 +6,11 @@
 
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags};
-
+use super::files;
 use super::keychain::SafeStorage;
 use super::os_crypt::{self, Key};
 use super::{Candidate, PasswordImport, SavedPassword, newest};
-use crate::logins::{CHROMIUM_DBS, profiles, uri_path};
+use crate::logins::{CHROMIUM_DBS, profiles};
 use crate::{ImportError, Source};
 
 /// Reads every Chromium store `source` holds into `found`. Asks `storage` for the
@@ -64,16 +63,11 @@ fn read_db(
     candidates: &mut Vec<Candidate>,
     found: &mut PasswordImport,
 ) -> Result<(), ImportError> {
-    std::fs::File::open(db).map_err(|e| source.io_error(db, e))?;
     let err = |e: rusqlite::Error| ImportError::Logins {
         path: db.to_owned(),
         reason: e.to_string(),
     };
-    let uri = format!("file:{}?immutable=1", uri_path(db));
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-        | OpenFlags::SQLITE_OPEN_URI
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(uri, flags).map_err(err)?;
+    let conn = files::database(source, db)?;
     // "Never save" entries and federated sign-ins hold no password. Only logins saved
     // from a form come across: an HTTP sign-in's would be filed as a form's.
     let mut stmt = conn
@@ -127,6 +121,7 @@ mod tests {
     use std::fs;
 
     use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
+    use rusqlite::Connection;
     use zeroize::Zeroizing;
 
     use super::*;

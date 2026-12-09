@@ -303,6 +303,15 @@ apply_patches() {
       die "patch $name does not apply to this Chromium. Refresh it for the new CEF."
     fi
   done
+  (cd "$patches" && shasum -a 256 ./*.patch) > "$work/patches-in-tree.txt"
+}
+
+# Puts the checksums of the patches a framework was built with inside it, so they
+# travel into the app. sign-macos.sh reads them before it gives an app the Keychain.
+stamp_patches() {
+  [[ -s "$work/patches-built.txt" ]] \
+    || die "no record of the patches in this build. Run again with --from gen."
+  cp "$work/patches-built.txt" "$1/Resources/tandem-patches.txt"
 }
 
 # DEPOT_TOOLS_UPDATE=0 also skips depot_tools' own Python setup, which gn and
@@ -351,6 +360,7 @@ phase_build() {
   # autoninja hands -j to siso or ninja.
   (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" "$target") 2>&1 \
     | tee "$logs/build.log"
+  cp "$work/patches-in-tree.txt" "$work/patches-built.txt"
 }
 
 framework_dir() {
@@ -437,6 +447,7 @@ JSON
   # The bundle script checks for this, so the official download, which cef-dll-sys
   # fetches into an empty CEF_PATH, is never taken for ours.
   printf 'CEF %s built with %s\n' "$cef_version" "$gn_defines" > "$tree/tandem-codecs.txt"
+  stamp_patches "$tree/Chromium Embedded Framework.framework"
   rm -rf "$dest"
   mv "$tree" "$dest"
   rm -rf "$staging"
@@ -461,6 +472,7 @@ install_dev() {
   rsync -a --delete --exclude "/Chromium Embedded Framework.framework" \
     --exclude /tandem-codecs.txt "$release_tree/" "$dest/"
   rsync -a --delete "$built/" "$dest/Chromium Embedded Framework.framework/"
+  stamp_patches "$dest/Chromium Embedded Framework.framework"
   # The release scripts refuse a framework whose marker says development build.
   printf 'CEF %s development build, not for release, built with %s\n' "$cef_version" \
     "$(grep -v '^#' "$src/out/$out_config/args.gn" | tr '\n' ' ')" > "$dest/tandem-codecs.txt"

@@ -51,7 +51,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_LOAD_AHEAD` | `0` stops the command bar loading its top match ahead. `lookup` and `warm` stop early, for measuring. | On | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
-| `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. | None | `crates/tandem-engine-cef/src/switches.rs` |  |
+| `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. A build signed with a keychain access group ignores it. | None | `crates/tandem-engine-cef/src/switches.rs` |  |
 | `TANDEM_MEMORY_PRESSURE` | Pretends macOS reports `warn` or `critical` memory pressure. | The kernel's level | `crates/tandem-memory/src/pressure.rs` |  |
 | `TANDEM_WIDEVINE` | Lets Chromium download and run Google's Widevine CDM, for `just media-test --suite drm`. Off, tandem keeps it out. | Off | `crates/tandem-engine-cef/src/widevine.rs` |  |
 | `TANDEM_UPLOAD_DIRS` | Adds folders an agent's `uploadFile` may read from. | Downloads and settings only | `crates/tandem-core/src/paths.rs` |  |

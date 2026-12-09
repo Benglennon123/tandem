@@ -11,6 +11,7 @@
 //! logs, writes or sends one. Every store is opened read only, in place.
 
 mod chromium;
+mod files;
 mod keychain;
 mod nss;
 mod os_crypt;

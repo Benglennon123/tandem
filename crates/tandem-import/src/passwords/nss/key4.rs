@@ -8,11 +8,11 @@
 
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use rusqlite::OptionalExtension;
 use zeroize::Zeroizing;
 
 use super::pbe::{self, Failed};
-use crate::logins::uri_path;
+use crate::passwords::files;
 use crate::{ImportError, Source};
 
 /// The most keys read from one profile. Firefox keeps one or two. Each costs a key
@@ -55,17 +55,12 @@ pub(super) fn unlock(
     if !db.exists() {
         return Ok(Unlocked::Keys(Vec::new()));
     }
-    std::fs::File::open(&db).map_err(|e| source.io_error(&db, e))?;
     let failed = |reason: String| ImportError::Logins {
         path: db.clone(),
         reason,
     };
     let sql = |e: rusqlite::Error| failed(e.to_string());
-    let uri = format!("file:{}?immutable=1", uri_path(&db));
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-        | OpenFlags::SQLITE_OPEN_URI
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(uri, flags).map_err(sql)?;
+    let conn = files::database(source, &db)?;
     let meta: Option<(Vec<u8>, Vec<u8>)> = conn
         .query_row(
             "SELECT item1, item2 FROM metaData \

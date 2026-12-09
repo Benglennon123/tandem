@@ -15,7 +15,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use super::{Candidate, PasswordImport, SavedPassword, newest};
+use super::{Candidate, PasswordImport, SavedPassword, files, newest};
 use crate::logins::profiles;
 use crate::{ImportError, Source};
 use key4::Unlocked;
@@ -102,7 +102,7 @@ fn entries(
     found: &mut PasswordImport,
 ) -> Result<Vec<Entry>, ImportError> {
     let path = profile.join("logins.json");
-    let bytes = std::fs::read(&path).map_err(|e| source.io_error(&path, e))?;
+    let bytes = files::bytes(source, &path)?;
     let store: Store = serde_json::from_slice(&bytes).map_err(|e| ImportError::Logins {
         path: path.clone(),
         reason: e.to_string(),
