@@ -15,6 +15,12 @@ impl State {
         if let Some(sidebar) = sidebar {
             self.sidebar = sidebar;
         }
+        // Restored tabs have no page yet. Getting it is no load the human asked for.
+        for tab in self.browser.tabs() {
+            if !self.tab_views.contains(tab.id) {
+                self.row_spinners.rested(tab.id);
+            }
+        }
         self.session = Some(store);
         self.render(0.0);
     }

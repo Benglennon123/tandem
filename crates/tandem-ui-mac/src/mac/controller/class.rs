@@ -196,6 +196,7 @@ impl ChromeController {
             sidebar_shown: true,
             frames: crate::mac::frame_watch::FrameWatch::new(),
             idle: crate::model::IdleTabs::default(),
+            row_spinners: crate::model::RowSpinners::default(),
             stale: crate::model::StaleTabs::default(),
             appearance: crate::model::Appearance::default(),
             link: None,

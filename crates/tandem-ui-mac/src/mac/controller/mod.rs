@@ -228,6 +228,8 @@ pub(crate) struct State {
     frames: crate::mac::frame_watch::FrameWatch,
     /// When loaded tabs left the screen, for idle unloading.
     idle: crate::model::IdleTabs,
+    /// Tabs whose page comes back on its own, so their row does not spin.
+    row_spinners: crate::model::RowSpinners,
     /// When tabs were last on screen, for auto-archive.
     stale: crate::model::StaleTabs,
     /// Theme, accent and agent activity from the settings.
