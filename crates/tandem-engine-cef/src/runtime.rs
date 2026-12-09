@@ -130,6 +130,10 @@ pub fn run_browser(
         root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
         accept_language_list: CefString::from(accept_languages().as_str()),
         locale: CefString::from(locale().as_str()),
+        // tandem's own Keychain item, not the one every unbranded Chromium shares.
+        // Read only when `keychain::real`.
+        keychain_service_name: CefString::from(crate::keychain::SERVICE),
+        keychain_account_name: CefString::from(crate::keychain::ACCOUNT),
         ..Default::default()
     };
     // On macOS `on_context_initialized` runs inside `initialize`, before the message
@@ -335,11 +339,14 @@ wrap_app! {
             let Some(command_line) = command_line else {
                 return;
             };
-            // Chromium keeps its cookie encryption key in the login keychain. An unsigned
-            // dev build changes on every rebuild, so macOS asks for the keychain password
-            // each launch. Use Chromium's mock keychain until the app is signed.
+            // A build that cannot keep Chromium's key in the Keychain runs on the mock
+            // keychain: no prompt at each launch of a dev build, and no real key either.
+            // See `keychain`.
             #[cfg(target_os = "macos")]
-            command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
+            if !crate::keychain::real() {
+                command_line
+                    .append_switch(Some(&CefString::from(crate::keychain::MOCK_SWITCH)));
+            }
             // Only the browser process adds these. Helpers inherit.
             if process_type.is_none_or(|t| t.to_string().is_empty()) {
                 append_browser_switches(command_line);

@@ -20,13 +20,14 @@
 
 mod wire;
 
-/// Whether tandem fills, saves and imports passwords at all. Off unless
-/// `TANDEM_PASSWORDS` is set: every build still runs Chromium on its mock keychain,
-/// so the store's key is a constant anyone can derive, and a real password must not
-/// be kept under it. Read by the app too, to hide the import. See ADR 0073.
+/// Whether tandem fills, saves and imports passwords at all. On in a build that
+/// keeps Chromium's key in the Keychain. Anywhere else the store's key is a constant
+/// anyone can derive, and a real password must not be kept under it, so passwords
+/// are off unless `TANDEM_PASSWORDS` is set, for development with made-up logins.
+/// Read by the app too, to hide the import. See [`crate::keychain`] and ADR 0073.
 #[must_use]
 pub fn enabled() -> bool {
-    tandem_core::flags::PASSWORDS.is_on()
+    crate::keychain::real() || tandem_core::flags::PASSWORDS.is_on()
 }
 
 use std::fmt;

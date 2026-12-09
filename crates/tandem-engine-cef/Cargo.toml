@@ -11,7 +11,7 @@ publish.workspace = true
 [features]
 default = []
 # Links Chromium through cef-rs. The first build downloads the CEF binary distribution.
-cef = ["dep:cef", "dep:tandem-session", "dep:tracing", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:tokio", "dep:libc"]
+cef = ["dep:cef", "dep:tandem-session", "dep:tracing", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-core-foundation", "dep:objc2-security", "dep:tokio", "dep:libc"]
 
 [dependencies]
 tandem-core.workspace = true
@@ -38,6 +38,8 @@ objc2-app-kit = { workspace = true, optional = true, features = [
     "NSView", "NSWindow", "NSScreen", "NSGraphics", "NSMenu", "NSMenuItem", "NSEvent",
     "NSPasteboard", "NSSavePanel", "NSPanel", "NSApplication", "NSWorkspace",
 ] }
+objc2-core-foundation = { workspace = true, optional = true, features = ["CFBase", "CFString"] }
+objc2-security = { workspace = true, optional = true, features = ["SecTask"] }
 objc2-foundation = { workspace = true, optional = true, features = [
     "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSLocale", "NSObject", "NSProcessInfo", "NSString", "NSURL",
 ] }

@@ -52,6 +52,7 @@ pub(crate) mod hang_watch;
 pub mod history_step;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod input_watch;
+pub mod keychain;
 #[cfg(any(test, feature = "cef"))]
 pub(crate) mod languages;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]

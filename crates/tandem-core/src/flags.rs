@@ -208,7 +208,7 @@ pub const PICTURE_BOOK: Flag = flag(
 pub const PASSWORDS: Flag = flag(
     "TANDEM_PASSWORDS",
     Kind::Product,
-    "Saved passwords fill in the human's tabs, a sign-in offers to save, and Settings > Import brings passwords from other browsers. Off until tandem keeps its key in the Keychain: with the mock keychain the store is encrypted with a constant, so turn it on only with made-up logins. Needs CEF patch 0012.",
+    "Saved passwords fill in the human's tabs, a sign-in offers to save, and Settings > Import brings passwords from other browsers. On by itself in a build signed with a keychain access group, which keeps the store's key in the Keychain. In any other build the key is a constant, so set this only with made-up logins. Needs CEF patch 0012.",
     Unset::Off,
     "crates/tandem-engine-cef/src/passwords/mod.rs",
     Some(73),

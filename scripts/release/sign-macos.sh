@@ -8,7 +8,11 @@
 #
 # Usage: scripts/release/sign-macos.sh <app>
 # Needs TANDEM_SIGN_IDENTITY, such as "Developer ID Application: Name (TEAMID)".
-# TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement and the provisioning profile.
+# TANDEM_PROVISIONING_PROFILE, a Developer ID provisioning profile for the app's
+# bundle ID, is embedded and gives the app its keychain access group, so Chromium's
+# key for cookies and saved passwords sits in the Keychain. Without it the app runs
+# on Chromium's mock keychain and saved passwords stay off. See ADR 0073.
+# TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement, and needs the profile.
 set -euo pipefail
 
 app="${1:?usage: scripts/release/sign-macos.sh <app>}"
@@ -32,10 +36,28 @@ cp "$bundle/tandem-shell.entitlements" "$app_entitlements"
 /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.allow-jit bool true" "$app_entitlements"
 if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
   : "${TANDEM_PROVISIONING_PROFILE:?set TANDEM_PROVISIONING_PROFILE to the profile path}"
-  cp "$TANDEM_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
 else
   /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.web-browser.public-key-credential' \
     "$app_entitlements"
+fi
+
+# The keychain access group: the team and the bundle ID. macOS grants it only with
+# a profile that names the same app, and refuses to launch an app that claims it
+# without one, so it is added only when there is a profile. tandem reads the
+# entitlement at launch to choose the Keychain over the mock keychain.
+if [[ -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
+  cp "$TANDEM_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
+  team="$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$TANDEM_SIGN_IDENTITY")"
+  [[ -n "$team" ]] || { echo "no team ID at the end of TANDEM_SIGN_IDENTITY" >&2; exit 1; }
+  bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")"
+  /usr/libexec/PlistBuddy \
+    -c "Add :com.apple.application-identifier string $team.$bundle_id" \
+    -c "Add :com.apple.developer.team-identifier string $team" \
+    -c "Add :keychain-access-groups array" \
+    -c "Add :keychain-access-groups:0 string $team.$bundle_id" \
+    "$app_entitlements"
+else
+  echo "TANDEM_PROVISIONING_PROFILE is not set. This build uses the mock keychain and saves no passwords." >&2
 fi
 
 frameworks="$app/Contents/Frameworks"
