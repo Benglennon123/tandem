@@ -12,7 +12,7 @@ use objc2::{
     rc::Retained,
     runtime::{AnyObject, Bool, NSObjectProtocol},
 };
-use objc2_app_kit::{NSApp, NSApplication, NSEvent};
+use objc2_app_kit::{NSApp, NSApplication, NSEvent, NSModalResponseAbort};
 
 /// Instance variables of [`TandemApplication`].
 #[derive(Default)]
@@ -43,8 +43,13 @@ define_class!(
         }
 
         /// Cmd+Q and the dock's Quit. Close browsers so Chromium shuts down in order.
+        /// Before Chromium starts only the key's message can be up. Ending it quits.
         #[unsafe(method(terminate:))]
         fn terminate(&self, _sender: Option<&AnyObject>) {
+            if !crate::startup::chromium_started() {
+                self.stopModalWithCode(NSModalResponseAbort);
+                return;
+            }
             crate::browsers::close_all_browsers();
         }
     }

@@ -13,6 +13,8 @@
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
+//! `key-unreachable`, `key-lost` and `key-lost-passwords`, the alerts of a launch
+//! without its key, only with `--snapshot`,
 //! `downloads-list`, the same with the Downloads list open, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
@@ -34,6 +36,9 @@ mod downloads_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/fonts.rs"]
 mod fonts;
+#[cfg(target_os = "macos")]
+#[path = "support/key_demo.rs"]
+mod key_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
@@ -96,6 +101,15 @@ fn main() -> anyhow::Result<()> {
     } else {
         NSApplicationActivationPolicy::Regular
     });
+
+    if let (Some(notice), Some(path)) = (
+        demo.as_deref().and_then(key_demo::notice),
+        snapshot_path.as_deref(),
+    ) {
+        let alert = key_demo::alert(mtm, &app, &notice, dark);
+        settle(std::time::Duration::from_millis(200));
+        return snapshot(&alert.window(), path);
+    }
 
     let icons = args
         .iter()
