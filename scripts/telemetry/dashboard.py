@@ -3,12 +3,12 @@
 docs/telemetry.md, each a HogQL query over release builds only.
 
 Usage:
-  POSTHOG_PERSONAL_API_KEY=phx_... scripts/telemetry/dashboard.py
+  POSTHOG_PROJECT=... POSTHOG_PERSONAL_API_KEY=phx_... scripts/telemetry/dashboard.py
   scripts/telemetry/dashboard.py --print     # print the queries, send nothing
 
-The key is a personal API key with dashboard and insight write access. It is
-read from the environment only and never written down. Run it once. Running it
-again makes a second dashboard.
+The project is the PostHog project ID. The key is a personal API key with
+dashboard and insight write access. Both are read from the environment only and
+never written down. Run it once. Running it again makes a second dashboard.
 """
 
 import json
@@ -17,7 +17,7 @@ import sys
 import urllib.request
 
 HOST = os.environ.get("POSTHOG_HOST", "https://eu.posthog.com")
-PROJECT = os.environ.get("POSTHOG_PROJECT", "372813")
+PROJECT = os.environ.get("POSTHOG_PROJECT")
 
 # Every query counts release builds only. Swap to 'dev' to see our own.
 RELEASE = "properties.channel = 'release'"
@@ -258,6 +258,8 @@ def main():
     key = os.environ.get("POSTHOG_PERSONAL_API_KEY")
     if not key:
         sys.exit("set POSTHOG_PERSONAL_API_KEY to a personal API key with dashboard write access")
+    if not PROJECT:
+        sys.exit("set POSTHOG_PROJECT to the ID of the PostHog project to make the dashboard in")
     dashboard = call(
         "POST",
         "dashboards/",
