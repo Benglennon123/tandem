@@ -104,7 +104,7 @@ Whether parsing and reference tracking count as practising AVC patents, and whet
 | Browser | H.264 and AAC on macOS | Source |
 | --- | --- | --- |
 | Chrome | FFmpeg's decoders, plus VideoToolbox. Google holds the licenses | Chromium |
-| Brave | `proprietary_codecs=true ffmpeg_branding="Chrome"`, so FFmpeg's decoders | [brave-core `build/args/blink_platform_defaults.gni`](https://github.com/brave/brave-core/blob/master/build/args/blink_platform_defaults.gni) |
+| Brave | `proprietary_codecs=true ffmpeg_branding="Chrome"`, so FFmpeg's decoders | [brave-core `infra/config/generated/defaults/blink_platform_defaults.gni`](https://github.com/brave/brave-core/blob/master/infra/config/generated/defaults/blink_platform_defaults.gni) |
 | Electron | `ffmpeg_branding="Chrome"` in `libffmpeg.dylib`. Also builds a `Chromium` one for apps to swap in | [electron `build/args/all.gn`, `ffmpeg.gn`](https://github.com/electron/electron/tree/main/build/args) |
 | ungoogled-chromium | `ffmpeg_branding="Chrome"` | [`flags.macos.gn`](https://github.com/ungoogled-software/ungoogled-chromium-macos/blob/master/flags.macos.gn) |
 | Vivaldi | FFmpeg without proprietary codecs, and its own `platform_media` code that hands H.264 and AAC to macOS. Has broken before when Chromium blocklisted older GPUs | Vivaldi forum: [1](https://forum.vivaldi.net/post/368142), [2](https://forum.vivaldi.net/topic/34199/why-is-ffmpeg-dll-included-in-vivaldi-path-on-windows) |
