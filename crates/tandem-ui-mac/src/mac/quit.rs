@@ -15,7 +15,8 @@ use objc2_app_kit::{NSApplication, NSWindow};
 use super::BrowserWindows;
 
 /// Orders every visible window out and hides the app, so focus moves to the next
-/// app at once. Changes nothing but what is on screen.
+/// app at once. Takes a password copied from Settings off the clipboard too, since
+/// its timer ends with tandem. Changes nothing else.
 pub fn hide_for_quit(app: &NSApplication) {
     let mut hidden = 0_usize;
     for window in app.windows() {
@@ -25,6 +26,7 @@ pub fn hide_for_quit(app: &NSApplication) {
         }
     }
     app.hide(None);
+    super::settings::clear_clipboard();
     tracing::info!(hidden, "windows hidden for quit");
 }
 

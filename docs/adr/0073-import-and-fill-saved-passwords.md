@@ -1,6 +1,6 @@
 # 0073. Import and fill saved passwords with Chromium's password manager
 
-- Status: accepted on 2026-12-09. Passwords stay off in every build, signed releases included, until the passwords page exists. The real key does not wait for them. See decision 8.
+- Status: accepted on 2026-12-09. Passwords stay off in every build, signed releases included, until the passwords page of [0075](0075-a-passwords-page.md) is checked by hand. The real key does not wait for them. See decision 8.
 - Date: 2026-12-07, reviewed for security and extended to Zen and Firefox on 2026-12-08
 
 Replaces decision 4 of [0011](0011-passwords-and-passkeys-through-the-system-manager.md), decisions 1 to 3 of [0019](0019-chrome-logins-move-to-passwords-during-setup.md), and decision 3 of [0046](0046-saved-passwords-through-extensions.md).
@@ -96,11 +96,11 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - With a CEF that lacks the patch, tandem says so once in the log, sends no login and the import fails cleanly.
 8. To do: install the patched CEF as the shared build (`just build-cef-codecs --from gen`) before a release, so the shipped app carries patch 0012.
 9. To do: check on a real Chrome profile that it still uses `v10`, and Arc's and Brave's item names. This shows the Keychain prompt on the human's screen, so the human runs it.
-10. Later: a passwords page in Settings to list, reveal and delete. A "Never for this site" answer. A fill menu when several logins match. Asking for a Zen or Firefox primary password.
+10. Done: a passwords page in Settings to list, reveal and delete, and a "Never here" answer. See [0075](0075-a-passwords-page.md). Later: a fill menu when several logins match. Asking for a Zen or Firefox primary password.
 11. Later: update the site's "Not yet" once a release fills.
 12. To do: try the Zen import on the human's own Zen profile. Only fixture profiles were read so far.
 13. To do: the steps under "The store's key", "Still to do". They and the passwords page of item 10 block turning passwords on. Until then they are off in every build without `TANDEM_PASSWORDS`.
-14. Later: a save card that is easier to notice. The human tried it on 2026-12-09 and it worked, but it blends into dark pages. Proposed: a `rule` hairline edge, the site's icon, a short question ("Save this password?") over the username and eight dots, and a toast once it is saved. Same place, and it still takes no focus. "Never here" waits for the passwords page, so it can be undone.
+14. Done with the passwords page: a save card that is easier to notice. See [0075](0075-a-passwords-page.md), decision 7.
 
 ## The store's key
 
@@ -126,7 +126,7 @@ Decided on 2026-12-09: the data protection keychain. Hardly anyone uses tandem y
 ### What it does not cover
 
 - Software running as the human that can drive tandem or load code into it. The hardened runtime on signed builds is the defence there.
-- A person at the unlocked Mac. Asking for Touch ID before a password is shown or exported belongs with the passwords page.
+- A person at the unlocked Mac. The passwords page asks for Touch ID before it shows one. See [0075](0075-a-passwords-page.md).
 
 ### Still to do
 
@@ -138,12 +138,12 @@ Decided on 2026-12-09: the data protection keychain. Hardly anyone uses tandem y
 
 ## Open questions
 
-1. **Touch ID before a password is shown or exported.** With the passwords page.
+1. **Touch ID before a password is shown.** Decided in [0075](0075-a-passwords-page.md).
 2. **A Zen or Firefox primary password.** tandem could ask for it in the import row, with a secure field, use it once in memory and keep nothing. The decrypt already takes a password and is tested against NSS with one set. The row and its copy are the human's call. Until then the row says the browser has a primary password.
 3. **Which profile an import goes to.** It goes to the Default profile. Someone who lives in a named profile gets nothing filled there. The alternative is the profile of the window Settings was opened from.
 4. **Scripted popups.** A sign-in popup a page opens is not one of the human's tabs to the password manager, so it neither fills nor offers to save. That is the safe side. Turning it on is a choice.
 5. **Private windows.** Chromium fills in a private window from the Default profile's store and never saves there, as Chrome does. tandem follows.
-6. **Chromium's own password pages.** If the human can open `chrome://password-manager`, that is a list and delete page today, with Chromium's look. Agents cannot open it.
+6. **Chromium's own password pages.** They do not open in tandem. See [0075](0075-a-passwords-page.md).
 
 ## Consequences
 
@@ -162,7 +162,6 @@ Harder:
 - A page that submits a username over about 64,000 bytes gets no save card. It can only hide its own.
 - A human who chooses Always Allow on the import's prompt lets tandem read that browser's key from then on. The row says to choose Allow.
 - tandem's passwords do not appear in Apple's Passwords app or on the human's iPhone. People who want that keep using Apple Passwords through ADR 0046.
-- With no passwords page yet, the human cannot see or delete a saved login in tandem.
 - The import shows the same prompt malware uses. The row explains it as it appears.
 
 ## Sources

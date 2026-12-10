@@ -41,11 +41,17 @@ mod notice_demo;
 #[path = "support/panel_demo.rs"]
 mod panel_demo;
 #[cfg(target_os = "macos")]
+#[path = "support/passwords_demo.rs"]
+mod passwords_demo;
+#[cfg(target_os = "macos")]
 #[path = "support/replay_demo.rs"]
 mod replay_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/settings_demo.rs"]
 mod settings_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/settle.rs"]
+mod settle;
 #[cfg(target_os = "macos")]
 #[path = "support/site_demo.rs"]
 mod site_demo;
@@ -252,8 +258,9 @@ fn main() -> anyhow::Result<()> {
             "agent" | "trail" | "site-you" | "site-news" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
             | "site-rules" | "agents" | "approval" | "approval-answered" | "many-tabs"
-            | "many-tabs-end",
+            | "many-tabs-end" | "save-password",
         ) => {}
+        Some(which) if which.starts_with("passwords") => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
         }
@@ -295,6 +302,9 @@ fn main() -> anyhow::Result<()> {
 
     let settings = match demo.as_deref() {
         Some("shortcuts") => Some(settings_demo::shortcuts(mtm, &chrome)?),
+        Some(which) if which.starts_with("passwords") => {
+            Some(passwords_demo::show(mtm, &chrome, which)?)
+        }
         Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
         _ => None,
     };
@@ -309,6 +319,10 @@ fn main() -> anyhow::Result<()> {
     };
 
     let notice = match demo.as_deref() {
+        Some("save-password") => {
+            let window = chrome.window().context("the chrome has no window")?;
+            Some(passwords_demo::save_card(mtm, &window, &browsers)?)
+        }
         Some(which @ ("notice" | "notice-more")) => {
             let window = chrome.window().context("the chrome has no window")?;
             Some(notice_demo::show(
@@ -326,7 +340,7 @@ fn main() -> anyhow::Result<()> {
             None => chrome.window().context("the chrome has no window")?,
         };
         // Let deferred layout, appearance changes and animations settle first.
-        settle(std::time::Duration::from_millis(600));
+        settle::settle(std::time::Duration::from_millis(600));
         snapshot(&window, &path)?;
         tracing::info!(%path, "snapshot written");
         let _ = std::fs::remove_dir_all(std::env::temp_dir().join("tandem-replay-demo"));
@@ -345,13 +359,6 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
-
-    // Runs the main run loop for a while, so queued work and animations finish.
-    fn settle(time: std::time::Duration) {
-        use objc2_foundation::{NSDate, NSRunLoop};
-        let until = NSDate::dateWithTimeIntervalSinceNow(time.as_secs_f64());
-        NSRunLoop::currentRunLoop().runUntilDate(&until);
-    }
 
     // Draws the window's content into a PNG. AppKit marks these calls unsafe.
     #[allow(unsafe_code)]

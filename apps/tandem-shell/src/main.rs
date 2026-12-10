@@ -50,6 +50,8 @@ mod last_frames;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod launch;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod login_book;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod nearby_sign_in;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod notifications;

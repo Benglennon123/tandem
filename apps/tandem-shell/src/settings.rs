@@ -113,6 +113,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     // No hook, no import rows. See `tandem_engine_cef::passwords::enabled`.
     if tandem_engine_cef::passwords::enabled() {
         window.set_passwords_hook(crate::passwords::import);
+        tandem_ui_mac::mac::set_logins(std::sync::Arc::new(crate::login_book::open));
     }
     if window.welcome_pending() {
         resume_welcome(&window);

@@ -105,6 +105,7 @@ fn show(tab: TabId, copy: &NoticeCopy, first: bool) {
         return;
     };
     let spec = PromptSpec {
+        site: None,
         code: None,
         agent: None,
         title: copy.title.clone(),

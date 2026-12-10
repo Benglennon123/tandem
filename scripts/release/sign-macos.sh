@@ -49,7 +49,7 @@ fi
 if [[ -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
   # With the group, tandem may keep real passwords. The framework must then carry the
   # password patches as they are in this checkout: without 0013 the key would sit in
-  # the login keychain, and without 0012 an agent's tab would not be kept apart.
+  # the login keychain, and without 0012 and 0014 an agent's tab would not be kept apart.
   scripts/release/check-password-patches.sh "$app"
   cp "$TANDEM_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
   team="$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$TANDEM_SIGN_IDENTITY")"

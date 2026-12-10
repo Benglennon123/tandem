@@ -134,6 +134,7 @@ use self::sidebar::*;
 pub(crate) use self::site_icons::IconWatcher;
 use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
+pub(crate) use self::toast::copy_to_clipboard;
 use self::toolbar::*;
 pub(crate) use self::type_probe::schedule_from_env as schedule_type_probe;
 use self::ui::*;

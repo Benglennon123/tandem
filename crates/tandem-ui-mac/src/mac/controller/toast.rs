@@ -96,7 +96,7 @@ impl State {
 }
 
 /// Puts `text` on the clipboard. Returns false for empty text, or if it failed.
-pub(super) fn copy_to_clipboard(text: &str) -> bool {
+pub(crate) fn copy_to_clipboard(text: &str) -> bool {
     if text.is_empty() {
         return false;
     }

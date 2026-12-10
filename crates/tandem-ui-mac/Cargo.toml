@@ -27,6 +27,7 @@ tandem-responsiveness.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true
+zeroize.workspace = true
 tandem-workspace-hack.workspace = true
 
 # AppKit bindings exist only on macOS. Other platforms build the model alone.
@@ -37,7 +38,7 @@ block2.workspace = true
 objc2.workspace = true
 objc2-foundation = { workspace = true, features = [
     "NSArray", "NSAttributedString", "NSData", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSURL", "NSValue",
-    "NSBundle", "NSDictionary", "NSEnumerator", "NSError", "NSOperation", "NSRange", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSTimer", "block2",
+    "NSBundle", "NSDictionary", "NSDistributedNotificationCenter", "NSEnumerator", "NSError", "NSOperation", "NSRange", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSTimer", "block2",
 ] }
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
@@ -46,7 +47,7 @@ objc2-app-kit = { workspace = true, features = [
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPasteboard",
     "NSOpenPanel", "NSPanel", "NSParagraphStyle", "NSPopUpButton", "NSResponder", "NSRunningApplication",
-    "NSSavePanel", "NSScreen", "NSScrollView", "NSClipView", "NSSecureTextField", "NSText", "NSTextField",
+    "NSSavePanel", "NSScreen", "NSScrollView", "NSSegmentedControl", "NSClipView", "NSSecureTextField", "NSText", "NSTextField",
     "NSTextFieldCell", "NSTextView", "NSToolbar", "NSTrackingArea", "NSView", "NSVisualEffectView",
     "NSWindow", "NSWorkspace",
 ] }
@@ -70,6 +71,8 @@ objc2-core-video = { workspace = true, features = [
     "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn",
 ] }
 objc2-core-media = { workspace = true, features = ["CMTime"] }
+# Touch ID before a saved password shows. See ADR 0075.
+objc2-local-authentication = { workspace = true, features = ["LAContext", "block2"] }
 
 [dev-dependencies]
 tandem-history = { workspace = true, features = ["fixtures"] }
@@ -80,7 +83,7 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2.workspace = true
-objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSView"] }
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSView", "NSAccessibility", "NSButton", "NSControl", "NSSegmentedControl"] }
 objc2-foundation = { workspace = true, features = ["NSData", "NSDictionary", "NSGeometry"] }
 # Registers the app bundle's Geist for snapshots, as the bundle's ATSApplicationFontsPath does.
 objc2-core-foundation = { workspace = true, features = ["CFURL"] }

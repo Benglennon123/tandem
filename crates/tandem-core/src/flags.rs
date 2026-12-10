@@ -208,7 +208,7 @@ pub const PICTURE_BOOK: Flag = flag(
 pub const PASSWORDS: Flag = flag(
     "TANDEM_PASSWORDS",
     Kind::Product,
-    "Saved passwords fill in the human's tabs, a sign-in offers to save, and Settings > Import brings passwords from other browsers. Off in every build, signed releases included, until there is a page to see and delete logins. In a build not signed with a keychain access group the store's key is a constant, so use only made-up logins there. Needs CEF patch 0012.",
+    "Saved passwords fill in the human's tabs, a sign-in offers to save, Settings > Passwords lists them, and Settings > Import brings passwords from other browsers. Off in every build, signed releases included, until the human turns them on. In a build not signed with a keychain access group the store's key is a constant, so use only made-up logins there. Needs CEF patches 0012 and 0014.",
     Unset::Off,
     "crates/tandem-engine-cef/src/passwords/mod.rs",
     Some(73),

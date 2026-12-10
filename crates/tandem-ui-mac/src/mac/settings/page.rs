@@ -59,7 +59,7 @@ impl SettingsPage {
         let stage = Stage::new(mtm, Fill::Page);
         let sections: Vec<(SettingsPane, Rc<dyn Section>)> = SettingsPane::shown()
             .into_iter()
-            .map(|pane| (pane, section(&cx, pane)))
+            .map(|pane| (pane, section(&cx, &host, pane)))
             .collect();
         let rows = SettingsPane::shown()
             .into_iter()
@@ -105,6 +105,12 @@ impl SettingsPage {
         cx.set_leave(move || {
             if let Some(this) = weak.upgrade() {
                 this.close();
+            }
+        });
+        let weak = Rc::downgrade(&this);
+        cx.set_go_to(move |pane| {
+            if let Some(this) = weak.upgrade() {
+                this.select(pane);
             }
         });
         let weak: Weak<Self> = Rc::downgrade(&this);
@@ -256,7 +262,7 @@ impl SettingsPage {
 }
 
 /// The section that fills a pane.
-fn section(cx: &Rc<Cx>, pane: SettingsPane) -> Rc<dyn Section> {
+fn section(cx: &Rc<Cx>, host: &CoverHost, pane: SettingsPane) -> Rc<dyn Section> {
     match pane {
         SettingsPane::Appearance => super::appearance::AppearanceSection::new(cx),
         SettingsPane::Search => super::search::SearchSection::new(cx),
@@ -265,6 +271,7 @@ fn section(cx: &Rc<Cx>, pane: SettingsPane) -> Rc<dyn Section> {
         SettingsPane::Shortcuts => super::shortcuts::ShortcutsSection::new(cx),
         SettingsPane::DefaultBrowser => super::default_browser::DefaultBrowserSection::new(cx),
         SettingsPane::Import => super::import::ImportSection::new(cx),
+        SettingsPane::Passwords => super::passwords::PasswordsSection::new(cx, host),
         SettingsPane::Updates => super::updates::UpdatesSection::new(cx),
         SettingsPane::Privacy => super::privacy::PrivacySection::new(cx),
         SettingsPane::Permissions => super::permissions::PermissionsSection::new(cx),
