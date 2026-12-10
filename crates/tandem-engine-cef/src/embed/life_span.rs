@@ -139,6 +139,7 @@ wrap_life_span_handler! {
                 no_store::forget(browser.identifier());
                 devtools::forget(browser.identifier());
                 crate::passwords::forget(browser.identifier());
+                crate::sign_in_guard::browser::forget(browser.identifier());
                 crate::live::closed(crate::live::Kind::Embedded);
                 browsers::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
                 // An agent's tab the human closed leaves the broker too.

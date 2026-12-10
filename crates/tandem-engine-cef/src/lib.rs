@@ -72,6 +72,8 @@ mod notify;
 pub mod page_timing;
 #[cfg(feature = "cef")]
 pub mod passkeys;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod password_memory;
 pub mod passwords;
 pub mod pip;
 pub mod place;
@@ -101,6 +103,8 @@ pub(crate) mod scroll_timing;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod share_renderers;
 pub(crate) mod shutdown_watch;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod sign_in_guard;
 #[cfg(feature = "cef")]
 mod sigterm;
 pub(crate) mod site;

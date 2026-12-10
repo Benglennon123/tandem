@@ -6,6 +6,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 ## Before you start
 
+- Before a release, run `just bundle-shell` and `just handover-check`. It checks in a hidden run of about 30 seconds that nothing the human types or is filled reaches an agent when a tab changes hands. It needs a dev build, since a signed one ignores the debugging port it uses. Agents may run it.
 - Install or open the new build. Use your everyday profile, since sign-ins and the session are part of the check.
 - Open Console.app on the side, or run the build from a terminal with `RUST_LOG=info`, so a crash or a `slow frame` shows.
 - Note your open tabs and spaces. The last item checks they come back.

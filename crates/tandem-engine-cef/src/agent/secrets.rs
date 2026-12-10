@@ -5,8 +5,11 @@
 //! each cross-site frame's. It clears password fields in the document, in open shadow
 //! roots and in same-origin frames, as the page would see a person clear them, so a
 //! framework's copy of the value is emptied too. Chromium may have emptied a field
-//! already, without telling the page, so an empty field is announced as well. It answers how many it cleared, never
-//! what they held.
+//! already, without telling the page, so an empty field is announced as well. It answers
+//! how many it cleared, never what they held.
+//!
+//! A field the human revealed with "Show password" is a text field by now. It is known
+//! from [`crate::password_memory`], or by a name that says password.
 
 use serde_json::{Value, json};
 
@@ -15,7 +18,8 @@ const TIMEOUT_MS: u32 = 2_000;
 
 /// Clears every filled password field it can reach and answers how many.
 const SCRIPT: &str = r#"(() => {
-  const fields = 'input[type="password" i], input[autocomplete~="current-password" i], input[autocomplete~="new-password" i]';
+  const fields = 'input[type="password" i], input[autocomplete~="current-password" i], input[autocomplete~="new-password" i], ' +
+    ["passw", "pwd"].flatMap((p) => ["name", "id"].map((a) => `input:is([type="text" i], :not([type]))[${a}*="${p}" i]`)).join(", ");
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   let cleared = 0;
   const walk = (root) => {
@@ -77,6 +81,7 @@ mod run {
                     Err(error) => tracing::debug!(%error, "frame not cleared of passwords"),
                 }
             }
+            total += crate::password_memory::browser::clear(&self.browser).await?;
             tracing::debug!(cleared = total, "password fields cleared");
             let given = self.let_go_of_logins().await?;
             let document = self.document().await?;

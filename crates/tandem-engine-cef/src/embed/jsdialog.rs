@@ -1,7 +1,7 @@
 //! JavaScript dialogs: an agent's tab keeps them for the agent, the human's tabs show
-//! them as prompts.
+//! them as prompts. So does an agent's tab while the human has it.
 //!
-//! In a tab with an owning agent, `alert`, `confirm`, `prompt` and `beforeunload` never
+//! In a tab an agent drives, `alert`, `confirm`, `prompt` and `beforeunload` never
 //! show and never pause the agent. Chromium's callback waits in [`AGENT`] until the
 //! agent answers through `handle_dialog`. In the human's tabs the dialog goes to
 //! `prompts`, as before. Everything here runs on the CEF UI thread.
@@ -38,11 +38,9 @@ pub(crate) fn answer(browser: i32, answer: DialogAnswer) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether an agent drives the page, and not the human who took it or was asked for.
 fn is_agent(owner: &OwnerSlot) -> bool {
-    owner
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .is_some()
+    crate::prompts::owner_of(owner).is_some_and(|o| !o.hold.human_drives())
 }
 
 /// Keeps a dialog for the agent. Any dialog it replaced is declined.
