@@ -36,7 +36,7 @@ tandem-workspace-hack.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true, optional = true }
 objc2-app-kit = { workspace = true, optional = true, features = [
-    "NSView", "NSWindow", "NSScreen", "NSGraphics", "NSMenu", "NSMenuItem", "NSEvent",
+    "NSView", "NSWindow", "NSScreen", "NSGraphics", "NSGraphicsContext", "NSMenu", "NSMenuItem", "NSEvent",
     "NSPasteboard", "NSSavePanel", "NSPanel", "NSApplication", "NSWorkspace",
 ] }
 objc2-core-foundation = { workspace = true, optional = true, features = ["CFBase", "CFData", "CFDictionary", "CFNumber", "CFString"] }
