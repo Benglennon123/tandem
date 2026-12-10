@@ -113,7 +113,7 @@ These need tandem set as the default browser.
 ## Recovery
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
-22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
+22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold. Before you quit, also sign in to a site in a second space. Correct: after the relaunch that space is still signed in, and the first space is not signed in to that account.
 
 ## After
 

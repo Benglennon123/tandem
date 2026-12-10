@@ -29,7 +29,9 @@ static ADDING: AtomicBool = AtomicBool::new(false);
 pub(crate) fn prepare(cache: &Path) {
     let profile = tandem_core::paths::default_profile_dir();
     match tandem_extensions::prepare(&profile, cache) {
-        Ok(helper) => tandem_engine_cef::runtime::load_extensions(vec![helper]),
+        Ok(helper) => {
+            tandem_engine_cef::runtime::load_extensions(helper.into_iter().collect());
+        }
         Err(error) => tracing::warn!(%error, "extensions will not load this launch"),
     }
 }

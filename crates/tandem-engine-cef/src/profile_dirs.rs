@@ -26,6 +26,14 @@ pub(crate) fn profile_dir(root: &Path, session: SessionId) -> PathBuf {
     root.join(format!("{PREFIX}{session}"))
 }
 
+/// True for the folder of a named profile. False for Default's, and for the empty path
+/// of a private window.
+#[must_use]
+pub(crate) fn is_named(dir: &Path) -> bool {
+    dir.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with(PREFIX))
+}
+
 /// Renames the folder of `session`, so no profile opens it again. False when it has
 /// none, as for a space that never showed a page.
 pub(crate) fn set_aside(root: &Path, session: SessionId) -> std::io::Result<bool> {
@@ -67,6 +75,15 @@ mod tests {
         assert_eq!(profile_dir(root, a).parent(), Some(root));
         assert_ne!(profile_dir(root, a), profile_dir(root, b));
         assert_eq!(profile_dir(root, a), profile_dir(root, a));
+    }
+
+    #[test]
+    fn named_profiles_are_told_from_default_and_private() {
+        let root = Path::new("/tmp/cef");
+        assert!(is_named(&profile_dir(root, SessionId::new())));
+        for other in [root, &root.join("Default"), Path::new("")] {
+            assert!(!is_named(other), "{}", other.display());
+        }
     }
 
     #[test]

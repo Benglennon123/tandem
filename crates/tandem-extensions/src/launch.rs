@@ -32,12 +32,13 @@ struct External<'a> {
 }
 
 /// Writes the launch files for the extensions installed in `profile`. Returns the
-/// helper's folder, for the app to load unpacked.
+/// helper's folder, for the app to load unpacked, or `None` with no extension to turn
+/// on: the helper's worker takes a renderer of its own in every space's profile.
 ///
 /// # Errors
 ///
 /// When the installed list cannot be read or a file cannot be written.
-pub fn prepare(profile: &Path, cef_cache: &Path) -> Result<PathBuf, ExtensionsError> {
+pub fn prepare(profile: &Path, cef_cache: &Path) -> Result<Option<PathBuf>, ExtensionsError> {
     let installed = Installed::open(profile)?;
     write_external(&installed, &cef_cache.join(EXTERNAL_DIR))?;
     let helper = installed.helper_dir();
@@ -47,7 +48,7 @@ pub fn prepare(profile: &Path, cef_cache: &Path) -> Result<PathBuf, ExtensionsEr
         helper = %helper.display(),
         "extensions ready for launch"
     );
-    Ok(helper)
+    Ok((!installed.list().is_empty()).then_some(helper))
 }
 
 /// One file per installed extension, and none for any other.
@@ -149,13 +150,20 @@ mod tests {
     }
 
     #[test]
+    fn no_helper_loads_without_extensions() {
+        let profile = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        assert_eq!(prepare(profile.path(), cache.path()).unwrap(), None);
+    }
+
+    #[test]
     fn the_helper_turns_on_only_what_tandem_installed() {
         let profile = tempfile::tempdir().unwrap();
         let cache = tempfile::tempdir().unwrap();
         let mut installed = Installed::open(profile.path()).unwrap();
         installed.put(id(VIMIUM), "2.4.2", b"crx").unwrap();
 
-        let helper = prepare(profile.path(), cache.path()).unwrap();
+        let helper = prepare(profile.path(), cache.path()).unwrap().unwrap();
 
         let manifest: serde_json::Value =
             serde_json::from_slice(&fs::read(helper.join("manifest.json")).unwrap()).unwrap();
