@@ -283,6 +283,12 @@ prerender-check APP="target/bundle/tandem-shell.app":
 crash-test *ARGS:
     python3 scripts/check/crash-test.py {{ARGS}}
 
+# Check on running processes that Chromium's sandbox is on: asks macOS about each helper,
+# and tries to break out of each from inside. Hidden, about 15 seconds. Build first with
+# `just bundle-shell`. Pass --app PATH, --keep. `just release` runs it. See ADR 0075.
+sandbox-check *ARGS:
+    python3 scripts/check/sandbox-check.py {{ARGS}}
+
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
 # See docs/visual-checks.md.

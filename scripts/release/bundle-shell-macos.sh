@@ -8,6 +8,7 @@
 #   tandem-shell.app/Contents/Resources/Fonts/          Geist and Geist Mono, the brand faces
 #   tandem-shell.app/Contents/Resources/licenses/       open source licenses, see licenses.sh
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
+#   tandem-shell.app/Contents/Frameworks/libtandem_sandbox.dylib     starts each helper's sandbox
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
 #
@@ -92,6 +93,16 @@ if ! links_framework; then
   exit 1
 fi
 
+# The helper must load the library that starts the sandbox before every other one, or
+# their initializers run with the human's full rights (ADR 0075).
+sandbox_lib="libtandem_sandbox.dylib"
+first_library="$(otool -L "$bin_dir/tandem-shell-helper" | awk 'NR == 2 { print $1 }')"
+if [[ "$first_library" != "@executable_path/../../../$sandbox_lib" ]]; then
+  echo "the helper loads $first_library before $sandbox_lib, so it would run code" >&2
+  echo "outside the sandbox. See apps/tandem-shell/src/bin/helper.rs." >&2
+  exit 1
+fi
+
 # cef-dll-sys puts the distribution at $CEF_PATH/<cef version>/cef_macos_<arch>, or uses
 # $CEF_PATH directly if it already holds one. Take the version the binaries were built
 # against: after a CEF bump both versions sit side by side, and a framework of the other
@@ -124,7 +135,7 @@ if [[ "$profile" == debug && "$out_dir" == target/bundle && -z "$sparkle_dir" \
       printf '%s\n' "$bundle_id" "$display_name" "$icon_name" "$version" "$build" \
         "${TANDEM_LICENSES_RUST:-}" "$framework" "$bin_dir"
       stat -f '%N %m %z' "$bin_dir/$name" "$bin_dir/$helper_bin" "$bin_dir/tandem-mcp-stdio" \
-        "$framework" "$0" scripts/release/licenses.sh
+        "$bin_dir/$sandbox_lib" "$framework" "$0" scripts/release/licenses.sh
       find apps/tandem-shell/bundle "apps/tandem-shell/$icon_name.icon" -type f -exec stat -f '%N %m %z' {} + | sort
     } | shasum -a 256 | cut -d' ' -f1
   )"
@@ -243,6 +254,7 @@ for dir in "$resources"/*.lproj; do
   mkdir "$dir"
   ln -s ../en.lproj/locale.pak "$dir/locale.pak"
 done
+clone "$bin_dir/$sandbox_lib" "$app/Contents/Frameworks/$sandbox_lib"
 if [[ -n "$sparkle_dir" ]]; then
   # ditto keeps the framework's symlinks, which its signature covers.
   ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
@@ -291,6 +303,7 @@ if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
   : "${TANDEM_SIGN_IDENTITY:?set TANDEM_SIGN_IDENTITY to sign with the passkey entitlement}"
   : "${TANDEM_PROVISIONING_PROFILE:?set TANDEM_PROVISIONING_PROFILE to the profile path}"
   cp "$TANDEM_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
+  codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$app/Contents/Frameworks/$sandbox_lib"
   for helper_app in "$app/Contents/Frameworks/"*Helper*.app; do
     codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$helper_app"
   done

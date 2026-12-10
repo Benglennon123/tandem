@@ -281,9 +281,39 @@ fn allowed(real_key: bool, text: Option<&str>) -> Vec<Switch> {
     }
 }
 
+/// Whether `args` ask for one of Chromium's helper processes, as `--type=renderer` does.
+/// Chromium takes a switch with one dash or two.
+#[must_use]
+pub(crate) fn names_a_process_type(args: impl IntoIterator<Item = std::ffi::OsString>) -> bool {
+    args.into_iter().any(|arg| {
+        let arg = arg.to_string_lossy();
+        let name = arg.split('=').next().unwrap_or_default();
+        name == "--type" || name == "-type"
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_build_with_a_real_key_keeps_its_sandbox() {
+        let off = "--no-sandbox --disable-gpu-sandbox --renderer-cmd-prefix=/tmp/x";
+        assert!(allowed(true, Some(off)).is_empty());
+    }
+
+    #[test]
+    fn a_process_type_is_seen_with_one_dash_or_two() {
+        let asks = |args: &[&str]| names_a_process_type(args.iter().map(|a| (*a).into()));
+        assert!(asks(&["--no-sandbox", "--type=renderer"]));
+        assert!(asks(&["-type=utility"]));
+        assert!(asks(&["--type"]));
+        assert!(!asks(&[]));
+        assert!(!asks(&[
+            "https://example.com/?--type=renderer",
+            "--typed=1"
+        ]));
+    }
 
     #[test]
     fn a_build_with_a_real_key_takes_no_extra_switches() {

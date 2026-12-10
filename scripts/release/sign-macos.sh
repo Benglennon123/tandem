@@ -88,6 +88,8 @@ for lib in "$cef/Libraries/"*.dylib; do
   [[ -e "$lib" ]] && sign "$lib"
 done
 sign "$cef"
+# Starts each helper's sandbox. See ADR 0075.
+sign "$frameworks/libtandem_sandbox.dylib"
 
 # CEF looks for these names. Its GPU process runs in the plain helper, and the Widevine
 # CDM in a utility process there. Alerts shows notifications and needs no exception.
