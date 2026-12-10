@@ -106,6 +106,9 @@ impl Broker {
         let Some(entry) = tabs.get_mut(&tab) else {
             return Ok(());
         };
+        // Naming what is under the point waits for the page. The human may have taken
+        // the tab meanwhile, and holding the action would take it back from them.
+        entry.authorize(agent, tab)?;
         entry.point = match action {
             Action::ClickAt { x, y, .. } => at_point.clone().map(|t| ((*x, *y), t)),
             _ => None,
@@ -184,6 +187,7 @@ impl Broker {
         let Some(entry) = tabs.get_mut(&tab) else {
             return Ok(());
         };
+        entry.authorize(agent, tab)?;
         let origin = origin(entry.url.as_ref());
         let site = host(entry.url.as_ref());
         match self.sites.get(&origin, SitePermission::AgentScripts) {
@@ -254,7 +258,7 @@ impl Broker {
                 }
                 self.log
                     .append(held.agent, tab, LogEntry::Act(action.clone()));
-                match self.run(tab, action).await {
+                match self.run(crate::secrets::By::Approved, tab, action).await {
                     Ok(_) => format!("the human allowed {}, and it ran", ask.what),
                     Err(error) => format!("the human allowed {}, but it failed: {error}", ask.what),
                 }

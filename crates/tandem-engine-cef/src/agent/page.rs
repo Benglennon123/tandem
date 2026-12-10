@@ -108,6 +108,9 @@ pub struct AgentPage {
     pub(super) previews: Vec<String>,
     /// The last document an agent's script ran in, by its loader. See [`super::fresh`].
     pub(super) scripted: Option<String>,
+    /// The document that held a password when the agent gained the tab, by its loader,
+    /// until it is loaded again. See [`super::secrets`].
+    pub(super) held_password: Option<String>,
 }
 
 impl AgentPage {
@@ -141,6 +144,7 @@ impl AgentPage {
             aimed: None,
             previews: Vec::new(),
             scripted: None,
+            held_password: None,
         }
     }
 
@@ -521,6 +525,9 @@ impl Page for AgentPage {
         tailor: Option<tandem_core::ActiveTailor>,
     ) -> Result<Vec<String>, EngineError> {
         self.off_browser_pages().await?;
+        if tailor.is_some() {
+            self.note_script().await?;
+        }
         self.preview(tailor).await
     }
 }

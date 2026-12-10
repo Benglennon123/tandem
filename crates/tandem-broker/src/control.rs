@@ -87,6 +87,14 @@ impl Broker {
         Ok(())
     }
 
+    /// Whether the human took `tab` over.
+    pub(crate) fn human_has(&self, tab: TabId) -> bool {
+        self.state()
+            .tabs
+            .get(&tab)
+            .is_some_and(|t| t.control == Control::Human)
+    }
+
     /// The owning agent takes control back after asking for the human.
     ///
     /// Use this when the human finished but did not hand back, or when the agent no
@@ -118,7 +126,7 @@ impl Broker {
                 entry.control = Control::Agent;
             }
         }
-        entry.scrub = true;
+        entry.scrub += 1;
         notify(&state, tab);
         drop(state);
         self.log.append(agent, tab, LogEntry::HandBack);
@@ -139,7 +147,7 @@ impl Broker {
         crate::guard::drop_held(entry);
         entry.control = Control::Agent;
         entry.asked_at = None;
-        entry.scrub = true;
+        entry.scrub += 1;
         tracing::info!(%tab, owner = %entry.owner, "handed back to agent");
         notify(&state, tab);
         Ok(())

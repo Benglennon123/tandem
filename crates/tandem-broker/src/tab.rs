@@ -46,10 +46,11 @@ pub(crate) struct TabEntry {
     pub(crate) held: Option<crate::guard::Held>,
     /// What the human chose about the last approval, for the agent's next result.
     pub(crate) outcome: Option<String>,
-    /// The agent just gained control, so the page may hold a password the human
-    /// filled. Its password fields are cleared before the agent's next call.
-    pub(crate) scrub: bool,
-    /// The agent ran a script in this tab, which may still run in its page.
+    /// How many times the agent gained control since the page was last cleared. Above
+    /// zero the page may hold a password the human filled, and its password fields are
+    /// cleared before the agent's next call.
+    pub(crate) scrub: u32,
+    /// The agent ran a script or tried a tailor in this tab, which may still run there.
     pub(crate) scripted: bool,
 }
 
@@ -74,7 +75,7 @@ impl TabEntry {
             dialog: None,
             held: None,
             outcome: None,
-            scrub: false,
+            scrub: 0,
             scripted: false,
         }
     }

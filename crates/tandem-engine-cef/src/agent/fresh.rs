@@ -64,7 +64,7 @@ mod run {
 
     impl AgentPage {
         /// The loader of the main frame's document. It changes with each document.
-        async fn document(&mut self) -> Result<String, EngineError> {
+        pub(crate) async fn document(&mut self) -> Result<String, EngineError> {
             let devtools = self.devtools().await?;
             let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
             navigation::main_document(&tree)
@@ -78,8 +78,11 @@ mod run {
             Ok(())
         }
 
-        /// Whether the password manager gave the page shown now a login.
-        pub(crate) async fn given_login(&mut self) -> Result<bool, EngineError> {
+        /// Takes back every login the password manager gave the tab, and drops the pages
+        /// kept for going back, which hold what was typed or ran in them. Answers whether
+        /// the page shown now was given a login. The tab is an agent's, so the password
+        /// manager is off in it already.
+        pub(crate) async fn let_go_of_logins(&mut self) -> Result<bool, EngineError> {
             let devtools = self.devtools().await?;
             let reply = devtools
                 .call("Tandem.setPasswords", json!({ "enabled": false }))
@@ -109,9 +112,20 @@ mod run {
             Ok(())
         }
 
+        /// Rids the tab of what the agent ran in it: the tailor it tried, which would run
+        /// on each next load, the pages kept for going back, and the page shown now if
+        /// the human may sign in there.
+        pub(crate) async fn shed_agent_scripts(&mut self) -> Result<(), EngineError> {
+            self.remove_previews().await?;
+            self.shed_document().await?;
+            // Last, since the load may have kept the old document.
+            self.let_go_of_logins().await?;
+            Ok(())
+        }
+
         /// Loads the page again if an agent's script ran in its document and the human
         /// may sign in there.
-        pub(crate) async fn shed_agent_scripts(&mut self) -> Result<(), EngineError> {
+        async fn shed_document(&mut self) -> Result<(), EngineError> {
             let Some(scripted) = self.scripted.clone() else {
                 return Ok(());
             };

@@ -4,6 +4,7 @@
 //! as text, and answers with the last URL it was sent to and an empty snapshot. The
 //! tests check the broker's rules, never page behaviour.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
@@ -29,9 +30,15 @@ pub(crate) struct Recorder {
     owners: Arc<Mutex<Vec<PageOwner>>>,
     human: Arc<Mutex<Vec<HumanTab>>>,
     snapshot: Arc<Mutex<Snapshot>>,
+    fail_clears: Arc<AtomicBool>,
 }
 
 impl Recorder {
+    /// Whether every page fails to clear its password fields from now on.
+    pub(crate) fn fail_clears(&self, fail: bool) {
+        self.fail_clears.store(fail, Ordering::Relaxed);
+    }
+
     /// Pages report [`Attention::Needed`] with this reason as soon as they open.
     pub(crate) fn prompt_on_open(reason: &str) -> Self {
         Self {
@@ -108,6 +115,7 @@ impl Recorder {
             url: None,
             taken,
             snapshot: Arc::clone(&self.snapshot),
+            fail_clears: Arc::clone(&self.fail_clears),
         })
     }
 }
@@ -163,6 +171,7 @@ struct RecordedPage {
     url: Option<Url>,
     taken: bool,
     snapshot: Arc<Mutex<Snapshot>>,
+    fail_clears: Arc<AtomicBool>,
 }
 
 /// Dropping a page writes `release` for a taken tab and `drop` for one the agent
@@ -228,6 +237,9 @@ impl Page for RecordedPage {
 
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {
         push(&self.calls, "clear_secrets".to_owned());
+        if self.fail_clears.load(Ordering::Relaxed) {
+            return Err(EngineError::Timeout("clearing".to_owned()));
+        }
         Ok(())
     }
 

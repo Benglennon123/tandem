@@ -44,7 +44,7 @@ On 2026-12-10, in background runs on temp profiles with made-up logins and the m
 - List, reveal, delete, undo, and no undo once the page closed. A password with quotes, a backslash and a Chinese character came back the same.
 - Two stored entries of one login show as one, go together and come back together.
 - A never-saved site is listed and removed.
-- A login the key does not open is not listed and stays in the store, with the two features of PR #434 set.
+- A login the key does not open is not listed and stays in the store. See "When the key is missing or unreadable" in ADR 0073.
 
 Not checked yet: Touch ID, the clipboard and its clearing, an agent's paste, the Mac locking, "Never here" on a real site, and the page with no key. The clipboard is the human's, so no background run touches it.
 

@@ -5,6 +5,7 @@
 use tandem_core::trail::Step;
 use tandem_core::{AgentId, DevLog, DevLogQuery, LogEntry, TabId};
 
+use crate::secrets::{By, Reads};
 use crate::{Broker, BrokerError};
 
 impl Broker {
@@ -19,7 +20,7 @@ impl Broker {
         query: DevLogQuery,
     ) -> Result<DevLog, BrokerError> {
         self.record(agent, tab, LogEntry::DevLog)?;
-        let mut page = self.agent_page(tab, crate::secrets::Reads::Shown).await?;
+        let mut page = self.agent_page(By::Agent(agent), tab, Reads::Shown).await?;
         let log = page.dev_log(query).await?;
         self.trail_read(tab, Step::ReadLogs, None);
         Ok(log)
