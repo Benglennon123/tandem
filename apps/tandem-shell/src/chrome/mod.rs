@@ -74,6 +74,12 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     crate::reliability::session_read(&read);
     let saved = read.value;
     let restoring = saved.is_some();
+    // Before any page loads, so no profile is open while its folder goes.
+    let dropped = saved
+        .as_ref()
+        .map(SavedSession::profiles_to_delete)
+        .unwrap_or_default();
+    tandem_engine_cef::profile::delete_dropped(&dropped);
     let mut restored = crate::launch::step("startup session model", || {
         saved
             .as_ref()
@@ -118,7 +124,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     });
 
     // The picture book's index is read on its own thread, ready for the first page.
-    crate::picture_book::open();
+    crate::picture_book::open(&dropped);
     crate::history_swipe::start();
     let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
     // History records normal windows only. A private window leaves no trace.

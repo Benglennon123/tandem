@@ -20,6 +20,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
+use tandem_core::SessionId;
 use tandem_durable::Read;
 
 use crate::UiMacError;
@@ -162,6 +163,9 @@ struct Windows {
     /// The last window closed while no other was saved. It stays in the file
     /// until another window saves, so closing the last window keeps its tabs.
     closed_last: Option<u64>,
+    /// Named profiles of windows that left the file, for the next launch to delete.
+    /// In the same write that drops the window, so a crash keeps both or neither.
+    dropped: Vec<SessionId>,
     quitting: bool,
 }
 
@@ -171,14 +175,14 @@ impl Windows {
         match msg {
             Msg::Save(key, session) => {
                 if let Some(closed) = self.closed_last.take_if(|c| *c != key) {
-                    self.saved.remove(&closed);
+                    self.drop_window(closed);
                 }
                 self.saved.insert(key, *session);
                 true
             }
             Msg::Forget(key) if !self.quitting && self.saved.contains_key(&key) => {
                 if self.saved.len() > 1 {
-                    self.saved.remove(&key);
+                    self.drop_window(key);
                     true
                 } else {
                     self.closed_last = Some(key);
@@ -193,11 +197,21 @@ impl Windows {
         }
     }
 
+    /// Takes a window out of the file for good, and its profiles with it.
+    fn drop_window(&mut self, key: u64) {
+        if let Some(window) = self.saved.remove(&key) {
+            self.dropped
+                .extend(window.profiles.iter().map(|p| p.session));
+        }
+    }
+
     /// The file's contents: the first window, with the others inside it.
     fn combined(&self) -> Option<SavedSession> {
         let mut windows = self.saved.values();
         let mut first = windows.next()?.clone();
         first.windows = windows.cloned().collect();
+        first.dropped_profiles.clone_from(&self.dropped);
+        first.dropped_profiles = first.profiles_to_delete();
         Some(first)
     }
 }
@@ -584,6 +598,43 @@ mod tests {
         first.forget();
         store.flush();
         assert_eq!(urls(&load(dir.path()).unwrap()), ["https://two.test/"]);
+    }
+
+    #[test]
+    fn a_closed_window_names_its_profiles_for_deletion() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut first = store.window();
+        let mut second = store.window();
+        let with_space = |name: &str| {
+            let mut b = Browser::new("Personal");
+            b.new_space(name);
+            let profile = b.active_space().profile().unwrap();
+            (SavedSession::capture(&b, &Sidebar::default()), profile)
+        };
+        let (kept, kept_profile) = with_space("Work");
+        let (gone, gone_profile) = with_space("Trip");
+        first.update(kept);
+        second.update(gone);
+        store.flush();
+        assert!(load(dir.path()).unwrap().profiles_to_delete().is_empty());
+
+        second.forget();
+        store.flush();
+        let mut saved = load(dir.path()).unwrap();
+        assert_eq!(saved.profiles_to_delete(), [gone_profile]);
+        // A profile a window still names is never deleted.
+        saved.dropped_profiles.push(kept_profile);
+        assert_eq!(saved.profiles_to_delete(), [gone_profile]);
+
+        // Quitting drops nothing more.
+        store.quitting();
+        first.forget();
+        store.flush();
+        assert_eq!(
+            load(dir.path()).unwrap().profiles_to_delete(),
+            [gone_profile]
+        );
     }
 
     #[test]
