@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use cef::*;
 use serde_json::Value;
-use tandem_engine::EngineError;
+use tandem_engine::{EngineError, HumanHold};
 use tokio::sync::{broadcast, oneshot};
 
 use super::{BrowserHandle, post_to_ui};
@@ -52,6 +52,14 @@ struct Session {
     targets: Targets,
     /// The page's console messages and requests.
     journal: Journal,
+    /// Whether the human has the page, so nothing is kept in the journal.
+    hold: Option<HumanHold>,
+}
+
+impl Session {
+    fn is_private(&self) -> bool {
+        self.hold.as_ref().is_some_and(HumanHold::is_private)
+    }
 }
 
 /// Every page with an observer, by browser ID.
@@ -82,11 +90,14 @@ pub(crate) struct DevTools {
 impl DevTools {
     /// Adds the page's observer if it has none yet.
     pub(crate) async fn attach(browser: BrowserHandle) -> Result<Self, EngineError> {
+        let hold = crate::prompts::owner_of(&browser.owner).map(|owner| owner.hold);
         let id = browser
-            .call(|live| {
+            .call(move |live| {
                 let id = live.id();
                 let mut all = sessions();
-                if all.contains_key(&id) {
+                if let Some(session) = all.get_mut(&id) {
+                    // A capture may have added it before an agent had the page.
+                    session.hold = hold;
                     return Some(id);
                 }
                 let host = live.browser.host()?;
@@ -100,6 +111,7 @@ impl DevTools {
                         events: broadcast::channel(EVENT_BACKLOG).0,
                         targets: Targets::default(),
                         journal: Journal::default(),
+                        hold,
                     },
                 );
                 tracing::debug!(browser = id, "devtools attached");
@@ -289,10 +301,14 @@ pub(crate) fn unobserve(browser: &BrowserHandle) {
 }
 
 /// Keeps a console message of a page an agent drives. A page with no observer, such
-/// as a human's, keeps nothing. Runs on the UI thread.
+/// as a human's, keeps nothing, and so does an agent's while the human has it. Runs on the UI thread.
 pub(crate) fn console(browser: i32, message: Console) {
     if let Some(session) = sessions().get_mut(&browser) {
-        session.journal.console(message);
+        if session.is_private() {
+            session.journal.skipped();
+        } else {
+            session.journal.console(message);
+        }
     }
 }
 
@@ -374,9 +390,16 @@ fn deliver(browser: i32, message: &[u8]) {
         }
         Incoming::Event(event) => {
             session.targets.apply(&event);
-            session
-                .journal
-                .apply(&event.method, &event.params, event.session.as_deref());
+            let (method, params) = (&event.method, &event.params);
+            if session.is_private() {
+                session
+                    .journal
+                    .skip(method, params, event.session.as_deref());
+            } else {
+                session
+                    .journal
+                    .apply(method, params, event.session.as_deref());
+            }
             // No subscribers is fine: nobody is waiting for this kind of event.
             let _ = session.events.send(event);
         }

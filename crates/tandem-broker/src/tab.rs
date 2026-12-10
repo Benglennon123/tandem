@@ -52,6 +52,8 @@ pub(crate) struct TabEntry {
     pub(crate) scrub: u32,
     /// The agent ran a script or tried a tailor in this tab, which may still run there.
     pub(crate) scripted: bool,
+    /// Tells the page whether the human has the tab. Follows `control`.
+    pub(crate) hold: tandem_engine::HumanHold,
 }
 
 impl TabEntry {
@@ -77,6 +79,17 @@ impl TabEntry {
             outcome: None,
             scrub: 0,
             scripted: false,
+            hold: tandem_engine::HumanHold::default(),
+        }
+    }
+
+    /// Whether the human has the tab: they took it, or the agent asked for them. Not
+    /// while they only answer a prompt of the page or an approval.
+    pub(crate) fn human_holds(&self) -> bool {
+        match self.control {
+            Control::Human => true,
+            Control::AwaitingHuman { .. } => !self.paused_by_page,
+            Control::Agent | Control::AwaitingApproval { .. } => false,
         }
     }
 

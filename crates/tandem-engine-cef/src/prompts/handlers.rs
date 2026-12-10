@@ -76,6 +76,12 @@ wrap_jsdialog_handler! {
             is_reload: ::std::os::raw::c_int,
             callback: Option<&mut JsdialogCallback>,
         ) -> ::std::os::raw::c_int {
+            if let (Some(b), Some(reply)) = (browser.as_deref(), callback.as_deref())
+                && crate::sign_in_guard::browser::is_loading(b.identifier())
+            {
+                reply.cont(1, None);
+                return 1;
+            }
             let (Some(installed), Some(browser), Some(callback)) = (installed(), browser, callback)
             else {
                 return 0;

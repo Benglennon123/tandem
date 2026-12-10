@@ -123,12 +123,20 @@ wrap_client! {
 
         fn on_process_message_received(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             _source_process: ProcessId,
             message: Option<&mut ProcessMessage>,
         ) -> ::std::os::raw::c_int {
-            i32::from(crate::prompts::on_process_message(frame.as_deref(), message.as_deref()))
+            let (frame, message) = (frame.as_deref(), message.as_deref());
+            let handled = crate::prompts::on_process_message(frame, message)
+                || crate::password_memory::browser::on_process_message(frame, message)
+                || crate::sign_in_guard::browser::on_process_message(
+                    browser.as_deref(),
+                    &self.owner,
+                    message,
+                );
+            i32::from(handled)
         }
     }
 }
@@ -204,6 +212,7 @@ wrap_life_span_handler! {
             // Nothing left to close when the broker drops the page.
             self.slot.fail();
             devtools::forget(id);
+            crate::sign_in_guard::browser::forget(id);
             crate::live::closed(crate::live::Kind::Popup);
             browsers::unregister_browser(id, QUITTING.load(Ordering::SeqCst));
             if let Some(owner) = crate::prompts::owner_of(&self.owner) {

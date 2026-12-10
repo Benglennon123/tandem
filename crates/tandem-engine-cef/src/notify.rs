@@ -113,9 +113,26 @@ wrap_render_process_handler! {
             context: Option<&mut V8Context>,
         ) {
             crate::passkeys::renderer::on_context_released(context.as_deref());
+            crate::sign_in_guard::renderer::on_context_released(context.as_deref());
+            crate::password_memory::renderer::on_context_released(context.as_deref());
             crate::link_ahead::renderer::on_context_released(
                 browser.as_deref(),
                 context.as_deref(),
+            );
+        }
+
+        fn on_focused_node_changed(
+            &self,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            node: Option<&mut Domnode>,
+        ) {
+            let frame = frame.as_deref();
+            crate::password_memory::renderer::on_focused_node_changed(frame);
+            crate::sign_in_guard::renderer::on_focused_node_changed(
+                browser.as_deref(),
+                frame,
+                node.as_deref(),
             );
         }
 
@@ -132,6 +149,12 @@ wrap_render_process_handler! {
                 || crate::place::on_process_message(frame.as_deref(), message)
                 || crate::frame_check::on_process_message(frame.as_deref(), message)
                 || crate::passkeys::renderer::on_process_message(message)
+                || crate::password_memory::renderer::on_process_message(frame.as_deref(), message)
+                || crate::sign_in_guard::renderer::on_process_message(
+                    browser.as_deref(),
+                    frame.as_deref(),
+                    message,
+                )
                 || crate::link_ahead::renderer::on_process_message(browser.as_deref(), message)
                 || crate::tailors::renderer::on_process_message(
                     browser.as_deref(),

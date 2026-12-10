@@ -72,6 +72,9 @@ impl Broker {
                     // Not set to zero: the tab may have changed hands again meanwhile.
                     if let Some(entry) = self.state().tabs.get_mut(&tab) {
                         entry.scrub = entry.scrub.saturating_sub(due);
+                        if entry.scrub == 0 {
+                            entry.hold.cleared();
+                        }
                     }
                     tracing::debug!(%tab, "cleared password fields before the agent's call");
                 }
@@ -96,6 +99,7 @@ impl Broker {
         if let By::Agent(agent) = by {
             state.halts.check(agent)?;
         }
+        let in_reach = crate::scripts::human_in_reach(&state.tabs, tab);
         let entry = state
             .tabs
             .get_mut(&tab)
@@ -111,8 +115,13 @@ impl Broker {
                 }
             }
         }
-        if entry.scrub == 0 && reads == Reads::Values {
-            entry.scripted = true;
+        if reads == Reads::Values {
+            if let Some(tab) = in_reach {
+                return Err(BrokerError::Paused { tab });
+            }
+            if entry.scrub == 0 {
+                entry.scripted = true;
+            }
         }
         Ok(entry.scrub)
     }

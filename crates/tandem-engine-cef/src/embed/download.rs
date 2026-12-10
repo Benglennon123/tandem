@@ -35,6 +35,9 @@ struct Running {
     path: PathBuf,
     /// The page that started it, for the quarantine record.
     origin: String,
+    /// An agent's page started it, and the human did not have the tab. Only then does
+    /// the agent hear of it, whoever has the tab as it goes on.
+    agents: bool,
     /// Cancels it. CEF hands one over with each update.
     callback: Option<DownloadItemCallback>,
 }
@@ -68,11 +71,15 @@ pub fn cancel_download(id: u32) {
 
 /// Picks the path for a new download and remembers it, so a second download with
 /// the same name started before this one lands gets a different path.
-fn reserve(id: u32, dir: &Path, suggested: &str, url: &str, origin: String) -> PathBuf {
-    if let Err(error) = std::fs::create_dir_all(dir) {
+fn reserve(id: u32, agents: bool, suggested: &str, url: &str, origin: String) -> PathBuf {
+    let dir = if agents {
+        tandem_core::paths::default_agent_downloads_dir()
+    } else {
+        downloads_dir()
+    };
+    if let Err(error) = std::fs::create_dir_all(&dir) {
         tracing::warn!(%error, dir = %dir.display(), "cannot create the downloads folder");
     }
-    let dir = dir.to_owned();
     let name = safe_file_name(suggested, url);
     RUNNING.with(|r| {
         let mut running = r.borrow_mut();
@@ -84,6 +91,7 @@ fn reserve(id: u32, dir: &Path, suggested: &str, url: &str, origin: String) -> P
             Running {
                 path: path.clone(),
                 origin,
+                agents,
                 callback: None,
             },
         );
@@ -169,19 +177,18 @@ wrap_download_handler! {
             }
             let url = CefString::from(&item.url()).to_string();
             let suggested = suggested_name.map(CefString::to_string).unwrap_or_default();
-            let dir = if crate::prompts::owner_of(&self.owner).is_some() {
-                tandem_core::paths::default_agent_downloads_dir()
-            } else {
-                downloads_dir()
-            };
-            let path = reserve(id, &dir, &suggested, &url, page_url(browser));
+            let agents = crate::prompts::owner_of(&self.owner)
+                .is_some_and(|owner| !owner.hold.human_drives());
+            let path = reserve(id, agents, &suggested, &url, page_url(browser));
             let Some(target) = path.to_str() else {
                 RUNNING.with(|r| r.borrow_mut().remove(&id));
                 return 0;
             };
             tracing::info!(download = id, path = %path.display(), "download started");
             callback.cont(Some(&CefString::from(target)), 0);
-            report_to_agent(&self.owner, id, &path, DownloadState::InProgress);
+            if agents {
+                report_to_agent(&self.owner, id, &path, DownloadState::InProgress);
+            }
             (self.events)(PageEvent::Download(DownloadReport {
                 id,
                 url,
@@ -212,17 +219,19 @@ wrap_download_handler! {
                     entry.callback = Some(callback.clone());
                 }
                 let path = entry.path.clone();
-                let origin = entry.origin.clone();
+                let (origin, agents) = (entry.origin.clone(), entry.agents);
                 if state.is_finished() {
                     running.remove(&id);
                 }
-                Some((path, origin))
+                Some((path, origin, agents))
             });
-            let Some((path, origin)) = known else {
+            let Some((path, origin, agents)) = known else {
                 return;
             };
             let url = CefString::from(&item.url()).to_string();
-            report_to_agent(&self.owner, id, &path, state);
+            if agents {
+                report_to_agent(&self.owner, id, &path, state);
+            }
             if state == DownloadState::Complete {
                 tracing::info!(download = id, path = %path.display(), "download complete");
                 quarantine(&path, &url, &origin);

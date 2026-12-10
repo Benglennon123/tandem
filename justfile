@@ -277,6 +277,12 @@ launch-test *ARGS:
 prerender-check APP="target/bundle/tandem-shell.app":
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" node scripts/check/prerender-check.mjs {{APP}}
 
+# Check in a hidden background run that no password or log of the human's reaches an
+# agent when a tab changes hands, with a made-up login on local pages. About 30 seconds.
+# Build first with `just bundle-shell`. Run it before each release. See ADR 0073.
+handover-check *ARGS="target/bundle/tandem-shell.app":
+    node scripts/check/handover-check.mjs {{ARGS}}
+
 # Kill tandem at random moments in background runs and check no session is lost.
 # Also kills the renderers and the GPU process. Windows show for a few seconds each.
 # Build first with `just bundle-shell`. Pass --rounds 20, --seed N, --keep, --app PATH.

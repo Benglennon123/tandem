@@ -40,6 +40,11 @@ pub(crate) fn any_browser() -> Option<Browser> {
     BROWSERS.with(|b| b.borrow().values().next().cloned())
 }
 
+/// The live browser with this ID. Call on the UI thread.
+pub(crate) fn by_id(id: i32) -> Option<Browser> {
+    BROWSERS.with(|b| b.borrow().get(&id).cloned())
+}
+
 /// Every live browser. Call on the UI thread.
 pub(crate) fn all() -> Vec<Browser> {
     BROWSERS.with(|b| b.borrow().values().cloned().collect())
