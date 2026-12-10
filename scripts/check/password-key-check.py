@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the key behind saved passwords and cookies in a signed build. See ADR 0073.
 
-    scripts/check/password-key-check.py --app SIGNED.app [--control DEV.app] [--import] [--keep]
+    scripts/check/password-key-check.py --app SIGNED.app [--control DEV.app] [--import] [--message] [--keep]
 
 --app is a build signed with the keychain access group. --control is a build without it,
 by default target/bundle/tandem-shell.app. Its cookie must open with Chromium's public
@@ -11,11 +11,13 @@ Run as is, it launches hidden, so an agent may run it. With --import a person cl
 twice: tandem opens in front with only a made-up Zen profile to import, once to add its
 logins and once to add none. That needs Firefox in /Applications, for its NSS library.
 The steps after it then also check that the logins stay and fill, with the key gone and
-after a build on the mock keychain opened the same profile.
+after a build on the mock keychain opened the same profile. With --message a person
+answers the message a launch without its key shows: Try again, then Quit.
 
 Everything is on a temp profile with made-up logins. To make the key unreadable, the
 signed app runs in a sandbox that cannot reach securityd, so macOS answers the lookup
-with an error (-25291). No keychain is locked, changed or read by this script.
+with an error (-25291). tandem must then not start Chromium, which would delete the
+cookies. A missing key is not staged, since that means deleting one. No keychain is locked, changed or read by this script.
 """
 
 import argparse
@@ -96,7 +98,7 @@ def value_of(name):
 def wrapper(app, dir_):
     """A bundle that starts `app` in the sandbox, so `open` can launch it hidden."""
     bundle = f"{dir_}/no-keychain.app"
-    os.makedirs(f"{bundle}/Contents/MacOS")
+    os.makedirs(f"{bundle}/Contents/MacOS", exist_ok=True)
     with open(f"{dir_}/no-keychain.sb", "w") as f:
         f.write(NO_KEYCHAIN)
     with open(f"{bundle}/Contents/Info.plist", "wb") as f:
@@ -124,6 +126,38 @@ def visit(app, dir_, url, opened=None):
     check(f"{path}: the page loaded and the app quit cleanly", agent_check.stop(pid) and loaded)
     with open(log) as f:
         return f.read()
+
+
+def held(app, dir_, url, front=False):
+    """Opens `url` with the key unreadable. Returns the log once the app has quit."""
+    pid, log, _ = agent_check.launch(app, dir_, False, [url], opened=wrapper(app, dir_),
+                                     front=front, held=True)
+    gone = False
+    for _ in range(1200 if front else 80):
+        gone = subprocess.run(["kill", "-0", pid], capture_output=True).returncode != 0
+        if gone:
+            break
+        time.sleep(0.25)
+    if not check("the app quit without being told to", gone):
+        agent_check.stop(pid)
+    with open(log) as f:
+        return f.read()
+
+
+def files(dir_):
+    """A checksum of every file in Chromium's Default profile."""
+    found = {}
+    for folder, _, names in os.walk(f"{dir_}/cef/Default"):
+        for path in (os.path.join(folder, n) for n in names):
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    found[os.path.relpath(path, dir_)] = hashlib.sha256(f.read()).hexdigest()
+    return found
+
+
+def marked(dir_):
+    """Whether tandem remembers that the profile is under the Keychain's key."""
+    return os.path.exists(f"{dir_}/cef/tandem-key.json")
 
 
 def rows(dir_, file, sql):
@@ -211,6 +245,7 @@ def main():
     p.add_argument("--app", required=True)
     p.add_argument("--control", default=f"{REPO}/target/bundle/tandem-shell.app")
     p.add_argument("--import", dest="imports", action="store_true")
+    p.add_argument("--message", action="store_true")
     p.add_argument("--keep", action="store_true")
     a = p.parse_args()
     app, control = os.path.abspath(a.app), os.path.abspath(a.control)
@@ -228,6 +263,7 @@ def main():
         print("\nwith the key")
         log = visit(app, dir_, f"{site}/set/kept")
         check("the key is in the Keychain", "real=true" in log)
+        check("the profile is marked as under it", marked(dir_))
         before = cookies(dir_)
         blob = before.get(("kept", ""), b"")
         check("the cookie is stored encrypted", blob[:3] in (b"v10", b"v11"), blob[:3])
@@ -238,23 +274,29 @@ def main():
         if saved:
             check("a saved login fills", Site.filled.get("/set/kept") is True)
 
+        print("\na profile from a build on the mock keychain, such as 0.1.0")
+        check("it is not marked", not marked(other))
+        log = visit(app, other, f"{site}/updated")
+        check("it opens with no message", "must not start" not in log)
+        check("it is marked from then on", marked(other))
+
         print("\nwith the key unreadable")
-        log = visit(app, dir_, f"{site}/set/lost", opened=wrapper(app, dir_))
-        check("the lookup failed", "Keychain lookup failed" in log)
+        was = files(dir_)
+        log = held(app, dir_, f"{site}/lost")
         check("still set to use the Keychain, not the mock", "real=true" in log)
-        check("the old cookie is not readable", "kept" not in Site.cookies.get("/set/lost", "kept"))
-        check("the new cookie is not stored", not any(n == "lost" for n, _ in cookies(dir_)))
-        # Chromium drops a site's cookies when one does not open, so this is a sign-out.
-        gone = ("kept", "") not in cookies(dir_)
-        print(f"note  the old cookie is {'gone, as ADR 0073 says' if gone else 'still there'}")
-        if saved:
-            check("every login is untouched", logins(dir_) == saved, f"{len(saved)} logins")
-            check("nothing fills", Site.filled.get("/set/lost") is False)
+        check("tandem saw that the lookup failed", "problem=Unreachable" in log)
+        check("chromium never started", "the profile was not opened" in log
+              and "cef initialized" not in log and "/lost" not in Site.cookies)
+        check("no file in the profile changed", was and files(dir_) == was, f"{len(was)} files")
+        if a.message:
+            print("\nIn the message that opens: click Try again, and once it is back, Quit.\n")
+            log = held(app, dir_, f"{site}/lost", front=True)
+            check("Try again looked again", "answer=TryAgain" in log)
+            check("Quit left the profile as it was", "answer=Quit" in log and files(dir_) == was)
 
         print("\nwith the key back")
-        visit(app, dir_, f"{site}/set/kept")
         visit(app, dir_, f"{site}/again")
-        check("a cookie survives a relaunch", value_of("kept") in Site.cookies.get("/again", ""))
+        check("the human is still signed in", value_of("kept") in Site.cookies.get("/again", ""))
         if saved:
             check("a saved login fills again", Site.filled.get("/again") is True)
             print("\nafter a build on the mock keychain opened the profile")
@@ -262,7 +304,7 @@ def main():
             check("every login is untouched by it", logins(dir_) == saved)
             visit(app, dir_, f"{site}/back")
             check("a saved login still fills", Site.filled.get("/back") is True)
-        clear = in_the_clear(dir_, SECRETS + [value_of("kept"), value_of("lost")])
+        clear = in_the_clear(dir_, SECRETS + [value_of("kept")])
         check("nothing secret is on disk in the clear", not clear, clear or "")
     finally:
         server.shutdown()
