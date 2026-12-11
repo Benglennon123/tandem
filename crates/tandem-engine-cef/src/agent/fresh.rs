@@ -61,6 +61,10 @@ mod run {
 
     use super::super::navigation;
     use super::super::page::AgentPage;
+    use crate::sign_in_guard::browser as sign_in_guard;
+
+    /// How often to look whether the new document is there.
+    const POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
     impl AgentPage {
         /// The loader of the main frame's document. It changes with each document.
@@ -72,9 +76,14 @@ mod run {
                 .ok_or(EngineError::Closed)
         }
 
-        /// Remembers that an agent's script runs in the document shown now.
+        /// Remembers that an agent's script runs in the document shown now, here and
+        /// in the page's renderer. See [`crate::sign_in_guard`].
         pub(crate) async fn note_script(&mut self) -> Result<(), EngineError> {
-            self.scripted = Some(self.document().await?);
+            let document = Some(self.document().await?);
+            if self.scripted != document {
+                sign_in_guard::scripted(&self.browser);
+                self.scripted = document;
+            }
             Ok(())
         }
 
@@ -116,6 +125,11 @@ mod run {
         /// on each next load, the pages kept for going back, and the page shown now if
         /// the human may sign in there.
         pub(crate) async fn shed_agent_scripts(&mut self) -> Result<(), EngineError> {
+            if !self.previews.is_empty() {
+                // A preview also ran in documents loaded since it was tried.
+                self.note_script().await?;
+            }
+            sign_in_guard::look(&self.browser);
             self.remove_previews().await?;
             self.shed_document().await?;
             // Last, since the load may have kept the old document.
@@ -124,7 +138,7 @@ mod run {
         }
 
         /// Loads the page again if an agent's script ran in its document and the human
-        /// may sign in there.
+        /// may sign in there. A sign-in that shows up later is the guard's to catch.
         async fn shed_document(&mut self) -> Result<(), EngineError> {
             let Some(scripted) = self.scripted.clone() else {
                 return Ok(());
@@ -149,7 +163,11 @@ mod run {
                     .map_or(true, |a| a.as_bool().unwrap_or(true));
             }
             if sign_in {
-                self.load_fresh().await?;
+                sign_in_guard::load_again(&self.browser);
+                // The broker bounds the wait.
+                while self.document().await? == scripted {
+                    tokio::time::sleep(POLL).await;
+                }
                 self.scripted = None;
                 tracing::info!("sign-in page loaded again without the agent's script");
             }

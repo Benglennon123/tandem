@@ -14,8 +14,15 @@ use crate::{Broker, BrokerError, State, lock_state};
 /// must not call the broker. Post the work elsewhere, as the shell does to the chrome.
 pub type ControlHook = Arc<dyn Fn(TabId, Control) + Send + Sync>;
 
-/// Tells the hook who controls `tab` now.
+/// Tells the page and the hook who controls `tab` now.
 pub(crate) fn notify(state: &State, tab: TabId) {
+    if let Some(entry) = state.tabs.get(&tab) {
+        if entry.human_holds() {
+            entry.hold.human_took();
+        } else {
+            entry.hold.human_left();
+        }
+    }
     if let (Some(hook), Some(entry)) = (&state.on_control, state.tabs.get(&tab)) {
         hook(tab, entry.control.clone());
     }
@@ -49,6 +56,8 @@ impl Broker {
         entry.control = Control::AwaitingHuman {
             reason: reason.clone(),
         };
+        // Answering an older prompt of the page must not end this request.
+        entry.paused_by_page = false;
         entry.asked_at = Some(std::time::Instant::now());
         notify(&state, tab);
         drop(state);
@@ -85,14 +94,6 @@ impl Broker {
         tracing::info!(%tab, owner = %entry.owner, "human took over");
         notify(&state, tab);
         Ok(())
-    }
-
-    /// Whether the human took `tab` over.
-    pub(crate) fn human_has(&self, tab: TabId) -> bool {
-        self.state()
-            .tabs
-            .get(&tab)
-            .is_some_and(|t| t.control == Control::Human)
     }
 
     /// The owning agent takes control back after asking for the human.
@@ -328,5 +329,49 @@ mod tests {
                 Control::Agent,
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn the_page_knows_the_human_has_it_until_it_is_cleared() {
+        let engine = Recorder::default();
+        let b = Broker::new().with_backend(Arc::new(engine.clone()));
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        let hold = engine.owner(0).hold;
+        let state = || (hold.human_drives(), hold.is_private());
+        assert_eq!(state(), (false, false));
+
+        // Answering the page's own prompt does not make the tab the human's.
+        b.page_needs_human(tab, "Allow camera?").unwrap();
+        assert_eq!(state(), (false, false));
+        b.page_resolved(tab).unwrap();
+
+        for asked in [true, false] {
+            if asked {
+                b.request_human(agent, tab, "sign in").unwrap();
+            } else {
+                b.human_takeover(tab).unwrap();
+            }
+            assert_eq!(state(), (true, true));
+            b.hand_back(tab).unwrap();
+            assert_eq!(state(), (false, true), "not the agent's to read yet");
+            let look = SnapshotOptions::default();
+            b.snapshot(agent, tab, look).await.unwrap();
+            assert_eq!(state(), (false, false));
+        }
+        b.agent_gone(agent);
+        assert_eq!(state(), (true, true));
+    }
+
+    #[tokio::test]
+    async fn a_request_for_the_human_outlives_an_older_prompt() {
+        let b = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        b.page_needs_human(tab, "Allow camera?").unwrap();
+        b.hand_back(tab).unwrap();
+        b.request_human(agent, tab, "sign in").unwrap();
+        b.page_resolved(tab).unwrap();
+        assert!(matches!(control(&b, tab), Control::AwaitingHuman { .. }));
     }
 }

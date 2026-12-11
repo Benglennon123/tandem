@@ -1,20 +1,25 @@
 //! Request contexts for named profiles.
 //!
 //! Chromium keeps cookies, cache and storage per request context. The Default
-//! profile uses the global context, in the root cache directory. Each named
-//! profile gets a [`ProfileContext`] of its own, kept on disk in a directory
-//! named by its session under the root, so its logins survive a relaunch and
-//! never mix with another profile's. Chromium requires that directory to sit
-//! inside the root cache path, which [`crate::runtime::run_browser`] records.
+//! profile uses the global context, in `Default` under the root cache path. Each
+//! named profile gets a [`ProfileContext`] of its own, kept on disk in
+//! `space-<session>` beside it, so its logins survive a relaunch and never mix
+//! with another profile's. [`crate::profile_dirs`] owns those folders, and
+//! [`crate::runtime::run_browser`] records the root. See ADR 0018.
+//!
+//! Chromium keeps no history in a named profile. tandem keeps its own, and clearing
+//! that does not reach Chromium's.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use cef::{CefString, RequestContext, RequestContextSettings, request_context_create_context};
+use cef::*;
 use tandem_core::SessionId;
 
-/// Directory under the root cache path that holds every named profile.
-const PROFILES_DIR: &str = "profiles";
+use crate::profile_dirs::{profile_dir, remove_set_aside, set_aside};
+
+/// Chromium's preference that stops it from saving the pages a profile visits.
+const NO_HISTORY: &str = "history.saving_disabled";
 
 /// CEF's root cache path, set once when the runtime starts.
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
@@ -24,10 +29,31 @@ pub(crate) fn set_root(root: &Path) {
     let _ = ROOT.set(root.to_path_buf());
 }
 
-/// Where a named profile keeps its cookies, cache and storage.
-#[must_use]
-pub fn profile_dir(root: &Path, session: SessionId) -> PathBuf {
-    root.join(PROFILES_DIR).join(session.to_string())
+/// Deletes the cookies, cache and storage of the profiles in `dropped`, whose
+/// spaces are gone. Call before any of their pages could load. Each folder is
+/// renamed at once, so the profile is gone even if the app stops here. The files go
+/// on a thread of their own, and one a past run left half deleted goes too.
+pub fn delete_dropped(dropped: &[SessionId]) {
+    let Some(root) = ROOT.get() else {
+        return;
+    };
+    for session in dropped {
+        match set_aside(root, *session) {
+            Ok(had_data) => tracing::info!(%session, had_data, "profile deleted"),
+            Err(error) => tracing::warn!(%error, %session, "could not delete a profile"),
+        }
+    }
+    let root = root.clone();
+    let spawned = std::thread::Builder::new()
+        .name("tandem-profile-delete".to_owned())
+        .spawn(move || {
+            for error in remove_set_aside(&root) {
+                tracing::warn!(%error, "a deleted profile's files are still on disk");
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "deleted profiles stay on disk until the next launch");
+    }
 }
 
 /// A Chromium request context for one named profile. Cheap to clone.
@@ -60,7 +86,8 @@ impl ProfileContext {
             persist_session_cookies: 1,
             ..Default::default()
         };
-        let context = request_context_create_context(Some(&settings), None)?;
+        let context =
+            request_context_create_context(Some(&settings), Some(&mut ProfileReady::new(session)))?;
         tracing::info!(%session, "profile request context created");
         Some(Self { context, session })
     }
@@ -71,17 +98,27 @@ impl ProfileContext {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+wrap_request_context_handler! {
+    // Sets up a named profile once Chromium has it, before its first page.
+    struct ProfileReady {
+        session: SessionId,
+    }
 
-    #[test]
-    fn each_profile_has_its_own_directory_under_the_root() {
-        let root = Path::new("/tmp/cef");
-        let a = SessionId::new();
-        let b = SessionId::new();
-        assert!(profile_dir(root, a).starts_with(root));
-        assert_ne!(profile_dir(root, a), profile_dir(root, b));
-        assert_eq!(profile_dir(root, a), profile_dir(root, a));
+    impl RequestContextHandler {
+        fn on_request_context_initialized(&self, context: Option<&mut RequestContext>) {
+            let Some(context) = context else { return };
+            let Some(mut yes) = value_create() else {
+                return;
+            };
+            yes.set_bool(1);
+            // CEF refuses the call without somewhere to put its error.
+            let mut error = CefString::from("");
+            let name = CefString::from(NO_HISTORY);
+            if context.set_preference(Some(&name), Some(&mut yes), Some(&mut error)) == 1 {
+                tracing::info!(session = %self.session, "profile ready");
+            } else {
+                tracing::warn!(session = %self.session, %error, "chromium keeps history in this profile");
+            }
+        }
     }
 }

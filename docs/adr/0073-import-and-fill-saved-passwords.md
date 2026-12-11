@@ -61,7 +61,11 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - A page an agent held stays off after the tab goes back to the human, until the tab loads its next document. A script the agent ran may still be in it. The human reloads to have a login filled there.
    - A tab stays off while a tab an agent holds shares openers with it, as a popup the agent's page opened does. Pages of one site can reach each other that way.
    - A page that was given a login, or had a filled password field, is loaded again before the agent's first call. Its own scripts may hold a copy that no field shows. Unsaved work on that page is lost. It is loaded by its address, so a form the human sent is not sent again.
-   - An agent's scripts do not stay where the human signs in. When the human gets a tab, by a request, a takeover or the agent letting go, a page the agent ran a script in is loaded again if it has a field for a password, a username or a one-time code. Other pages stay as they are. A sign-in that only appears later in the same document is not caught.
+   - An agent's scripts do not stay where the human signs in. When the human gets a tab, by a request, a takeover or the agent letting go, a page the agent ran a script in is loaded again if it has a field for a password, a username or a one-time code. Other pages stay as they are, and are watched.
+   - When a sign-in field in such a page takes focus while the human has the tab, tandem ignores input to the page and loads it again. Nothing typed into the field reaches the script. It also holds once the agent is gone, and when the page comes back from the back/forward cache. See "A script left in the page" below.
+   - Pages that opened one another can reach each other's fields. No agent's script runs in a popup while the human has the tab that opened it, or the other way round. A script left in one of them is loaded away when the human uses a sign-in field in the other.
+   - A password the human revealed with "Show password" is cleared like any other. Each document remembers which of its fields were password fields, looked up each time focus moves. A text field whose name or `id` says password counts too.
+   - What the page does while the human has an agent's tab is theirs, until the page has been cleared for the agent. Its console messages and requests are not kept, and the agent's log says so in one line. Its dialogs show to the human. Its downloads go to their Downloads folder, and the agent does not hear of them.
    - A tailor an agent tries counts as a script. It waits for the clearing as one does, and it is taken off the tab when the human gets it, so it does not run on the pages they go to next.
    - The back/forward cache is also dropped each time the agent gets its tab back from the human, and each time the human gets a tab the agent ran a script in.
    - Who controls the tab is checked again once a call has the page to itself. A call that waited behind another never runs after the human took the tab or was asked for, and a script that was running at a takeover does not return its answer.
@@ -81,6 +85,27 @@ So form parsing, matching by origin, filling, the save and update logic and the 
 10. **Zen and Firefox import with no prompt.** Their logins sit in `logins.json`, encrypted with a key in the profile's own `key4.db`. With no primary password that key opens with an empty one, so tandem needs nothing from the Keychain and macOS asks nothing. tandem reads `key4.db` read only and `immutable`, in place, and decrypts with NSS's scheme: PBKDF2-HMAC-SHA256 and AES-256-CBC for the keys, or NSS's older SHA-1 and 3DES form, then 3DES-CBC or AES-256-CBC for each login. No copy of the key is written anywhere.
    - A profile with a primary password is not read. The row says so. Asking for the primary password is open, see below.
 
+### A script left in the page
+
+An agent's script stays in its document. If the human then signs in there without a new load, it sees what they type. Compared on 2026-12-10:
+
+| Option | Safety | Lost work | Feel |
+| --- | --- | --- | --- |
+| Load every scripted page again when the human gets it | Best | A filled form or a cart, on most handovers | A load each time |
+| Load again when a password field appears | Good | On pages with a sign-in form the human never uses | A load they did not cause |
+| **Load again when a sign-in field takes focus** | Good | Only when they sign in | One load as they click the field, then they click it again |
+| Run agents' scripts in a world of their own | None. Such a script still hears the page's events | None | None |
+
+Focus was chosen. Chromium reports it to the renderer itself, so no script in the page can hide it, and no CEF patch is needed. A renderer with no scripted page does nothing. The load never asks "Leave site?", since staying would leave the script there. An agent that fills in a sign-in itself is not affected.
+
+### Known limits of the handover
+
+- **Data an agent leaves in a site's own storage.** A script can write to a site's `localStorage` or register a service worker, and the site's own code may act on it after the load. Loading again does not clear it, and clearing it would sign the human out.
+- **A page made to fool the human.** A script can draw its own field that is not a password field and has no `autocomplete`. It looks like any text field to tandem, so the page is not loaded again.
+- **Two tabs of the human's.** If a page opened another and an agent has taken one of the two, a script the agent starts after the human clicked into a sign-in in the other can still see it. The broker knows openers only for tabs agents opened. A script from before that click is loaded away.
+- **A revealed field never seen as a password field.** If the page itself turns it to text before focus first moves, and its name does not say password, it is not cleared.
+- **Popups while the human has an agent's tab.** A page it opens is still made as a hidden page of the agent's, so the human does not see it. It is cleared before the agent reads it. Showing it to the human instead is their call, see "Open questions".
+
 ## Work items
 
 1. Done: patch 0012, `scripts/release/cef-patches/0012-passwords-through-the-embedder.patch`. `TandemPasswordBridge` in `chrome/browser/password_manager` holds the switch, the offer, the take back and the import. `TandemPasswordChannel` in `libcef/browser/devtools` answers the methods. It shares no lines with patch 0007, so the build script checks each on its own.
@@ -98,6 +123,7 @@ So form parsing, matching by origin, filling, the save and update logic and the 
    - With `TANDEM_PASSWORDS` unset, no tab turns the password manager on. Checked again on 2026-12-09 with a made-up login already in the store: nothing filled in the human's tab, a popup or an agent's tab, `navigator.credentials.get` gave nothing, and neither a typed sign-in nor `navigator.credentials.store` added a login. A network log showed no leak check. With the variable set, the same steps filled the human's tab and raised the save offer.
    - A typed sign-in with the password manager on raises the save offer. The same sign-in in a tab an agent holds raises none.
    - With a CEF that lacks the patch, tandem says so once in the log, sends no login and the import fails cleanly.
+   - `just handover-check` repeats the handover in about 30 seconds in a hidden run: a saved login in a page, an iframe and the back/forward cache, a revealed password, a sign-in that shows up later, a popup, and what the page logs, downloads and asks. Each "reads nothing" has a control. On 2026-12-10 it passed, and 23 of its checks failed on the build before it.
 8. To do: install the patched CEF as the shared build (`just build-cef-codecs --from gen`) before a release, so the shipped app carries patch 0012.
 9. To do: check on a real Chrome profile that it still uses `v10`, and Arc's and Brave's item names. This shows the Keychain prompt on the human's screen, so the human runs it.
 10. Later: a passwords page in Settings to list, reveal and delete. A "Never for this site" answer. A fill menu when several logins match. Asking for a Zen or Firefox primary password.
@@ -206,10 +232,11 @@ What it does not cover:
 
 1. **Touch ID before a password is shown or exported.** With the passwords page.
 2. **A Zen or Firefox primary password.** tandem could ask for it in the import row, with a secure field, use it once in memory and keep nothing. The decrypt already takes a password and is tested against NSS with one set. The row and its copy are the human's call. Until then the row says the browser has a primary password.
-3. **Which profile an import goes to.** It goes to the Default profile. Someone who lives in a named profile gets nothing filled there. The alternative is the profile of the window Settings was opened from.
+3. **Which profile an import goes to.** It goes to the Default profile. Passwords are off in a named profile for now. Agreed direction: every space shares Default's store. See "Next: one password store for every space" in [0018](0018-space-profiles.md).
 4. **Scripted popups.** A sign-in popup a page opens is not one of the human's tabs to the password manager, so it neither fills nor offers to save. That is the safe side. Turning it on is a choice.
 5. **Private windows.** Chromium fills in a private window from the Default profile's store and never saves there, as Chrome does. tandem follows.
 6. **Chromium's own password pages.** If the human can open `chrome://password-manager`, that is a list and delete page today, with Chromium's look. Agents cannot open it.
+7. **Popups from an agent's tab the human has.** A link or a "Sign in with" button that opens a new page seems to do nothing, since the page is hidden and the agent's. Recommended: open it for the human as from their own tabs, and tell the agent nothing of it. The sign-in guard already covers such a popup.
 
 ## Consequences
 

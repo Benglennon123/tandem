@@ -102,6 +102,12 @@ pub fn run_browser(
     may_start: impl FnOnce() -> bool,
     on_ready: impl FnOnce() + Send + 'static,
 ) -> Result<(), CefError> {
+    // `execute_process` below would run a helper's work in this executable, outside the
+    // sandbox and with the app's keychain access, before any setting applies.
+    #[cfg(target_os = "macos")]
+    if crate::switches::names_a_process_type(std::env::args_os().skip(1)) {
+        return Err(CefError::Subprocess);
+    }
     let _framework = startup::timed("cef load framework", || load_framework(false))?;
     crate::profile::set_root(root_cache_path);
     if let Err(error) = crate::widevine::apply(root_cache_path) {
@@ -119,7 +125,7 @@ pub fn run_browser(
         execute_process(Some(args.as_main_args()), None, std::ptr::null_mut())
     });
     if code >= 0 {
-        // A subprocess was launched with the browser executable. Not expected on macOS,
+        // A subprocess was launched with the browser executable. Refused above on macOS,
         // where helpers have their own executables, but it is how CEF works elsewhere.
         tracing::warn!(code, "browser executable ran as a cef subprocess");
         return Ok(());
@@ -132,9 +138,9 @@ pub fn run_browser(
     let ready: OnReady = Box::new(on_ready);
     let mut app = TandemApp::new(Arc::new(Mutex::new(Some(ready))));
     let settings = Settings {
-        // The macOS sandbox needs the helper to initialize it before loading the
-        // framework. Not wired up yet. See ADR 0002.
-        no_sandbox: 1,
+        // Chromium sends each helper its sandbox policy. The helper's first library
+        // applies it before any other code runs, or ends the process. See ADR 0075.
+        no_sandbox: 0,
         log_severity: LogSeverity::WARNING,
         root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
         accept_language_list: CefString::from(accept_languages().as_str()),

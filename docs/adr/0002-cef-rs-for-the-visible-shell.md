@@ -1,6 +1,6 @@
 # 0002. cef-rs for the visible shell
 
-- Status: accepted
+- Status: accepted, "No sandbox for now" superseded by [0075](0075-chromiums-sandbox-is-on.md)
 - Date: 2026-11-25
 
 ## Context
@@ -28,7 +28,7 @@ Use the `cef` crate from tauri-apps/cef-rs, pinned to `=156.7.0` (CEF 156.0.31, 
 - **Runtime in the engine crate.** `tandem_engine_cef::runtime` owns framework loading, the `NSApplication` subclass, `cef_initialize`, the message loop and shutdown. The app passes a callback that runs when CEF is ready.
 - **Threading.** CEF runs its UI on the main thread. CEF objects are not `Send`, so they stay in a UI thread registry. `CefPage` holds a browser ID and posts tasks to the UI thread. Async callers wait on oneshot channels.
 - **`unsafe`.** Allowed only in `tandem-engine-cef`, and only with the `cef` feature. The cef-rs wrapper macros and the objc2 class definition expand to `unsafe` code.
-- **No sandbox for now.** `no_sandbox` is set. Enabling it needs the helper to start the sandbox before loading the framework, plus code signing.
+- **No sandbox for now.** Replaced by [0075](0075-chromiums-sandbox-is-on.md), which turns it on. `no_sandbox` was set, since enabling the sandbox needs the helper to start it before loading the framework.
 - **Chrome runtime style, Views windows.** Each page is a CEF Views top level window with one browser view and no Chrome toolbar. tandem will draw its own chrome later.
 
 ## Consequences

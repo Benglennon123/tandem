@@ -8,6 +8,8 @@
 //! - Return [`EngineError::Unsupported`] for anything the engine cannot do yet.
 //! - Protocol details, such as DevTools JSON, stay inside the engine crate.
 
+mod hold;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -18,6 +20,8 @@ use tandem_core::{
     SnapshotOptions, TabId,
 };
 use url::Url;
+
+pub use hold::HumanHold;
 
 /// Errors an engine can return.
 #[derive(Debug, thiserror::Error)]
@@ -145,6 +149,8 @@ pub struct PageOwner {
     pub attention: AttentionHook,
     /// Tells the broker about popups, closing and downloads.
     pub report: ReportHook,
+    /// Whether the human has the tab.
+    pub hold: HumanHold,
 }
 
 impl std::fmt::Debug for PageOwner {
@@ -229,7 +235,8 @@ pub trait Page: Send + Sync {
 
     /// Loads the page again if an agent's script ran in its document and the human may
     /// sign in there, so no script of the agent's sees what the human types. The broker
-    /// calls it when the human gains control. See ADR 0073.
+    /// calls it when the human gains control. A sign-in that shows up later is the
+    /// engine's to catch, when its field takes focus. See ADR 0073.
     async fn shed_scripts(&mut self) -> Result<(), EngineError> {
         Err(EngineError::Unsupported {
             what: "shed_scripts".to_owned(),

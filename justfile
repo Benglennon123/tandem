@@ -277,11 +277,23 @@ launch-test *ARGS:
 prerender-check APP="target/bundle/tandem-shell.app":
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" node scripts/check/prerender-check.mjs {{APP}}
 
+# Check in a hidden background run that no password or log of the human's reaches an
+# agent when a tab changes hands, with a made-up login on local pages. About 30 seconds.
+# Build first with `just bundle-shell`. Run it before each release. See ADR 0073.
+handover-check *ARGS="target/bundle/tandem-shell.app":
+    node scripts/check/handover-check.mjs {{ARGS}}
+
 # Kill tandem at random moments in background runs and check no session is lost.
 # Also kills the renderers and the GPU process. Windows show for a few seconds each.
 # Build first with `just bundle-shell`. Pass --rounds 20, --seed N, --keep, --app PATH.
 crash-test *ARGS:
     python3 scripts/check/crash-test.py {{ARGS}}
+
+# Check on running processes that Chromium's sandbox is on: asks macOS about each helper,
+# and tries to break out of each from inside. Hidden, about 15 seconds. Build first with
+# `just bundle-shell`. Pass --app PATH, --keep. `just release` runs it. See ADR 0075.
+sandbox-check *ARGS:
+    python3 scripts/check/sandbox-check.py {{ARGS}}
 
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.

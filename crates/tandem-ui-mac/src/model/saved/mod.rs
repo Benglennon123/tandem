@@ -186,6 +186,12 @@ pub struct SavedSession {
     /// first. Their own `windows` are empty. Missing before version 7.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<SavedSession>,
+    /// Named profiles whose spaces are gone, as when their window closed while
+    /// others stayed. The next launch deletes their cookies and storage. Only at
+    /// the top level. Optional, so it needs no version of its own: an older build
+    /// ignores it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dropped_profiles: Vec<SessionId>,
 }
 
 /// True when a window of this kind is saved to the session file. A private
@@ -313,7 +319,21 @@ impl SavedSession {
             typed: browser.typed_urls().to_vec(),
             closed: closed::save(&browser.closed_records()),
             windows: Vec::new(),
+            dropped_profiles: Vec::new(),
         }
+    }
+
+    /// The dropped profiles that no window here still names.
+    #[must_use]
+    pub fn profiles_to_delete(&self) -> Vec<SessionId> {
+        let named = |id: &SessionId| {
+            std::iter::once(self)
+                .chain(&self.windows)
+                .any(|w| w.profiles.iter().any(|p| p.session == *id))
+        };
+        let mut gone = self.dropped_profiles.clone();
+        gone.retain(|id| !named(id));
+        gone
     }
 
     /// Leaves the closed tabs out, for when they are kept only until you quit.
@@ -661,6 +681,7 @@ mod tests {
             typed: vec![],
             closed: vec![],
             windows: vec![],
+            dropped_profiles: vec![],
         };
         let (b, sidebar) = saved.restore();
         assert_eq!(b.spaces().len(), 1);

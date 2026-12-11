@@ -128,6 +128,7 @@ wrap_load_handler! {
             if let Some(browser) = browser {
                 crate::tailors::on_load_start(browser);
                 crate::link_ahead::browser::on_load_start(browser);
+                crate::sign_in_guard::browser::committed(browser.identifier());
                 hang::committed(browser.identifier());
                 document_pip::opener_left(browser.identifier(), &self.events);
                 process_sites::forget(browser.identifier());
@@ -188,6 +189,7 @@ wrap_load_handler! {
                 if is_loading != 0 {
                     clock(id, |c| c.started(Instant::now()));
                 } else {
+                    crate::sign_in_guard::browser::stopped(browser);
                     ended(id);
                     step_done(&self.events, steps(id, |s| s.ended(Instant::now())));
                 }

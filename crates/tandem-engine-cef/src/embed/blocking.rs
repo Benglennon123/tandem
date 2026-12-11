@@ -127,7 +127,7 @@ wrap_request_handler! {
     }
 }
 
-// The load handler of a popup: hiding only.
+// The load handler of a popup: hiding, and the sign-in guard.
 wrap_load_handler! {
     pub(crate) struct PopupLoads {
         private: bool,
@@ -141,6 +141,21 @@ wrap_load_handler! {
             _transition_type: TransitionType,
         ) {
             hide(browser.as_deref(), frame.as_deref(), self.private);
+            if let (Some(browser), true) = (browser, frame.is_some_and(|f| f.is_main() != 0)) {
+                crate::sign_in_guard::browser::committed(browser.identifier());
+            }
+        }
+
+        fn on_loading_state_change(
+            &self,
+            browser: Option<&mut Browser>,
+            is_loading: i32,
+            _can_go_back: i32,
+            _can_go_forward: i32,
+        ) {
+            if let (Some(browser), 0) = (browser, is_loading) {
+                crate::sign_in_guard::browser::stopped(browser);
+            }
         }
     }
 }
