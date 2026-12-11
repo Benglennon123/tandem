@@ -113,7 +113,7 @@ fn main() -> anyhow::Result<()> {
         snapshot_path.as_deref(),
     ) {
         let alert = key_demo::alert(mtm, &app, &notice, dark);
-        settle(std::time::Duration::from_millis(200));
+        settle::settle(std::time::Duration::from_millis(200));
         return snapshot(&alert.window(), path);
     }
 
