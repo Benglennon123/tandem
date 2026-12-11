@@ -448,16 +448,22 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `glance-inset` | 32 pt | Between the page sheet's edge and the card |
+| `glance-fill` | 85 percent | Of the page sheet the card takes each way, so the page that opened it shows all around |
+| `glance-inset` | 32 pt | The least space between the page sheet's edge and the card, in a small window |
+| `glance-scrim` | `paper` at 45 percent | Behind the card. Lighter than `prompt-scrim`, so the page stays in view. Flat, no blur |
 | `glance-max-width` | 1040 pt | The widest the card grows |
 | `glance-header` | 40 pt | The header row above the previewed page |
+| `glance-grow` | 92 percent | How large the card starts as it opens, and ends as it closes, about the link |
 
-- The card is a `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, centered on the page sheet. The edge keeps it crisp in dark mode, where there is no shadow. Behind it, the page gets the flat `prompt-scrim`.
-- The header is a `wash` bar, so the card reads as its own small window. It names the site in `ink`, then the page title in `ink-2`, then "Open as tab" and a close button, both `ink-2`. A `rule` hairline sits under it.
+- The card is a `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, centered on the page sheet. The edge keeps it crisp in dark mode, where there is no shadow. Behind it, the page gets the flat `glance-scrim`. A Glance is a layer you lift off, not a place you went, so the page that opened it stays in sight around the card.
+- The header is a `wash` bar, so the card reads as its own small window. It names the site in `ink`, then the page title in `ink-2`, then the space in `ink-2`, "Open as tab" in `ink`, the card's one main action, and a close button in `ink-2`. A `rule` hairline sits under it.
+- The space is the one whose sign-ins the page loads with, the opener's at first: its name in `small` and a `chevron.down`, 16 pt before "Open as tab". It shows only when the window has more than one space. Pressing it lists every space under a "Use sign-ins from" heading, the current one checked. Picking a space of another profile loads the page again there. "Open as tab" then puts it at the end of that space and shows the space, as a quick window does. A private window has no profiles, so it shows no space.
 - Glance is yours, so it is paper and ink. No accent.
 - Escape, the close button or a click on the scrim dismisses it. "Open as tab" or Command Return makes it a tab just below the one that opened it, keeping the page.
 - Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
-- Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
+- It grows out of the link you clicked: the card starts at `glance-grow` about the point where you Shift-clicked and scales to full size over `layout` (240 ms) with `ease-out`, while it and the scrim fade in over `fast`. A click outside the card grows it from the nearest point of its edge. Only a transform moves, on the render server, so the page inside never lays out on the way.
+- Closing draws it back toward the link as it and the scrim fade out, over `fast` with `ease-in`, and the page goes once they are gone. "Open as tab" puts the page in its tab at once, then the card empties to its header and edge and grows out to the page sheet's edges over `layout` (240 ms) with `ease-out`, fading as it goes, so the page shows through the whole way and you see the card become the tab. With Reduce Motion, opening only fades and closing and "Open as tab" are a cut.
+- The header's buttons are measured to their text, never a fixed width.
 
 ## Picture in picture
 
