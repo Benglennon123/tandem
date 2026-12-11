@@ -134,6 +134,10 @@ pub enum CefError {
     /// The process command line could not be handed to CEF.
     #[error("failed to read the process command line")]
     CommandLine,
+    /// The app was started as one of Chromium's helper processes, which have their own
+    /// sandboxed executables.
+    #[error("the app does not run as a Chromium helper process")]
+    Subprocess,
     /// `cef_initialize` returned failure.
     #[error("CEF failed to initialize")]
     Initialize,

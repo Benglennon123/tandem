@@ -141,6 +141,10 @@ if [[ "$unsigned" == 0 ]] && [[ "$try" == 0 || -n "${TANDEM_PROVISIONING_PROFILE
   scripts/release/check-keychain-signing.sh "$app"
 fi
 
+# Every process that handles web content must be sandboxed, as signed and running. It
+# launches the app hidden on a temp profile for about 15 seconds. See ADR 0075.
+scripts/check/sandbox-check.py --app "$app" >&2
+
 if [[ "$unsigned" == 0 ]]; then
   # The image is signed too, so Gatekeeper checks it as a whole before it mounts.
   codesign --force --timestamp --sign "$TANDEM_SIGN_IDENTITY" "$dmg"

@@ -1,0 +1,13 @@
+--- !tapi-tbd
+# What sandbox.c links of CEF's sandbox library, so it builds without CEF at hand. The
+# install name is where the bundle holds the real one, seen from Contents/Frameworks.
+# CEF's own is "./libcef_sandbox.dylib", which the hardened runtime refuses.
+tbd-version: 4
+targets: [ arm64-macos, x86_64-macos ]
+install-name: '@loader_path/Chromium Embedded Framework.framework/Libraries/libcef_sandbox.dylib'
+current-version: 0
+compatibility-version: 0
+exports:
+  - targets: [ arm64-macos, x86_64-macos ]
+    symbols: [ _cef_sandbox_initialize ]
+...
