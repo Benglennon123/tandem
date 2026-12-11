@@ -147,7 +147,7 @@ Decided on 2026-12-09: the data protection keychain. Hardly anyone uses tandem y
 
 1. **The item is tandem's.** CEF's `keychain_service_name` and `keychain_account_name` settings name it `tandem Safe Storage`, account `tandem`. No patch is needed for that.
 2. **It sits in the data protection keychain.** CEF patch 0013 adds `kSecUseDataProtectionKeychain` to the two places Chromium builds its keychain queries. An item there has no access list. It belongs to the keychain access group of the app that made it, which the signature and the provisioning profile grant. No other team's app can read it, or ask to.
-3. **It stays on this Mac.** The item is `AfterFirstUnlockThisDeviceOnly`: readable once the Mac was unlocked after a restart, never synced and never restored to another device.
+3. **It reaches the human's other Macs through iCloud Keychain.** Chromium makes the item `AfterFirstUnlockThisDeviceOnly`, readable once the Mac was unlocked after a restart. tandem then adds a synchronizable copy with the same value. See "The key in iCloud Keychain" below. Until 2026-12-11 the key stayed on the Mac that made it.
 4. **The signature decides.** `scripts/release/sign-macos.sh` gives the app the access group when `TANDEM_PROVISIONING_PROFILE` is set. `tandem-engine-cef/src/keychain.rs` reads the entitlement at launch. With it, tandem does not pass `--use-mock-keychain`. Without it, it does, as before. `sign-macos.sh` refuses the access group to an app whose CEF was not built with patches 0012 and 0013 as they are in the checkout, which `check-password-patches.sh` reads from checksums in the framework.
 5. **A build with the real key takes no Chromium switches from outside.** It ignores `TANDEM_CHROMIUM_SWITCHES` and every switch on its command line. So another process cannot start the human's tandem with a debugging port, or with the mock keychain and have new logins saved under its constant.
 6. **No migration.** A profile made on the mock keychain loses its cookies the first time a build with the real key opens it. That is a sign-out, once. Release 0.1.0 is on the mock keychain, so the first release with the real key signs everyone who updates out of their sites. Its release notes need a line on it, see below.
@@ -189,12 +189,56 @@ To make the key unreadable, the app runs in a sandbox that cannot reach `securit
 
 Not seen: an import into the signed app, and saving from the card with the key unreadable. By the source Save cannot store anything: the store encrypts first and stops when it can't. Whether the card still shows was not checked.
 
+### The key in iCloud Keychain
+
+Decided by the human on 2026-12-11. Moving to a new Mac with Migration Assistant should keep the human's sign-ins. A `ThisDeviceOnly` item never leaves the Mac that made it, so a new Mac always asked to use a new key.
+
+**What tandem does:**
+
+1. **Each Mac keeps two copies of the key, with the same value.** Its own item, kept to this Mac, made by Chromium as before. And a synchronizable copy, `AfterFirstUnlock`, which iCloud Keychain carries to every Mac on the human's Apple Account. Both are in the data protection keychain, in tandem's access group.
+2. **Chromium reads this Mac's own item first, then any.** CEF patch 0013 searches with `kSecAttrSynchronizable` set to false, and on "not found" again with `kSecAttrSynchronizableAny`. Its other queries search `kSecAttrSynchronizableAny`. tandem's lookup before launch makes the same two queries.
+3. **tandem adds the missing copy, once Chromium has the key.** On a thread of its own, after the marker is written. `copies.rs` in `tandem-engine-cef/src/keychain/` decides, as a pure function with a test for each row:
+
+| This Mac's | iCloud's | Step |
+| --- | --- | --- |
+| missing | missing | nothing |
+| held | missing | add the iCloud copy. This moves a key made before this change, once |
+| missing | held | add this Mac's copy. A new Mac pins the key that arrived |
+| held | held, same value | nothing |
+| held | held, another value | nothing. This Mac keeps its own |
+| either can't be read | | nothing, until a later launch |
+
+4. **Nothing is ever updated or deleted.** A step only adds an item where macOS said there is none. If the add fails, the copy that was there still is. The old `ThisDeviceOnly` item is kept, not moved, which is what makes the next point safe.
+
+**Why two copies, and not one synchronizable item.** iCloud Keychain resolves two synchronizable items with the same service, account and access group without looking at their values. In Apple's open source (`keychain/ckks/CKKSIncomingQueueOperation.m`, the primary key conflict handler), the item whose UUID sorts lower wins, or the incoming one when the local one has not been uploaded yet. The loser is deleted on every device. A UUID is random, so it is a coin toss. The older sync engine kept the item with the later modification date (`SecDbItemCopyMergedItem` in `keychain/securityd/SecDbItem.c`). Either way, with one synchronizable item, two Macs that each had a key, or a new Mac that made one before the old key arrived, would leave one Mac reading the other's key. Its cookies would not open, and Chromium would delete them with no message, since a key is found. With this Mac's own item read first, a conflict in iCloud only decides which key a new Mac receives. No Mac that has a key ever loses it.
+
+**When a second key is made.** Chromium makes a key only when neither copy is there. Over a profile with the marker, that waits for the human, see "A launch without its key". The human can try again while the key arrives, and only Use a new key makes another. If they do choose it while the old key is still on its way, the old Mac keeps its own copy, and one of the two keys wins in iCloud.
+
+**With iCloud Keychain off.** The synchronizable copy is still expected to be added, and to stay on this Mac until iCloud Keychain is turned on. Not checked yet. If macOS refuses the add, the log says so, a later launch tries again, and this Mac's own item is untouched. If the human turns iCloud Keychain off and chooses to remove its items from this Mac, this Mac's own item stays, so nothing is lost. A new Mac then gets no key, and the message offers Try again or Use a new key as before.
+
+**The trade-off.** The key now goes to every Mac signed in to the human's Apple Account, end-to-end encrypted, as Safari's passwords and passkeys are. Anyone who can unlock any of those Macs and run tandem there opens the cookies and logins of a profile copied from another. It still never reaches another team's app, iPhone apps included, since an item belongs to tandem's access group. A profile's files alone remain useless without the key.
+
+**Seen running and not.** On 2026-12-11:
+
+- Unit tests: every row of the copies table, that a step only adds where a copy is missing, and every run of three answers over a missing key and a used profile.
+- The messages were drawn with `just snapshot --demo key-lost` and `--demo key-unreachable`.
+- **On a signed, notarized `--try` build** of db866e85, on the patched CEF, made with `TANDEM_KEY_TEST`. Its item is `tandem key test`, so the human's `tandem Safe Storage` was never touched. `scripts/check/password-key-check.py --app <that app> --icloud` passed every check, twice, hidden, on temp profiles:
+  - A new profile: Chromium made this Mac's item, tandem added the iCloud copy, and it read back with the same value.
+  - The next launch found both copies with one value, and the cookie still opened.
+  - A new Mac, staged by deleting only this Mac's copy: tandem's lookup and Chromium both found the iCloud copy, the launch showed no message, the cookie set under the first key still opened, and tandem added this Mac's copy back.
+  - A new Mac whose key never came, staged by deleting both copies: the launch stopped at the lost key, Chromium never started, and no file in the profile changed.
+  - The test item's copies were deleted at the end, here and in iCloud.
+- **iCloud took the copy.** macOS's own log (`secd`, `ckksoutgoing-Applications`) shows the synchronizable add queued for iCloud Keychain and `Record upload successful`, seconds after the first step, and a delete queued after the last. Deleting or adding this Mac's own copy queued nothing for iCloud. Item names are redacted in that log, so the match is by time and by which steps queued uploads.
+- So a Developer ID app's synchronizable item does sync, at least upward, and the add works with iCloud Keychain on.
+
+**To do, with a second Mac:** the copy arriving on another Mac, a conflict between two Macs' keys, and the launch on that Mac before the key arrives, with Try again once it has. No second Mac is at hand. The staged new Mac above runs all of tandem's side of it. The download is iCloud Keychain's own job, the one Safari's passwords take. If it fails, a new Mac shows the message and Use a new key, as before this change. Also not seen: an add with iCloud Keychain off, and the real key moving into iCloud, which the first signed release does on each Mac's first launch.
+
 ### When the key is missing or unreadable
 
 What Chromium does by itself. tandem now checks first, see the next section.
 
 - **Unreadable.** Passwords are safe: none is written, none is deleted, and they fill again once the key is back. Cookies are not. Chromium's cookie store deletes a site's cookies when one does not decrypt, and does not ask whether the key was only out of reach. One such launch signs the human out for good. Seen in the signed app. Chrome's code does the same.
-- **Missing.** By the source, Chromium makes a new key with no notice, and nothing old opens again. A missing item was not staged, since that means deleting one. A store whose logins are under another key was. The human would find themselves signed out everywhere and their saved logins no longer filling, with no message. Moving to a new Mac does this by design, since the key stays on the old one. They import again.
+- **Missing.** By the source, Chromium makes a new key with no notice, and nothing old opens again. A missing item was not staged, since that means deleting one. A store whose logins are under another key was. The human would find themselves signed out everywhere and their saved logins no longer filling, with no message. Moving to a new Mac did this by design until the key went to iCloud Keychain.
 - **Chromium then deleted the logins.** When it reads the store, it removes every login its key does not open. Seen in the signed app on loading one sign-in page, where three of four went. The fourth happened to decrypt to noise: the encryption has no integrity check, so about 1 in 256 does. Seen too in a dev build with passwords off. So one launch of a build on the mock keychain, such as an older release, would have wiped a signed build's logins.
 - **Fixed:** tandem turns Chromium's `ClearUndecryptablePasswords` off and `SkipUndecryptablePasswords` on, in `switches.rs`. Logins that do not open stay, the others still fill, and a new import replaces the dead ones. Seen in a dev build. The signed build above predates it. Builds from before the fix still delete.
 
@@ -207,14 +251,14 @@ Decided by the human on 2026-12-10. Before Chromium opens the profile, a build w
 | Found | any | Starts |
 | Missing | new | Starts, and Chromium makes the key |
 | Missing | from 0.1.0, under the mock key | Starts, with the one sign-out of "No migration" |
-| Missing | used the real key before | "tandem's key isn't on this Mac". Use a new key, or Quit |
+| Missing | used the real key before | "tandem's key isn't on this Mac". Try again, Use a new key, or Quit |
 | Failed | any | "tandem can't reach its key". Try again, or Quit |
 
 - **A problem is looked at again for 2 seconds** before anyone is told. If macOS does not answer at all within 8 seconds, that counts as failed.
 - **A failed lookup can't be skipped.** Starting anyway is what costs the cookies. Quit leaves every file in the profile as it was.
-- **A missing key can.** It may be a new Mac, where the old key never comes. The message says that going on means signing in again, and that tabs, bookmarks and history stay. Return presses Quit there. Chromium then makes a new key and deletes the cookies it can't open. Saved logins stay in the store but do not open.
+- **A missing key can.** It may be a new Mac whose key is still on its way through iCloud Keychain, or where it never comes, as with iCloud Keychain off. The message says the key may take a moment to arrive, then to try again. It says that a new key means signing in again, and that tabs, bookmarks and history stay. Return presses Try again, Escape presses Quit, and Use a new key has no key. Chromium makes a key over a used profile only after Use a new key: `no_new_key_over_the_profiles_data_unless_the_human_chose_one` in `gate.rs` tries every run of three answers. Chromium then makes a new key and deletes the cookies it can't open. Saved logins stay in the store but do not open.
 - **A marker tells a lost key from a 0.1.0 profile.** Both have cookies and no item. `tandem-key.json` in CEF's root folder is written once the key was found with Chromium running, and never by a build on the mock keychain. It sits beside the data it speaks for, so it covers every profile under that root and moves with them to a new Mac. Only its being there is read, so a damaged one still counts.
-- **The lookup is Chromium's own query:** the same service, account and data protection keychain, with no access group named, so macOS searches the app's. It also tells macOS to fail rather than show anything.
+- **The lookup is Chromium's own query:** the same service, account and data protection keychain, with no access group named, so macOS searches the app's. Like Chromium's since 2026-12-11, it looks for this Mac's own item first, then for any, which takes in a copy from iCloud. It also tells macOS to fail rather than show anything.
 - **It asks for the value, not only whether the item exists.** The data protection keychain encrypts an item's attributes and its value under different keys, so finding the attributes does not prove the value opens. The value is dropped at once, never logged, and only its length is looked at, since Chromium takes an empty one for a failure.
 - **It costs the launch nothing measurable.** It runs on its own thread while the framework loads. In 21 background launches it took 1 to 2 ms, and the main thread waited under 0.03 ms for it. Those were dev builds, which macOS answers with "not found".
 - **A background launch shows no message.** It logs the problem and quits.
@@ -226,6 +270,7 @@ What it does not cover:
 
 - Chromium looks the key up again a moment later. If only that lookup fails, the cookies still go. Closing that gap takes a CEF patch.
 - A profile moved to a Mac where tandem already made another key. The key is found, so nothing is said, and the moved cookies do not open.
+- A profile moved from a Mac whose key lost in iCloud to another Mac's. See "The key in iCloud Keychain". The same as the line above: the key that arrives is found, and the moved cookies do not open.
 - A link clicked in another app that launches tandem may not open when the message shows first.
 
 ## Open questions
@@ -251,6 +296,7 @@ Harder:
 - A CEF patch to keep across CEF updates, in code Chromium changes often.
 - A browser shared with agents now holds passwords. Every new agent capability must be checked against decision 6.
 - tandem does not open while its key is out of reach. See "A launch without its key".
+- The key goes to every Mac on the human's Apple Account. See "The key in iCloud Keychain".
 - Anything that lets another process drive tandem's Chromium reads its passwords. `--remote-debugging-port` is one. Only the benchmark tools pass it, on temp profiles, and a build with the real key ignores it. So those tools cannot measure such a build.
 - An import that takes over a minute reports a failure though the store goes on to take the logins. Importing again then says they are already here.
 - A page that submits a username over about 64,000 bytes gets no save card. It can only hide its own.
