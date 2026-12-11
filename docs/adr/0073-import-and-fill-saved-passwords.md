@@ -164,7 +164,7 @@ Decided on 2026-12-09: the data protection keychain. Hardly anyone uses tandem y
 - Done 2026-12-09: the provisioning profile. A Developer ID profile for tandem's bundle ID, made by the human. It passes `check-keychain-signing.sh`, names the release certificate and lasts until 2044.
 - Done 2026-12-09: a signed, notarized `--try` build of ef20bae9, except the import. See "Checked on a signed build".
 - **Import into a signed build.** A person has to click, since macOS asks for the browser's folder. With a signed build and a dev build of the same checkout: `scripts/check/password-key-check.py --app <signed app> --import`. It takes two clicks, twice, on a made-up Zen profile, and checks the rest by itself.
-- **Decide what a launch without its key does.** See "When the key is missing or unreadable".
+- Done 2026-12-10: a launch without its key. See "A launch without its key". **Check it on a signed build** made after that date, with `scripts/check/password-key-check.py --app <signed app> --message`. A person answers one message.
 - **Say so in the release notes** of the first release with the real key. Proposed: "tandem now protects your cookies with a key in your Mac's Keychain. This signs you out of your sites once, so you'll need to sign in again."
 - **Then, with the passwords page,** turn passwords on as decision 8 says. `TANDEM_PASSWORDS` stays only as the dev switch.
 
@@ -178,7 +178,7 @@ Seen in the signed app:
 - A cookie survives a relaunch. Chromium's public mock key does not open it, and does open one from a build without the access group. \*
 - Another app finds no `tandem Safe Storage` item. A debugging port and `--use-mock-keychain` are ignored, from the command line and from `TANDEM_CHROMIUM_SWITCHES`.
 - The human saved a login, quit, opened tandem again, and it filled and signed in. The mock key does not open the stored password.
-- With the key unreadable, the app runs, loads pages and quits cleanly. A new cookie is not stored, under any key or in the clear. \* Four logins already in the store stayed byte for byte the same, and nothing filled. Those four were written by a dev build, under the mock key.
+- With the key unreadable, the app runs, loads pages and quits cleanly. A new cookie is not stored, under any key or in the clear. Four logins already in the store stayed byte for byte the same, and nothing filled. Those four were written by a dev build, under the mock key.
 
 Seen only in a dev build, with the same CEF patches:
 
@@ -191,11 +191,42 @@ Not seen: an import into the signed app, and saving from the card with the key u
 
 ### When the key is missing or unreadable
 
+What Chromium does by itself. tandem now checks first, see the next section.
+
 - **Unreadable.** Passwords are safe: none is written, none is deleted, and they fill again once the key is back. Cookies are not. Chromium's cookie store deletes a site's cookies when one does not decrypt, and does not ask whether the key was only out of reach. One such launch signs the human out for good. Seen in the signed app. Chrome's code does the same.
 - **Missing.** By the source, Chromium makes a new key with no notice, and nothing old opens again. A missing item was not staged, since that means deleting one. A store whose logins are under another key was. The human would find themselves signed out everywhere and their saved logins no longer filling, with no message. Moving to a new Mac does this by design, since the key stays on the old one. They import again.
 - **Chromium then deleted the logins.** When it reads the store, it removes every login its key does not open. Seen in the signed app on loading one sign-in page, where three of four went. The fourth happened to decrypt to noise: the encryption has no integrity check, so about 1 in 256 does. Seen too in a dev build with passwords off. So one launch of a build on the mock keychain, such as an older release, would have wiped a signed build's logins.
 - **Fixed:** tandem turns Chromium's `ClearUndecryptablePasswords` off and `SkipUndecryptablePasswords` on, in `switches.rs`. Logins that do not open stay, the others still fill, and a new import replaces the dead ones. Seen in a dev build. The signed build above predates it. Builds from before the fix still delete.
-- **Open, the human's call:** a launch without its key should not cost the cookies. Proposed: before Chromium starts, tandem looks its key up itself. If the lookup fails, it tries again for a moment, then says so and does not open the profile. If the item is missing but the profile has logins, it says they can't be opened and offers the import. That needs copy and a design. The alternative is a CEF patch that keeps cookies while the key is out of reach.
+
+### A launch without its key
+
+Decided by the human on 2026-12-10. Before Chromium opens the profile, a build with the real key looks the key up itself. Builds on the mock keychain skip all of this.
+
+| Lookup | Profile | What happens |
+| --- | --- | --- |
+| Found | any | Starts |
+| Missing | new | Starts, and Chromium makes the key |
+| Missing | from 0.1.0, under the mock key | Starts, with the one sign-out of "No migration" |
+| Missing | used the real key before | "tandem's key isn't on this Mac". Use a new key, or Quit |
+| Failed | any | "tandem can't reach its key". Try again, or Quit |
+
+- **A problem is looked at again for 2 seconds** before anyone is told. If macOS does not answer at all within 8 seconds, that counts as failed.
+- **A failed lookup can't be skipped.** Starting anyway is what costs the cookies. Quit leaves every file in the profile as it was.
+- **A missing key can.** It may be a new Mac, where the old key never comes. The message says that going on means signing in again, and that tabs, bookmarks and history stay. Return presses Quit there. Chromium then makes a new key and deletes the cookies it can't open. Saved logins stay in the store but do not open.
+- **A marker tells a lost key from a 0.1.0 profile.** Both have cookies and no item. `tandem-key.json` in CEF's root folder is written once the key was found with Chromium running, and never by a build on the mock keychain. It sits beside the data it speaks for, so it covers every profile under that root and moves with them to a new Mac. Only its being there is read, so a damaged one still counts.
+- **The lookup is Chromium's own query:** the same service, account and data protection keychain, with no access group named, so macOS searches the app's. It also tells macOS to fail rather than show anything.
+- **It asks for the value, not only whether the item exists.** The data protection keychain encrypts an item's attributes and its value under different keys, so finding the attributes does not prove the value opens. The value is dropped at once, never logged, and only its length is looked at, since Chromium takes an empty one for a failure.
+- **It costs the launch nothing measurable.** It runs on its own thread while the framework loads. In 21 background launches it took 1 to 2 ms, and the main thread waited under 0.03 ms for it. Those were dev builds, which macOS answers with "not found".
+- **A background launch shows no message.** It logs the problem and quits.
+- The rules are `gate.rs` in `tandem-engine-cef/src/keychain/`, with a test for each row. The copy is `key_notice.rs` in `tandem-ui-mac`.
+
+Seen running in hidden dev builds, with a temporary change that faked the lookup's answer and clicked the buttons: every row of the table, a cookie kept through a failed launch and Try again, and a quit event, as the Dock and a log out send, while the message is up. Not seen yet: the real lookup finding the key in a signed build.
+
+What it does not cover:
+
+- Chromium looks the key up again a moment later. If only that lookup fails, the cookies still go. Closing that gap takes a CEF patch.
+- A profile moved to a Mac where tandem already made another key. The key is found, so nothing is said, and the moved cookies do not open.
+- A link clicked in another app that launches tandem may not open when the message shows first.
 
 ## Open questions
 
@@ -219,7 +250,7 @@ Harder:
 
 - A CEF patch to keep across CEF updates, in code Chromium changes often.
 - A browser shared with agents now holds passwords. Every new agent capability must be checked against decision 6.
-- A launch that cannot read the key signs the human out of every site whose cookies it loads. See "When the key is missing or unreadable".
+- tandem does not open while its key is out of reach. See "A launch without its key".
 - Anything that lets another process drive tandem's Chromium reads its passwords. `--remote-debugging-port` is one. Only the benchmark tools pass it, on temp profiles, and a build with the real key ignores it. So those tools cannot measure such a build.
 - An import that takes over a minute reports a failure though the store goes on to take the logins. Importing again then says they are already here.
 - A page that submits a username over about 64,000 bytes gets no save card. It can only hide its own.

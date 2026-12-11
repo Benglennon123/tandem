@@ -28,6 +28,7 @@ pub mod history_rows;
 pub mod icon_fit;
 pub mod import_setup;
 pub mod input;
+pub mod key_notice;
 pub mod keys;
 pub mod last_frame;
 pub mod layout;

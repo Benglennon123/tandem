@@ -15,6 +15,7 @@ cef = ["dep:cef", "dep:tandem-session", "dep:tracing", "dep:objc2", "dep:objc2-a
 
 [dependencies]
 tandem-core.workspace = true
+tandem-durable.workspace = true
 tandem-engine.workspace = true
 tandem-responsiveness.workspace = true
 tandem-session = { workspace = true, optional = true }
@@ -35,11 +36,11 @@ tandem-workspace-hack.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true, optional = true }
 objc2-app-kit = { workspace = true, optional = true, features = [
-    "NSView", "NSWindow", "NSScreen", "NSGraphics", "NSMenu", "NSMenuItem", "NSEvent",
+    "NSView", "NSWindow", "NSScreen", "NSGraphics", "NSGraphicsContext", "NSMenu", "NSMenuItem", "NSEvent",
     "NSPasteboard", "NSSavePanel", "NSPanel", "NSApplication", "NSWorkspace",
 ] }
-objc2-core-foundation = { workspace = true, optional = true, features = ["CFBase", "CFString"] }
-objc2-security = { workspace = true, optional = true, features = ["SecTask"] }
+objc2-core-foundation = { workspace = true, optional = true, features = ["CFBase", "CFData", "CFDictionary", "CFNumber", "CFString"] }
+objc2-security = { workspace = true, optional = true, features = ["SecBase", "SecItem", "SecTask"] }
 objc2-foundation = { workspace = true, optional = true, features = [
     "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSLocale", "NSObject", "NSProcessInfo", "NSString", "NSURL",
 ] }

@@ -12,7 +12,10 @@ use objc2::{
     rc::Retained,
     runtime::{AnyObject, Bool, NSObjectProtocol},
 };
-use objc2_app_kit::{NSApp, NSApplication, NSEvent};
+use objc2_app_kit::{
+    NSApp, NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSModalResponseAbort,
+};
+use objc2_foundation::NSPoint;
 
 /// Instance variables of [`TandemApplication`].
 #[derive(Default)]
@@ -43,8 +46,18 @@ define_class!(
         }
 
         /// Cmd+Q and the dock's Quit. Close browsers so Chromium shuts down in order.
+        /// Before Chromium starts only the key's message can be up. Ending it quits.
         #[unsafe(method(terminate:))]
         fn terminate(&self, _sender: Option<&AnyObject>) {
+            if !crate::startup::chromium_started() {
+                tracing::info!("asked to quit before chromium started");
+                self.stopModalWithCode(NSModalResponseAbort);
+                // The modal loop looks only after an event, and a quit is not one.
+                if let Some(event) = wake_event() {
+                    self.postEvent_atStart(&event, false);
+                }
+                return;
+            }
             crate::browsers::close_all_browsers();
         }
     }
@@ -71,6 +84,21 @@ impl TandemApplication {
         #[unsafe(method(sharedApplication))]
         fn shared_application() -> Retained<Self>;
     );
+}
+
+/// An event that does nothing but wake the event loop.
+fn wake_event() -> Option<Retained<NSEvent>> {
+    NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+        NSEventType::ApplicationDefined,
+        NSPoint::ZERO,
+        NSEventModifierFlags::empty(),
+        0.0,
+        0,
+        None,
+        0,
+        0,
+        0,
+    )
 }
 
 /// Makes `NSApp` a [`TandemApplication`]. Call first thing on the main thread.
