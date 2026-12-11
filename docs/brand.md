@@ -422,6 +422,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - A dialog blocks its page, so it gets the scrim. A permission request does not. The page keeps working.
 - The title names the site and what it wants: "meet.google.com wants to use your camera". Pages speak as "example.com says".
 - Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
+- The save card for a password asks "Save this password?" beside the site's tile, with the site, the username and eight dots under it. It has a `rule` hairline edge in both modes, so it stands clear of a dark page. "Never here" sits apart on the left, since it lasts.
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
 - An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037 and ADR 0059.
 - Fade in with `fast`. Nothing moves.
@@ -561,6 +562,15 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - The sidebar's tool shelf starts with the gear, `settings-gear` in `ink-2` like the other tools, so the shelf reads as one family. It is first, on the favicon column, so it is found at a glance. The foot carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
+- The passwords pane lists logins by site, each a `password-row` with the site's icon or letter on a `password-tile` in `rule`, the site in `body` `ink` and the username under it in `small` `ink-2`. A click opens one in place on `wash` with the 10 pt radius: username and password, with native buttons to copy, show and delete. Only Delete's words are `danger`. One `small` line says what Show will ask for, how long the unlock lasts or when the clipboard clears. A hidden password is always eight dots. A shown one is in the interface face, never mono: it is yours, not an agent's. A deleted login leaves one `ink-2` line with Undo. Never the accent.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `password-row` | 48 pt | The height of a login's row |
+| `password-tile` | 28 pt | The tile behind a site's icon, in the pane and on the save card |
+| `password-icon` | 18 pt | The site icon on that tile |
+| `password-label` | 72 pt | The names beside an open login's values |
+
 - The Updates pane ends with "Open source licenses", a native button under one `small` `ink-2` line. It leaves settings and opens the licenses in a tab.
 - The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
 

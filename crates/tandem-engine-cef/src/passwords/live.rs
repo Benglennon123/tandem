@@ -18,8 +18,9 @@ use crate::embed::{BrowserHandle, LiveBrowser, PageEvent, PageEvents, devtools};
 /// How long an import may wait for the store.
 const ADD_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// How long an import may wait for its page, and for the page's first answer.
-const OPEN_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long an import or the passwords page may wait for its hidden page, and for that
+/// page's first answer.
+pub(super) const OPEN_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// A tab that can belong to the human.
 struct Tab {
@@ -167,10 +168,7 @@ pub async fn add_logins(logins: Vec<ImportedLogin>) -> Result<Added, EngineError
         return Err(unsupported(NO_PATCH));
     }
     let carrier = Carrier::open(OPEN_TIMEOUT).await?;
-    let answered = call(&carrier, OPEN_TIMEOUT, |id| wire::set(id, true)).await?;
-    if answered.and_then(|r| r.passwords) != Some(true) {
-        return Err(unsupported(NO_PATCH));
-    }
+    check(&carrier).await?;
     let reply = call(&carrier, ADD_TIMEOUT, move |id| {
         wire::add_logins(id, &logins)
     })
@@ -185,10 +183,22 @@ pub async fn add_logins(logins: Vec<ImportedLogin>) -> Result<Added, EngineError
         .ok_or_else(|| unsupported("the password store took no logins"))
 }
 
+/// Fails unless this CEF answers a password call on `carrier`'s page.
+pub(super) async fn check(carrier: &Carrier) -> Result<(), EngineError> {
+    if !super::enabled() {
+        return Err(unsupported("passwords are off"));
+    }
+    let answered = call(carrier, OPEN_TIMEOUT, |id| wire::set(id, true)).await?;
+    if answered.and_then(|r| r.passwords) != Some(true) {
+        return Err(unsupported(NO_PATCH));
+    }
+    Ok(())
+}
+
 /// What an import says on a CEF without patch 0012.
 const NO_PATCH: &str = "this CEF has no password store patch";
 
-fn unsupported(what: &str) -> EngineError {
+pub(super) fn unsupported(what: &str) -> EngineError {
     EngineError::Unsupported {
         what: what.to_owned(),
     }
@@ -246,11 +256,14 @@ fn on_reply(id: i32, result: Option<wire::Reply>) {
     }
 }
 
-fn send(host: &BrowserHost, message: &[u8]) {
+pub(super) fn send(host: &BrowserHost, message: &[u8]) {
     host.send_dev_tools_message(Some(message));
 }
 
 fn on_message(browser: i32, message: &[u8]) {
+    if super::book::deliver(message) {
+        return;
+    }
     let ours = wire::is_offer(message) || (wire::is_reply(message) && expects_reply());
     if !ours {
         return;

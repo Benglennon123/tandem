@@ -54,6 +54,7 @@ impl Fallback {
         };
         let copy = approval::copy(ask);
         let spec = PromptSpec {
+            site: None,
             code: None,
             agent: Some(title_for(agent)),
             title: copy.title,

@@ -15,7 +15,7 @@ cef = [
     "tandem-engine-cef/cef", "dep:tokio", "dep:url", "dep:async-trait", "dep:serde_json",
     "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-session", "dep:tandem-site-rules", "dep:tandem-recipes", "dep:tandem-tailors", "dep:tandem-account",
     "dep:tandem-ui-mac", "dep:tandem-access", "dep:tandem-settings", "dep:tandem-durable", "dep:tandem-picture-book", "dep:tandem-history", "dep:tandem-import", "dep:tandem-extensions", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
-    "dep:block2", "dep:objc2-user-notifications", "dep:plist", "dep:tandem-passkeys", "dep:tandem-memory", "dep:tandem-adblock",
+    "dep:block2", "dep:zeroize", "dep:objc2-user-notifications", "dep:plist", "dep:tandem-passkeys", "dep:tandem-memory", "dep:tandem-adblock",
     # V8: agents get the code mode `execute` tool.
     "tandem-mcp/code-mode",
 ]
@@ -53,6 +53,7 @@ tokio = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 tandem-workspace-hack.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -43,6 +43,9 @@ pub enum SettingsPane {
     DefaultBrowser,
     /// Bring in bookmarks and history from other browsers.
     Import,
+    /// Saved logins, to see, copy and delete. Listed only while passwords are on. See
+    /// ADR 0076.
+    Passwords,
     /// Whether tandem updates itself, and its version.
     Updates,
     /// Usage and crash reports, and the switches for them.
@@ -56,7 +59,7 @@ pub enum SettingsPane {
 
 impl SettingsPane {
     /// Every pane, in list order, listed or not.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
@@ -64,23 +67,30 @@ impl SettingsPane {
         Self::Shortcuts,
         Self::DefaultBrowser,
         Self::Import,
+        Self::Passwords,
         Self::Updates,
         Self::Privacy,
         Self::Permissions,
         Self::Account,
     ];
 
-    /// The panes the list shows, in order. Tailors and Account show only while on.
+    /// The panes the list shows, in order. Tailors, Passwords and Account show only while
+    /// on.
     #[must_use]
     pub fn shown() -> Vec<Self> {
         let account = crate::model::account::state() != crate::model::account::AccountState::Off;
-        Self::listed(crate::model::tailors::enabled(), account)
+        Self::listed(
+            crate::model::tailors::enabled(),
+            crate::model::passwords::enabled(),
+            account,
+        )
     }
 
-    fn listed(tailors: bool, account: bool) -> Vec<Self> {
+    fn listed(tailors: bool, passwords: bool, account: bool) -> Vec<Self> {
         Self::ALL
             .into_iter()
             .filter(|p| tailors || *p != Self::Tailors)
+            .filter(|p| passwords || *p != Self::Passwords)
             .filter(|p| account || *p != Self::Account)
             .collect()
     }
@@ -123,6 +133,7 @@ impl SettingsPane {
             Self::Shortcuts => "Shortcuts",
             Self::DefaultBrowser => "Default browser",
             Self::Import => "Import",
+            Self::Passwords => "Passwords",
             Self::Updates => "Updates",
             Self::Privacy => "Privacy",
             Self::Permissions => "Permissions",
@@ -141,6 +152,7 @@ impl SettingsPane {
             Self::Shortcuts => "Click any shortcut to give it new keys.",
             Self::DefaultBrowser => "Make tandem the browser your links open in.",
             Self::Import => "Start from where you left off in another browser.",
+            Self::Passwords => "The logins tandem fills for you, out of reach of your agents.",
             Self::Updates => "Keep tandem current without coming back for a download.",
             Self::Privacy => "What tandem shares to get better, and never your pages or searches.",
             Self::Permissions => "What the sites you allow can use through tandem.",
@@ -224,7 +236,7 @@ impl SettingsLayout {
     /// The row for a pane in the list.
     #[must_use]
     pub fn row(&self, pane: SettingsPane) -> Rect {
-        // The index is under ten, so the cast is exact.
+        // The index is small, so the cast is exact.
         #[allow(clippy::cast_precision_loss)]
         let step = pane.index() as f64 * ROW_HEIGHT;
         Rect {
@@ -268,16 +280,24 @@ mod tests {
 
     #[test]
     fn tailors_are_listed_only_while_on() {
-        assert!(!SettingsPane::listed(false, true).contains(&SettingsPane::Tailors));
-        let on = SettingsPane::listed(true, true);
+        assert!(!SettingsPane::listed(false, true, true).contains(&SettingsPane::Tailors));
+        let on = SettingsPane::listed(true, true, true);
         assert_eq!(on.len(), SettingsPane::ALL.len());
         assert_eq!(on[3], SettingsPane::Tailors);
     }
 
     #[test]
+    fn passwords_are_listed_only_while_on_after_the_import() {
+        assert!(!SettingsPane::listed(true, false, true).contains(&SettingsPane::Passwords));
+        let on = SettingsPane::listed(false, true, false);
+        let at = on.iter().position(|p| *p == SettingsPane::Passwords);
+        assert_eq!(at.map(|i| on[i - 1]), Some(SettingsPane::Import));
+    }
+
+    #[test]
     fn account_is_listed_only_while_on_and_last() {
-        assert!(!SettingsPane::listed(true, false).contains(&SettingsPane::Account));
-        let on = SettingsPane::listed(false, true);
+        assert!(!SettingsPane::listed(true, true, false).contains(&SettingsPane::Account));
+        let on = SettingsPane::listed(false, false, true);
         assert_eq!(on.last(), Some(&SettingsPane::Account));
     }
 

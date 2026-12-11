@@ -427,6 +427,9 @@ pub mod agent_panel {
 /// The agents page: every agent in one place. See ADR 0050.
 pub mod agents_page;
 
+/// The passwords page in Settings. See ADR 0076.
+pub mod passwords;
+
 /// Web panels: small web pages docked beside the page. See ADR 0049.
 pub mod web_panel {
     /// The header over the top of a panel's page while the pointer is there:

@@ -1,19 +1,21 @@
 //! The card inside a prompt: agent line, title, message, field and buttons.
 
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_app_kit::{
-    NSFocusRingType, NSLineBreakMode, NSSecureTextField, NSTextField, NSTextView, NSView,
+    NSFocusRingType, NSImage, NSImageScaling, NSImageView, NSLineBreakMode, NSSecureTextField,
+    NSTextField, NSTextView, NSView,
 };
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{NSData, NSPoint, NSRect, NSSize, NSString};
 
 use super::super::style::{center_text, color, font, label, text_width};
-use super::super::views::{Fill, Surface};
+use super::super::views::{Fill, Outline, Surface};
 use super::{
-    Button, CONTROL_HEIGHT, Choice, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSpec,
-    PromptView,
+    Button, CONTROL_HEIGHT, Choice, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSite,
+    PromptSpec, PromptView,
 };
-use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
+use crate::tokens::passwords::{ICON, TILE};
+use crate::tokens::{Color, Face, HAIRLINE, TypeStyle, Weight, radius, space, text};
 
 /// A label that wraps onto as many lines as it needs, up to `max_height`.
 pub(crate) fn wrapping(
@@ -91,6 +93,35 @@ fn code_view(mtm: MainThreadMarker, code: &str, width: f64) -> Retained<NSView> 
     code_box
 }
 
+/// A site's icon, or its letter, on a small tile.
+pub(crate) fn site_tile(mtm: MainThreadMarker, site: &PromptSite) -> Retained<Surface> {
+    let tile = Surface::new(mtm, Fill::Badge, radius::CONTROL);
+    let size = |side| NSSize::new(side, side);
+    tile.setFrameSize(size(TILE));
+    let image = site.icon.as_ref().and_then(|bytes| {
+        let data = NSData::with_bytes(bytes);
+        NSImage::initWithData(NSImage::alloc(), &data)
+    });
+    if let Some(image) = image {
+        let inset = (TILE - ICON) / 2.0;
+        let frame = NSRect::new(NSPoint::new(inset, inset), size(ICON));
+        let view = NSImageView::initWithFrame(NSImageView::alloc(mtm), frame);
+        view.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+        view.setImage(Some(&image));
+        tile.addSubview(&view);
+    } else {
+        let letter = label(mtm, &site.letter, text::BODY, Face::Ui, Color::Ink);
+        center_text(&letter);
+        let h = letter.intrinsicContentSize().height.ceil();
+        letter.setFrame(NSRect::new(
+            NSPoint::new(0.0, ((TILE - h) / 2.0).round()),
+            NSSize::new(TILE, h),
+        ));
+        tile.addSubview(&letter);
+    }
+    tile
+}
+
 /// Builds the card and returns it with its height.
 pub(super) fn build_card(
     mtm: MainThreadMarker,
@@ -105,6 +136,19 @@ pub(super) fn build_card(
     let pad = space::S24;
     let inner = width - 2.0 * pad;
     let mut y = pad;
+    // Beside a site's tile, the words start after it.
+    let mut words = pad;
+    if let Some(site) = &spec.site {
+        card.set_outline(Some(Outline {
+            color: Color::Rule,
+            width: HAIRLINE,
+        }));
+        let tile = site_tile(mtm, site);
+        tile.setFrameOrigin(NSPoint::new(pad, pad));
+        card.addSubview(&tile);
+        words += TILE + space::S12;
+    }
+    let words_width = width - pad - words;
 
     if let Some(agent) = &spec.agent {
         // The agent speaks in mono and in the accent.
@@ -126,10 +170,13 @@ pub(super) fn build_card(
         &spec.title,
         text::TITLE,
         Color::Ink,
-        inner,
+        words_width,
         MAX_MESSAGE,
     );
-    title.setFrame(NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, h)));
+    title.setFrame(NSRect::new(
+        NSPoint::new(words, y),
+        NSSize::new(words_width, h),
+    ));
     card.addSubview(&title);
     y += h;
 
@@ -140,10 +187,13 @@ pub(super) fn build_card(
             &spec.message,
             text::BODY,
             Color::Ink2,
-            inner,
+            words_width,
             MAX_MESSAGE,
         );
-        message.setFrame(NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, h)));
+        message.setFrame(NSRect::new(
+            NSPoint::new(words, y),
+            NSSize::new(words_width, h),
+        ));
         card.addSubview(&message);
         y += h;
     }
@@ -218,10 +268,12 @@ pub(super) fn build_card(
         };
         let name = label(mtm, title, button_style, Face::Ui, tint);
         let w = (text_width(&name) + 2.0 * space::S16).max(MIN_BUTTON);
-        right -= w;
+        // Beside a site, the lasting answer sits apart from the two for now.
+        let apart = choice == Choice::Also && spec.site.is_some();
+        let x = if apart { pad } else { right - w };
         let button = NSView::initWithFrame(
             NSView::alloc(mtm),
-            NSRect::new(NSPoint::new(right, y), NSSize::new(w, CONTROL_HEIGHT)),
+            NSRect::new(NSPoint::new(x, y), NSSize::new(w, CONTROL_HEIGHT)),
         );
         button.setWantsLayer(true);
         if let Some(layer) = button.layer() {
@@ -239,7 +291,9 @@ pub(super) fn build_card(
             view: button,
             choice,
         });
-        right -= space::S8;
+        if !apart {
+            right -= w + space::S8;
+        }
     }
     y += CONTROL_HEIGHT + pad;
     (card, y)

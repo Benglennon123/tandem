@@ -137,6 +137,7 @@ fn show(tab: TabId, browser: &LiveBrowser, tailor: &Tailor) {
     let css = tailor.waiting.as_ref().map(|w| w.body.css.clone());
     browser.preview_tailor_css(css.as_deref());
     let spec = PromptSpec {
+        site: None,
         agent: None,
         title: review.title,
         message: review.message,

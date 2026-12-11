@@ -38,6 +38,7 @@ pub mod nearby_sign_in;
 pub mod page;
 pub mod pages;
 pub mod password_save;
+pub mod passwords;
 pub mod permissions;
 pub mod pill;
 pub mod pip;
