@@ -5,23 +5,31 @@
 
 ## Context
 
-tandem is a browser for developers, so DevTools must feel as good as Chrome's. Until now they opened in a bare Alloy window of a fixed size, titled "DevTools". F12 did nothing. Chrome docks DevTools beside the page, opens them with F12, and remembers where they sit.
+tandem is a browser for developers, so DevTools must feel as good as Chrome's. Chrome docks DevTools beside the page, opens them with F12 and remembers where they sit.
 
-Alloy has no docking of its own. CEF's DevTools frontend also hides its dock side menu, since CEF does not handle the frontend's dock messages.
+CEF 158 opens DevTools only as Chrome's own DevTools window, even for tandem's Alloy tabs. On macOS that window refuses a parent view (CEF issue 3294), so it cannot dock, and asking crashes the app. It also looks out of place: a Chrome window over a native one.
 
 ## Decision
 
-The engine makes DevTools inside a view of its own that belongs to no window, as it does for a call's picture in picture window. It reports `DevToolsEvent::Opened` with that view, and `Closed` when they go. Its `do_close` takes the DevTools browser's view out, so CEF finishes closing without closing the window the view is in.
+tandem opens Chromium's DevTools page itself. `devtools://devtools/bundled/devtools_app.html` loads in an Alloy browser of its own, made inside a view that belongs to no window, as a call's picture in picture window is. The engine reports `DevToolsEvent::Opened` with that view, and `Closed` when it goes.
 
-The app places that view with a `DevToolsDock`: along the page's right edge, along its bottom, or in a window of its own. A one point rule sits between page and tools, and the human drags it to resize. Docked tools keep their size in points as the window resizes, as Chrome's do. Moving between sides moves the view, so the tools keep their state.
+The page talks to tandem over a WebSocket, through `?ws=`. `devtools_bridge` listens on 127.0.0.1 on a free port. Each open DevTools gets a random 128 bit path. Only the origin `devtools://devtools` may connect, one connection per path at a time, and its messages reach that one page and no other. No Chromium debugging port opens. The DevTools browser may load only `devtools://` pages and opens no windows.
 
-F12 and ⌥⌘I open and close DevTools. ⌥⌘J opens the console. "Move developer tools" moves them right, then bottom, then to a window. It has no key, since ⌘⇧D duplicates a tab, but the human can give it one. Where DevTools sit and their size are kept in `<profile>/devtools.txt`.
+The bridge passes messages through the page's one in-process DevTools channel, which agents and the password manager share. The frontend's call IDs move up by a billion on the way in. Only replies in that range go back to it, and events go to everyone. The wire is in `devtools_wire`, pure and tested. When the frontend goes, the bridge disables the domains it enabled, resets auto-attach, which it set to wait for the debugger, and clears emulation. While an agent's session listens, the domains the agent needs stay on.
+
+Inspect element waits until the frontend has the document, then asks for the node at the point and hands the frontend its own `Overlay.inspectNodeRequested` event.
+
+The app places the view with a `DevToolsDock`: along the page's right edge, along its bottom, or in a window of its own. A one point rule sits between page and tools, and the human drags it. Docked tools keep their size in points as the window resizes, as Chrome's do. Moving between sides moves the view, so the tools keep their state.
+
+F12 and ⌥⌘I open and close DevTools. ⌥⌘J opens them on the console. "Move developer tools" moves them right, then bottom, then to a window. It has no key, since ⌘⇧D duplicates a tab, but the human can give it one. Where DevTools sit and their size are kept in `<profile>/devtools.txt`.
 
 No CEF patch is needed.
 
 ## Consequences
 
 - DevTools open where developers expect, inside the tab, and switch away with it.
-- The frontend's own dock side menu stays hidden. Moving DevTools is a tandem command, not a menu inside DevTools. Wiring the frontend's dock messages would need a CEF patch.
+- A local port is open while DevTools are. Reaching a page through it takes the random path and the DevTools origin, which other local programs cannot fake through a browser. A program that reads tandem's memory could find the path, but such a program owns the session anyway.
+- The frontend runs hosted, without Chrome's embedder. Its own dock side menu, opening a local folder as a workspace, and saving files from DevTools are missing. Its settings live in the profile's storage for the DevTools origin.
+- The frontend shares the page's channel with agents. With both on one tab, the frontend's auto-attach and the agent's frame sessions can see each other's frames.
 - F12 is the only bare key besides Escape. It types nothing, so it steals no typing from pages, but a page can no longer see F12.
 - The zoom indicator stays at the tab view's top right, over docked tools on the right.

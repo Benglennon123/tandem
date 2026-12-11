@@ -68,6 +68,11 @@ static SESSIONS: LazyLock<Mutex<HashMap<i32, Session>>> = LazyLock::new(Mutex::d
 /// IDs for calls. Unique across pages, which keeps replies easy to trace in logs.
 static NEXT_ID: AtomicI32 = AtomicI32::new(1);
 
+/// Whether an agent's session listens on the page's channel now.
+pub(crate) fn has_session(browser: i32) -> bool {
+    sessions().contains_key(&browser)
+}
+
 /// A new call ID, for other modules that send calls on the same observer channel.
 pub(crate) fn next_call_id() -> i32 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
