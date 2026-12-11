@@ -27,9 +27,17 @@ mod lookup;
 mod marker;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settle;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod test_key;
 
-/// The Keychain item's service name.
-pub(crate) const SERVICE: &str = "tandem Safe Storage";
+/// The Keychain item's service name. A build made with `TANDEM_KEY_TEST` names a test
+/// item instead, so a check of a signed build never touches the human's key.
+pub(crate) const SERVICE: &str = match option_env!("TANDEM_KEY_TEST") {
+    Some(_) => TEST_SERVICE,
+    None => "tandem Safe Storage",
+};
+/// The test item's service name.
+pub(crate) const TEST_SERVICE: &str = "tandem key test";
 /// The Keychain item's account name.
 pub(crate) const ACCOUNT: &str = "tandem";
 /// The Chromium switch that swaps the Keychain for a constant.

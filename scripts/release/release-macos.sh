@@ -66,6 +66,13 @@ fi
 
 notes="docs/release-notes/$version.md"
 
+# A build on the test key would keep the human's cookies under an item no release
+# reads. Only a --try, for password-key-check.py --icloud, may. See docs/adr/0073.
+if [[ -n "${TANDEM_KEY_TEST:-}" && "$try" == 0 ]]; then
+  echo "TANDEM_KEY_TEST is set. Only a --try build may use the test key." >&2
+  exit 1
+fi
+
 # Only a real release counts as one in telemetry. --try and --unsigned builds say dev.
 if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
   : "${TANDEM_TELEMETRY_KEY:?set TANDEM_TELEMETRY_KEY to the PostHog project key. See docs/telemetry.md.}"

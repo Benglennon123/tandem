@@ -30,6 +30,9 @@ impl Check {
     /// in a build on the mock keychain, which has no key to lose.
     #[must_use]
     pub fn begin(root: &Path) -> Option<Self> {
+        if super::real() {
+            super::test_key::drop_copies();
+        }
         super::real().then(|| Self {
             root: root.to_path_buf(),
             pending: Some(look(root)),
