@@ -35,6 +35,8 @@ mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod devtools;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod extensions;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod ghost_history;

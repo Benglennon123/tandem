@@ -51,6 +51,9 @@ pub(crate) enum Source {
     PanelBar,
     /// A tab's last frame, over its page while the page loads again.
     LastFrame,
+    /// Developer tools docked beside a tab's page: the rule between them, and the
+    /// tab's view as it resizes.
+    DevTools,
 }
 
 /// Kind of pointer event.

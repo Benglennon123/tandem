@@ -18,6 +18,7 @@ mod content;
 mod controller;
 mod cover_watch;
 mod cursor;
+mod devtools_dock;
 mod frame_watch;
 mod history_swipe;
 mod input_field;
@@ -63,6 +64,7 @@ pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, T
 pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
+pub use self::devtools_dock::DevToolsDock;
 pub use self::history_swipe::{SwipeWatch, watch_history_swipes};
 pub use self::menu::{apply_shortcuts, rebuild_menu_bar};
 pub use self::page_veil::{PageVeil, appears_dark};

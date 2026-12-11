@@ -4,8 +4,8 @@
 //! changes. These tables never change at run time.
 
 use super::{
-    Command, DELETE_KEY, DOWN_KEY, ESCAPE_KEY, KeyBinding, MenuGroup, Modifiers, Shortcut, TAB_KEY,
-    UP_KEY, shortcut,
+    Command, DELETE_KEY, DOWN_KEY, ESCAPE_KEY, F12_KEY, KeyBinding, MenuGroup, Modifiers, Shortcut,
+    TAB_KEY, UP_KEY, shortcut,
 };
 use crate::model::split::SplitCommand;
 
@@ -47,6 +47,11 @@ pub fn actions() -> Vec<Action> {
             Command::RenameSpace,
             "Rename Space\u{2026}",
             MenuGroup::Spaces,
+        ),
+        (
+            Command::MoveDevTools,
+            "Move developer tools",
+            MenuGroup::Developer,
         ),
     ]
     .into_iter()
@@ -246,6 +251,14 @@ pub fn default_alternates() -> Vec<Shortcut> {
             Modifiers::CMD,
             "Toggle Sidebar",
             MenuGroup::View,
+        ),
+        // F12 opens and closes developer tools, as in Chrome on Windows and Linux.
+        shortcut(
+            Command::DevTools,
+            F12_KEY,
+            Modifiers::NONE,
+            "Developer tools",
+            MenuGroup::Developer,
         ),
     ]
 }

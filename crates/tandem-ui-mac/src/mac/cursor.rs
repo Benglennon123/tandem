@@ -10,6 +10,8 @@ pub(crate) enum Cursor {
     Arrow,
     /// Left and right arrows: something drags sideways.
     Resize,
+    /// Up and down arrows: something drags up or down.
+    ResizeUpDown,
 }
 
 /// Sets the pointer's look. `NSCursor` is reached through the runtime, as the
@@ -22,6 +24,7 @@ pub(crate) fn set_cursor(cursor: Cursor) {
         let shared: *mut AnyObject = match cursor {
             Cursor::Arrow => msg_send![cls, arrowCursor],
             Cursor::Resize => msg_send![cls, resizeLeftRightCursor],
+            Cursor::ResizeUpDown => msg_send![cls, resizeUpDownCursor],
         };
         if let Some(shared) = shared.as_ref() {
             let () = msg_send![shared, set];

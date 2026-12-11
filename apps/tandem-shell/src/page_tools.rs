@@ -1,4 +1,4 @@
-//! Zoom, print and DevTools for the visible tabs.
+//! Zoom and print for the visible tabs. DevTools are in [`crate::devtools`].
 //!
 //! Each tab registers here when its view is made, and hands over its page's tools
 //! once the browser arrives. Zoom is remembered
@@ -56,6 +56,7 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
 
 /// Registers a tab and lays the zoom indicator over its view.
 pub(crate) fn attach(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
+    crate::devtools::attach(tab, view);
     let badge = ZoomBadge::new(mtm, view);
     with_state(|s| {
         s.tabs.insert(
@@ -71,6 +72,7 @@ pub(crate) fn attach(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
 
 /// The tab's browser arrived. Its tools work from now on.
 pub(crate) fn set_tools(tab: TabId, tools: PageTools) {
+    crate::devtools::set_tools(tab, tools.clone());
     with_state(|s| {
         if let Some(t) = s.tabs.get_mut(&tab) {
             t.tools = Some(tools);
@@ -80,6 +82,7 @@ pub(crate) fn set_tools(tab: TabId, tools: PageTools) {
 
 /// Forgets a closed tab.
 pub(crate) fn detach(tab: TabId) {
+    crate::devtools::detach(tab);
     with_state(|s| {
         s.tabs.remove(&tab);
     });
@@ -108,6 +111,9 @@ pub(crate) fn address_changed(tab: TabId, url: &str) {
 /// Runs a zoom, print, DevTools or add extension command on a tab. Other commands
 /// are ignored.
 pub(crate) fn command(tab: TabId, command: Command) {
+    if crate::devtools::command(tab, command) {
+        return;
+    }
     with_state(|s| {
         let Some(t) = s.tabs.get(&tab) else {
             return;
@@ -130,8 +136,6 @@ pub(crate) fn command(tab: TabId, command: Command) {
         match command {
             Command::Print => tools.print(),
             Command::SavePdf => tools.save_pdf(),
-            Command::DevTools => tools.show_dev_tools(),
-            Command::DevConsole => tools.show_console(),
             Command::AddExtension => crate::extensions::add_from_tab(tab, &tools.url()),
             _ => {}
         }
