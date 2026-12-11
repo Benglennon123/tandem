@@ -18,14 +18,6 @@ use crate::{browsers, embed, file_name};
 /// Chromium zoom levels are powers of 1.2: level 1 is 120 percent.
 const ZOOM_BASE: f64 = 1.2;
 
-/// Where a DevTools window opens and how big it is, in points.
-const DEVTOOLS_BOUNDS: Rect = Rect {
-    x: 80,
-    y: 80,
-    width: 1100,
-    height: 760,
-};
-
 /// Runs in the DevTools window to show its console panel.
 const SHOW_CONSOLE: &str = "DevToolsAPI.showPanel('console')";
 
@@ -124,6 +116,19 @@ impl PageTools {
         self.open_dev_tools(false, None);
     }
 
+    /// Opens DevTools if they are closed, and closes them if they are open, as
+    /// F12 does in Chrome.
+    pub fn toggle_dev_tools(&self) {
+        let open = DEVTOOLS.with(|d| d.borrow().contains_key(&self.browser.identifier()));
+        match (open, self.browser.host()) {
+            (true, Some(host)) => {
+                host.close_dev_tools();
+                tracing::info!(browser = self.browser.identifier(), "devtools closed");
+            }
+            _ => self.show_dev_tools(),
+        }
+    }
+
     /// Opens DevTools on its console panel.
     pub fn show_console(&self) {
         self.open_dev_tools(true, None);
@@ -140,10 +145,11 @@ impl PageTools {
         };
         let inspected = self.browser.identifier();
         let open = DEVTOOLS.with(|d| d.borrow().get(&inspected).cloned());
+        // CEF always makes DevTools as Chrome's own DevTools window, which refuses
+        // Alloy style and a parent view on macOS. Chrome sizes and places it,
+        // where the human last left it, so no bounds are passed.
         let info = WindowInfo {
-            runtime_style: RuntimeStyle::ALLOY,
-            window_name: CefString::from("DevTools"),
-            bounds: DEVTOOLS_BOUNDS,
+            runtime_style: RuntimeStyle::CHROME,
             ..Default::default()
         };
         // A new window shows the console once its frontend loads. An open one

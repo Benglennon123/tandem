@@ -130,7 +130,7 @@ pub(crate) fn command(tab: TabId, command: Command) {
         match command {
             Command::Print => tools.print(),
             Command::SavePdf => tools.save_pdf(),
-            Command::DevTools => tools.show_dev_tools(),
+            Command::DevTools => tools.toggle_dev_tools(),
             Command::DevConsole => tools.show_console(),
             Command::AddExtension => crate::extensions::add_from_tab(tab, &tools.url()),
             _ => {}

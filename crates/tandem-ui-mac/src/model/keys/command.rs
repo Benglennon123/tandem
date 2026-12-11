@@ -70,7 +70,7 @@ pub enum Command {
     Print,
     /// Save the page as a PDF file.
     SavePdf,
-    /// Open DevTools for the active tab.
+    /// Open or close DevTools for the active tab.
     DevTools,
     /// Open DevTools on the console.
     DevConsole,

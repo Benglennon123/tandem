@@ -116,6 +116,8 @@ pub const DELETE_KEY: &str = "\u{8}";
 pub const UP_KEY: &str = "\u{f700}";
 /// The down arrow, as AppKit spells it in key equivalents.
 pub const DOWN_KEY: &str = "\u{f701}";
+/// F12, as AppKit spells it in key equivalents (`NSF12FunctionKey`).
+pub const F12_KEY: &str = "\u{f70f}";
 
 /// One shortcut and the menu item that carries it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -270,6 +272,7 @@ mod tests {
             lookup("j", Modifiers::CMD_OPTION),
             Some(Command::DevConsole)
         );
+        assert_eq!(lookup(F12_KEY, Modifiers::NONE), Some(Command::DevTools));
         for c in [Command::ZoomIn, Command::Print, Command::DevConsole] {
             assert!(c.is_page_command());
         }

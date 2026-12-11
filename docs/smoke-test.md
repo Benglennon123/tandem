@@ -50,6 +50,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 14. **Print.** Open `https://en.wikipedia.org/wiki/Bicycle` and press Cmd+P. Correct: the macOS print dialog appears with a preview of the page. Cancel closes it and the page is unchanged.
 15. **Find in page.** On the same page, press Cmd+F and type `wheel`. Correct: matches highlight and the count shows. Return moves to the next match. Esc closes find.
 16. **Zoom.** Still there, press Cmd+= twice, then Cmd+-. Correct: the page grows, then shrinks one step. Open another Wikipedia page. It has the same zoom. Press Cmd+0 to reset.
+16a. **Developer tools.** On the same page, press F12. Correct: DevTools open in their own window. Press F12 again with the page in front: they close. Press Cmd+Option+I twice: they open and close. Move and resize the DevTools window, close it, and press F12: it opens where you left it, and again after a relaunch.
 
 ## Tabs
 
