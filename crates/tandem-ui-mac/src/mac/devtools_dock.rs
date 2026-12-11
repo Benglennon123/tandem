@@ -80,7 +80,8 @@ struct Inner {
     removed: Cell<bool>,
 }
 
-/// Developer tools placed beside one tab's page. Dropping it takes them out.
+/// Developer tools placed beside one tab's page. Dropping it takes them out and
+/// gives the page the whole tab again.
 pub struct DevToolsDock {
     inner: Rc<Inner>,
 }
@@ -173,12 +174,6 @@ impl DevToolsDock {
         if let Some(w) = self.inner.window.borrow().as_ref() {
             w.window.makeKeyAndOrderFront(None);
         }
-    }
-
-    /// Takes the tools out and gives the page the whole tab again. Safe to call
-    /// more than once.
-    pub fn remove(&self) {
-        self.inner.remove();
     }
 }
 
