@@ -126,7 +126,12 @@ security: audit
 # CI also runs check-v8 as its own job when a code mode crate is affected, and check-site
 # when site/ changes (.github/workflows/site.yml).
 # What CI runs on a pull request: clippy and tests only on the crates the branch can affect.
-ci: fmt-check hakari-check licenses-check lint-changed test-changed
+ci: fmt-check hakari-check licenses-check secrets-changed lint-changed test-changed
+
+# gitleaks over the commits this branch adds to origin/main, so a false positive is
+# allowed before it reaches a pull request. Skips with a note when gitleaks is missing.
+secrets-changed:
+    @if command -v gitleaks >/dev/null; then gitleaks git --no-banner --redact --log-level warn --log-opts="origin/main..HEAD" .; else echo "gitleaks not installed, secrets check skipped (brew install gitleaks)"; fi
 
 # Every check on every crate, as CI runs on a push to main.
 ci-all: fmt-check hakari-check licenses-check lint test

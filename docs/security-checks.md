@@ -10,7 +10,7 @@ Run it locally with `just security`. It needs `uv`, `gitleaks` and `pnpm`.
 | --- | --- | --- |
 | Rust dependencies | `cargo deny check advisories sources` | A crate has a RustSec advisory, is yanked, or comes from somewhere other than crates.io. |
 | Workflows | `zizmor` | A GitHub workflow can be injected into, leaks a credential, or uses an action with a known flaw. |
-| Secrets | `gitleaks` | A secret is anywhere in the git history, even one committed and then deleted. |
+| Secrets | `gitleaks` | A secret is anywhere in the git history, even one committed and then deleted. A pull request or push scans the history its commit reaches. The nightly run scans every branch. `just ci` scans the commits a branch adds. |
 | Website packages | `pnpm audit` | A package in `site/pnpm-lock.yaml` has a moderate or worse advisory. |
 | Chromium | `scripts/check/chromium-fresh.sh` | A newer stable CEF than the one tandem pins is out for macOS on Apple silicon. |
 
@@ -30,5 +30,5 @@ The Chromium check matters most. Chromium is most of what tandem ships, and each
 A failed check shows on the pull request. GitHub emails a failed nightly run. Fix the cause rather than silence it.
 
 - An advisory: update the crate or package. If no fix exists and tandem is not affected, ignore it in `deny.toml` with its id and a reason.
-- A false positive from gitleaks: add the path to `.gitleaks.toml` only when that file can never hold one of tandem's secrets. For a single finding in a file that could, such as a test fixture, add its fingerprint to `.gitleaksignore`. A real secret must be revoked first, since the history is public.
+- A false positive from gitleaks: add the path to `.gitleaks.toml` only when that file can never hold one of tandem's secrets. For a known public value, such as an example from a spec, allow the value itself with a `regexes` entry, which survives a rebase. For a single finding in a file that could hold a secret, such as a test fixture, add its fingerprint to `.gitleaksignore`. A real secret must be revoked first, since the history is public.
 - CEF behind: bump CEF together with the codec build, see `docs/cef-codecs.md`.
