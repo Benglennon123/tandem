@@ -6,7 +6,7 @@ Audited 2026-12-04 at `eac615ed`. The list of variables lives in code, in `crate
 
 ## At a glance
 
-- 7 product flags. All are off by default, apart from approvals, which are on. None has a Settings switch.
+- Product flags turn a feature on or off. The table below gives each one's default. None has a Settings switch.
 - 5 test switches that change behaviour, 10 dev hooks and 4 path overrides, all read by the app at launch.
 - About 20 build and release inputs, read by `scripts/release/` and `option_env!`.
 - Every switch is an environment variable. Each crate reads its own, but all are listed in `tandem_core::flags`, and every on-off one takes the same values.
@@ -24,7 +24,7 @@ On-off variables all read through `tandem_core::flags::Flag::is_on`: `1` turns o
 
 `scripts/dev/dev-env.sh` sets the path overrides per worktree, so dev builds never share the human's everyday profile. Every test launcher sets `TANDEM_PROFILE`, `TANDEM_CEF_CACHE` and `TANDEM_SOCKET` to a temp folder.
 
-Also built in: the cargo feature `cef`, which embeds Chromium and with it code mode, and `CEF_PATH`, which picks the CEF build. Releases use our CEF build, which decodes H.264 and AAC through macOS (ADR 0062). `TANDEM_MCP_TOOLS` appears only in ADR 0031, as the switch that was removed.
+Also built in: the cargo feature `cef`, which embeds Chromium and with it code mode, and `CEF_PATH`, which picks the CEF build. Releases use our CEF build, which decodes H.264 and AAC through macOS (ADR 0060). `TANDEM_MCP_TOOLS` appears only in ADR 0031, as the switch that was removed.
 
 <!-- flags:start. Written by `just flags-doc` from tandem-core/src/flags.rs. -->
 
@@ -175,9 +175,9 @@ One flag hides in here. `PanelSettings::enabled` is `#[serde(skip)]` and set at 
 
 A build from `just release` has:
 
-- On: approvals, ad and tracker blocking, code mode, telemetry (if built with the key), Sparkle updates, the fixed Chromium switches above, and Chromium's key in the data protection keychain. Release 0.1.0 shipped on the mock keychain. `just release` now refuses to.
+- On: approvals, ad and tracker blocking, extensions, load ahead, code mode, telemetry (if built with the key), Sparkle updates, the fixed Chromium switches above, and Chromium's key in the data protection keychain. Release 0.1.0 shipped on the mock keychain. `just release` now refuses to.
 - On only with the entitlement: passkeys. Apple has not granted it, so passkeys are off.
-- Off, behind a flag: recipes, tailors, extensions, web panels, load ahead.
+- Off, behind a flag: recipes, tailors, web panels, the account, passwords, early paint of prerendered pages and shared renderers.
 - Present but idle: every test switch and dev hook above. They do nothing unless the variable is set.
 
 A trial build from `just dmg` is the same, without Sparkle and without notarization.
@@ -230,10 +230,8 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 
 | Feature | Built | Blocks turning it on |
 | --- | --- | --- |
-| Load ahead | Warm and load, measured in `ahead-test.sh` | Guard rails, in another thread: a `Sec-Purpose: prefetch;prerender` header, holding back dialogs, popups and permission prompts in a page loaded ahead, and skipping under memory pressure or on battery. Then the human judges the feel and watches for sites that act on a load nobody opened. 6 of 22 loads in a real session were not opened |
 | Web panels | Panels, modes, menus, commands | A Settings switch and controls, which ADR 0049 says come when panels leave the prototype. Each window loads its own copy of a panel. Agents cannot see panels, by design for now |
 | Tailors | Store, review card, lint, page menu, agent tools | The human's judgement after daily use. ADR 0052's risks: tailors that break sites or hide what is needed later, and CSS that can flash once on a tab opened before an edit |
-| Extensions | Step 1 of 4: install from the Web Store, helper extension, updates at launch | Step 2, an Extensions pane and buttons and popups, needs brand work first. Step 3, a CEF patch for the `tabs` and `windows` APIs. Step 4, the agent guard that keeps agents out of `chrome-extension://` frames, which must ship before any password manager. Chromium's own CRX fetch never finishes, cause unknown |
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
 | Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
 | Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A line in the release notes: the first release with it signs people out of their sites once. `just release` refuses a real release without the provisioning profile. Any build without it is on the mock keychain |

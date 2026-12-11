@@ -419,7 +419,8 @@ mod tests {
         /// Opens a Glance over the active tab and shows its page.
         fn glance(&mut self) -> TabId {
             let opener = self.browser.active_tab().expect("active").id;
-            let opened = self.glances.open(opener, "https://glance.test/");
+            let space = self.browser.active_space().id();
+            let opened = self.glances.open(opener, space, "https://glance.test/");
             if let Some(old) = opened.replaced {
                 self.pages.release_glance(old);
             }

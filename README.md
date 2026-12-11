@@ -217,7 +217,7 @@ The workspace recipes are plain `cargo` commands you can run by hand. The shell 
 CEF_PATH="$HOME/.local/share/cef-codecs" scripts/release/bundle-shell-macos.sh
 ```
 
-`CEF_PATH` defaults to `~/.local/share/cef-codecs`, our CEF build with H.264 and AAC. See [docs/cef-codecs.md](docs/cef-codecs.md). `CEF_PATH=$HOME/.local/share/cef` uses the official download instead, which can't play H.264 or AAC. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`, or wherever `TANDEM_CEF_CACHE` points. tandem uses Chromium's mock keychain, so macOS doesn't ask for the keychain password on each rebuild. See [docs/flags.md](docs/flags.md#not-ready-yet) and [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
+`CEF_PATH` defaults to `~/.local/share/cef-codecs`, our CEF build with H.264 and AAC. See [docs/cef-codecs.md](docs/cef-codecs.md). `CEF_PATH=$HOME/.local/share/cef` uses the official download instead, which can't play H.264 or AAC. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`, or wherever `TANDEM_CEF_CACHE` points. Dev builds use Chromium's mock keychain, so macOS doesn't ask for the keychain password on each rebuild. See [docs/flags.md](docs/flags.md#not-ready-yet) and [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
 
 </details>
 

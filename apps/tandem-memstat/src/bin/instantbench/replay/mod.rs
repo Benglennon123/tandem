@@ -88,6 +88,10 @@ pub(crate) fn serve(dir: &Path, rtt_ms: u64) -> anyhow::Result<Server> {
     let archive = Arc::new(Archive::read(dir)?);
     let bodies = Arc::new(dir.join("bodies"));
     let (cert, key, spki) = certificate(&cache_dir().join("cert"))?;
+    // rustls 0.23.48 deprecates ring for lacking post-quantum key exchange.
+    // This server replays recorded pages to the bench on 127.0.0.1 only, so
+    // that doesn't matter here, and aws-lc-rs would add a C build to the workspace.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?
