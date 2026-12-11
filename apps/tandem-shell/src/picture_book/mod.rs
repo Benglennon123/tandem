@@ -67,9 +67,10 @@ pub(crate) fn on() -> bool {
 }
 
 /// Opens the book, so its index is read before the first page needs it.
-pub(crate) fn open() {
+/// Pictures of the profiles in `dropped`, deleted at this launch, go with them.
+pub(crate) fn open(dropped: &[SessionId]) {
     if on() {
-        book::open();
+        book::open(dropped.iter().map(SessionId::to_string).collect());
     }
 }
 
@@ -105,7 +106,7 @@ pub(crate) fn attach(
     if !on() {
         return;
     }
-    book::open();
+    book::open(Vec::new());
     let bound = Bound {
         profile,
         view,

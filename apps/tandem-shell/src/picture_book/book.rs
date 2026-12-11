@@ -42,6 +42,8 @@ struct Book {
     index: Option<Index>,
     /// History was cleared before the index arrived: drop it when it does.
     cleared_early: bool,
+    /// Profiles deleted at this launch. Their pictures go when the index arrives.
+    dropped: Vec<String>,
     ready: Vec<Ready>,
     decoding: HashSet<u64>,
     save_planned: bool,
@@ -59,8 +61,9 @@ pub(super) fn now() -> u64 {
 }
 
 /// Opens the book in the default profile's folder, once. Its index arrives a
-/// moment later, read on the file thread.
-pub(super) fn open() {
+/// moment later, read on the file thread, without the pictures of the profiles in
+/// `dropped`.
+pub(super) fn open(dropped: Vec<String>) {
     BOOK.with(|b| {
         let mut book = b.borrow_mut();
         if book.is_some() {
@@ -74,6 +77,7 @@ pub(super) fn open() {
             worker,
             index: None,
             cleared_early: false,
+            dropped,
             ready: Vec::new(),
             decoding: HashSet::new(),
             save_planned: false,
@@ -106,6 +110,18 @@ pub(super) fn opened(index: Index) {
             "picture book ready"
         );
         book.index = Some(index);
+        let mut gone = Vec::new();
+        for profile in std::mem::take(&mut book.dropped) {
+            gone.extend(book.index().forget_profile(&profile));
+        }
+        if !gone.is_empty() {
+            tracing::info!(
+                pictures = gone.len(),
+                "pictures of deleted profiles dropped"
+            );
+            book.remove(gone);
+            book.changed();
+        }
     });
 }
 

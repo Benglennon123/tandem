@@ -88,6 +88,7 @@ pub mod pressure;
 pub mod private;
 #[cfg(feature = "cef")]
 pub mod profile;
+mod profile_dirs;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
 pub(crate) mod quit;

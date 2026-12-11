@@ -201,7 +201,7 @@ Not seen: an import into the signed app, and saving from the card with the key u
 
 1. **Touch ID before a password is shown or exported.** With the passwords page.
 2. **A Zen or Firefox primary password.** tandem could ask for it in the import row, with a secure field, use it once in memory and keep nothing. The decrypt already takes a password and is tested against NSS with one set. The row and its copy are the human's call. Until then the row says the browser has a primary password.
-3. **Which profile an import goes to.** It goes to the Default profile. Someone who lives in a named profile gets nothing filled there. The alternative is the profile of the window Settings was opened from.
+3. **Which profile an import goes to.** It goes to the Default profile. Passwords are off in a named profile for now. Agreed direction: every space shares Default's store. See "Next: one password store for every space" in [0018](0018-space-profiles.md).
 4. **Scripted popups.** A sign-in popup a page opens is not one of the human's tabs to the password manager, so it neither fills nor offers to save. That is the safe side. Turning it on is a choice.
 5. **Private windows.** Chromium fills in a private window from the Default profile's store and never saves there, as Chrome does. tandem follows.
 6. **Chromium's own password pages.** If the human can open `chrome://password-manager`, that is a list and delete page today, with Chromium's look. Agents cannot open it.
