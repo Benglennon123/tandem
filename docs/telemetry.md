@@ -152,10 +152,10 @@ Turning off "Update automatically" in Settings, Updates stops the daily check. C
 
 The tandem usage dashboard in PostHog has one insight for each question above, each a HogQL query. They live in `scripts/telemetry/dashboard.py`, so a change to them is reviewed like code. Each counts `channel = release` only, so it shows the people trying tandem and not our own builds. Dev builds made with the key still send, as `channel = dev`. Swap the filter in a query to `dev`, or drop it, to see them.
 
-To make the dashboard, run this once with a PostHog personal API key that can write dashboards. It prints the dashboard's link.
+To make the dashboard, run this once with the PostHog project ID and a personal API key that can write dashboards. It prints the dashboard's link.
 
 ```sh
-POSTHOG_PERSONAL_API_KEY=phx_... scripts/telemetry/dashboard.py
+POSTHOG_PROJECT=... POSTHOG_PERSONAL_API_KEY=phx_... scripts/telemetry/dashboard.py
 ```
 
 `scripts/telemetry/dashboard.py --print` prints the queries and sends nothing.
