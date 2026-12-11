@@ -25,7 +25,7 @@ use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 mod card;
 
 use self::card::build_card;
-pub(crate) use self::card::wrapping;
+pub(crate) use self::card::{site_tile, wrapping};
 use super::style::{FADE_DURATION, animate, is_dark, resolved};
 use super::views::{Surface, hit_answer};
 use crate::model::pointer::HitRule;
@@ -40,6 +40,10 @@ pub struct PromptSpec {
     pub title: String,
     /// Body text. May be empty.
     pub message: String,
+    /// The site a notice is about, as a tile beside the title. Its card gets a hairline
+    /// edge, so it stands clear of a dark page, and [`Self::also`] sits apart on the
+    /// left. `None` for none.
+    pub site: Option<PromptSite>,
     /// Code to read in full, in mono, in a box that scrolls. `None` for none.
     pub code: Option<String>,
     /// Text fields, in order. Empty for none.
@@ -55,6 +59,15 @@ pub struct PromptSpec {
     /// Takes keyboard focus when shown, so Return and Escape answer it. A notice
     /// the page did not ask for leaves focus with the page.
     pub takes_focus: bool,
+}
+
+/// The tile of the site a prompt is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PromptSite {
+    /// Its icon, as image bytes, if tandem has one.
+    pub icon: Option<std::sync::Arc<[u8]>>,
+    /// The letter in place of an icon.
+    pub letter: String,
 }
 
 /// One text field on a prompt.

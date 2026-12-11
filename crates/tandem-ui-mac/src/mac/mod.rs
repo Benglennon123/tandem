@@ -22,6 +22,7 @@ mod devtools_dock;
 mod frame_watch;
 mod history_swipe;
 mod input_field;
+mod key_alert;
 mod latest;
 mod main_queue;
 mod menu;
@@ -66,13 +67,17 @@ use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
 pub use self::devtools_dock::DevToolsDock;
 pub use self::history_swipe::{SwipeWatch, watch_history_swipes};
+pub use self::key_alert::{ask_key_notice, key_alert};
 pub use self::menu::{apply_shortcuts, rebuild_menu_bar};
 pub use self::page_veil::{PageVeil, appears_dark};
 pub use self::picture::Picture;
 pub use self::problem::{OnProblemAction, ProblemPage};
-pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
+pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSite, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
-pub use self::settings::{SettingsUi, is_default_browser, open_system_settings, set_tailor_store};
+pub use self::settings::{
+    LoginBook, OpenLogins, SettingsUi, is_default_browser, open_system_settings, set_logins,
+    set_tailor_store,
+};
 pub use self::swipe_veil::SwipeVeil;
 pub use self::updater::{
     app_version, check_for_updates, on_update_ready, restart_to_update, set_automatic_updates,
@@ -118,6 +123,13 @@ impl BrowserChrome {
     #[must_use]
     pub fn cover_host(&self) -> CoverHost {
         CoverHost::new(&self.controller)
+    }
+
+    /// The icon tandem already has for the site of `url`, as image bytes that read in
+    /// this window's appearance. Fetches nothing.
+    #[must_use]
+    pub fn site_icon(&self, url: &str) -> Option<std::sync::Arc<[u8]>> {
+        self.cover_host().site_icon(url)
     }
 
     /// Runs `then` once, the first time the window is at least partly on screen.

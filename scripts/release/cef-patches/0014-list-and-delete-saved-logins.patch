@@ -1,0 +1,586 @@
+Lets tandem's passwords page list, show and delete saved logins.
+
+TandemPasswordList reads the profile's password store for the native page in
+tandem's Settings, over the channel patch 0012 added. It lists sites and
+usernames with no password, hands over one password at a time, deletes a login
+and puts it back, and lists and clears the sites the password manager never
+offers to save on. The store reports no failed write, so each change is read
+back before it is answered.
+
+It answers only on a page that shows about:blank, has no opener and that no
+agent holds: the hidden page tandem opens for it.
+
+A tab an agent holds cannot read the clipboard, by a paste or by a script, while
+it holds something marked org.nspasteboard.ConcealedType, as the page marks a
+password the human copies. See tandem's
+docs/adr/0075-a-passwords-page.md.
+
+diff --git a/cef/libcef/browser/devtools/tandem_password_channel.cc b/cef/libcef/browser/devtools/tandem_password_channel.cc
+--- a/cef/libcef/browser/devtools/tandem_password_channel.cc
++++ b/cef/libcef/browser/devtools/tandem_password_channel.cc
+@@ -12,6 +12,7 @@
+ #include "base/values.h"
+ #include "cef/libcef/browser/devtools/devtools_controller.h"
+ #include "chrome/browser/password_manager/tandem_password_bridge.h"
++#include "chrome/browser/password_manager/tandem_password_list.h"
+ 
+ namespace {
+ 
+@@ -99,7 +100,16 @@ bool TandemPasswordChannel::Handle(CefDevToolsController* controller,
+             weak, id));
+     return true;
+   }
+-  return false;
++  // The passwords page's calls. Their names all end in "Passwords", so they pass
++  // the check above.
++  return TandemPasswordList::Call(
++      contents, *method, params,
++      base::BindOnce(
++          [](base::WeakPtr<CefDevToolsController> weak, int id,
++             std::optional<base::DictValue> result) {
++            Deliver(weak, Reply(id, std::move(result)));
++          },
++          weak, id));
+ }
+ 
+ // static
+diff --git a/cef/libcef/browser/devtools/tandem_password_channel.h b/cef/libcef/browser/devtools/tandem_password_channel.h
+--- a/cef/libcef/browser/devtools/tandem_password_channel.h
++++ b/cef/libcef/browser/devtools/tandem_password_channel.h
+@@ -25,7 +25,8 @@ class WebContents;
+ // answer} answers one with "save", "never" or "notNow". Tandem.addLogins
+ // {logins} adds logins to the profile's store and answers {added, skipped}.
+ // Tandem.setPasswords answers {passwords, given}, so the embedder can tell this
+-// channel from a build without it, and whether the page shown was given a login. No event or reply carries a password.
++// channel from a build without it, and whether the page shown was given a login. The passwords page's calls are in
++// TandemPasswordList. Its reveal is the only reply that carries a password.
+ class TandemPasswordChannel {
+  public:
+   // Handles |message| if it calls one of the methods above. Returns false for
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -139,6 +139,9 @@
+ #include "chrome/browser/net/system_network_context_manager.h"
+ #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
+ #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
++#if BUILDFLAG(ENABLE_CEF)
++#include "chrome/browser/password_manager/tandem_password_bridge.h"
++#endif
+ #include "chrome/browser/payments/payment_request_display_manager_factory.h"
+ #include "chrome/browser/performance_manager/public/chrome_browser_main_extra_parts_performance_manager.h"
+ #include "chrome/browser/performance_manager/public/chrome_content_browser_client_performance_manager_part.h"
+@@ -457,6 +460,7 @@
+ #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
+ #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
+ #include "third_party/blink/public/public_buildflags.h"
++#include "ui/base/clipboard/clipboard.h"
+ #include "ui/base/clipboard/clipboard_format_type.h"
+ #include "ui/base/clipboard/clipboard_metadata.h"
+ #include "ui/base/page_transition_types.h"
+@@ -8222,6 +8226,18 @@ bool ChromeContentBrowserClient::IsClipboardPasteAllowed(
+     content::RenderFrameHost* render_frame_host) {
+   DCHECK(render_frame_host);
+ 
++#if BUILDFLAG(ENABLE_CEF)
++  // tandem: an agent shares the human's clipboard. A password copied there,
++  // marked as password managers mark it, is not read in a tab an agent holds,
++  // by a paste or by a script.
++  if (TandemPasswordBridge::IsHeld(
++          WebContents::FromRenderFrameHost(render_frame_host)) &&
++      ui::Clipboard::GetForCurrentThread()
++          ->IsMarkedByOriginatorAsConfidential()) {
++    return false;
++  }
++#endif
++
+   // Standard web pages must hold frame focus to read clipboard data,
+   // preventing background tabs and subframes from scraping the clipboard.
+   //
+diff --git a/chrome/browser/password_manager/BUILD.gn b/chrome/browser/password_manager/BUILD.gn
+--- a/chrome/browser/password_manager/BUILD.gn
++++ b/chrome/browser/password_manager/BUILD.gn
+@@ -209,6 +209,12 @@ source_set("impl") {
+     sources += [
+       "tandem_password_bridge.cc",
+       "tandem_password_bridge.h",
++      "tandem_password_list.cc",
++      "tandem_password_list.h",
++    ]
++    deps += [
++      "//components/os_crypt/async/browser",
++      "//components/os_crypt/async/common",
+     ]
+   }
+ 
+diff --git a/chrome/browser/password_manager/tandem_password_bridge.cc b/chrome/browser/password_manager/tandem_password_bridge.cc
+--- a/chrome/browser/password_manager/tandem_password_bridge.cc
++++ b/chrome/browser/password_manager/tandem_password_bridge.cc
+@@ -219,6 +219,11 @@ bool TandemPasswordBridge::IsEnabled(content::WebContents* contents) {
+          !ReachableFromHeldTab(contents);
+ }
+ 
++// static
++bool TandemPasswordBridge::IsHeld(content::WebContents* contents) {
++  return HeldTabs().contains(contents);
++}
++
+ // static
+ void TandemPasswordBridge::SetEnabled(content::WebContents* contents,
+                                       bool enabled,
+diff --git a/chrome/browser/password_manager/tandem_password_bridge.h b/chrome/browser/password_manager/tandem_password_bridge.h
+--- a/chrome/browser/password_manager/tandem_password_bridge.h
++++ b/chrome/browser/password_manager/tandem_password_bridge.h
+@@ -35,6 +35,9 @@ class TandemPasswordBridge
+   // can reach that page through an opener.
+   static bool IsEnabled(content::WebContents* contents);
+ 
++  // Whether an agent holds |contents|: the embedder turned it off.
++  static bool IsHeld(content::WebContents* contents);
++
+   // Turns the password manager on or off in |contents|. |sink| gets events.
+   // Turning it off also takes back what the tab's pages were already given.
+   // Turned on again after that, it stays off in the page then shown, since an
+diff --git a/chrome/browser/password_manager/tandem_password_list.cc b/chrome/browser/password_manager/tandem_password_list.cc
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/password_manager/tandem_password_list.cc
+@@ -0,0 +1,336 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#include "chrome/browser/password_manager/tandem_password_list.h"
++
++#include <algorithm>
++#include <set>
++#include <tuple>
++
++#include "base/functional/bind.h"
++#include "base/location.h"
++#include "base/strings/utf_string_conversions.h"
++#include "chrome/browser/browser_process.h"
++#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
++#include "chrome/browser/password_manager/tandem_password_bridge.h"
++#include "chrome/browser/profiles/profile.h"
++#include "components/keyed_service/core/service_access_type.h"
++#include "components/os_crypt/async/browser/os_crypt_async.h"
++#include "components/os_crypt/async/common/encryptor.h"
++#include "components/password_manager/core/browser/password_store/password_form_converters.h"
++#include "components/password_manager/core/browser/password_string.h"
++#include "content/public/browser/web_contents.h"
++#include "url/gurl.h"
++#include "url/origin.h"
++
++namespace {
++
++using password_manager::StoredCredential;
++
++// The site to show for |form|, or its realm when it is no web site's.
++std::string OriginOf(const StoredCredential& form) {
++  return form.url.SchemeIsHTTPOrHTTPS()
++             ? url::Origin::Create(form.url).Serialize()
++             : form.signon_realm;
++}
++
++bool IsLogin(const StoredCredential& form,
++             const std::pair<std::string, std::u16string>& key) {
++  return !form.blocked_by_user && form.signon_realm == key.first &&
++         form.username_value == key.second;
++}
++
++}  // namespace
++
++TandemPasswordList::TandemPasswordList(content::WebContents* contents)
++    : content::WebContentsUserData<TandemPasswordList>(*contents) {
++  Profile* profile =
++      Profile::FromBrowserContext(contents->GetBrowserContext());
++  if (profile && !profile->IsOffTheRecord()) {
++    store_ = ProfilePasswordStoreFactory::GetForProfile(
++        profile, ServiceAccessType::EXPLICIT_ACCESS);
++  }
++}
++
++TandemPasswordList::~TandemPasswordList() = default;
++
++// static
++bool TandemPasswordList::Call(content::WebContents* contents,
++                              const std::string& method,
++                              const base::DictValue* params,
++                              Done done) {
++  static constexpr const char* kMethods[] = {
++      "Tandem.listPasswords", "Tandem.revealPasswords",
++      "Tandem.removePasswords", "Tandem.restorePasswords",
++      "Tandem.unblockPasswords"};
++  if (!std::ranges::contains(kMethods, method)) {
++    return false;
++  }
++  // Only the embedder's own hidden page, never one that shows a site.
++  const GURL& url = contents->GetLastCommittedURL();
++  if (!TandemPasswordBridge::IsEnabled(contents) || contents->HasOpener() ||
++      !(url.is_empty() || url.IsAboutBlank())) {
++    std::move(done).Run(std::nullopt);
++    return true;
++  }
++  auto* list = GetOrCreateForWebContents(contents);
++  if (!list->store_) {
++    std::move(done).Run(std::nullopt);
++    return true;
++  }
++  const int login = params ? params->FindInt("login").value_or(0) : 0;
++  if (method == kMethods[0]) {
++    list->List(std::move(done));
++  } else if (method == kMethods[1]) {
++    list->Reveal(login, std::move(done));
++  } else if (method == kMethods[2]) {
++    list->Remove(login, std::move(done));
++  } else if (method == kMethods[3]) {
++    list->Restore(login, std::move(done));
++  } else {
++    const std::string* realm = params ? params->FindString("realm") : nullptr;
++    list->Unblock(realm ? *realm : std::string(), std::move(done));
++  }
++  return true;
++}
++
++void TandemPasswordList::List(Done done) {
++  // A store with no key reads as empty when it holds nothing, and may skip
++  // what it cannot open, so the key is asked about first.
++  g_browser_process->os_crypt_async()->GetInstance(base::BindOnce(
++      [](base::WeakPtr<TandemPasswordList> list, Done done,
++         scoped_refptr<os_crypt_async::Encryptor> encryptor) {
++        if (!list) {
++          return;
++        }
++        if (!encryptor || !encryptor->IsEncryptionAvailable()) {
++          base::DictValue result;
++          result.Set("readable", false);
++          std::move(done).Run(std::move(result));
++          return;
++        }
++        list->ReadStore(base::BindOnce(
++            [](TandemPasswordList* list, Done done,
++               std::optional<Credentials> all) {
++              base::DictValue result;
++              result.Set("readable", all.has_value());
++              if (all) {
++                base::ListValue logins;
++                base::ListValue blocked;
++                std::set<Key> seen;
++                std::set<std::string> seen_blocked;
++                for (const StoredCredential& form : *all) {
++                  base::DictValue item;
++                  item.Set("origin", OriginOf(form));
++                  if (form.blocked_by_user) {
++                    if (seen_blocked.insert(form.signon_realm).second) {
++                      item.Set("realm", form.signon_realm);
++                      blocked.Append(std::move(item));
++                    }
++                    continue;
++                  }
++                  Key key(form.signon_realm, form.username_value);
++                  if (seen.insert(key).second) {
++                    item.Set("id", list->IdOf(key));
++                    item.Set("username", base::UTF16ToUTF8(key.second));
++                    logins.Append(std::move(item));
++                  }
++                }
++                result.Set("logins", std::move(logins));
++                result.Set("blocked", std::move(blocked));
++              }
++              std::move(done).Run(std::move(result));
++            },
++            // ReadStore runs this only while |list| lives.
++            base::Unretained(list.get()), std::move(done)));
++      },
++      weak_factory_.GetWeakPtr(), std::move(done)));
++}
++
++void TandemPasswordList::Reveal(int login, Done done) {
++  std::optional<Key> key = KeyOf(login);
++  if (!key) {
++    std::move(done).Run(std::nullopt);
++    return;
++  }
++  ReadStore(base::BindOnce(
++      [](Key key, Done done, std::optional<Credentials> all) {
++        const StoredCredential* latest = nullptr;
++        auto used = [](const StoredCredential& form) {
++          return std::tie(form.date_last_used, form.date_password_modified,
++                          form.date_created);
++        };
++        if (all) {
++          for (const StoredCredential& form : *all) {
++            if (IsLogin(form, key) && (!latest || used(*latest) < used(form))) {
++              latest = &form;
++            }
++          }
++        }
++        if (!latest) {
++          std::move(done).Run(std::nullopt);
++          return;
++        }
++        base::DictValue result;
++        result.Set("password",
++                   base::UTF16ToUTF8(latest->password_value.value()));
++        std::move(done).Run(std::move(result));
++      },
++      std::move(*key), std::move(done)));
++}
++
++void TandemPasswordList::Remove(int login, Done done) {
++  std::optional<Key> key = KeyOf(login);
++  if (!key) {
++    std::move(done).Run(std::nullopt);
++    return;
++  }
++  ReadStore(base::BindOnce(
++      [](TandemPasswordList* list, int login, Key key, Done done,
++         std::optional<Credentials> all) {
++        Credentials taken;
++        if (all) {
++          for (StoredCredential& form : *all) {
++            if (IsLogin(form, key)) {
++              list->store_->RemoveLogin(FROM_HERE, form);
++              taken.push_back(std::move(form));
++            }
++          }
++        }
++        if (taken.empty()) {
++          std::move(done).Run(std::nullopt);
++          return;
++        }
++        // Kept before the check: a delete that only half worked can be undone.
++        list->removed_[login] = std::move(taken);
++        // The store does not say whether it deleted, so look.
++        list->ReadStore(base::BindOnce(
++            [](Key key, Done done, std::optional<Credentials> all) {
++              const bool gone =
++                  all && std::ranges::none_of(*all, [&key](const auto& form) {
++                    return IsLogin(form, key);
++                  });
++              std::move(done).Run(gone ? std::make_optional(base::DictValue())
++                                       : std::nullopt);
++            },
++            std::move(key), std::move(done)));
++      },
++      base::Unretained(this), login, std::move(*key), std::move(done)));
++}
++
++void TandemPasswordList::Restore(int login, Done done) {
++  std::optional<Key> key = KeyOf(login);
++  if (!key || !removed_.contains(login)) {
++    std::move(done).Run(std::nullopt);
++    return;
++  }
++  ReadStore(base::BindOnce(
++      [](TandemPasswordList* list, int login, Key key, Done done,
++         std::optional<Credentials> all) {
++        auto removed = list->removed_.find(login);
++        if (!all || removed == list->removed_.end()) {
++          std::move(done).Run(std::nullopt);
++          return;
++        }
++        if (std::ranges::any_of(*all, [&key](const auto& form) {
++              return IsLogin(form, key);
++            })) {
++          // Saved again since, which is newer than what was deleted.
++          list->removed_.erase(removed);
++          std::move(done).Run(base::DictValue());
++          return;
++        }
++        Credentials back;
++        for (const StoredCredential& form : removed->second) {
++          back.push_back(password_manager::CloneStoredCredential(form));
++          back.back().primary_key.reset();
++        }
++        auto check = base::BindOnce(
++            [](TandemPasswordList* list, int login, Key key, Done done,
++               std::optional<Credentials> all) {
++              const bool there =
++                  all && std::ranges::any_of(*all, [&key](const auto& form) {
++                    return IsLogin(form, key);
++                  });
++              if (there) {
++                list->removed_.erase(login);
++              }
++              std::move(done).Run(there ? std::make_optional(base::DictValue())
++                                        : std::nullopt);
++            },
++            base::Unretained(list), login, std::move(key), std::move(done));
++        list->store_->AddLogins(
++            std::move(back),
++            base::BindOnce(&TandemPasswordList::ReadStore,
++                           list->weak_factory_.GetWeakPtr(),
++                           std::move(check)));
++      },
++      base::Unretained(this), login, std::move(*key), std::move(done)));
++}
++
++void TandemPasswordList::Unblock(const std::string& realm, Done done) {
++  ReadStore(base::BindOnce(
++      [](TandemPasswordList* list, std::string realm, Done done,
++         std::optional<Credentials> all) {
++        if (!all) {
++          std::move(done).Run(std::nullopt);
++          return;
++        }
++        for (const StoredCredential& form : *all) {
++          if (form.blocked_by_user && form.signon_realm == realm) {
++            list->store_->RemoveLogin(FROM_HERE, form);
++          }
++        }
++        list->ReadStore(base::BindOnce(
++            [](std::string realm, Done done, std::optional<Credentials> all) {
++              const bool gone =
++                  all && std::ranges::none_of(*all, [&realm](const auto& form) {
++                    return form.blocked_by_user && form.signon_realm == realm;
++                  });
++              std::move(done).Run(gone ? std::make_optional(base::DictValue())
++                                       : std::nullopt);
++            },
++            std::move(realm), std::move(done)));
++      },
++      base::Unretained(this), realm, std::move(done)));
++}
++
++void TandemPasswordList::ReadStore(Read read) {
++  reads_.push_back(std::move(read));
++  store_->GetAllLogins(weak_factory_.GetWeakPtr());
++}
++
++int TandemPasswordList::IdOf(const Key& key) {
++  // From 1: a call without an ID reads as 0.
++  return ids_.try_emplace(key, static_cast<int>(ids_.size()) + 1)
++      .first->second;
++}
++
++std::optional<TandemPasswordList::Key> TandemPasswordList::KeyOf(
++    int login) const {
++  for (const auto& [key, id] : ids_) {
++    if (id == login) {
++      return key;
++    }
++  }
++  return std::nullopt;
++}
++
++void TandemPasswordList::OnGetPasswordStoreResultsOrErrorFrom(
++    password_manager::PasswordStoreInterface* store,
++    base::expected<std::vector<StoredCredential>,
++                   password_manager::PasswordStoreBackendError>
++        results_or_error) {
++  if (reads_.empty()) {
++    return;
++  }
++  Read read = std::move(reads_.front());
++  reads_.pop_front();
++  if (results_or_error.has_value()) {
++    std::move(read).Run(std::move(results_or_error.value()));
++  } else {
++    std::move(read).Run(std::nullopt);
++  }
++}
++
++WEB_CONTENTS_USER_DATA_KEY_IMPL(TandemPasswordList);
+diff --git a/chrome/browser/password_manager/tandem_password_list.h b/chrome/browser/password_manager/tandem_password_list.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/password_manager/tandem_password_list.h
+@@ -0,0 +1,97 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_PASSWORD_MANAGER_TANDEM_PASSWORD_LIST_H_
++#define CHROME_BROWSER_PASSWORD_MANAGER_TANDEM_PASSWORD_LIST_H_
++
++#include <deque>
++#include <map>
++#include <optional>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/functional/callback.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/memory/weak_ptr.h"
++#include "base/values.h"
++#include "components/password_manager/core/browser/password_store/password_store_consumer.h"
++#include "components/password_manager/core/browser/password_store/password_store_interface.h"
++#include "components/password_manager/core/browser/password_store/stored_credential.h"
++#include "content/public/browser/web_contents_user_data.h"
++
++// tandem: what tandem's native passwords page does with the profile's store.
++//
++// It lives on the hidden page the embedder opens for it, and answers only on a
++// page that shows nothing but about:blank and that no agent holds. Closing that
++// page ends it, and with it the chance to undo a delete.
++//
++// A login here is every stored entry of one site and username. The store may
++// hold several, one for each form it was used in, and the human sees one.
++class TandemPasswordList
++    : public content::WebContentsUserData<TandemPasswordList>,
++      public password_manager::PasswordStoreConsumer {
++ public:
++  // Gets a call's result, or nothing if it failed.
++  using Done = base::OnceCallback<void(std::optional<base::DictValue>)>;
++
++  TandemPasswordList(const TandemPasswordList&) = delete;
++  TandemPasswordList& operator=(const TandemPasswordList&) = delete;
++  ~TandemPasswordList() override;
++
++  // Runs |method| if it is one of these, and returns whether it is:
++  //
++  // Tandem.listPasswords answers {readable, logins: [{id, origin, username}],
++  // blocked: [{realm, origin}]}, never a password. |readable| is false when
++  // there is no key to open the store with.
++  // Tandem.revealPasswords {login} answers {password}. The embedder asks the
++  // human for Touch ID first.
++  // Tandem.removePasswords {login} deletes a login and keeps it for the next.
++  // Tandem.restorePasswords {login} puts a deleted login back.
++  // Tandem.unblockPasswords {realm} lets the password manager offer to save on
++  // that site again.
++  static bool Call(content::WebContents* contents,
++                   const std::string& method,
++                   const base::DictValue* params,
++                   Done done);
++
++ private:
++  friend class content::WebContentsUserData<TandemPasswordList>;
++
++  using Credentials = std::vector<password_manager::StoredCredential>;
++  // A login's signon realm and username.
++  using Key = std::pair<std::string, std::u16string>;
++  // Gets every stored entry, or nothing if the store could not be read.
++  using Read = base::OnceCallback<void(std::optional<Credentials>)>;
++
++  explicit TandemPasswordList(content::WebContents* contents);
++
++  void List(Done done);
++  void Reveal(int login, Done done);
++  void Remove(int login, Done done);
++  void Restore(int login, Done done);
++  void Unblock(const std::string& realm, Done done);
++
++  void ReadStore(Read read);
++  int IdOf(const Key& key);
++  std::optional<Key> KeyOf(int login) const;
++
++  // password_manager::PasswordStoreConsumer:
++  void OnGetPasswordStoreResultsOrErrorFrom(
++      password_manager::PasswordStoreInterface* store,
++      base::expected<std::vector<password_manager::StoredCredential>,
++                     password_manager::PasswordStoreBackendError>
++          results_or_error) override;
++
++  scoped_refptr<password_manager::PasswordStoreInterface> store_;
++  // Reads on their way. The store answers them in order.
++  std::deque<Read> reads_;
++  std::map<Key, int> ids_;
++  // Deleted logins, by ID, until they are restored or the page closes.
++  std::map<int, Credentials> removed_;
++  base::WeakPtrFactory<TandemPasswordList> weak_factory_{this};
++
++  WEB_CONTENTS_USER_DATA_KEY_DECL();
++};
++
++#endif  // CHROME_BROWSER_PASSWORD_MANAGER_TANDEM_PASSWORD_LIST_H_

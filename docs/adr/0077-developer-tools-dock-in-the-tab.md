@@ -1,4 +1,4 @@
-# 0076. Developer tools dock in the tab
+# 0077. Developer tools dock in the tab
 
 - Status: proposed
 - Date: 2026-12-11

@@ -608,6 +608,17 @@ pub(crate) fn each_window(f: impl Fn(&BrowserChrome)) {
     }
 }
 
+/// The icon tandem already has for the site of `url`. Fetches nothing.
+pub(crate) fn site_icon(url: &str) -> Option<Arc<[u8]>> {
+    let found = RefCell::new(None);
+    each_window(|chrome| {
+        if found.borrow().is_none() {
+            *found.borrow_mut() = chrome.site_icon(url);
+        }
+    });
+    found.into_inner()
+}
+
 /// Runs `f` on every open window, and on every window that opens later.
 pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
     let Some(windows) = windows() else { return };

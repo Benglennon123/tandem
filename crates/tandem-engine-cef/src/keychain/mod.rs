@@ -6,7 +6,19 @@
 //! such an item, so it runs Chromium on its mock keychain: the secret is then a
 //! constant in Chromium's source, and what it encrypts is not secret. Whether passwords
 //! are on is a separate switch, [`crate::passwords::enabled`]. See ADR 0073.
+//!
+//! Chromium deletes the cookies it cannot decrypt, so it must not start while its key is
+//! out of reach, or make a new key while the old one's data is still there. [`check`]
+//! looks the key up before Chromium does, [`gate`] decides what that means, and
+//! [`marker`] remembers that a profile's data is under the real key.
 #![cfg_attr(not(feature = "cef"), allow(dead_code))]
+
+#[cfg(all(feature = "cef", target_os = "macos"))]
+pub mod check;
+pub mod gate;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod lookup;
+mod marker;
 
 /// The Keychain item's service name.
 pub(crate) const SERVICE: &str = "tandem Safe Storage";

@@ -18,6 +18,7 @@ mod import_access;
 mod import_passwords;
 mod import_sources;
 mod page;
+mod passwords;
 mod permissions;
 mod preview;
 mod privacy;
@@ -31,6 +32,8 @@ mod updates;
 mod welcome;
 
 pub use self::default_browser::is_default_browser;
+pub(crate) use self::passwords::clear_clipboard;
+pub use self::passwords::{LoginBook, OpenLogins, set_logins};
 pub use self::permissions::open_system_settings;
 pub use self::tailors::set_tailor_store;
 
@@ -90,6 +93,9 @@ pub(super) type PasswordsHook = std::sync::Arc<
 /// Adds an import's Pinned folders and Essentials to the window the human uses.
 type ImportHook = Box<dyn Fn(&ImportSetup) -> ImportedCounts>;
 
+/// Turns the settings page to a pane.
+type GoTo = Box<dyn Fn(SettingsPane)>;
+
 /// Opens a page in a tab.
 type OpenHook = Box<dyn Fn(&str)>;
 
@@ -147,6 +153,8 @@ pub(super) struct Cx {
     relayout: RefCell<Option<Box<dyn Fn()>>>,
     /// Leaves the page, as Done does. Set once the page exists.
     leave: RefCell<Option<Box<dyn Fn()>>>,
+    /// Turns the page to another pane. Set by the settings page.
+    go_to: RefCell<Option<GoTo>>,
     /// Runs after an import finished and merged into history. Set by the welcome.
     imported: RefCell<Option<Box<dyn Fn()>>>,
 }
@@ -162,6 +170,7 @@ impl Cx {
             actions: RefCell::new(Vec::new()),
             relayout: RefCell::new(None),
             leave: RefCell::new(None),
+            go_to: RefCell::new(None),
             imported: RefCell::new(None),
         })
     }
@@ -182,6 +191,18 @@ impl Cx {
     /// Sets what [`Cx::open_page`] runs to leave the page first.
     fn set_leave(&self, f: impl Fn() + 'static) {
         *self.leave.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Sets what [`Cx::go_to`] runs.
+    fn set_go_to(&self, f: impl Fn(SettingsPane) + 'static) {
+        *self.go_to.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Turns the settings page to `pane`. Nothing in the welcome, which has no panes.
+    pub(super) fn go_to(&self, pane: SettingsPane) {
+        if let Some(f) = self.go_to.borrow().as_ref() {
+            f(pane);
+        }
     }
 
     /// Leaves the page and opens `url` in a tab, so the tab shows.

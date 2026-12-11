@@ -36,6 +36,8 @@ Finer steps log at debug too, each with its own length as `elapsed_us`. `launch 
 | --- | --- |
 | `launch main` | From process start to `main`: the kernel and macOS checking and loading the executable. |
 | `cef load framework` | Loading the Chromium framework. |
+| `chromium key lookup` | Looking Chromium's key up, on a thread of its own. Only in a build with the real key. See ADR 0073. |
+| `chromium may start` | What the main thread waits for that lookup, and for the human if the key is out of reach. |
 | `cef app init` | Creating `NSApplication`, which connects to the window server. |
 | `cef execute process` | Chromium deciding this is the browser process. |
 | `cef initialize to ready` | Chromium starting, up to its ready hook. |

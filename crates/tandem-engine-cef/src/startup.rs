@@ -37,6 +37,13 @@ pub(crate) fn initialize_began() {
     INITIALIZE.with(|i| i.set(Some(Instant::now())));
 }
 
+/// Whether `initialize` was called, so Chromium runs or is starting. Call on the main
+/// thread.
+#[cfg(target_os = "macos")]
+pub(crate) fn chromium_started() -> bool {
+    INITIALIZE.with(Cell::get).is_some()
+}
+
 /// The ready hook is about to run, inside `initialize`.
 pub(crate) fn ready_began() {
     if let Some(began) = INITIALIZE.with(Cell::get) {

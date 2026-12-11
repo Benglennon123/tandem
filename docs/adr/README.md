@@ -80,4 +80,5 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0073](0073-import-and-fill-saved-passwords.md) | Import and fill saved passwords with Chromium's password manager | Accepted |
 | [0074](0074-calls-float-in-their-own-window.md) | Calls float in their own window | Proposed |
 | [0075](0075-chromiums-sandbox-is-on.md) | Chromium's sandbox is on | Accepted |
-| [0076](0076-developer-tools-dock-in-the-tab.md) | Developer tools dock in the tab | Proposed |
+| [0076](0076-a-passwords-page.md) | A passwords page in Settings | Accepted |
+| [0077](0077-developer-tools-dock-in-the-tab.md) | Developer tools dock in the tab | Proposed |

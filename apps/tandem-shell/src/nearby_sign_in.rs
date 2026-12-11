@@ -123,6 +123,7 @@ fn tell(tab: TabId) {
     };
     let copy = nearby_sign_in::notice();
     let spec = PromptSpec {
+        site: None,
         code: None,
         agent: None,
         title: copy.title,

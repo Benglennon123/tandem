@@ -2108,6 +2108,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-local-authentication"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48e0b8b339e0d9d2ed4416b7f93f9d4daadff7d4dd797f89867cde11aeac607"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-quartz-core"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3264,6 +3275,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-core",
+ "tandem-durable",
  "tandem-engine",
  "tandem-responsiveness",
  "tandem-session",
@@ -3554,6 +3566,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -3617,6 +3630,7 @@ dependencies = [
  "objc2-core-video",
  "objc2-foundation",
  "objc2-image-io",
+ "objc2-local-authentication",
  "objc2-quartz-core",
  "reqwest",
  "serde",
@@ -3640,6 +3654,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -3692,6 +3707,7 @@ dependencies = [
  "objc2-core-video",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-security",
  "objc2-user-notifications",
  "once_cell",
  "percent-encoding",

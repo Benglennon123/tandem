@@ -16,7 +16,7 @@ use objc2::MainThreadMarker;
 use tandem_core::TabId;
 use tandem_engine_cef::embed::LiveBrowser;
 use tandem_engine_cef::passwords::{SaveAnswer, SaveOffer};
-use tandem_ui_mac::mac::{Choice, PromptSpec, TabPrompt};
+use tandem_ui_mac::mac::{Choice, PromptSite, PromptSpec, TabPrompt};
 use tandem_ui_mac::model::password_save;
 
 #[derive(Default)]
@@ -74,21 +74,25 @@ pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
     let spec = PromptSpec {
         code: None,
         agent: None,
-        title: copy.title,
+        title: copy.title.to_owned(),
         message: copy.message,
+        site: Some(PromptSite {
+            icon: crate::chrome::site_icon(&offer.origin),
+            letter: copy.letter,
+        }),
         fields: Vec::new(),
         accept: copy.accept.to_owned(),
-        decline: copy.decline.map(str::to_owned),
-        also: None,
+        decline: Some(copy.decline.to_owned()),
+        also: copy.never.map(str::to_owned),
         modal: false,
         takes_focus: false,
     };
     let id = offer.offer;
     let on_answer = Box::new(move |choice: Choice, _: Vec<String>| {
-        let answer = if choice.accepted() {
-            SaveAnswer::Save
-        } else {
-            SaveAnswer::NotNow
+        let answer = match choice {
+            Choice::Accept => SaveAnswer::Save,
+            Choice::Also => SaveAnswer::Never,
+            Choice::Decline => SaveAnswer::NotNow,
         };
         let browser = STATE.with(|s| {
             let mut s = s.borrow_mut();
@@ -100,13 +104,24 @@ pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
         if let Some(browser) = browser {
             tandem_engine_cef::passwords::answer(&browser, id, answer);
         }
-        tracing::info!(%tab, saved = answer == SaveAnswer::Save, "password card answered");
+        tracing::info!(%tab, ?answer, "password card answered");
     });
     let card = TabPrompt::show(mtm, &view, &spec, on_answer);
     let old = STATE.with(|s| s.borrow_mut().cards.insert(tab, (card, id)));
     if let Some((old, _)) = old {
         old.dismiss();
     }
+}
+
+/// Waits for `call` on this thread, which may never be the main one. `None` if it has no
+/// way to wait.
+pub(crate) fn wait<T>(call: impl Future<Output = T>) -> Option<T> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .inspect_err(|error| tracing::warn!(%error, "no runtime for a password call"))
+        .ok()
+        .map(|runtime| runtime.block_on(call))
 }
 
 /// Adds passwords another browser saved to tandem's password store, and returns how
@@ -121,17 +136,7 @@ pub(crate) fn import(passwords: Vec<tandem_import::SavedPassword>) -> Option<(us
             password: p.password,
         })
         .collect();
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build();
-    let runtime = match runtime {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            tracing::warn!(%error, "no runtime for the password import");
-            return None;
-        }
-    };
-    match runtime.block_on(tandem_engine_cef::passwords::add_logins(logins)) {
+    match wait(tandem_engine_cef::passwords::add_logins(logins))? {
         Ok(done) => {
             tracing::info!(
                 added = done.added,

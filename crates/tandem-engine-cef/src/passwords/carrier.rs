@@ -1,6 +1,6 @@
-//! The hidden page an import goes through.
+//! The hidden page an import or the passwords page goes through.
 //!
-//! The password calls need a browser in the Default profile. An import opens one of
+//! The password calls need a browser in the Default profile. Each opens one of
 //! its own, on `about:blank` in a view that is in no window, and closes it when done.
 //! So it works with no tab open, as in the welcome, and a login never passes through
 //! a tab that shows a site or that an agent may take.

@@ -82,6 +82,10 @@ pub fn run_helper() -> Result<i32, CefError> {
 
 /// Runs the browser process until the last window closes, then shuts CEF down.
 ///
+/// `may_start` runs once on the calling thread, after `NSApp` exists and before Chromium
+/// opens the profile. It may show a message and wait for the human. If it returns false,
+/// Chromium never starts and this returns `Ok`.
+///
 /// `on_ready` runs once on the CEF UI thread when pages can be opened. It must not
 /// block.
 ///
@@ -95,6 +99,7 @@ pub fn run_helper() -> Result<i32, CefError> {
 /// Fails if the framework is missing or CEF does not initialize.
 pub fn run_browser(
     root_cache_path: &Path,
+    may_start: impl FnOnce() -> bool,
     on_ready: impl FnOnce() + Send + 'static,
 ) -> Result<(), CefError> {
     // `execute_process` below would run a helper's work in this executable, outside the
@@ -123,6 +128,10 @@ pub fn run_browser(
         // A subprocess was launched with the browser executable. Refused above on macOS,
         // where helpers have their own executables, but it is how CEF works elsewhere.
         tracing::warn!(code, "browser executable ran as a cef subprocess");
+        return Ok(());
+    }
+
+    if !startup::timed("chromium may start", may_start) {
         return Ok(());
     }
 
