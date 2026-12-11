@@ -221,15 +221,17 @@ Decided by the human on 2026-12-11. Moving to a new Mac with Migration Assistant
 **Seen running and not.** On 2026-12-11:
 
 - Unit tests: every row of the copies table, that a step only adds where a copy is missing, and every run of three answers over a missing key and a used profile.
-- The patched CEF built (`~/.local/share/cef-codecs-icloud-key`) and the app links against it. Dev builds run on the mock keychain, so the new keychain code does not run there.
 - The messages were drawn with `just snapshot --demo key-lost` and `--demo key-unreachable`.
-- **Not seen yet:** any of the keychain code in a signed build, the copy reaching iCloud, a second Mac receiving it, a conflict, and an add with iCloud Keychain off. Whether a Developer ID app's synchronizable item syncs at all is also unchecked: Apple documents the attribute, not the distribution it needs. The keychain queries need the access group, which only a signed build has. `scripts/check/password-key-check.py` now also checks the signed app's log for the copy.
+- **On a signed, notarized `--try` build** of db866e85, on the patched CEF, made with `TANDEM_KEY_TEST`. Its item is `tandem key test`, so the human's `tandem Safe Storage` was never touched. `scripts/check/password-key-check.py --app <that app> --icloud` passed every check, twice, hidden, on temp profiles:
+  - A new profile: Chromium made this Mac's item, tandem added the iCloud copy, and it read back with the same value.
+  - The next launch found both copies with one value, and the cookie still opened.
+  - A new Mac, staged by deleting only this Mac's copy: tandem's lookup and Chromium both found the iCloud copy, the launch showed no message, the cookie set under the first key still opened, and tandem added this Mac's copy back.
+  - A new Mac whose key never came, staged by deleting both copies: the launch stopped at the lost key, Chromium never started, and no file in the profile changed.
+  - The test item's copies were deleted at the end, here and in iCloud.
+- **iCloud took the copy.** macOS's own log (`secd`, `ckksoutgoing-Applications`) shows the synchronizable add queued for iCloud Keychain and `Record upload successful`, seconds after the first step, and a delete queued after the last. Deleting or adding this Mac's own copy queued nothing for iCloud. Item names are redacted in that log, so the match is by time and by which steps queued uploads.
+- So a Developer ID app's synchronizable item does sync, at least upward, and the add works with iCloud Keychain on.
 
-**Still to check, with a signed build and the human:**
-
-1. On this Mac: `scripts/check/password-key-check.py --app <signed app>`. The first launch logs `copied chromium's key at=ICloud same=true`, later ones `chromium's key copies as they should be`. This adds the iCloud copy of the human's real tandem key, which is the change itself.
-2. On a second Mac signed in to the same Apple Account with iCloud Keychain on, or a second macOS user on this Mac signed in to it: copy a profile there, launch the signed build, and see it start with no message and the sites still signed in. Its log says `copies ... this_mac=missing icloud=held`, then `copied chromium's key at=ThisMac`.
-3. On that second Mac before the key arrives: the message, Try again once it has.
+**To do, with a second Mac:** the copy arriving on another Mac, a conflict between two Macs' keys, and the launch on that Mac before the key arrives, with Try again once it has. No second Mac is at hand. The staged new Mac above runs all of tandem's side of it. The download is iCloud Keychain's own job, the one Safari's passwords take. If it fails, a new Mac shows the message and Use a new key, as before this change. Also not seen: an add with iCloud Keychain off, and the real key moving into iCloud, which the first signed release does on each Mac's first launch.
 
 ### When the key is missing or unreadable
 
