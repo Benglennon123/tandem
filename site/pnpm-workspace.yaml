@@ -6,3 +6,6 @@ overrides:
   tar: ^8.0.2
   # @astrojs/vercel > @vercel/routing-utils 6.6.1 (latest) pins path-to-regexp 6.1.0 (ReDoS).
   path-to-regexp@>=4.0.0 <6.3.0: 6.3.0
+  # svgo 4.1.0 (latest) > css-select 6 still asks for css-what ^7 (three moderate advisories).
+  # css-what 8.1 fixes them; drop this once svgo moves to css-select 7.
+  css-what@<8.1.0: ^8.1.0
