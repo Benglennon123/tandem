@@ -1,4 +1,5 @@
-Keeps Chromium's Safe Storage secret in the data protection keychain.
+Keeps Chromium's Safe Storage secret in the data protection keychain, and
+reads a copy that iCloud Keychain brought from the human's other Mac.
 
 Chromium derives the key for cookies and saved passwords from a secret it
 keeps as a generic password in the login keychain file. An item there has an
@@ -8,7 +9,12 @@ Allow lets that app in for good.
 The data protection keychain has no access list. An item belongs to the
 keychain access group of the app that made it, which the app's signature and
 provisioning profile grant, so no other team's app can read it or ask to.
-The item is also kept to this device.
+
+Chromium makes the item for this Mac only. tandem then adds a synchronizable
+copy with the same value, which iCloud Keychain carries to the human's other
+Macs, so a move to a new Mac keeps their sign-ins. Reads look for this Mac's
+own item first, then for any, so a Mac never reads another Mac's key while it
+has its own.
 
 An app without the keychain-access-groups entitlement cannot use it. tandem
 passes --use-mock-keychain in such a build, which never reaches this code.
@@ -17,7 +23,7 @@ See tandem's docs/adr/0073-import-and-fill-saved-passwords.md.
 diff --git a/crypto/apple/keychain_v2.mm b/crypto/apple/keychain_v2.mm
 --- a/crypto/apple/keychain_v2.mm
 +++ b/crypto/apple/keychain_v2.mm
-@@ -121,6 +121,14 @@
+@@ -121,11 +121,41 @@ base::apple::ScopedCFTypeRef<CFDictionaryRef> MakeGenericPasswordQuery(
      CFToNSPtrCast(kSecMatchLimit) : CFToNSPtrCast(kSecMatchLimitOne),
      CFToNSPtrCast(kSecReturnData) : @YES,
      CFToNSPtrCast(kSecReturnAttributes) : @YES,
@@ -28,18 +34,46 @@ diff --git a/crypto/apple/keychain_v2.mm b/crypto/apple/keychain_v2.mm
 +    // team's app can read it or ask to, and it has no access list for a
 +    // person to add an app to.
 +    CFToNSPtrCast(kSecUseDataProtectionKeychain) : @YES,
++
++    // tandem: this Mac's own item and the copy iCloud Keychain carries to the
++    // human's other Macs both count. FindGenericPassword prefers this Mac's.
++    CFToNSPtrCast(kSecAttrSynchronizable) :
++        CFToNSPtrCast(kSecAttrSynchronizableAny),
 +#endif
    };
    return base::apple::ScopedCFTypeRef<CFDictionaryRef>(
        NSToCFOwnershipCast(query));
-@@ -145,8 +153,15 @@
+ }
+ 
++#if BUILDFLAG(IS_MAC)
++// tandem: looks for this Mac's own item first, then for any. Two Macs that
++// each made a key can both put a copy into iCloud Keychain, and iCloud keeps
++// one of the two at random. A Mac keeps reading its own key, so that never
++// costs it its sign-ins. A new Mac has none of its own and reads the copy.
++OSStatus CopyMatchingThisMacFirst(CFDictionaryRef query, CFTypeRef* result) {
++  NSMutableDictionary* this_mac = [CFToNSPtrCast(query) mutableCopy];
++  this_mac[CFToNSPtrCast(kSecAttrSynchronizable)] = @NO;
++  OSStatus status =
++      SecItemCopyMatching(base::apple::NSToCFPtrCast(this_mac), result);
++  if (status != errSecItemNotFound) {
++    return status;
++  }
++  return SecItemCopyMatching(query, result);
++}
++#endif
++
+ // Creates a dictionary containing the data to save into the keychain.
+ base::apple::ScopedCFTypeRef<CFDictionaryRef> MakeKeychainData(
+     std::string_view serviceName,
+@@ -145,8 +175,16 @@ base::apple::ScopedCFTypeRef<CFDictionaryRef> MakeKeychainData(
        CFToNSPtrCast(kSecValueData) : password,
      };
    } else {
 +#if BUILDFLAG(IS_MAC)
 +    // tandem: readable once the Mac was unlocked after a restart, so a tandem
-+    // that starts at login still has its key, and never copied to another
-+    // device or into a backup that leaves this Mac.
++    // that starts at login still has its key. This Mac's own item stays here.
++    // tandem itself puts a copy into iCloud Keychain for the human's other
++    // Macs, see FindGenericPassword.
 +    CFStringRef attr_accessible = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
 +#else
      CFStringRef attr_accessible =
@@ -48,7 +82,7 @@ diff --git a/crypto/apple/keychain_v2.mm b/crypto/apple/keychain_v2.mm
      keychain_data = @{
        // Set the password.
        CFToNSPtrCast(kSecValueData) : password,
-@@ -162,6 +177,11 @@
+@@ -162,6 +200,12 @@ base::apple::ScopedCFTypeRef<CFDictionaryRef> MakeKeychainData(
  
        // Set the account name.
        CFToNSPtrCast(kSecAttrAccount) : base::SysUTF8ToNSString(accountName),
@@ -56,7 +90,21 @@ diff --git a/crypto/apple/keychain_v2.mm b/crypto/apple/keychain_v2.mm
 +#if BUILDFLAG(IS_MAC)
 +      // tandem: see MakeGenericPasswordQuery.
 +      CFToNSPtrCast(kSecUseDataProtectionKeychain) : @YES,
++      CFToNSPtrCast(kSecAttrSynchronizable) : @NO,
 +#endif
      };
    }
  
+@@ -220,7 +264,12 @@ base::expected<std::vector<uint8_t>, OSStatus> KeychainV2::FindGenericPassword(
+   // When kSecReturnData and kSecReturnAttributes are both true, the result is
+   // a CFDictionaryRef, but the API returns it as a CFTypeRef.
+   base::apple::ScopedCFTypeRef<CFTypeRef> result;
++#if BUILDFLAG(IS_MAC)
++  OSStatus status =
++      CopyMatchingThisMacFirst(query.get(), result.InitializeInto());
++#else
+   OSStatus status = SecItemCopyMatching(query.get(), result.InitializeInto());
++#endif
+   if (status != noErr) {
+     return base::unexpected(status);
+   }

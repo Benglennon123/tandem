@@ -6,8 +6,12 @@
 //! | --- | --- | --- |
 //! | found | either | starts |
 //! | missing | no: new, or from a build on the mock keychain | starts, and makes the key |
-//! | missing | yes | waits: the human is told first |
+//! | missing | yes | waits: the human can try again, or choose a new key |
 //! | failed | either | waits: the human can try again |
+//!
+//! A missing key over a used profile may still be on its way through iCloud Keychain.
+//! Chromium never makes a new key then unless the human chose to: two keys meeting in
+//! iCloud would leave one Mac with the other's.
 
 use std::time::Duration;
 
@@ -39,7 +43,8 @@ pub enum Problem {
 pub enum Answer {
     /// Look the key up again.
     TryAgain,
-    /// Start with a new key and sign in again. Only for [`Problem::Lost`].
+    /// Start with a new key and sign in again. Only for [`Problem::Lost`], and the only
+    /// way Chromium makes a key over a profile that used one.
     CarryOn,
     /// Leave the profile as it is.
     Quit,
@@ -208,6 +213,50 @@ mod tests {
                 (false, vec![problem])
             );
         }
+    }
+
+    #[test]
+    fn trying_again_starts_once_the_key_arrives_from_icloud() {
+        let lost = Some(Problem::Lost);
+        assert_eq!(
+            started(&[lost, lost, None], &[Answer::TryAgain, Answer::TryAgain]),
+            (true, vec![Problem::Lost; 2])
+        );
+    }
+
+    /// While the profile holds data under a key that is missing, the key may be on its
+    /// way. Whatever the human answers, Chromium starts on a missing key, and so makes a
+    /// new one, only after they chose a new key.
+    #[test]
+    fn no_new_key_over_the_profiles_data_unless_the_human_chose_one() {
+        let choices = [Answer::TryAgain, Answer::CarryOn, Answer::Quit];
+        let mut runs = vec![vec![]];
+        for _ in 0..3 {
+            runs = runs
+                .into_iter()
+                .flat_map(|run: Vec<Answer>| {
+                    choices.iter().map(move |&choice| {
+                        let mut next = run.clone();
+                        next.push(choice);
+                        next
+                    })
+                })
+                .collect();
+        }
+        for answers in runs {
+            let mut given = answers.iter().copied();
+            let mut chosen = Vec::new();
+            let go = may_start(
+                || problem(Lookup::Missing, true),
+                |_| {
+                    let answer = given.next().unwrap_or(Answer::Quit);
+                    chosen.push(answer);
+                    answer
+                },
+            );
+            assert_eq!(go, chosen.last() == Some(&Answer::CarryOn), "{answers:?}");
+        }
+        assert_eq!(problem(Lookup::Missing, true), Some(Problem::Lost));
     }
 
     #[test]

@@ -17,7 +17,9 @@ answers the message a launch without its key shows: Try again, then Quit.
 Everything is on a temp profile with made-up logins. To make the key unreadable, the
 signed app runs in a sandbox that cannot reach securityd, so macOS answers the lookup
 with an error (-25291). tandem must then not start Chromium, which would delete the
-cookies. A missing key is not staged, since that means deleting one. No keychain is locked, changed or read by this script.
+cookies. A missing key is not staged, since that means deleting one. No keychain is
+locked, changed or read by this script. The signed app itself, as on any launch, adds
+the copy of its key that iCloud Keychain carries, if that copy is not there yet.
 """
 
 import argparse
@@ -264,6 +266,11 @@ def main():
         log = visit(app, dir_, f"{site}/set/kept")
         check("the key is in the Keychain", "real=true" in log)
         check("the profile is marked as under it", marked(dir_))
+        check("the key has its copy for iCloud Keychain, or the copy was made now",
+              "chromium's key copies as they should be" in log
+              or ("copied chromium's key" in log and "same=true" in log)
+              or "another mac's key is in icloud keychain" in log,
+              "could not copy" if "could not copy chromium's key" in log else "")
         before = cookies(dir_)
         blob = before.get(("kept", ""), b"")
         check("the cookie is stored encrypted", blob[:3] in (b"v10", b"v11"), blob[:3])
