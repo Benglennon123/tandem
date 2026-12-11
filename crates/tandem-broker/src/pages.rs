@@ -50,6 +50,11 @@ impl Broker {
 /// page that outlives the broker reports to nobody.
 fn owner_for(state: &Arc<Mutex<State>>, name: String, tab: TabId) -> PageOwner {
     let weak = Arc::downgrade(state);
+    let hold = lock_state(state)
+        .tabs
+        .get(&tab)
+        .map(|t| t.hold.clone())
+        .unwrap_or_default();
     let attention: AttentionHook = Arc::new({
         let weak = weak.clone();
         move |attention| {
@@ -66,6 +71,7 @@ fn owner_for(state: &Arc<Mutex<State>>, name: String, tab: TabId) -> PageOwner {
         agent: name,
         attention,
         report,
+        hold,
     }
 }
 
@@ -94,8 +100,15 @@ fn opened(state: &Arc<Mutex<State>>, name: &str, opener: TabId, url: Option<Url>
             return;
         };
         parent.new_tabs.push(tab);
+        let opener_private = parent.hold.is_private();
         let mut entry = TabEntry::new(parent.owner);
         entry.opener = Some(opener);
+        // Opened while the human had the opener, so it may hold what they entered.
+        if opener_private {
+            entry.hold.human_took();
+            entry.hold.human_left();
+            entry.scrub = 1;
+        }
         entry.url = url;
         tracing::info!(%opener, %tab, owner = %entry.owner, "page opened a tab");
         // Register the tab first, so a prompt the page raises at once finds it.
@@ -150,6 +163,23 @@ mod tests {
             b.act(other, popup.id, Action::Back).await,
             Err(BrokerError::NotOwner { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn a_popup_from_the_humans_time_is_cleared_before_it_is_read() {
+        let (b, recorder) = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        b.human_takeover(tab).unwrap();
+        recorder.open_popup(0, None);
+        assert!(recorder.owner(1).hold.is_private());
+        b.hand_back(tab).unwrap();
+        let tabs = b.tabs(agent);
+        let popup = tabs.iter().find(|t| t.opener == Some(tab)).unwrap().id;
+        b.act(agent, popup, Action::Reload).await.unwrap();
+        let calls = recorder.calls().lock().unwrap().clone();
+        assert!(calls.contains(&"clear_secrets".to_owned()), "{calls:?}");
+        assert!(!recorder.owner(1).hold.is_private());
     }
 
     #[tokio::test]

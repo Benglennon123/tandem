@@ -427,7 +427,7 @@ pub mod agent_panel {
 /// The agents page: every agent in one place. See ADR 0050.
 pub mod agents_page;
 
-/// The passwords page in Settings. See ADR 0075.
+/// The passwords page in Settings. See ADR 0076.
 pub mod passwords;
 
 /// Web panels: small web pages docked beside the page. See ADR 0049.

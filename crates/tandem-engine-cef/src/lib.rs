@@ -72,6 +72,8 @@ mod notify;
 pub mod page_timing;
 #[cfg(feature = "cef")]
 pub mod passkeys;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod password_memory;
 pub mod passwords;
 pub mod pip;
 pub mod place;
@@ -86,6 +88,7 @@ pub mod pressure;
 pub mod private;
 #[cfg(feature = "cef")]
 pub mod profile;
+mod profile_dirs;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
 pub(crate) mod quit;
@@ -101,6 +104,8 @@ pub(crate) mod scroll_timing;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod share_renderers;
 pub(crate) mod shutdown_watch;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod sign_in_guard;
 #[cfg(feature = "cef")]
 mod sigterm;
 pub(crate) mod site;
@@ -130,6 +135,10 @@ pub enum CefError {
     /// The process command line could not be handed to CEF.
     #[error("failed to read the process command line")]
     CommandLine,
+    /// The app was started as one of Chromium's helper processes, which have their own
+    /// sandboxed executables.
+    #[error("the app does not run as a Chromium helper process")]
+    Subprocess,
     /// `cef_initialize` returned failure.
     #[error("CEF failed to initialize")]
     Initialize,

@@ -26,4 +26,4 @@ The cef crate's `dlopen` stays. It now finds the framework already loaded and ad
 - About 12.5 MB less in every process: every renderer, the GPU process and each utility. 150 MB less (12%) on the six quick loop pages. At 10 and 30 tabs `just mem-bench` now reads level with Chrome instead of 15% above. See docs/performance.md.
 - The helper no longer runs outside the bundle. It never did anything useful there.
 - A build without `CEF_PATH` warns and falls back to `dlopen` alone, so it works but keeps the extra memory.
-- CEF documents loading the framework late so a helper can start the macOS sandbox first. tandem runs without the sandbox ([0002](0002-cef-rs-for-the-visible-shell.md)). Chrome links at launch and still sandboxes its renderers, so turning on the sandbox later should not undo this. Check it then.
+- CEF documents loading the framework late so a helper can start the macOS sandbox first. Chrome links at launch and still sandboxes its renderers, and since [0075](0075-chromiums-sandbox-is-on.md) tandem does the same. The saving stayed: `__DATA_CONST` still has no dirty page in a sandboxed helper.

@@ -80,6 +80,15 @@ fn turn_on(live: &LiveBrowser) {
     let Some(host) = live.browser.host() else {
         return;
     };
+    // A space's profile has a password store of its own, which no import reaches and no
+    // passwords page lists. Off there until every space shares Default's. See ADR 0018.
+    let in_space = host.request_context().is_none_or(|context| {
+        let path = CefString::from(&context.cache_path()).to_string();
+        crate::profile_dirs::is_named(std::path::Path::new(&path))
+    });
+    if in_space {
+        return;
+    }
     let known = TABS.with(|t| {
         let mut tabs = t.borrow_mut();
         let Some(tab) = tabs.get_mut(&live.id()) else {

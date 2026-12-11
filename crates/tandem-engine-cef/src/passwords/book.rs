@@ -1,7 +1,7 @@
 //! The saved logins, for the passwords page: list, show one, delete, undo.
 //!
 //! A [`Book`] goes through a hidden page of its own, never through a tab. Dropping it closes the page, and with it the chance to undo a delete. No MCP
-//! call reaches a book. See ADR 0075.
+//! call reaches a book. See ADR 0076.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};

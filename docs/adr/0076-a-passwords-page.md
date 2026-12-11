@@ -1,4 +1,4 @@
-# 0075. A passwords page in Settings
+# 0076. A passwords page in Settings
 
 - Status: accepted on 2026-12-10. The human approved the look and the plan. Touch ID, the clipboard and the Mac locking are still to check by hand.
 - Date: 2026-12-10
@@ -31,11 +31,11 @@ tandem saves and fills passwords, but nobody could see or delete what it saved. 
 9. **Site icons are only those tandem already has.** Fetching them would tell every saved site at once that the human looked.
 10. **No export.**
 
-## Every space shows the same logins
+## One list, from the Default profile
 
-The page has one list. ADR 0018 gives each space a profile of its own on disk, at `<cef cache>/profiles/<session>`. CEF takes only a direct child of its cache folder. It logs `Cannot create profile at path` and uses a profile in memory instead. The folders stay empty. Chromium sends the password store of such a profile to Default's, so every space fills from Default and only a Default space saves.
+The page has one list: the Default profile's store, read through a hidden page on CEF's global context. Since [0018](0018-space-profiles.md) gave each space its own profile on disk, the password manager is on only in spaces on the Default profile, normally the first. So no other store holds a login the page would miss.
 
-Fixing the path would give each space its own logins, and an import into Default would stop filling in the others. That is a decision of its own. The page would then need a menu of profiles.
+When every space shares Default's store, as agreed in [0018](0018-space-profiles.md), "Next: one password store for every space", the page stays one list and needs no menu of profiles.
 
 ## Checked
 

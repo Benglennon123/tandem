@@ -44,7 +44,7 @@ pub enum SettingsPane {
     /// Bring in bookmarks and history from other browsers.
     Import,
     /// Saved logins, to see, copy and delete. Listed only while passwords are on. See
-    /// ADR 0075.
+    /// ADR 0076.
     Passwords,
     /// Whether tandem updates itself, and its version.
     Updates,

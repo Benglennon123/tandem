@@ -149,7 +149,9 @@ Set in code for every build, release included:
 - `--enable-features=BackForwardCacheSize:cache_size/2`, in `switches.rs`.
 - `--load-extension` with the helper and installed extensions.
 
-Anything in `TANDEM_CHROMIUM_SWITCHES` is added on top.
+Anything in `TANDEM_CHROMIUM_SWITCHES` is added on top, except in a build with the real key, which takes none.
+
+`--no-sandbox` turns Chromium's sandbox off in a dev build only, to tell whether the sandbox breaks something. A helper signed with the hardened runtime, as in every release, refuses to run with it. See [ADR 0075](adr/0075-chromiums-sandbox-is-on.md).
 
 ## Settings-file switches
 

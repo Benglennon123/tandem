@@ -1,5 +1,5 @@
 //! The passwords page in Settings: which logins show, what is open, and how long an
-//! unlock lasts. See ADR 0075.
+//! unlock lasts. See ADR 0076.
 //!
 //! Plain data with the time passed in. `mac::settings::passwords` draws it, asks for
 //! Touch ID and talks to the store. The only password here is the one on screen, in a

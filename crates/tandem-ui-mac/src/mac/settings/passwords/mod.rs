@@ -1,5 +1,5 @@
 //! The passwords section: saved logins to search, show, copy and delete, and the sites
-//! never saved. See ADR 0075.
+//! never saved. See ADR 0076.
 //!
 //! Native views, never a web page, so no agent has a tab or a snapshot of it. What shows
 //! and how long an unlock lasts is `model::passwords`. The store is the app's, handed

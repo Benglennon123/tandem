@@ -1,6 +1,6 @@
 //! The saved logins the passwords page in Settings shows: Chromium's store, through the
 //! engine's [`Book`]. Nothing here is reachable from MCP. See ADR
-//! 0075.
+//! 0076.
 
 use std::sync::Arc;
 

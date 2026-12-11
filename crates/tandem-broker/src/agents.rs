@@ -70,6 +70,8 @@ pub(crate) fn hold(state: &mut State, tab: TabId, page: PageHandle) {
 /// page for the caller to drop outside the lock.
 pub(crate) fn forget(state: &mut State, tab: TabId) -> Option<PageHandle> {
     let entry = state.tabs.remove(&tab)?;
+    // The human's from here on, while the page is still being let go of.
+    entry.hold.human_took();
     let page = state.pages.remove(&tab);
     if page.is_some() {
         notify(state, entry.owner, AgentEvent::LetGo { tab });

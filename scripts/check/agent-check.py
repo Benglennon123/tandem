@@ -42,9 +42,10 @@ import time
 CALL_TIMEOUT = 30
 
 
-def launch(app, dir_, early, urls=(), extra=None, opened=None, front=False):
+def launch(app, dir_, early, urls=(), extra=None, opened=None, front=False, held=False):
     """Launches `app` on `dir_` and waits for it. `extra` adds to its environment.
-    `opened` is a bundle that starts `app` itself. `front` is for a human's own run."""
+    `opened` is a bundle that starts `app` itself. `front` is for a human's own run.
+    `held` waits only for the process, for a launch that never starts Chromium."""
     shell = os.path.join(app, "Contents/MacOS/tandem-shell")
     log = os.path.join(dir_, "app.log")
     env = {
@@ -84,6 +85,8 @@ def launch(app, dir_, early, urls=(), extra=None, opened=None, front=False):
     else:
         sys.exit("the app never started")
     sock = env["TANDEM_SOCKET"]
+    if held:
+        return pid, log, sock
     for _ in range(240):
         if os.path.exists(sock) and (early or "cef initialized" in open(log).read()):
             return pid, log, sock

@@ -46,6 +46,8 @@ mod imports;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod installer;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod key_gate;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod last_frames;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod launch;
@@ -154,18 +156,28 @@ fn run() -> anyhow::Result<()> {
     std::fs::create_dir_all(&cache)
         .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
     tracing::info!(cache = %cache.display(), "cef profile");
+    // Runs beside the steps below. Its answer is read just before Chromium starts.
+    let key = tandem_engine_cef::keychain::check::Check::begin(&cache);
     extensions::prepare(&cache);
 
     telemetry::start();
 
     let mcp_socket = socket.clone();
-    let result = tandem_engine_cef::runtime::run_browser(&cache, move || {
+    let key_root = cache.clone();
+    let mut started = false;
+    let may_start = || {
+        started = key_gate::may_start(key);
+        started
+    };
+    let result = tandem_engine_cef::runtime::run_browser(&cache, may_start, move || {
         launch::cef_ready();
+        tandem_engine_cef::keychain::check::note_use(&key_root);
         tandem_engine_cef::runtime::quit_on_sigterm();
         // The last writes go before `CefShutdown`, which a slow disk can stretch
         // past Chromium's 10 s teardown watchdog. See docs/performance.md.
-        tandem_engine_cef::runtime::before_shutdown(|| {
+        tandem_engine_cef::runtime::before_shutdown(move || {
             chrome::flush_session();
+            tandem_engine_cef::keychain::check::note_use_now(&key_root);
             tracing::info!(
                 elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
                 "final session flush done"
@@ -228,6 +240,12 @@ fn run() -> anyhow::Result<()> {
         chrome::bench_day::start();
     });
 
+    if result.is_ok() && !started {
+        // Nothing opened, so there is no session to save and no socket of ours.
+        telemetry::shutdown();
+        tracing::info!("quit before chromium started. the profile was not opened");
+        return Ok(());
+    }
     agents::cleanup(&socket);
     result.context("cef runtime failed")?;
     tracing::info!(

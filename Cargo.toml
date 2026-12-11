@@ -117,7 +117,7 @@ objc2-core-media = { version = "0.3.2", default-features = false, features = ["s
 
 # Passkeys through the system manager (tandem-passkeys). See docs/adr/0011-passwords-and-passkeys-through-the-system-manager.md.
 objc2-authentication-services = { version = "0.3.2", default-features = false, features = ["std"] }
-# Touch ID before a saved password shows (tandem-ui-mac). See docs/adr/0075-a-passwords-page.md.
+# Touch ID before a saved password shows (tandem-ui-mac). See docs/adr/0076-a-passwords-page.md.
 objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-security = { version = "0.3.2", default-features = false, features = ["std"] }
 

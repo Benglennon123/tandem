@@ -271,12 +271,20 @@ wrap_client! {
 
         fn on_process_message_received(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             _source_process: ProcessId,
             message: Option<&mut ProcessMessage>,
         ) -> ::std::os::raw::c_int {
-            i32::from(crate::prompts::on_process_message(frame.as_deref(), message.as_deref()))
+            let message = message.as_deref();
+            // A human's popup has no agent of its own, but its opener may have one.
+            let handled = crate::prompts::on_process_message(frame.as_deref(), message)
+                || crate::sign_in_guard::browser::on_process_message(
+                    browser.as_deref(),
+                    &std::sync::Arc::default(),
+                    message,
+                );
+            i32::from(handled)
         }
     }
 }

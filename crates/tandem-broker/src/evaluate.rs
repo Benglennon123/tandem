@@ -40,8 +40,9 @@ impl Broker {
         // trail, so a failure here costs the agent nothing.
         let report = page.evaluate(script::end()).await.unwrap_or(Value::Null);
         let answer = answer?;
-        // The human may have taken the tab while the script ran. What it saw since is theirs.
-        if self.human_has(tab) {
+        // The human may have taken the tab, or one the script can reach, while it ran.
+        // What it saw since is theirs.
+        if let Some(tab) = crate::scripts::human_in_reach(&self.state().tabs, tab) {
             return Err(BrokerError::Paused { tab });
         }
         check_answer(&answer).map_err(EngineError::Script)?;

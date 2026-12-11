@@ -89,6 +89,12 @@ wrap_client! {
             let handled = hang::on_process_message(browser.as_deref(), message)
                 || crate::prompts::on_process_message(frame, message)
                 || crate::passkeys::on_process_message(browser.as_deref(), frame, message)
+                || crate::password_memory::browser::on_process_message(frame, message)
+                || crate::sign_in_guard::browser::on_process_message(
+                    browser.as_deref(),
+                    &self.owner,
+                    message,
+                )
                 || process_sites::on_process_message(browser.as_deref(), frame, message)
                 || place::on_process_message(frame, message, &self.events)
                 || crate::link_ahead::browser::on_process_message(frame, message, |url| {

@@ -71,7 +71,7 @@ objc2-core-video = { workspace = true, features = [
     "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn",
 ] }
 objc2-core-media = { workspace = true, features = ["CMTime"] }
-# Touch ID before a saved password shows. See ADR 0075.
+# Touch ID before a saved password shows. See ADR 0076.
 objc2-local-authentication = { workspace = true, features = ["LAContext", "block2"] }
 
 [dev-dependencies]

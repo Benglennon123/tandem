@@ -6,6 +6,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 ## Before you start
 
+- Before a release, run `just bundle-shell` and `just handover-check`. It checks in a hidden run of about 30 seconds that nothing the human types or is filled reaches an agent when a tab changes hands. It needs a dev build, since a signed one ignores the debugging port it uses. Agents may run it.
 - Install or open the new build. Use your everyday profile, since sign-ins and the session are part of the check.
 - Open Console.app on the side, or run the build from a terminal with `RUST_LOG=info`, so a crash or a `slow frame` shows.
 - Note your open tabs and spaces. The last item checks they come back.
@@ -114,7 +115,7 @@ These need tandem set as the default browser.
 ## Recovery
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
-22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
+22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold. Before you quit, also sign in to a site in a second space. Correct: after the relaunch that space is still signed in, and the first space is not signed in to that account.
 
 ## After
 

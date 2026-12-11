@@ -7,6 +7,9 @@
 //! page tell it is being driven. Requests come from the `Network` events agent pages
 //! already turn on to tell when a page settles.
 //!
+//! While the human has the tab, and until it is cleared for the agent again, nothing
+//! is kept but where the page is. See ADR 0073.
+//!
 //! Every entry takes the next number in one sequence, so "since the last load" and
 //! "since the last read" are both a number to start after. Pure, so its tests run in
 //! every build.
@@ -139,6 +142,8 @@ pub(crate) struct Journal {
     load_at: u64,
     /// The sequence number at the agent's last read.
     read_at: u64,
+    /// The sequence number when the human last had the tab, if they did.
+    human_at: Option<u64>,
 }
 
 impl Journal {
@@ -178,6 +183,27 @@ impl Journal {
     fn load_started(&mut self, url: &str) {
         self.load_at = self.seq;
         self.page = Url::parse(url).ok().or_else(|| self.page.take());
+    }
+
+    /// Feeds one DevTools event from while the page was the human's. Keeps none of it,
+    /// and forgets the requests in flight, whose end would fall in that time. A new
+    /// document still starts the agent's next "since the last load".
+    pub(crate) fn skip(&mut self, method: &str, params: &Value, session: Option<&str>) {
+        self.pending.clear();
+        if method == "Page.frameNavigated" && session.is_none() {
+            self.apply(method, params, session);
+            if params.pointer("/frame/parentId").is_none() {
+                self.load_at = self.seq;
+            }
+        }
+        self.skipped();
+    }
+
+    /// Something happened while the page was the human's, and was not kept.
+    pub(crate) fn skipped(&mut self) {
+        if self.human_at != Some(self.seq) {
+            self.human_at = Some(self.next());
+        }
     }
 
     /// Feeds one DevTools event. Only `Network` events and the main frame's
@@ -242,6 +268,9 @@ impl Journal {
             let n = self.pending.len();
             let what = if n == 1 { "request" } else { "requests" };
             note.push(format!("{n} {what} still loading"));
+        }
+        if self.human_at.is_some_and(|at| at > from) {
+            note.push("nothing kept while the human had the tab".to_owned());
         }
         if ad_blocked > 0 && !query.all {
             note.push(format!("{ad_blocked} blocked by the ad blocker"));
@@ -319,6 +348,58 @@ mod tests {
                 None,
             ),
         }
+    }
+
+    #[test]
+    fn nothing_from_the_humans_time_is_kept() {
+        let mut journal = Journal::default();
+        load(&mut journal, "http://localhost:3000/");
+        journal.console(error("before"));
+        let sent = |id: &str, url: &str| {
+            json!({ "requestId": id, "type": "Fetch", "frameId": "main", "timestamp": 2.0,
+                    "request": { "url": url, "method": "GET" } })
+        };
+        let open = sent("open", "http://localhost:3000/open");
+        journal.apply("Network.requestWillBeSent", &open, None);
+
+        // The human has the tab: a request starts, and the agent's own one ends.
+        let secret = sent("secret", "http://localhost:3000/?token=hunter2");
+        journal.skip("Network.requestWillBeSent", &secret, None);
+        journal.skipped();
+        let end = |id: &str| json!({ "requestId": id, "errorText": "net::ERR_FAILED" });
+        // Back to the agent: the human's request ends now.
+        journal.apply("Network.loadingFailed", &end("secret"), None);
+        journal.apply("Network.loadingFailed", &end("open"), None);
+        journal.console(error("after"));
+
+        let all = DevLogQuery {
+            all: true,
+            ..DevLogQuery::default()
+        };
+        let log = journal.read(&all);
+        let text = format!("{log:?}");
+        assert!(!text.contains("hunter2"), "{text}");
+        assert!(text.contains("before") && text.contains("after"), "{text}");
+        assert!(text.contains("while the human had the tab"), "{text}");
+        // Said once, then only what came since.
+        let again = journal.read(&DevLogQuery {
+            since: Since::Last,
+            ..all
+        });
+        assert_eq!(again.note, None);
+    }
+
+    #[test]
+    fn a_page_the_human_went_to_starts_a_new_load() {
+        let mut journal = Journal::default();
+        load(&mut journal, "http://localhost:3000/");
+        journal.console(error("old page"));
+        let frame = json!({ "frame": { "id": "main", "url": "http://localhost:3000/next" } });
+        journal.skip("Page.frameNavigated", &frame, None);
+        journal.console(error("new page"));
+        let log = journal.read(&DevLogQuery::default());
+        assert_eq!(log.console.len(), 1, "{log:?}");
+        assert!(log.console[0].contains("new page"));
     }
 
     #[test]

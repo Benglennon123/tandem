@@ -66,6 +66,7 @@ impl Broker {
             entry.taken = true;
             // The human may have filled a password here. See ADR 0050.
             entry.scrub = 1;
+            entry.hold.human_took();
             state.tabs.insert(tab, entry);
         }
         let url = at.and_then(|url| url::Url::parse(&url).ok());
