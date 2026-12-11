@@ -372,6 +372,13 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// Glance, a link previewed in a card over the page. See ADR 0017.
+pub mod glance {
+    /// Opacity of the `paper` scrim behind the card. Lighter than a prompt's,
+    /// so the page that opened it stays in view.
+    pub const SCRIM_OPACITY: f64 = 0.45;
+}
+
 /// A tab's last frame, shown while its page loads again. See ADR 0062.
 pub mod last_frame {
     /// Opacity of the picture over `sheet` once the live page is late.
