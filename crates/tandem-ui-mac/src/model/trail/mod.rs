@@ -39,6 +39,8 @@ pub enum Entry {
         /// What the human chose.
         answer: Answer,
     },
+    /// The human asked the agent something in the panel's chat. See ADR 0081.
+    YouAsked(String),
     /// The human took over.
     YouTookOver,
     /// Control went back to the agent.
@@ -79,6 +81,10 @@ impl Entry {
             Self::Approval(what) => (format!("asked you to approve: {what}"), LineKind::Control),
             Self::Answered { ask, answer } => (
                 crate::model::approval::answered(ask, *answer),
+                LineKind::Control,
+            ),
+            Self::YouAsked(text) => (
+                format!("you asked \u{201c}{}\u{201d}", super::chat::quote(text)),
                 LineKind::Control,
             ),
             Self::YouTookOver => ("you took over".to_owned(), LineKind::Control),
