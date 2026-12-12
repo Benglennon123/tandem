@@ -4,3 +4,6 @@
 38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:178
 38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:203
 38e8a5477fb2d019ed714f9e482a161d0e80cff7:crates/tandem-import/src/passwords/nss/mod.rs:generic-api-key:229
+# RFC 6455's sample Sec-WebSocket-Key, a public test vector in the DevTools host's tests (#449).
+6197fcf1ae16c7f98325f3c8b3be177d49bbfbfa:crates/tandem-engine-cef/src/devtools_wire.rs:generic-api-key:338
+6197fcf1ae16c7f98325f3c8b3be177d49bbfbfa:crates/tandem-engine-cef/src/devtools_wire.rs:generic-api-key:342
