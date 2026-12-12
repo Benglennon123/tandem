@@ -31,6 +31,10 @@ pub(crate) enum Source {
     Pill,
     /// The trail card under the control pill.
     Trail,
+    /// The Steps and Chat tabs and the ask box in the agent panel. See ADR 0081.
+    ChatTabs,
+    /// The conversation in the agent panel.
+    Chat,
     /// The replay card over the page.
     Replay,
     /// The Downloads card, above the downloads button or under it.

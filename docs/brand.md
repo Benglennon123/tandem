@@ -382,6 +382,27 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 - In a window too narrow for the page beside the open panel, the page keeps the rail's room and the open panel floats over the page's edge, with the one shadow. Opening always works.
 - The marks are their makers' trademarks, from Simple Icons. They only say which agent is at work.
 
+### Chat in the agent panel
+
+The human can ask the agent in its panel. Behind `TANDEM_CHAT`. See [ADR 0081](adr/0081-chat-with-an-agent-in-its-panel.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `panel-tabs` | 32 pt | "Steps" and "Chat" under the hairline: medium `small`, `ink` for the one showing with a 1.5 pt `ink` underline, else `ink-3` |
+| `chat-bubble` | `wash`, radius 14 with the corner by the edge at 4, 8 by 12 pt in | What the human asked, at the right, in `body` `ink` |
+| `run-card` | 30 pt, a `rule` hairline, the `row` radius | One run folded: its latest step and how many steps |
+| `ask-box` | 76 pt, the Ink `sheet`, a `rule` hairline, the 14 pt radius | Where the human asks: the words, then the chips and the send button under them |
+| `send` | 26 pt circle, filled `ink` | Sends. It is the human's, so never the accent |
+
+- Everything the panel had stays: the header, Take over or Hand back, Replay, the task line and every step. The views sit under the hairline.
+- Steps stays the full record. A question lands in it as the human's own line, "you asked “check the baggage price”", in the interface face and `ink-2`, with a hollow `ink-2` ring for its marker.
+- In Chat, the agent's words are `body` `ink` in the interface face, beside its mark at 16 pt. They are prose, not a status line, so not mono.
+- A run card shows its latest step in mono `ink-2` and the count in `caption` `ink-3`. While it runs, its words and hairline turn the accent and a dot breathes. Pressing it opens Steps at that run.
+- "Thinking" before the first step is a breathing accent dot alone.
+- A problem is one `small` line in `needs-you`, worded for the human.
+- The ask box shows only when tandem can run the agent. The "This tab" chip is `wash` with the tab's icon. Under the chips, "Claude Code" in `caption` `ink-3` says what runs.
+- With no agent in the tab, ⌥⌘B opens the panel on Chat alone: the mark and name of the agent that will run, "Ask about this tab" in `ink-3` under it, and the fold, which closes it. No action, no replay.
+
 ### The agents page
 
 Every agent in one place, on the page sheet like settings. See [ADR 0050](adr/0050-agents-page.md).

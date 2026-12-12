@@ -3202,6 +3202,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-chat"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "tandem-core",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "tandem-codemode"
 version = "0.0.0"
 dependencies = [
@@ -3554,6 +3566,7 @@ dependencies = [
  "tandem-account",
  "tandem-adblock",
  "tandem-broker",
+ "tandem-chat",
  "tandem-core",
  "tandem-durable",
  "tandem-engine",
@@ -3648,6 +3661,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-access",
+ "tandem-chat",
  "tandem-connect",
  "tandem-core",
  "tandem-durable",

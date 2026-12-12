@@ -154,6 +154,10 @@ pub trait ContentSource {
     /// or on the card over the page. The app passes it to the broker. See ADR 0059.
     fn answer_approval(&mut self, _tab: TabId, _answer: Answer) {}
 
+    /// The human asked the agent in `tab`'s panel. The app runs the agent and sends
+    /// what it says back through the chrome's `chat_event`. See ADR 0081.
+    fn chat_ask(&mut self, _tab: TabId, _here: &tandem_chat::Here, _message: &str) {}
+
     /// The human muted or unmuted the tab.
     fn set_muted(&mut self, _tab: TabId, _muted: bool) {}
 

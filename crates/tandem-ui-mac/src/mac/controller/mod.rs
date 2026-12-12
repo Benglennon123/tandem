@@ -65,6 +65,7 @@ mod appearance;
 mod approval;
 mod archive;
 mod audio;
+mod chat;
 mod class;
 mod closed;
 mod command;
@@ -413,7 +414,10 @@ impl State {
                 return;
             }
             Command::ToggleAgentPanel => {
-                if self.has_agent_panel() {
+                if self.chat_only() || !self.has_agent_panel() {
+                    // On a tab no agent holds, it opens or closes a chat.
+                    self.toggle_chat_panel();
+                } else if self.has_agent_panel() {
                     self.toggle_trail();
                 }
                 return;
@@ -502,6 +506,7 @@ impl State {
         self.sync_lights(&chrome, duration);
         self.sync_pill(&chrome);
         self.sync_trail(&chrome);
+        self.sync_chat(&chrome);
         self.sync_approval();
         self.sync_replay(&chrome);
         self.sync_split(&chrome);

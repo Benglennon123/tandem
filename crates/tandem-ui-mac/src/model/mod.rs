@@ -12,6 +12,7 @@ pub mod appearance;
 pub mod approval;
 pub mod archive;
 pub mod browser;
+pub mod chat;
 pub mod closed_panel;
 pub(crate) mod closed_rows;
 pub mod command;

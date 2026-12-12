@@ -139,7 +139,7 @@ fn main() -> anyhow::Result<()> {
         .position(|a| a == "--agent")
         .and_then(|i| args.get(i + 1))
         .map_or("claude", String::as_str);
-    if matches!(demo.as_deref(), Some("trail" | "rail")) {
+    if matches!(demo.as_deref(), Some("trail" | "rail" | "chat")) {
         tabs_demo::trail(&mut browser, agent)?;
     }
     if let Some(which @ ("approval" | "approval-rail" | "approval-answered")) = demo.as_deref() {
@@ -192,7 +192,13 @@ fn main() -> anyhow::Result<()> {
     if update_ready {
         tandem_ui_mac::model::update::set_ready("0.2.0");
     }
+    let chat_tab = browser.active_tab().map(|t| t.id);
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
+    if demo.as_deref() == Some("chat")
+        && let Some(tab) = chat_tab
+    {
+        chat_demo(&chrome, tab);
+    }
     if update_ready {
         chrome.update_ready("0.2.0");
     }
@@ -274,7 +280,7 @@ fn main() -> anyhow::Result<()> {
             chrome.perform(Command::ShowClosedTabs);
         }
         Some(
-            "agent" | "trail" | "site-you" | "site-news" | "site-asks" | "site-card"
+            "agent" | "trail" | "chat" | "site-you" | "site-news" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
             | "site-rules" | "connect" | "agents" | "approval" | "approval-answered" | "many-tabs"
             | "many-tabs-end" | "save-password",
@@ -569,4 +575,27 @@ fn main() {
         .with_writer(std::io::stderr)
         .init();
     tracing::error!("the chrome example runs on macOS only");
+}
+
+/// A chat in the agent panel: two questions, a run, a reply, and a run in
+/// progress. `TANDEM_CHAT=1 just snapshot <path> --demo chat`. See ADR 0081.
+fn chat_demo(chrome: &tandem_ui_mac::mac::BrowserChrome, tab: tandem_core::TabId) {
+    use tandem_chat::Event;
+    chrome.ask_agent("Which is the best direct flight under €100? Pick it but don't book.");
+    chrome.agent_step(tab, tandem_core::trail::Step::Read);
+    chrome.chat_event(
+        tab,
+        Some(Event::Text(
+            "The 07:10 direct at €84 is the only direct flight under €100. I selected it and stopped before payment.".into(),
+        )),
+    );
+    chrome.chat_event(
+        tab,
+        Some(Event::Done {
+            cost_usd: Some(0.04),
+            error: None,
+        }),
+    );
+    chrome.ask_agent("Check the baggage price too");
+    chrome.agent_step(tab, tandem_core::trail::Step::Read);
 }

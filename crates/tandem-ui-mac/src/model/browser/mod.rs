@@ -413,6 +413,17 @@ impl Browser {
         agent.trail.push(Entry::Agent(step));
         Ok(())
     }
+
+    /// Adds an entry to an agent tab's trail, such as a question the human asked.
+    ///
+    /// # Errors
+    /// [`UiMacError::NotAgentTab`] when no agent holds `tab`.
+    pub fn push_entry(&mut self, tab: TabId, entry: Entry) -> Result<(), UiMacError> {
+        let t = self.tab_mut(tab)?;
+        let agent = t.agent.as_mut().ok_or(UiMacError::NotAgentTab(tab))?;
+        agent.trail.push(entry);
+        Ok(())
+    }
 }
 
 #[cfg(test)]

@@ -467,6 +467,21 @@ pub(crate) fn set_agent_task(tab: TabId, task: &str) {
     }
 }
 
+/// What the agent in `tab`'s chat said or did, or `None` once it ended, in
+/// whichever window holds the tab. See ADR 0081.
+pub(crate) fn chat_event(tab: TabId, event: Option<tandem_chat::Event>) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.chat_event(tab, event));
+    }
+}
+
+/// The agent for `tab`'s chat could not start, worded for the human.
+pub(crate) fn chat_failed(tab: TabId, why: &str) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.chat_failed(tab, why));
+    }
+}
+
 /// Adds a step an agent took to its tab's trail, in whichever window holds it.
 pub(crate) fn agent_step(tab: TabId, step: tandem_core::trail::Step) {
     if let Some(windows) = windows() {
