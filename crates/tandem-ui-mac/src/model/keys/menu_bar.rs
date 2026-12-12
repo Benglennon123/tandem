@@ -320,7 +320,7 @@ mod tests {
     use std::collections::HashMap;
 
     use super::super::{
-        DELETE_KEY, ESCAPE_KEY, KeyBinding, Keymap, MACOS_SHORTCUTS, alternate_shortcuts,
+        DELETE_KEY, ESCAPE_KEY, F12_KEY, KeyBinding, Keymap, MACOS_SHORTCUTS, alternate_shortcuts,
         set_active, shortcuts,
     };
     use super::*;
@@ -588,11 +588,16 @@ mod tests {
         }
     }
 
-    /// A bare key would steal typing from the page. Escape is the one
-    /// exception, and it only closes the find bar.
+    /// A bare key would steal typing from the page. Escape is one exception, and
+    /// it only closes the find bar. F12 is the other: it types nothing, and opens
+    /// developer tools as in Chrome.
     #[test]
-    fn only_escape_goes_without_a_modifier() {
+    fn only_escape_and_f12_go_without_a_modifier() {
         for item in keyed() {
+            if item.modifiers == Modifiers::NONE && item.key == F12_KEY {
+                assert_eq!(item.action, MenuAction::Chrome(Command::DevTools));
+                continue;
+            }
             if item.modifiers == Modifiers::NONE {
                 assert_eq!(item.key, ESCAPE_KEY, "{}", item.title);
                 assert_eq!(item.action, MenuAction::Chrome(Command::CloseFind));

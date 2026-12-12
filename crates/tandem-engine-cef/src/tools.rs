@@ -2,37 +2,23 @@
 //! macOS only, on the CEF UI thread.
 //!
 //! Get a [`PageTools`] from [`crate::embed::LiveBrowser::tools`]. It is a
-//! cheap handle to the same browser, so the app can keep one per tab.
+//! cheap handle to the same browser, so the app can keep one per tab. DevTools
+//! themselves are in [`crate::docked_devtools`].
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use cef::*;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSModalResponseOK, NSSavePanel};
+use objc2::rc::Retained;
+use objc2_app_kit::{NSModalResponseOK, NSSavePanel, NSView};
 use objc2_foundation::NSString;
 
-use crate::{browsers, embed, file_name};
+use crate::docked_devtools::{self, Panel};
+pub use crate::docked_devtools::{DevToolsEvent, PageBounds, set_dev_tools_listener};
+use crate::{embed, file_name};
 
 /// Chromium zoom levels are powers of 1.2: level 1 is 120 percent.
 const ZOOM_BASE: f64 = 1.2;
-
-/// Where a DevTools window opens and how big it is, in points.
-const DEVTOOLS_BOUNDS: Rect = Rect {
-    x: 80,
-    y: 80,
-    width: 1100,
-    height: 760,
-};
-
-/// Runs in the DevTools window to show its console panel.
-const SHOW_CONSOLE: &str = "DevToolsAPI.showPanel('console')";
-
-thread_local! {
-    /// Open DevTools browsers, by the identifier of the browser they inspect.
-    static DEVTOOLS: RefCell<HashMap<i32, Browser>> = RefCell::new(HashMap::new());
-}
 
 /// The Chromium zoom level for a percent.
 fn level_for(percent: u32) -> f64 {
@@ -65,6 +51,21 @@ impl std::fmt::Debug for PageTools {
 impl PageTools {
     pub(crate) fn new(browser: Browser) -> Self {
         Self { browser }
+    }
+
+    /// The page's browser ID, as [`DevToolsEvent`]s name it.
+    #[must_use]
+    pub fn id(&self) -> i32 {
+        self.browser.identifier()
+    }
+
+    /// The page's own view. `None` once closed.
+    #[must_use]
+    pub fn page_view(&self) -> Option<Retained<NSView>> {
+        embed::LiveBrowser {
+            browser: self.browser.clone(),
+        }
+        .view()
     }
 
     /// The main frame's URL. Empty before anything loads.
@@ -119,53 +120,40 @@ impl PageTools {
         );
     }
 
-    /// Opens DevTools in its own window, or brings it forward.
+    /// Whether DevTools are open for this page.
+    #[must_use]
+    pub fn has_dev_tools(&self) -> bool {
+        docked_devtools::is_open(self.id())
+    }
+
+    /// Opens DevTools, or brings them forward. The app hears
+    /// [`DevToolsEvent::Opened`] and places them.
     pub fn show_dev_tools(&self) {
-        self.open_dev_tools(false, None);
+        docked_devtools::open(&self.browser, Panel::Last);
+    }
+
+    /// Opens DevTools if they are closed, and closes them if they are open.
+    pub fn toggle_dev_tools(&self) {
+        if self.has_dev_tools() {
+            self.close_dev_tools();
+        } else {
+            self.show_dev_tools();
+        }
+    }
+
+    /// Closes this page's DevTools, if open. The app hears [`DevToolsEvent::Closed`].
+    pub fn close_dev_tools(&self) {
+        docked_devtools::close(self.id());
     }
 
     /// Opens DevTools on its console panel.
     pub fn show_console(&self) {
-        self.open_dev_tools(true, None);
+        docked_devtools::open(&self.browser, Panel::Console);
     }
 
     /// Opens DevTools on the element at a point in the page's view.
     pub fn inspect_element(&self, x: i32, y: i32) {
-        self.open_dev_tools(false, Some(Point { x, y }));
-    }
-
-    fn open_dev_tools(&self, console: bool, at: Option<Point>) {
-        let Some(host) = self.browser.host() else {
-            return;
-        };
-        let inspected = self.browser.identifier();
-        let open = DEVTOOLS.with(|d| d.borrow().get(&inspected).cloned());
-        let info = WindowInfo {
-            runtime_style: RuntimeStyle::ALLOY,
-            window_name: CefString::from("DevTools"),
-            bounds: DEVTOOLS_BOUNDS,
-            ..Default::default()
-        };
-        // A new window shows the console once its frontend loads. An open one
-        // is only brought forward, so switch its panel now.
-        let mut client = DevToolsClient::new(inspected, console && open.is_none());
-        host.show_dev_tools(
-            Some(&info),
-            Some(&mut client),
-            Some(&BrowserSettings::default()),
-            at.as_ref(),
-        );
-        if let (true, Some(devtools)) = (console, open) {
-            show_console_in(&devtools);
-        }
-        tracing::info!(browser = inspected, console, "devtools shown");
-    }
-}
-
-/// Runs the console switch in a DevTools window.
-fn show_console_in(devtools: &Browser) {
-    if let Some(frame) = devtools.main_frame() {
-        frame.execute_java_script(Some(&CefString::from(SHOW_CONSOLE)), None, 0);
+        docked_devtools::open(&self.browser, Panel::Element(x, y));
     }
 }
 
@@ -192,66 +180,6 @@ wrap_pdf_print_callback! {
                 tracing::info!(%path, "saved page as pdf");
             } else {
                 tracing::warn!(%path, "could not save page as pdf");
-            }
-        }
-    }
-}
-
-wrap_client! {
-    struct DevToolsClient {
-        inspected: i32,
-        console: bool,
-    }
-
-    impl Client {
-        fn life_span_handler(&self) -> Option<LifeSpanHandler> {
-            Some(DevToolsLifeSpan::new(self.inspected))
-        }
-
-        fn load_handler(&self) -> Option<LoadHandler> {
-            Some(DevToolsLoad::new(self.console))
-        }
-    }
-}
-
-wrap_load_handler! {
-    struct DevToolsLoad {
-        console: bool,
-    }
-
-    impl LoadHandler {
-        fn on_load_end(
-            &self,
-            browser: Option<&mut Browser>,
-            frame: Option<&mut Frame>,
-            _http_status_code: i32,
-        ) {
-            let main = frame.is_some_and(|f| f.is_main() != 0);
-            if let (true, true, Some(browser)) = (self.console, main, browser) {
-                show_console_in(browser);
-            }
-        }
-    }
-}
-
-wrap_life_span_handler! {
-    struct DevToolsLifeSpan {
-        inspected: i32,
-    }
-
-    impl LifeSpanHandler {
-        fn on_after_created(&self, browser: Option<&mut Browser>) {
-            if let Some(browser) = browser {
-                DEVTOOLS.with(|d| d.borrow_mut().insert(self.inspected, browser.clone()));
-                // Registered so quitting waits for this window to close too.
-                browsers::register_browser(browser.clone());
-            }
-        }
-
-        fn on_before_close(&self, browser: Option<&mut Browser>) {
-            if let Some(browser) = browser {
-                DEVTOOLS.with(|d| d.borrow_mut().remove(&self.inspected));
-                browsers::unregister_browser(browser.identifier(), embed::is_quitting());
             }
         }
     }

@@ -36,6 +36,18 @@ mod browsers;
 mod cdp;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod devtools_bridge;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub mod devtools_embedder;
+#[cfg(feature = "cef")]
+mod devtools_host;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod devtools_undo;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod devtools_wire;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod docked_devtools;
 pub mod download;
 pub(crate) mod drm;
 #[cfg(all(feature = "cef", target_os = "macos"))]

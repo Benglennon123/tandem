@@ -436,13 +436,14 @@ impl ContentSource for CefContent {
             shown: Arc::clone(&self.shown),
         };
         if let Some(kept) = super::set_aside::take(tab.id) {
+            // Before the page resumes: its tools arrive during the resume.
+            page_tools::attach(tab.id, &view, mtm);
             start.resume(kept, url_of(tab));
             let shown = lock(&self.shown).contains(&tab.id);
             crate::picture_book::shown(tab.id, shown);
             crate::ghost_history::shown(tab.id, shown);
             // Chromium puts the page back where it was itself.
             drop(crate::places::take(tab.id));
-            page_tools::attach(tab.id, &view, mtm);
             problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
         } else if start.start(url_of(tab)) {
             let shown = lock(&self.shown).contains(&tab.id);
