@@ -18,6 +18,7 @@ use cef::*;
 use serde_json::{Value, json};
 
 use crate::devtools_embedder as embedder;
+use crate::devtools_undo::Changes;
 use crate::devtools_wire::{self as wire, FRONTEND_IDS, FRONTEND_ORIGIN, Frame};
 use crate::embed::{devtools, post_to_ui};
 use crate::{browsers, targets};
@@ -31,18 +32,6 @@ const EMBEDDER_PATH: &str = "/embedder";
 
 /// How long a new connection may take to send its request.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Calls that undo what the frontend left on the page when it goes, besides the
-/// domains it enabled: emulation and a disabled cache.
-const CLEANUP: [(&str, &str); 4] = [
-    ("Emulation.clearDeviceMetricsOverride", "{}"),
-    (
-        "Emulation.setEmulatedMedia",
-        r#"{"media":"","features":[]}"#,
-    ),
-    ("Network.setCacheDisabled", r#"{"cacheDisabled":false}"#),
-    ("Emulation.setTouchEmulationEnabled", r#"{"enabled":false}"#),
-];
 
 /// What the socket's writer sends.
 enum Out {
@@ -63,15 +52,12 @@ struct Slot {
     state: Arc<Mutex<Pending>>,
 }
 
-/// Domains an agent's session needs on, which the frontend leaves on while one listens.
-const AGENT_DOMAINS: [&str; 4] = ["DOM", "Accessibility", "Page", "Network"];
-
 /// What waits on the frontend being ready, and what it changed on the page.
 #[derive(Default)]
 struct Pending {
-    /// Domains the frontend enabled, to disable when it goes. The page's channel is
-    /// shared, so a domain left on would not report its state to the next frontend.
-    enabled: Vec<String>,
+    /// What the frontend changed on the page, to undo when it goes. The page's
+    /// channel is shared, so nothing ends with the frontend on its own.
+    changes: Changes,
     /// A point to inspect once the frontend has the document.
     inspect: Option<(i32, i32)>,
     /// The frontend's own ID for its first `DOM.getDocument` call.
@@ -239,7 +225,7 @@ fn serve(mut stream: TcpStream) {
         let mut pending = lock(&state);
         pending.get_document = None;
         pending.has_document = false;
-        pending.enabled.clear();
+        pending.changes = Changes::default();
     }
 
     let (tx, rx) = mpsc::channel::<Out>();
@@ -255,8 +241,8 @@ fn serve(mut stream: TcpStream) {
     drop(tx);
     let _ = stream.shutdown(Shutdown::Both);
     release(&path);
-    let enabled = std::mem::take(&mut lock(&state).enabled);
-    post_to_ui(move || detach(inspected, &enabled));
+    let changes = std::mem::take(&mut lock(&state).changes);
+    post_to_ui(move || detach(inspected, &changes));
     tracing::info!(browser = inspected, "devtools frontend disconnected");
 }
 
@@ -356,11 +342,7 @@ fn read_loop(
                         if call.method == "DOM.getDocument" {
                             pending.get_document.get_or_insert(call.id);
                         }
-                        if let Some(domain) = call.method.strip_suffix(".enable")
-                            && !pending.enabled.iter().any(|d| d == domain)
-                        {
-                            pending.enabled.push(domain.to_owned());
-                        }
+                        pending.changes.note(&call.method, call.session.as_deref());
                     }
                     post_to_ui(move || send(inspected, &call.bytes));
                 }
@@ -461,25 +443,23 @@ fn attach(inspected: i32, tx: mpsc::Sender<Out>) {
     }
 }
 
-/// Stops hearing the page's channel, and undoes what the frontend left on the page:
-/// the domains it enabled, auto-attach, which it set to wait for the debugger, and
-/// emulation. While an agent's session listens, what it needs stays on. UI thread only.
-fn detach(inspected: i32, enabled: &[String]) {
+/// Stops hearing the page's channel, and undoes everything the frontend changed on
+/// the page, so it is as it was before DevTools opened. While an agent's session
+/// listens, what it needs stays on. UI thread only.
+fn detach(inspected: i32, changes: &Changes) {
     OBSERVERS.with(|o| o.borrow_mut().remove(&inspected));
     let Some(host) = browsers::by_id(inspected).and_then(|b| b.host()) else {
         return;
     };
     let agent = devtools::has_session(inspected);
-    for domain in enabled {
-        if agent && AGENT_DOMAINS.contains(&domain.as_str()) {
-            continue;
-        }
-        devtools::send_once(&host, &format!("{domain}.disable"), json!({}));
-    }
-    devtools::send_once(&host, "Target.setAutoAttach", targets::auto_attach(agent));
-    for (method, params) in CLEANUP {
-        let params = serde_json::from_str(params).unwrap_or_else(|_| json!({}));
-        devtools::send_once(&host, method, params);
+    let undo = changes.undo(agent, &targets::auto_attach(agent));
+    tracing::info!(
+        browser = inspected,
+        calls = undo.len(),
+        "devtools changes undone"
+    );
+    for (method, params, session) in undo {
+        devtools::send_once_to(&host, &method, params, session.as_deref());
     }
 }
 

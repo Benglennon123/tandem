@@ -248,6 +248,8 @@ pub(crate) struct Call {
     pub id: i64,
     /// The protocol method it calls.
     pub method: String,
+    /// The frame session it is for, or `None` for the page.
+    pub session: Option<String>,
 }
 
 /// A message from the frontend, for the page's channel: its call ID moved into the
@@ -259,9 +261,18 @@ pub(crate) fn to_page(message: &[u8]) -> Option<Call> {
         return None;
     }
     let method = value.get("method")?.as_str()?.to_owned();
+    let session = value
+        .get("sessionId")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
     value["id"] = (id + FRONTEND_IDS).into();
     let bytes = serde_json::to_vec(&value).ok()?;
-    Some(Call { bytes, id, method })
+    Some(Call {
+        bytes,
+        id,
+        method,
+        session,
+    })
 }
 
 /// The ID of a reply from the page's channel, as sent. `None` for an event.
@@ -428,6 +439,9 @@ mod tests {
         let call = to_page(br#"{"id":7,"method":"DOM.enable","params":{}}"#).expect("a call");
         assert_eq!(call.id, 7);
         assert_eq!(call.method, "DOM.enable");
+        assert_eq!(call.session, None);
+        let framed = to_page(br#"{"id":8,"method":"DOM.enable","sessionId":"S"}"#).expect("a call");
+        assert_eq!(framed.session.as_deref(), Some("S"));
         let value: serde_json::Value = serde_json::from_slice(&call.bytes).expect("json");
         assert_eq!(value["id"], FRONTEND_IDS + 7);
         assert_eq!(value["method"], "DOM.enable");
