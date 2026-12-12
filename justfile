@@ -387,7 +387,8 @@ shell URL="": seed
     scripts/release/bundle-shell-macos.sh
     # Through Launch Services, so the window comes to the front and outlives this shell.
     envs=()
-    for var in TANDEM_PROFILE TANDEM_CEF_CACHE TANDEM_SOCKET RUST_LOG; do
+    # Every TANDEM_* variable set here goes on, so a flag set before `just shell` reaches the app.
+    for var in $(compgen -v TANDEM_) RUST_LOG; do
       if [[ -n "${!var:-}" ]]; then envs+=(--env "$var=${!var}"); fi
     done
     log="${TANDEM_DEV_DIR:-$PWD/target}/shell.log"

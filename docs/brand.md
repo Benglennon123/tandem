@@ -175,6 +175,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 | `ease-in` | 0.3, 0.0, 0.8, 0.15 | Leaving: the sidebar hiding or collapsing, the traffic lights with it |
 - The only looping animation is the working dot. It breathes slowly; it does not blink.
 - Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
+- Going to another page of the same site, the new page slides in by 24 px and fades in over `layout` (240 ms) with `ease-out`, from the right going forward and from the left going back. The old page fades out over `fast` with `ease-in`. With Reduce Motion both only fade, over `fast`. Behind `TANDEM_PAGE_TRANSITIONS`.
 - Page fullscreen grows the page out of its sheet as the window grows to the screen, over `layout` (380 ms) with `ease-out`. Leaving shrinks it back over `layout` (240 ms) with `ease-in`. It never slides to a new Space. Inside a native fullscreen window, and with Reduce Motion, it dips out and back in over `fast` twice.
 
 ## Tabs in the sidebar
