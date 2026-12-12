@@ -27,11 +27,6 @@ use crate::{browsers, targets};
 /// frontend's range, so its reply never reaches the frontend as a reply.
 const INSPECT_ID: i64 = FRONTEND_IDS - 1;
 
-/// tandem's own call that puts the page back at its starting zoom. The frontend
-/// resets the zoom only when the device changes, so a page pinched in before
-/// DevTools opened in device mode would stay zoomed in. Below the frontend's range.
-const RESET_SCALE: &[u8] = br#"{"id":999999998,"method":"Emulation.resetPageScaleFactor"}"#;
-
 /// The path, after a DevTools' own, of its host's embedder connection.
 const EMBEDDER_PATH: &str = "/embedder";
 
@@ -69,8 +64,6 @@ struct Pending {
     get_document: Option<i64>,
     /// Whether the frontend has the document, so an inspect can go at once.
     has_document: bool,
-    /// Whether the page's zoom was reset for the frontend's first device size.
-    scale_reset: bool,
 }
 
 /// Open DevTools by path.
@@ -344,22 +337,14 @@ fn read_loop(
                     let Some(call) = wire::to_page(&message) else {
                         continue;
                     };
-                    let reset_scale = {
+                    {
                         let mut pending = lock(state);
                         if call.method == "DOM.getDocument" {
                             pending.get_document.get_or_insert(call.id);
                         }
                         pending.changes.note(&call.method, call.session.as_deref());
-                        call.method == "Emulation.setDeviceMetricsOverride"
-                            && call.session.is_none()
-                            && !std::mem::replace(&mut pending.scale_reset, true)
-                    };
-                    post_to_ui(move || {
-                        send(inspected, &call.bytes);
-                        if reset_scale {
-                            send(inspected, RESET_SCALE);
-                        }
-                    });
+                    }
+                    post_to_ui(move || send(inspected, &call.bytes));
                 }
                 Frame::Ping(payload) => {
                     let _ = tx.send(Out::Pong(payload));

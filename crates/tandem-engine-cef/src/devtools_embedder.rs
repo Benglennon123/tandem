@@ -62,6 +62,12 @@ pub(crate) fn read(raw: &[u8]) -> Option<Action> {
     }
 }
 
+/// The frontend says the page is one pixel by one before its own layout has run.
+/// Mobile emulation that starts on a page that size keeps the zoom fitted to it
+/// once the page grows, so the page would sit at 4x. The page keeps its place
+/// until real bounds come.
+const PLACEHOLDER: f64 = 1.0;
+
 fn bounds(value: &Value) -> Option<PageBounds> {
     let n = |key: &str| {
         value
@@ -69,12 +75,14 @@ fn bounds(value: &Value) -> Option<PageBounds> {
             .and_then(Value::as_f64)
             .filter(|v| v.is_finite())
     };
-    Some(PageBounds {
+    let bounds = PageBounds {
         x: n("x")?,
         y: n("y")?,
         width: n("width")?.max(0.0),
         height: n("height")?.max(0.0),
-    })
+    };
+    let placeholder = bounds.width <= PLACEHOLDER && bounds.height <= PLACEHOLDER;
+    (!placeholder).then_some(bounds)
 }
 
 #[cfg(test)]
@@ -101,6 +109,18 @@ mod tests {
             Some(Action::Close)
         );
         assert_eq!(read(br#"{"method":"bringToFront"}"#), Some(Action::Front));
+    }
+
+    #[test]
+    fn the_placeholder_size_is_skipped() {
+        assert_eq!(
+            read(br#"{"method":"setInspectedPageBounds","params":[{"x":0,"y":67,"width":1,"height":1}]}"#),
+            None
+        );
+        assert!(
+            read(br#"{"method":"setInspectedPageBounds","params":[{"x":0,"y":0,"width":0,"height":400}]}"#)
+                .is_some()
+        );
     }
 
     #[test]
