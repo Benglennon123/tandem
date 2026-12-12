@@ -91,6 +91,9 @@ pub struct Target {
     pub connect: bool,
     /// Load the page itself ahead.
     pub load: bool,
+    /// It is a search the engine itself suggested. Loads ahead only while
+    /// `TANDEM_SEARCH_AHEAD` is on.
+    pub search: bool,
 }
 
 /// Everything [`target`] reads about the bar.
@@ -102,6 +105,9 @@ pub struct Inputs<'a> {
     pub typed: &'a str,
     /// The highlighted row's page, if it opens one.
     pub url: Option<&'a str>,
+    /// The highlighted row searches the default engine for a query the engine
+    /// suggested. Such a search may load ahead though it was never visited.
+    pub suggested_search: bool,
     /// History rows the bar matched against.
     pub history: &'a [HistoryEntry],
     /// The bar is in a private window.
@@ -144,19 +150,25 @@ pub fn target(input: &Inputs<'_>) -> Option<Target> {
         .iter()
         .filter(|e| same_page(&e.url, url) || root && same_origin(&e.url, &origin))
         .max_by(|a, b| frecency(a, input.now).total_cmp(&frecency(b, input.now)));
+    // A suggested search is its own sure pick: the engine offered that very
+    // query. Its words are a search, not an action, so they are not read.
+    let sure = if input.suggested_search {
+        true
+    } else {
+        visited
+            .is_some_and(|e| e.human_visits >= MIN_VISITS && frecency(e, input.now) >= MIN_FRECENCY)
+            && starts_address(input.typed, &parsed)
+            && !acts(&parsed)
+    };
     // A new tab only: loading ahead in place would cost the tab its history.
-    let load = input.mode == CommandMode::NewTab
-        && input.typed.chars().count() >= MIN_TYPED
-        && visited.is_some_and(|e| {
-            e.human_visits >= MIN_VISITS && frecency(e, input.now) >= MIN_FRECENCY
-        })
-        && starts_address(input.typed, &parsed)
-        && !acts(&parsed);
+    let load =
+        input.mode == CommandMode::NewTab && input.typed.chars().count() >= MIN_TYPED && sure;
     Some(Target {
         url: url.to_owned(),
         origin,
         connect,
         load,
+        search: input.suggested_search,
     })
 }
 
@@ -380,6 +392,7 @@ mod tests {
             mode: CommandMode::NewTab,
             typed,
             url: Some(url),
+            suggested_search: false,
             history,
             private: false,
             agent_tab: false,
@@ -524,6 +537,7 @@ mod tests {
             origin: url.into(),
             connect: true,
             load: true,
+            search: false,
         }
     }
 
