@@ -168,12 +168,14 @@ write_app_plist() {
     exit 1
   fi
   if [[ -n "$sparkle_dir" ]]; then
-    # Checks once a day, downloads in the background and installs on quit. The human's
-    # setting can turn the checks off. See crates/tandem-ui-mac/src/mac/updater.rs.
+    # Checks every hour, the shortest Sparkle allows, so a release reaches people the
+    # day it ships. Downloads in the background and installs on quit. The human's
+    # setting can turn the checks off. See crates/tandem-ui-mac/src/mac/updater/mod.rs.
     local plist=/usr/libexec/PlistBuddy
     "$plist" -c "Add :SUFeedURL string ${TANDEM_SITE_URL%/}/appcast.xml" "$1"
     "$plist" -c "Add :SUPublicEDKey string $(tr -d '[:space:]' < "$key_file")" "$1"
     "$plist" -c "Add :SUEnableAutomaticChecks bool true" "$1"
+    "$plist" -c "Add :SUScheduledCheckInterval integer 3600" "$1"
     "$plist" -c "Add :SUAllowsAutomaticUpdates bool true" "$1"
     "$plist" -c "Add :SUAutomaticallyUpdate bool true" "$1"
   fi

@@ -213,7 +213,7 @@ All of it runs on the release Mac by a human. CI builds and tests on Linux and m
 4. The app is zipped into `TANDEM_RELEASES_DIR`. Sparkle's `generate_appcast` writes deltas from the last three releases and signs `appcast.xml` with the key in the login keychain.
 5. The commit is tagged `v<version>`. Nothing leaves the Mac.
 6. By hand: `git push origin v<version>`, then `just publish <version>`, which uploads to GitHub Releases in `TANDEM_RELEASES_REPO`, feed last.
-7. Copies out there check `https://tandem-browser.com/appcast.xml` once a day. The site, on Vercel, redirects it to GitHub's latest release through `RELEASES_URL`.
+7. Copies out there check `https://tandem-browser.com/appcast.xml` every hour. The site, on Vercel, redirects it to GitHub's latest release through `RELEASES_URL`.
 
 `just release 0.0.0 --try` signs and notarizes without a tag, archive or feed. It works without the profile, on the mock keychain. With one it gets the same checks as a release. `--unsigned` signs ad hoc, for trying updates on this Mac.
 
