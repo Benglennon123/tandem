@@ -1,6 +1,6 @@
 //! What docked DevTools change on a page, and how to take it all off when they
 //! close, so the page is as it was before: its size, touch, user agent, network
-//! and CPU throttling, emulated media, overrides, highlights and paused scripts.
+//! and CPU throttling, zoom, emulated media, overrides, highlights and paused scripts.
 //!
 //! DevTools share the page's one DevTools channel with agents and the password
 //! manager, so closing them does not end their session as it would in Chrome. The
@@ -148,6 +148,11 @@ impl Changes {
                 if !(agent && page && agents_own) {
                     settings.push((undo.to_owned(), params, session.clone()));
                 }
+                // A zoom pinched in at the device's size is no zoom the page had.
+                if method == "Emulation.setDeviceMetricsOverride" {
+                    let reset = "Emulation.resetPageScaleFactor".to_owned();
+                    settings.push((reset, json!({}), session.clone()));
+                }
             }
         }
         settings.into_iter().chain(domains).chain(attach).collect()
@@ -180,6 +185,7 @@ mod tests {
         let undo = c.undo(false, &json!({}));
         let got = methods(&undo);
         assert!(got.contains(&("Emulation.clearDeviceMetricsOverride", None)));
+        assert!(got.contains(&("Emulation.resetPageScaleFactor", None)));
         assert!(got.contains(&("Emulation.setTouchEmulationEnabled", None)));
         assert!(got.contains(&("Network.setUserAgentOverride", None)));
         assert!(got.contains(&("Emulation.setCPUThrottlingRate", None)));
@@ -210,7 +216,9 @@ mod tests {
             got,
             [
                 ("Emulation.clearDeviceMetricsOverride", Some("frame")),
+                ("Emulation.resetPageScaleFactor", Some("frame")),
                 ("Emulation.clearDeviceMetricsOverride", None),
+                ("Emulation.resetPageScaleFactor", None),
             ]
         );
     }
@@ -227,11 +235,12 @@ mod tests {
             got,
             [
                 ("Emulation.clearDeviceMetricsOverride", None),
+                ("Emulation.resetPageScaleFactor", None),
                 ("Runtime.disable", None),
                 ("Target.setAutoAttach", None),
             ]
         );
-        let attach = &c.undo(false, &json!({}))[2].1;
+        let attach = &c.undo(false, &json!({}))[3].1;
         assert_eq!(attach["autoAttach"], false);
         assert_eq!(attach["waitForDebuggerOnStart"], false);
     }
