@@ -4,14 +4,17 @@
 //! run. It watches Chromium's Event Timing, for interaction to next paint, and long
 //! animation frames. When the page hides or goes away, the renderer sends what it
 //! saw with the page's registrable domain, never its URL, and the browser process
-//! hands it to `tandem_responsiveness`. Agents' tabs are not measured.
+//! hands it to `tandem_responsiveness`. Once per document it also sends where the
+//! load's time went, from Navigation Timing and paint timing. Agents' tabs are not
+//! measured.
 
 #[cfg(feature = "cef")]
 pub(crate) mod renderer;
 
 #[cfg(feature = "cef")]
 use cef::*;
-use tandem_responsiveness::PageView;
+use serde::Deserialize;
+use tandem_responsiveness::{PageLoad, PageView};
 
 /// Extra info key that flags a browser for the script.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
@@ -58,15 +61,30 @@ pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> Option<boo
     Some(false)
 }
 
-/// Records one view on `site` from the script's JSON. Ignores a report that does
-/// not parse, or has no site.
+/// One report from the script: a document's load, or a view.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Report {
+    /// Where the document's load time went, sent once.
+    Load {
+        /// The load.
+        load: PageLoad,
+    },
+    /// A visible stretch of the page.
+    View(PageView),
+}
+
+/// Records one report on `site` from the script's JSON. Ignores a report that
+/// does not parse, or has no site.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 fn record(site: &str, json: &str) -> Option<()> {
     if site.is_empty() {
         return None;
     }
-    let view: PageView = serde_json::from_str(json).ok()?;
-    tandem_responsiveness::recorder::record_page(site, &view);
+    match serde_json::from_str(json).ok()? {
+        Report::Load { load } => tandem_responsiveness::recorder::record_load(site, &load),
+        Report::View(view) => tandem_responsiveness::recorder::record_page(site, &view),
+    }
     Some(())
 }
 
@@ -81,6 +99,29 @@ mod tests {
         assert!(view.is_ok_and(|v| v.count == 4 && v.interactions == [24, 180]));
         assert_eq!(record("", json), None);
         assert_eq!(record("example.com", "nope"), None);
+    }
+
+    #[test]
+    fn a_load_report_reads_as_a_load_not_a_view() {
+        let json = r#"{"load":{"kind":"navigate","cached":false,"phases":{"server":90,"render":200,"first_paint":340}}}"#;
+        let report: Result<Report, _> = serde_json::from_str(json);
+        assert!(matches!(
+            report,
+            Ok(Report::Load { load }) if load.phases.len() == 3
+        ));
+        let view = r#"{"count":1,"interactions":[],"long_frames":0,"long_frame_max_ms":0,"blocking_ms":0}"#;
+        assert!(matches!(serde_json::from_str(view), Ok(Report::View(_))));
+    }
+
+    #[test]
+    fn the_script_names_every_phase_the_browser_reads() {
+        for phase in tandem_responsiveness::Phase::ALL {
+            assert!(
+                SCRIPT.contains(&format!("{}:", phase.name())),
+                "{}",
+                phase.name()
+            );
+        }
     }
 
     #[test]

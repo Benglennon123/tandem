@@ -7,11 +7,13 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::histogram::Histogram;
-use crate::kind::{Action, Input};
+use crate::kind::{Action, Input, Shown};
+use crate::load::{LoadTally, PageLoad};
+use crate::stack::{Frame, Place};
 use crate::{INSTANT, SLOW_INPUT, inp};
 
-/// Hangs kept with their details in one tally. More are only counted.
-const KEEP_HANGS: usize = 100;
+/// Hangs kept with their details in one tally, the longest. More are only counted.
+const KEEP_HANGS: usize = 50;
 
 /// Interactions read from one page view. More are dropped.
 pub const KEEP_INTERACTIONS: usize = 500;
@@ -38,6 +40,9 @@ pub struct Tally {
     /// Page interactions and long frames, by registrable domain.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pages: BTreeMap<String, PageTally>,
+    /// Page loads and where their time went, by registrable domain.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub loads: BTreeMap<String, LoadTally>,
 }
 
 /// One kind of input event.
@@ -69,13 +74,19 @@ pub struct ActionTally {
 pub struct HangTally {
     /// How long each lasted.
     pub lengths: Histogram,
-    /// The first hangs, with what was running.
+    /// How long each lasted while tandem was in front, the hangs the human felt.
+    #[serde(default)]
+    pub front: Histogram,
+    /// How many sat in each place.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub places: BTreeMap<Place, u64>,
+    /// The longest hangs, with what was running.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<Hang>,
 }
 
 /// One main thread hang.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hang {
     /// When it ended, in seconds since the Unix epoch.
     pub at: u64,
@@ -83,6 +94,36 @@ pub struct Hang {
     pub ms: u64,
     /// The action or handler that was running, such as `tab switch` or `input key`.
     pub during: String,
+    /// Whether tandem was in front when it stalled.
+    #[serde(default)]
+    pub shown: Shown,
+    /// Where the main thread was, from a stack sample.
+    #[serde(default)]
+    pub place: Place,
+    /// What to blame, such as a function of tandem's or an offset in Chromium.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub culprit: Option<String>,
+    /// The sampled stack, innermost first, for hangs over the budget.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stack: Vec<Frame>,
+}
+
+impl HangTally {
+    /// Keeps `hang` if it is among the longest.
+    fn keep(&mut self, hang: &Hang) {
+        if self.kept.len() < KEEP_HANGS {
+            self.kept.push(hang.clone());
+            return;
+        }
+        let shortest = self
+            .kept
+            .iter_mut()
+            .min_by_key(|h| h.ms)
+            .filter(|h| h.ms < hang.ms);
+        if let Some(slot) = shortest {
+            *slot = hang.clone();
+        }
+    }
 }
 
 /// One site's pages.
@@ -149,6 +190,7 @@ impl Tally {
             && self.actions.is_empty()
             && self.hangs.lengths.is_empty()
             && self.pages.is_empty()
+            && self.loads.is_empty()
     }
 
     /// Counts one input event.
@@ -175,10 +217,13 @@ impl Tally {
 
     /// Counts one hang.
     pub fn hang(&mut self, hang: Hang) {
-        self.hangs.lengths.record(Duration::from_millis(hang.ms));
-        if self.hangs.kept.len() < KEEP_HANGS {
-            self.hangs.kept.push(hang);
+        let length = Duration::from_millis(hang.ms);
+        self.hangs.lengths.record(length);
+        if hang.shown == Shown::Front {
+            self.hangs.front.record(length);
         }
+        *self.hangs.places.entry(hang.place).or_default() += 1;
+        self.hangs.keep(&hang);
     }
 
     /// Counts one page view on `site`.
@@ -202,6 +247,11 @@ impl Tally {
         let unreported = u64::from(view.count).saturating_sub(reported);
         t.count += reported + unreported;
         t.instant += unreported;
+    }
+
+    /// Counts one page load on `site`.
+    pub fn load(&mut self, site: &str, load: &PageLoad) {
+        self.loads.entry(site.to_owned()).or_default().record(load);
     }
 
     /// Interactions timed to a frame, chrome actions and page interactions, and how
@@ -237,10 +287,12 @@ impl Tally {
             t.instant += v.instant;
         }
         self.hangs.lengths.merge(&other.hangs.lengths);
+        self.hangs.front.merge(&other.hangs.front);
+        for (place, n) in &other.hangs.places {
+            *self.hangs.places.entry(*place).or_default() += n;
+        }
         for hang in &other.hangs.kept {
-            if self.hangs.kept.len() < KEEP_HANGS {
-                self.hangs.kept.push(hang.clone());
-            }
+            self.hangs.keep(hang);
         }
         for (site, v) in &other.pages {
             let t = self.pages.entry(site.clone()).or_default();
@@ -252,6 +304,9 @@ impl Tally {
             t.long_frames += v.long_frames;
             t.long_frame_max_ms = t.long_frame_max_ms.max(v.long_frame_max_ms);
             t.blocking_ms += v.blocking_ms;
+        }
+        for (site, v) in &other.loads {
+            self.loads.entry(site.clone()).or_default().merge(v);
         }
     }
 }
@@ -319,6 +374,9 @@ mod tests {
             at: 350,
             ms: 180,
             during: "render".into(),
+            shown: Shown::Front,
+            place: Place::Tandem,
+            ..Hang::default()
         });
         let mut sum = Tally::default();
         sum.merge(&a);
@@ -326,7 +384,35 @@ mod tests {
         assert_eq!((sum.from, sum.to), (100, 400));
         assert_eq!(sum.actions[&Action::NewTab].to_frame.count, 2);
         assert_eq!(sum.hangs.lengths.count, 1);
+        assert_eq!(sum.hangs.front.count, 1);
+        assert_eq!(sum.hangs.places[&Place::Tandem], 1);
         assert_eq!(sum.interactions(), (2, 2));
+    }
+
+    #[test]
+    fn the_longest_hangs_are_kept_and_all_are_counted() {
+        let mut t = Tally::starting(100, 1);
+        for ms in 101..=(101 + KEEP_HANGS as u64 + 9) {
+            t.hang(Hang {
+                ms,
+                shown: Shown::Behind,
+                ..Hang::default()
+            });
+        }
+        assert_eq!(t.hangs.lengths.count, KEEP_HANGS as u64 + 10);
+        assert_eq!(t.hangs.front.count, 0);
+        assert_eq!(t.hangs.places[&Place::Unsampled], KEEP_HANGS as u64 + 10);
+        assert_eq!(t.hangs.kept.len(), KEEP_HANGS);
+        assert_eq!(t.hangs.kept.iter().map(|h| h.ms).min(), Some(111));
+    }
+
+    #[test]
+    fn a_hang_line_from_before_samples_still_reads() -> Result<(), serde_json::Error> {
+        let old = r#"{"lengths":{"count":1,"max_us":150000,"sum_us":150000,"buckets":{}},"kept":[{"at":1,"ms":150,"during":"other"}]}"#;
+        let hangs: HangTally = serde_json::from_str(old)?;
+        assert_eq!(hangs.kept[0].shown, Shown::Unknown);
+        assert_eq!(hangs.kept[0].place, Place::Unsampled);
+        Ok(())
     }
 
     #[test]
@@ -334,6 +420,7 @@ mod tests {
         let mut t = Tally::starting(100, 7);
         t.input(Input::Click, ms(1), ms(2));
         t.page("bbc.co.uk", &PageView::default());
+        t.load("bbc.co.uk", &PageLoad::default());
         let back: Tally = serde_json::from_str(&serde_json::to_string(&t)?)?;
         assert_eq!(back, t);
         Ok(())
