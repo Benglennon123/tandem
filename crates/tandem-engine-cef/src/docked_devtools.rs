@@ -10,7 +10,7 @@
 //! The app hears [`DevToolsEvent::Opened`] and puts that view over the whole tab,
 //! with the page above it where [`DevToolsEvent::PageBounds`] says, or in a window
 //! for [`DevToolsEvent::Docked`] false. Closing takes the browser's view out, as CEF
-//! needs to finish closing a browser it did not make a window for. See ADR 0077.
+//! needs to finish closing a browser it did not make a window for. See ADR 0080.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

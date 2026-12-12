@@ -4,7 +4,7 @@
 //! The engine makes DevTools as Chrome's own frontend, which docks itself and has
 //! its own dock menu and device toolbar. It reports where the frontend wants the
 //! page and whether it is docked. This places them with a [`DevToolsDock`].
-//! Everything runs on the main thread. See ADR 0077.
+//! Everything runs on the main thread. See ADR 0080.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

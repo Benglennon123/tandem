@@ -71,5 +71,5 @@ One page for every agent, on the sheet like settings. See [ADR 0050](../adr/0050
 
 - The broker keeps which agents are paused or stopped (`tandem-broker::agents`) and refuses their calls in `authorize`, `open_tab` and `take_tab`. It sends each agent's news, such as connected, holds a tab, call started, paused or gone, to an `AgentHook`.
 - `tandem-mcp` refuses a paused or stopped agent's call before it runs, and reports when an `execute` or `run_recipe` call starts and ends.
-- The shell posts news, trail steps and control changes to one `model::agent_center::AgentCenter` on the UI thread (`apps/tandem-shell/src/agent_center.rs`). It writes each line to `history.sqlite` through the `HistoryWriter`, while Settings > Privacy > "Keep agent history" is on.
+- The shell posts news, trail steps and control changes to one `model::agent_center::AgentCenter` on the UI thread (`apps/tandem-shell/src/agent_center.rs`). It writes each line to `history.sqlite` through the `HistoryWriter`, while Settings > Agents > "Keep agent history" is on.
 - `mac/controller/agent_center/` draws the page on the cover host. Pause, Resume and Stop go back to the broker through the shell's control reporter.

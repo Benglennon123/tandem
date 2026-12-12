@@ -17,14 +17,15 @@ const HEADER_GAP: f64 = space::S8;
 pub const NOTE_BUTTONS: f64 = 28.0;
 
 /// The groups in the order the pane lists them: the menu bar's order.
-const ORDER: [MenuGroup; 7] = [
+const ORDER: [MenuGroup; 8] = [
     MenuGroup::File,
     MenuGroup::Edit,
     MenuGroup::View,
     MenuGroup::Developer,
+    MenuGroup::History,
     MenuGroup::Tab,
     MenuGroup::Spaces,
-    MenuGroup::History,
+    MenuGroup::Window,
 ];
 
 /// One action's row.
@@ -60,6 +61,7 @@ pub fn group_title(group: MenuGroup) -> &'static str {
         MenuGroup::Tab => "Tab",
         MenuGroup::Spaces => "Spaces",
         MenuGroup::History => "History",
+        MenuGroup::Window => "Window",
     }
 }
 
@@ -246,9 +248,10 @@ mod tests {
                 "Edit",
                 "View",
                 "Developer",
+                "History",
                 "Tab",
                 "Spaces",
-                "History"
+                "Window"
             ]
         );
     }

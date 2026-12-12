@@ -73,6 +73,8 @@ pub(crate) enum Fill {
     Status(Color),
     /// The flat `paper` scrim behind a card that covers the page.
     Scrim,
+    /// The lighter `paper` scrim behind a Glance, which leaves the page in view.
+    GlanceScrim,
     /// The `wash` header bar of a card floating over the page, such as Glance.
     Bar,
     /// A quiet `wash` tag on the tool shelf, such as "Alpha".
@@ -137,6 +139,7 @@ impl Fill {
             } => None,
             Self::Paper => Some((Color::Paper, 1.0)),
             Self::Scrim => Some((Color::Paper, crate::tokens::prompt::SCRIM_OPACITY)),
+            Self::GlanceScrim => Some((Color::Paper, crate::tokens::glance::SCRIM_OPACITY)),
             Self::Dim => Some((Color::Paper, crate::tokens::replay::DIM)),
             Self::PrivatePaper => Some((Color::PrivatePaper, 1.0)),
             // A selected row is cut from the page: the same sheet, joined to it.

@@ -117,9 +117,20 @@ pub struct LoadSummary {
     pub over_10s: u64,
 }
 
+/// Where a hung main thread was, as `responsiveness_sampled` names it.
+pub const HANG_PLACES: [&str; 6] = [
+    "waiting",
+    "tandem",
+    "chromium",
+    "appkit",
+    "system",
+    "unsampled",
+];
+
 /// How responsive tandem was since the last `responsiveness_sampled` event. Counts
-/// and milliseconds only. See docs/performance.md, Responsiveness.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// and milliseconds, plus where the longest felt hang sat and, when that was in
+/// tandem's code, its Rust module. See docs/performance.md, Responsiveness.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Responsiveness {
     /// Interactions timed to a frame: chrome actions and page interactions.
     pub interactions: u64,
@@ -141,10 +152,54 @@ pub struct Responsiveness {
     pub hangs: u64,
     /// The longest hang.
     pub hang_max_ms: u64,
+    /// Hangs while tandem was the active app with a window on screen.
+    pub hangs_front: u64,
+    /// The longest of them.
+    pub hang_front_max_ms: u64,
+    /// Hangs by where the main thread was, in the order of [`HANG_PLACES`].
+    pub hang_places: [u64; 6],
+    /// Where the longest kept hang in front sat, from [`HANG_PLACES`].
+    pub hang_front_place: Option<&'static str>,
+    /// Its Rust module, such as `tandem_ui_mac::mac::controller`, when it sat in
+    /// tandem's code. Never a path, symbol of a site, or anything typed.
+    pub hang_front_module: Option<String>,
     /// Page views that reported.
     pub page_views: u64,
     /// The 75th percentile page INP across views, in milliseconds. None without one.
     pub inp_p75_ms: Option<u64>,
+}
+
+/// The parts of a page load `load_phases` times, in the order a load runs.
+pub const LOAD_PHASES: [&str; 9] = [
+    "start",
+    "dns",
+    "connect",
+    "server",
+    "download",
+    "render",
+    "first_paint",
+    "largest_paint",
+    "loaded",
+];
+
+/// Where page load time went since the last `load_phases` event, from each
+/// page's own Navigation Timing and paint timing. Counts and milliseconds only,
+/// never a site. See docs/performance.md, Page loads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LoadPhases {
+    /// Documents the human waited on that reported a load.
+    pub loads: u64,
+    /// Of them, reloads.
+    pub reloads: u64,
+    /// Back or forward steps the back/forward cache missed.
+    pub back_forward: u64,
+    /// Pages prerendered ahead, then shown.
+    pub prerendered: u64,
+    /// Responses from the HTTP cache.
+    pub cached: u64,
+    /// Each phase's median and 90th percentile in milliseconds, in the order of
+    /// [`LOAD_PHASES`]. None for a phase no load timed.
+    pub phases: [Option<(u64, u64)>; 9],
 }
 
 /// What tandem's memory savings cost the human since the last `tab_reloads`

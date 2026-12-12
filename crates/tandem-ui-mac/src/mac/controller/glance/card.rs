@@ -5,7 +5,7 @@
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSButton, NSTextField, NSView, NSWindowOrderingMode};
+use objc2_app_kit::{NSButton, NSCellImagePosition, NSTextField, NSView, NSWindowOrderingMode};
 use objc2_foundation::{NSObject, NSString};
 
 use super::super::{ChromeController, State, fill_mask, handler};
@@ -17,8 +17,6 @@ use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 
 /// Size of the close button.
 const BUTTON: f64 = 20.0;
-/// Width kept for the "Open as tab" button.
-const OPEN_WIDTH: f64 = 92.0;
 
 /// Instance variables of [`GlanceDelegate`].
 pub(crate) struct GlanceDelegateIvars {
@@ -39,6 +37,13 @@ define_class!(
         fn open_as_tab(&self, _sender: Option<&AnyObject>) {
             if let Some(controller) = self.ivars().controller.load() {
                 controller.with_state(State::promote_glance);
+            }
+        }
+
+        #[unsafe(method(chooseGlanceSpace:))]
+        fn choose_space(&self, _sender: Option<&AnyObject>) {
+            if let Some(controller) = self.ivars().controller.load() {
+                controller.choose_glance_space();
             }
         }
 
@@ -76,6 +81,8 @@ pub(super) struct Card {
     host_label: Retained<NSTextField>,
     title_label: Retained<NSTextField>,
     rule: Retained<Surface>,
+    /// Names the space whose profile the page loads in. A press lists the others.
+    space: Retained<NSButton>,
     open: Retained<NSButton>,
     close: Retained<NSButton>,
     /// Holds the preview's page view, below the header.
@@ -95,7 +102,7 @@ impl Card {
         let delegate = GlanceDelegate::new(mtm, controller);
 
         // Paper, not glass: a flat scrim, no blur. A click on it dismisses.
-        let scrim = Surface::new(mtm, Fill::Scrim, radius::SHEET);
+        let scrim = Surface::new(mtm, Fill::GlanceScrim, radius::SHEET);
         scrim.set_clips(true);
         scrim.setHidden(true);
         let catcher = EventView::new(mtm, Source::Glance, true, false);
@@ -151,9 +158,35 @@ impl Card {
         };
         open.setBordered(false);
         open.setFont(Some(&font(mtm, text::SMALL, Face::Ui)));
-        open.setContentTintColor(Some(&color(Color::Ink2)));
+        // The card's one main action, so it reads first.
+        open.setContentTintColor(Some(&color(Color::Ink)));
         open.setToolTip(Some(&NSString::from_str("Open as tab (⌘Return)")));
         panel.addSubview(&open);
+
+        // SAFETY: as `open`.
+        let space_button = unsafe {
+            match symbol("chevron.down", text::CAPTION.size, Weight::Medium) {
+                Some(image) => NSButton::buttonWithTitle_image_target_action(
+                    &NSString::from_str(""),
+                    &image,
+                    Some(target),
+                    Some(sel!(chooseGlanceSpace:)),
+                    mtm,
+                ),
+                None => NSButton::buttonWithTitle_target_action(
+                    &NSString::from_str(""),
+                    Some(target),
+                    Some(sel!(chooseGlanceSpace:)),
+                    mtm,
+                ),
+            }
+        };
+        space_button.setBordered(false);
+        space_button.setImagePosition(NSCellImagePosition::ImageTrailing);
+        space_button.setFont(Some(&font(mtm, text::SMALL, Face::Ui)));
+        space_button.setContentTintColor(Some(&color(Color::Ink2)));
+        space_button.setHidden(true);
+        panel.addSubview(&space_button);
 
         // SAFETY: as above.
         let close = unsafe {
@@ -185,6 +218,7 @@ impl Card {
             host_label,
             title_label,
             rule,
+            space: space_button,
             open,
             close,
             page,
@@ -196,6 +230,31 @@ impl Card {
     pub(super) fn set_hidden(&self, hidden: bool) {
         self.scrim.setHidden(hidden);
         self.host.setHidden(hidden);
+        self.set_leaving(false);
+        if hidden {
+            super::grow::settle(&self.host);
+            self.set_hollow(false);
+            // A fade out leaves them clear. The next open sets its own start.
+            self.scrim.setAlphaValue(1.0);
+            self.host.setAlphaValue(1.0);
+        }
+    }
+
+    /// Empties the card down to its header and edge, as it grows onto the page
+    /// that has just become a tab, so the page shows through. The shadow goes too,
+    /// as it would show through the hollow.
+    pub(super) fn set_hollow(&self, hollow: bool) {
+        self.panel
+            .set_fill(if hollow { Fill::Clear } else { Fill::Sheet });
+        self.page
+            .set_fill(if hollow { Fill::Clear } else { Fill::Page });
+        self.host.set_shadow(!hollow);
+    }
+
+    /// Makes the card catch clicks again, or not, as a fade out ends or is undone.
+    pub(super) fn set_leaving(&self, leaving: bool) {
+        self.scrim.set_passive(leaving);
+        self.host.set_passive(leaving);
     }
 
     /// Sets the header's host and title, and fits the labels to the new text.
@@ -203,6 +262,27 @@ impl Card {
         crate::mac::style::set_text(&self.host_label, host);
         crate::mac::style::set_text(&self.title_label, title);
         self.layout_header(self.panel.frame().size.width);
+    }
+
+    /// Names the space the page loads in, or hides the button with `None`, as in
+    /// a private window, where spaces have no profiles.
+    pub(super) fn set_space(&self, name: Option<&str>) {
+        let Some(name) = name else {
+            if !self.space.isHidden() {
+                self.space.setHidden(true);
+                self.layout_header(self.panel.frame().size.width);
+            }
+            return;
+        };
+        let changed = self.space.isHidden() || self.space.title().to_string() != name;
+        if changed {
+            self.space.setTitle(&NSString::from_str(name));
+            self.space.setToolTip(Some(&NSString::from_str(&format!(
+                "Uses the sign-ins of {name}. Choose another space"
+            ))));
+            self.space.setHidden(false);
+            self.layout_header(self.panel.frame().size.width);
+        }
     }
 
     /// Places the scrim over `content` and the card at `card`, in root coordinates.
@@ -230,19 +310,31 @@ impl Card {
     fn layout_header(&self, width: f64) {
         let pad = space::S12;
         let close_x = width - pad - BUTTON;
-        let open_x = close_x - space::S8 - OPEN_WIDTH;
+        // Measured, so the gap to the close button is the same in every language
+        // and type size.
+        let open_w = self.open.intrinsicContentSize().width.ceil();
+        let open_x = close_x - space::S8 - open_w;
         let close_y = (HEADER_HEIGHT - BUTTON) / 2.0;
         self.close
             .setFrame(ns_rect(Rect::new(close_x, close_y, BUTTON, BUTTON)));
-        place_label(&self.open, open_x, OPEN_WIDTH, HEADER_HEIGHT);
+        place_label(&self.open, open_x, open_w, HEADER_HEIGHT);
+        // The space sits before "Open as tab", the place it would open in.
+        let controls_x = if self.space.isHidden() {
+            open_x
+        } else {
+            let space_w = self.space.intrinsicContentSize().width.ceil();
+            let space_x = open_x - space::S16 - space_w;
+            place_label(&self.space, space_x, space_w, HEADER_HEIGHT);
+            space_x
+        };
 
-        let host_w = text_width(&self.host_label).min((open_x - 2.0 * pad).max(0.0) / 2.0);
+        let host_w = text_width(&self.host_label).min((controls_x - 2.0 * pad).max(0.0) / 2.0);
         place_label(&self.host_label, pad, host_w, HEADER_HEIGHT);
         let title_x = pad + host_w + space::S8;
         place_label(
             &self.title_label,
             title_x,
-            open_x - space::S8 - title_x,
+            controls_x - space::S8 - title_x,
             HEADER_HEIGHT,
         );
     }

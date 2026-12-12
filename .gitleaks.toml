@@ -11,3 +11,7 @@ paths = ['''(^|/)Cargo\.lock$''']
 [[allowlists]]
 description = "Site compatibility results record the requests public sites make from a fresh profile, such as their own analytics keys"
 paths = ['''^bench/baselines/sites/''']
+
+[[allowlists]]
+description = "The sample WebSocket key from RFC 6455, base64 for 'the sample nonce', used in tests"
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']

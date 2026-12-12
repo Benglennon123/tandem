@@ -3,7 +3,7 @@
 # live sites, without taking focus. See docs/performance.md and ADR 0054.
 #
 #   scripts/dev/ahead-test.sh [--app PATH] [--rounds N] [--modes "off lookup warm on"]
-#                             [--script FILE] [--keep]
+#                             [--script FILE] [--env NAME=VALUE]... [--keep]
 #
 # A script line is what to type, then optionally `@host`: a site the seed
 # visits first. See scripts/dev/ahead-sites.txt and the typing probe.
@@ -26,12 +26,14 @@ rounds=2
 modes="off lookup warm on"
 script=scripts/dev/ahead-sites.txt
 keep=0
+extra_env=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --app) app="$2"; shift 2 ;;
     --rounds) rounds="$2"; shift 2 ;;
     --modes) modes="$2"; shift 2 ;;
     --script) script="$2"; shift 2 ;;
+    --env) extra_env+=("$2"); shift 2 ;;
     --keep) keep=1; shift ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -56,7 +58,7 @@ run() {
   for e in "TANDEM_PROFILE=$base/profile" "TANDEM_SOCKET=$base/tandem.sock" \
     "TANDEM_CEF_CACHE=$base/cef" TANDEM_LAUNCH_BACKGROUND=1 TANDEM_TELEMETRY=off \
     NO_COLOR=1 "RUST_LOG=info,tandem::perf=debug" TANDEM_MEMORY_SAMPLE_SECS=1 \
-    "TANDEM_LOAD_AHEAD=$mode" "TANDEM_TYPE_SCRIPT=$typed"; do
+    "TANDEM_LOAD_AHEAD=$mode" "TANDEM_TYPE_SCRIPT=$typed" ${extra_env[@]+"${extra_env[@]}"}; do
     open_args+=(--env "$e")
   done
   : > "$log"

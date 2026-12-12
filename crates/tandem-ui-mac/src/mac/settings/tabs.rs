@@ -1,35 +1,26 @@
-//! The tabs section: idle tab unloading, auto-archive, automatic picture in
-//! picture, and where links from other apps open.
+//! The tabs section: idle tab unloading, auto-archive, how long closed tabs stay,
+//! and automatic picture in picture. Links from other apps are in General.
 
 use std::rc::Rc;
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSPopUpButton, NSView};
-use tandem_settings::{AutoArchive, Choice, KeepClosed, OtherAppLinks};
+use objc2_app_kit::{NSPopUpButton, NSSwitch, NSView};
+use tandem_settings::{AutoArchive, Choice, KeepClosed};
 
-use super::rows::{ROW_STEP, checkbox, hint, menu, select, set_checked};
-use super::{Cx, Flipped, Section};
-use crate::tokens::space;
+use super::form::{Form, Row, menu, select, set_on, switch};
+use super::{Cx, Section};
 
 /// Minutes off screen before a tab unloads, as the menu offers them.
 const UNLOAD_MINUTES: [u32; 6] = [5, 10, 15, 30, 60, 120];
 
-/// Under the unload controls.
-const UNLOAD_HINT: &str = "Tabs off screen give their memory back and load again when you open them. \
-     Agent tabs and tabs playing sound stay loaded.";
+/// Under the unload switch.
+const UNLOAD_HINT: &str = "Agent tabs and tabs playing sound stay loaded.";
 /// Under the archive menu.
-const ARCHIVE_HINT: &str = "Closes tabs you have not opened in a while. Pinned tabs, \
-     Essentials and agent tabs stay. Reopen closed tab brings them back.";
+const ARCHIVE_HINT: &str = "Pinned tabs, Essentials and agent tabs stay.";
 /// Under the keep closed menu.
-const KEEP_HINT: &str = "Closed tabs wait under Closed at the bottom of your tabs, \
-     where you can search them and bring one back. Quitting clears them.";
-/// Under the links menu.
-const LINKS_HINT: &str = "A link from Slack, Mail or another app opens on its own in a small \
-     window. Close it when you are done, or open it in a space to keep it.";
-
-/// Under the picture in picture checkbox.
-const PIP_HINT: &str = "When you leave a tab whose video plays with sound, the video \
-     keeps playing in a small window. Return to the tab to bring it back.";
+const KEEP_HINT: &str = "Find them under Closed at the bottom of your tabs.";
+/// Under the picture in picture switch.
+const PIP_HINT: &str = "A video playing with sound keeps going in a small window.";
 
 /// An unload time in the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,73 +60,70 @@ impl UnloadAfter {
 
 pub(super) struct TabsSection {
     cx: Rc<Cx>,
-    view: Retained<Flipped>,
-    unload: Retained<NSButton>,
+    form: Form,
+    unload: Retained<NSSwitch>,
+    after_row: Rc<Row>,
     after: Retained<NSPopUpButton>,
     archive: Retained<NSPopUpButton>,
     keep: Retained<NSPopUpButton>,
-    pip: Retained<NSButton>,
-    links: Retained<NSPopUpButton>,
+    pip: Retained<NSSwitch>,
 }
 
 impl TabsSection {
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
-        let view = Flipped::new(cx.mtm);
-        let mut y = ROW_STEP;
+        let form = Form::new(cx.mtm);
+        form.caption(cx, "Idle tabs");
         let prefs = Rc::clone(&cx.prefs);
-        let after = menu::<UnloadAfter>(cx, &view, "Unload a tab", y, move |v| {
+        let after = menu::<UnloadAfter>(cx, move |v| {
             prefs.update(|s| s.tabs.unload_after_minutes = v.0);
         });
-        let prefs = Rc::clone(&cx.prefs);
-        let menu_ref = after.clone();
-        let unload = checkbox(cx, &view, "Unload idle tabs", 0.0, move |on| {
-            prefs.update(|s| s.tabs.unload_idle = on);
-            // The time menu only matters while unloading is on.
-            menu_ref.setEnabled(on);
+        let weak_cx = Rc::downgrade(cx);
+        let unload = switch(cx, move |on| {
+            if let Some(cx) = weak_cx.upgrade() {
+                cx.prefs.update(|s| s.tabs.unload_idle = on);
+                cx.reload();
+            }
         });
-        y += ROW_STEP;
-        y += hint(cx, &view, UNLOAD_HINT, y) + space::S16;
+        let row = form.row(cx, "Unload idle tabs");
+        row.set_hint(UNLOAD_HINT);
+        row.control(&unload);
+        let after_row = form.row(cx, "Unload after");
+        after_row.control(&after);
+
         let prefs = Rc::clone(&cx.prefs);
-        let archive = menu::<AutoArchive>(cx, &view, "Archive unused tabs", y, move |v| {
+        let archive = menu::<AutoArchive>(cx, move |v| {
             prefs.update(|s| s.tabs.auto_archive = v);
         });
-        y += ROW_STEP;
-        y += hint(cx, &view, ARCHIVE_HINT, y) + space::S16;
         let prefs = Rc::clone(&cx.prefs);
-        let keep = menu::<KeepClosed>(cx, &view, "Keep closed tabs", y, move |v| {
+        let keep = menu::<KeepClosed>(cx, move |v| {
             prefs.update(|s| s.tabs.keep_closed = v);
         });
-        y += ROW_STEP;
-        y += hint(cx, &view, KEEP_HINT, y) + space::S16;
+        form.caption(cx, "Closed tabs");
+        let row = form.row(cx, "Archive unused tabs");
+        row.set_hint(ARCHIVE_HINT);
+        row.control(&archive);
+        let row = form.row(cx, "Keep closed tabs");
+        row.set_hint(KEEP_HINT);
+        row.control(&keep);
+
         let prefs = Rc::clone(&cx.prefs);
-        let pip = checkbox(
-            cx,
-            &view,
-            "Picture in picture when you leave a tab",
-            y,
-            move |on| {
-                prefs.update(|s| s.tabs.auto_picture_in_picture = on);
-            },
-        );
-        y += ROW_STEP;
-        y += hint(cx, &view, PIP_HINT, y) + space::S16;
-        let prefs = Rc::clone(&cx.prefs);
-        let links = menu::<OtherAppLinks>(cx, &view, "Open links from other apps", y, move |v| {
-            prefs.update(|s| s.links.from_other_apps = v);
+        let pip = switch(cx, move |on| {
+            prefs.update(|s| s.tabs.auto_picture_in_picture = on);
         });
-        y += ROW_STEP;
-        y += hint(cx, &view, LINKS_HINT, y);
-        view.set_height(y);
+        form.caption(cx, "Video");
+        let row = form.row(cx, "Picture in picture when you leave a tab");
+        row.set_hint(PIP_HINT);
+        row.control(&pip);
 
         let this = Rc::new(Self {
             cx: Rc::clone(cx),
-            view,
+            form,
             unload,
+            after_row,
             after,
             archive,
             keep,
             pip,
-            links,
         });
         this.refresh();
         this
@@ -144,18 +132,19 @@ impl TabsSection {
 
 impl Section for TabsSection {
     fn view(&self) -> &NSView {
-        &self.view
+        self.form.view()
     }
 
     fn refresh(&self) {
         let tabs = self.cx.prefs.get().tabs;
-        set_checked(&self.unload, tabs.unload_idle);
+        set_on(&self.unload, tabs.unload_idle);
         select(&self.after, UnloadAfter::nearest(tabs.unload_after_minutes));
-        self.after.setEnabled(tabs.unload_idle);
+        // The time only matters while unloading is on.
+        self.after_row.set_hidden(!tabs.unload_idle);
         select(&self.archive, tabs.auto_archive);
         select(&self.keep, tabs.keep_closed);
-        set_checked(&self.pip, tabs.auto_picture_in_picture);
-        select(&self.links, self.cx.prefs.get().links.from_other_apps);
+        set_on(&self.pip, tabs.auto_picture_in_picture);
+        self.form.layout();
     }
 }
 

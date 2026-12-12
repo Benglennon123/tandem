@@ -95,9 +95,25 @@ Every load in every tab, the human's and the agents', logs one `what=page load` 
 
 The clock starts when Chromium reports the tab loading, before any request goes out. A redirect keeps the first clock. The pure logic is `load_timing`, tested without CEF.
 
+#### Where load time went
+
+The same `page_timing/timing.js` that measures [page responsiveness](#page-responsiveness) sends one load report per document, after its load event, or when it first hides if that comes first. It reads the page's own Navigation Timing and paint timing and splits the wait into phases:
+
+| Phase | From, to |
+| --- | --- |
+| `start` | The navigation starting to the fetch: the old page unloading, redirects and the browser's own work |
+| `dns`, `connect` | Looking up the host, and connecting with TLS. 0 on a reused connection |
+| `server` | The request going out to the first byte back |
+| `download` | The first byte to the last |
+| `render` | The first byte to the first contentful paint: parsing, scripts, style and layout |
+| `first_paint`, `largest_paint` | The start to the first and the largest contentful paint, as far as the load event |
+| `loaded` | The start to the end of the load event |
+
+Each report says how the page came to load, `navigate`, `reload`, `back_forward` or `prerender`, and whether the response came from the HTTP cache. A prerendered page counts its paints from when it was shown, since the human did not wait for the rest. A page that started loading in a background tab sends nothing, since nobody waited on it. Agents' tabs are not measured. The renderer sends the report with the registrable domain, never the URL, and `tandem_responsiveness::load` keeps it by site. `just responsiveness` prints each phase's median, 90th percentile and largest, and the sites slowest to first paint with their server and render time. The `load_phases` telemetry event sends the phases across every site, never one site's.
+
 ### Responsiveness
 
-How quickly tandem answers the human, measured all the time in everyday use, and the same way every time in a benchmark. The bar: input never waits a 120 Hz frame, the chrome shows an action within 50 ms, pages answer within 200 ms, and the main thread never stalls a quarter of a second. The code is `crates/tandem-responsiveness`. It takes numbers from four places:
+How quickly tandem answers the human, measured all the time in everyday use, and the same way every time in a benchmark. The bar: input never waits a 120 Hz frame, the chrome shows an action within 50 ms, pages answer within 200 ms, and the main thread never stalls a quarter of a second. The code is `crates/tandem-responsiveness`. It takes numbers from five places:
 
 | What | Measured by | From, to |
 | --- | --- | --- |
@@ -105,6 +121,7 @@ How quickly tandem answers the human, measured all the time in everyday use, and
 | Chrome actions | `mac::frame_watch` and `model::frame_timing` | The input's timestamp to the frame that shows the result |
 | Main thread hangs | `tandem_responsiveness::hang` | A ping to the main thread taking over 100 ms |
 | Page responsiveness | `page_timing` in the engine | Chromium's Event Timing and long animation frames, per page view |
+| Page loads | `page_timing` in the engine | Navigation Timing and paint timing, per document, see [where load time went](#where-load-time-went) |
 
 #### Chrome actions to frame
 
@@ -116,7 +133,17 @@ Each logs `what=action` at debug with `action` and `to_frame_us`, and over 50 ms
 
 #### Main thread hangs
 
-A thread, `tandem-hang-watch`, posts an empty task to the main thread every 50 ms, through Chromium's UI task queue, and waits for it to run before posting the next. A free main thread runs it within a millisecond. One that takes over 100 ms is a hang, and its length is how long the ping waited. Once a ping is past 100 ms, the watcher notes what the main thread is doing, so a hang names its cause, not what ran after. Every `Timed` span in the chrome, such as `tab switch` or `render`, names it, and so does each input event while it dispatches, such as `input key`. Anything unnamed is `other`. A hang logs `main thread hang` with `ms` and `during`, at info, and at warn over 250 ms. The watcher starts with the message loop, so launch is not counted. It costs 20 wake ups a second and a few microseconds each.
+A thread, `tandem-hang-watch`, posts an empty task to the main thread every 50 ms, through Chromium's UI task queue, and waits for it to run before posting the next. A free main thread runs it within a millisecond. One that takes over 100 ms is a hang, and its length is how long the ping waited. Once a ping is past 100 ms, the watcher notes what the main thread is doing, so a hang names its cause, not what ran after. Every `Timed` span in the chrome, such as `tab switch` or `render`, names it, and so does each input event while it dispatches, such as `input key`. Anything unnamed is `other`.
+
+At the same moment the watcher notes whether tandem was in front, and takes one stack sample of the main thread. tandem's app delegate keeps the first up to date as the app becomes active or not and its windows show or hide: `front` is the active app with a window on screen, `behind` a window on screen behind another app, and `hidden` no window on screen, as when minimized, covered, or the display is asleep. Only a hang in front is one the human felt.
+
+The sample, in `tandem_responsiveness::sampler`, suspends the main thread for microseconds, reads its registers, walks its frame pointers and resumes it, with no allocation or lock while it is stopped. Frames are named after it runs again, by image and offset, with the symbol where there is one. tandem keeps its Rust symbols. The CEF framework has none, so its frames keep their offset, which `atos` can name against a symbols build. `stack::place` then says where the main thread was:
+
+- `waiting`: idle in its run loop. The main thread was free, but the ping, a Chromium task, waited, so Chromium's task queue was held up or throttled, as App Nap does to a hidden app.
+- `tandem`, `chromium`, `appkit` or `system`: busy, in the innermost frame past run loop, lock and runtime plumbing.
+- `unsampled`: the hang ended before the watcher looked.
+
+Its culprit is the innermost function of tandem's own crates, or else the deciding frame. A hang logs `main thread hang` with `ms`, `during`, `shown`, `place` and `culprit`, at info, and at warn over 250 ms. A hang over 250 ms keeps its whole stack. `just responsiveness` counts hangs in front and by place, lists the felt hangs by culprit, and prints the longest felt hang's stack. The watcher starts with the message loop, so launch is not counted. It costs 20 wake ups a second and a few microseconds each, and one sample per hang.
 
 #### Page responsiveness
 
@@ -124,7 +151,7 @@ The human's tabs run `page_timing/timing.js` in every main frame before the page
 
 #### Kept results
 
-Every input, action, hang and page view goes to one recorder. With each resource sample, five minutes after launch and every 15 minutes after, and on quit, the shell appends what it holds to a file per UTC day in the profile's `responsiveness` folder, `~/.local/share/tandem/responsiveness/` for the everyday app, and starts over. A line holds counts and histograms, and sites as registrable domains. Never a URL, path, title or typed text. Files older than 30 days are deleted. Histograms keep about 3% precision, so a day of use is a few kilobytes.
+Every input, action, hang, page view and page load goes to one recorder. With each resource sample, five minutes after launch and every 15 minutes after, and on quit, the shell appends what it holds to a file per UTC day in the profile's `responsiveness` folder, `~/.local/share/tandem/responsiveness/` for the everyday app, and starts over. A line holds counts and histograms, sites as registrable domains, and the 50 longest hangs with their stacks over 250 ms. Never a URL, path, title or typed text. Files older than 30 days are deleted. Histograms keep about 3% precision, so a day of use is a few kilobytes, more on a day of long hangs.
 
 ```sh
 just responsiveness                 # the last 24 hours
@@ -133,7 +160,7 @@ just responsiveness --dir "$TANDEM_DEV_DIR/profile/responsiveness"   # a dev bui
 just responsiveness --json          # the summary as JSON
 ```
 
-The report gives the headline, the share of interactions under 50 ms, where interactions are chrome actions and page interactions. Then median, 95th percentile and worst input lag and dispatch per kind, the same for each action to frame, hang count, hangs per hour and what was running, and INP by site. It ends with every target missed. The same totals go out as the `responsiveness_sampled` telemetry event while usage telemetry is on. See [telemetry](telemetry.md).
+The report gives the headline, the share of interactions under 50 ms, where interactions are chrome actions and page interactions. Then median, 95th percentile and worst input lag and dispatch per kind, the same for each action to frame, hang count, hangs per hour, how many were felt in front, where they sat and what was running, felt hangs by culprit with the longest one's stack, page load phases and the sites slowest to first paint, and INP by site. It ends with every target missed. The same totals go out as the `responsiveness_sampled` and `load_phases` telemetry events while usage telemetry is on. See [telemetry](telemetry.md).
 
 #### The benchmark
 
@@ -776,6 +803,8 @@ Measured December 2026 with `scripts/dev/ahead-test.sh` on a release bundle, CEF
 - With the guard rails, the same 8 sites were all still served ahead: none refused a request with `Sec-Purpose`. A local page that called `alert()` only when loaded ahead was refused and dropped, and Return loaded it fresh with no dialog.
 - At rest it costs nothing. `just mem-quick` with `TANDEM_LOAD_AHEAD=1` read 1152 MB for 6 tabs against 1219 to 1285 MB for the baseline, within its noise, since nothing is typed.
 
+Searches the engine suggested load ahead too (ADR 0077). On 8 live Google searches, 2 runs, 15 of 16 opens used the page loaded ahead: commit fell from 76 to 181 ms to 0 ms, while loaded stayed within noise, since Google's later requests run after Return. About one page per search loaded at a word end and was dropped at the next key.
+
 ### Launch findings
 
 Measured November 2026 on a release bundle, an isolated profile, 30 restored tabs in one space. Times are from process start, warm runs only. Pages end on Chromium's error page because DNS fails in the agent sandbox, so `first page` is `launch first failure`. Launched straight from the executable, not through Launch Services. The after runs still had a symbol warm-up thread that was then removed, since it did not help (see below).
@@ -799,7 +828,9 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 - The first launch of a new build spent 1851 to 1915 ms before `main` in three of four measured new builds. The fourth reused an earlier evaluation and spent 16 ms. It never comes back for the same build.
 - The system log shows why. On the first exec of new code, `syspolicyd` runs a Gatekeeper policy scan of the bundle, 370 ms. The ad-hoc signature matches no allowed policy, so it then runs "an XProtect scan b/c not exempt", a malware and dylib scan of the whole bundle, 1.5 s. The exec waits for both. The result is cached for that build.
 - It is not dyld. A copy of the 80 MB executable run straight away spent 17 ms before `main`.
-- A signed and notarized install would still be scanned the first time new code runs, which means once per update, not once per launch. Apple documents that XProtect checks an app on first launch and whenever it changes. Not measured here: there is no Developer ID build yet. Measure the first launch of the first signed build before relying on this.
+- A signed and notarized install is still scanned the first time new code runs, once per update. Telemetry from December 2026 shows it: the first launch after each update put the window at 2.3 to 3.8 s from process start, against 0.33 to 0.47 s on the launches after. On the 0.2.0 update the system log had 1.9 s between the exec and tandem's first line.
+- The scan covers the whole bundle, whichever of its executables runs first. Its result is kept per file: on a freshly signed copy of 0.2.0, the first exec spent 1660 ms before `main` and the second 16 ms. After the bundle was renamed into another folder it was still 16 ms. A plain copy paid again, 2492 ms. Running the plain helper first, 1.5 s, left `main` at 28 ms.
+- Sparkle 2 installs by moving and swapping the staged bundle, never by copying it (`SUPlainInstaller`). So once an update is staged, tandem runs the staged bundle's plain helper once with no arguments (`updater/warm.rs`). It stops at its first line with no sandbox policy, the scan happens then in the background, and the relaunch into the update skips it.
 
 #### Warm launches alternated between 310 ms and 730 ms
 

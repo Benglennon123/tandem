@@ -5,12 +5,13 @@
 //! stays off and the menu item hides. Sparkle loads at run time, not at link time, so
 //! the binary and its tests never need the framework.
 //!
-//! With automatic updates on, Sparkle checks once a day, downloads in the background
+//! With automatic updates on, Sparkle checks every hour, downloads in the background
 //! and installs when tandem quits. It never restarts the app on its own, so an agent
 //! mid task is never cut off. Once an update is staged, [`ready`] says so in the
 //! chrome, and the human can restart into it. See ADR 0069.
 
 mod ready;
+mod warm;
 
 use self::ready::UpdaterDelegate;
 pub use self::ready::{on_update_ready, restart_to_update};

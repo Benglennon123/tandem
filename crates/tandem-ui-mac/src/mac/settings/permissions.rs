@@ -10,19 +10,17 @@ use std::rc::{Rc, Weak};
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSButton, NSTextField, NSView, NSWorkspace};
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
+use objc2_foundation::{NSString, NSURL};
 use tandem_access::{Access, State};
 
-use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_right, place_text};
-use crate::mac::style::{set_text, text_width};
+use super::form::{self, Form};
+use super::{Cx, Section};
+use crate::mac::style::set_text;
 use crate::model::permissions::{ALLOW_ALL, RowEnd, summary};
-use crate::tokens::{Color, space, text};
 
 /// One permission's row.
 struct Row {
     access: Access,
-    name: Retained<NSTextField>,
-    reason: Retained<NSTextField>,
     note: Retained<NSTextField>,
     button: Retained<NSButton>,
     /// Where it stands, once read.
@@ -31,9 +29,10 @@ struct Row {
 
 pub(super) struct PermissionsSection {
     cx: Weak<Cx>,
-    view: Retained<Flipped>,
+    form: Form,
     all: Retained<NSButton>,
-    line: Retained<NSTextField>,
+    /// The row that asks for all, its hint saying what is left.
+    line: Rc<form::Row>,
     rows: Vec<Row>,
     /// True while Allow all walks the list.
     asking: Cell<bool>,
@@ -54,42 +53,44 @@ impl PermissionsSection {
                     }
                 })
             };
+            let form = Form::new(cx.mtm);
+            let line = form.row(cx, "All at once");
+            line.control(&all);
+            form.card();
             let rows = Access::ALL
                 .into_iter()
                 .map(|access| {
                     let weak = weak.clone();
+                    // The form keeps the row.
+                    let row = form.row(cx, access.name());
+                    row.set_hint(access.reason());
+                    let note = form::status(cx, "");
+                    let button = cx.button("", move || {
+                        if let Some(this) = weak.upgrade() {
+                            this.press(access);
+                        }
+                    });
+                    row.control(&note);
+                    row.control(&button);
                     Row {
                         access,
-                        name: cx.label(access.name(), text::BODY, Color::Ink),
-                        reason: cx.label(access.reason(), text::SMALL, Color::Ink2),
-                        note: cx.label("", text::SMALL, Color::Ink2),
-                        button: cx.button("", move || {
-                            if let Some(this) = weak.upgrade() {
-                                this.press(access);
-                            }
-                        }),
+                        note,
+                        button,
                         state: Cell::new(None),
                     }
                 })
                 .collect();
             Self {
                 cx: Rc::downgrade(cx),
-                view: Flipped::new(cx.mtm),
+                form,
                 all,
-                line: cx.paragraph("", text::SMALL, Color::Ink2),
+                line,
                 rows,
                 asking: Cell::new(false),
                 reads: Cell::new(0),
                 weak: RefCell::new(weak.clone()),
             }
         });
-        this.view.addSubview(&this.all);
-        this.view.addSubview(&this.line);
-        for row in &this.rows {
-            for view in [&*row.name as &NSView, &row.reason, &row.note, &row.button] {
-                this.view.addSubview(view);
-            }
-        }
         this.show();
         this
     }
@@ -147,33 +148,14 @@ impl PermissionsSection {
         let states = self.states();
         let left = tandem_access::to_ask(&states);
         self.all.setEnabled(!self.asking.get() && !left.is_empty());
-        set_text(&self.line, &summary(&states));
-
-        let mut y = 0.0;
-        let width = self.all.fittingSize().width.ceil();
-        self.all.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(width, CONTROL_HEIGHT),
-        ));
-        let line_x = width + space::S12;
-        let line_h = text::SMALL.line;
-        self.line.setFrame(NSRect::new(
-            NSPoint::new(line_x, y + ((CONTROL_HEIGHT - line_h) / 2.0).round()),
-            NSSize::new(BODY_WIDTH - line_x, line_h),
-        ));
-        y += CONTROL_HEIGHT + space::S24;
-
-        let block = text::BODY.line + text::SMALL.line;
+        self.line.set_hint(&summary(&states));
         for row in &self.rows {
             let end = row.state.get().map(RowEnd::for_state);
-            let mid = y + ((block - CONTROL_HEIGHT) / 2.0).round();
-            let mut used = 0.0;
             match end.and_then(RowEnd::button) {
                 Some(title) => {
                     row.button.setTitle(&NSString::from_str(title));
                     row.button.setHidden(false);
                     row.button.setEnabled(!self.asking.get());
-                    used = place_right(&row.button, mid, CONTROL_HEIGHT);
                 }
                 None => row.button.setHidden(true),
             }
@@ -183,26 +165,8 @@ impl PermissionsSection {
             };
             set_text(&row.note, note);
             row.note.setHidden(note.is_empty());
-            if !note.is_empty() {
-                let w = text_width(&row.note);
-                used = w;
-                row.note.setFrame(NSRect::new(
-                    NSPoint::new(
-                        BODY_WIDTH - w,
-                        y + ((block - text::SMALL.line) / 2.0).round(),
-                    ),
-                    NSSize::new(w, text::SMALL.line),
-                ));
-            }
-            let left_w = BODY_WIDTH - used - space::S16;
-            row.name.setFrame(NSRect::new(
-                NSPoint::new(0.0, y),
-                NSSize::new(left_w, text::BODY.line),
-            ));
-            place_text(&row.reason, 0.0, y + text::BODY.line, left_w);
-            y += block + space::S12;
         }
-        self.view.set_height(y - space::S12);
+        self.form.layout();
         if let Some(cx) = self.cx.upgrade() {
             cx.relayout();
         }
@@ -228,7 +192,7 @@ fn ask_next(weak: Weak<PermissionsSection>, mut left: Vec<Access>) {
 
 impl Section for PermissionsSection {
     fn view(&self) -> &NSView {
-        &self.view
+        self.form.view()
     }
 
     fn refresh(&self) {

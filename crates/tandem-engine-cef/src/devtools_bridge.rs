@@ -6,7 +6,7 @@
 //!
 //! Sockets run on threads of their own. Messages to and from the page go through
 //! its in-process DevTools channel on the UI thread. The wire format and the ID
-//! ranges are in [`crate::devtools_wire`]. See ADR 0077.
+//! ranges are in [`crate::devtools_wire`]. See ADR 0080.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};

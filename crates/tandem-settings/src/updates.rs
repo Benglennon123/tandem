@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UpdateSettings {
-    /// Check for a new version once a day, download it in the background, and
+    /// Check for a new version every hour, download it in the background, and
     /// install it the next time tandem quits. Off, updates only come from the menu.
     pub automatic: bool,
 }

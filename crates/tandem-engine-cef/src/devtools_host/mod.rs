@@ -5,7 +5,7 @@
 //! DevTools browser is flagged in its extra info. Its renderer gives the DevTools
 //! page `host.js` as its script context is made, before any of its own scripts,
 //! which passes those calls to tandem. They are read in
-//! [`crate::devtools_embedder`]. See ADR 0077.
+//! [`crate::devtools_embedder`]. See ADR 0080.
 
 pub(crate) mod renderer;
 

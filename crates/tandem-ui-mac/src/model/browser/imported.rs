@@ -5,6 +5,8 @@
 //!
 //! A page already pinned is left out, so importing twice, or from two browsers
 //! that share a favorites folder, adds nothing twice.
+//!
+//! Its folders start folded. Nothing it adds opens. The page showing before, or none, still shows after.
 
 use super::{Browser, Section};
 use crate::model::import_setup::ImportSetup;
@@ -32,6 +34,9 @@ impl Browser {
     pub fn apply_import(&mut self, setup: &ImportSetup) -> ImportedCounts {
         let mut counts = ImportedCounts::default();
         let space = self.active_space().id();
+        // Adding a tab to a space with none showing would show it.
+        let shown = self.active_space().active();
+        let seen = self.active_space().recent().to_vec();
         for folder in &setup.folders {
             let mut ids = Vec::with_capacity(folder.pages.len());
             for page in &folder.pages {
@@ -52,15 +57,28 @@ impl Browser {
                 continue;
             }
             let tabs = ids.len();
-            if self
+            // Imported folders start folded, so the sidebar stays short and calm.
+            if let Some(made) = self
                 .new_folder(&ids, Section::Pinned, Some(&folder.name))
                 .ok()
                 .flatten()
-                .is_some()
             {
+                self.toggle_folder(made);
                 counts.folders += 1;
                 counts.pinned += tabs;
             }
+        }
+        let space = &mut self.spaces[self.active_space];
+        space.set_active(shown);
+        // Nor does it count as seen.
+        let unseen: Vec<_> = space
+            .recent()
+            .iter()
+            .copied()
+            .filter(|t| !seen.contains(t))
+            .collect();
+        for tab in unseen {
+            space.forget(tab);
         }
         if !counts.is_empty() {
             tracing::info!(
@@ -130,6 +148,31 @@ mod tests {
         assert_eq!(names, ["Favorites", "Reading"]);
         assert_eq!(space.folders()[1].tabs().len(), 1);
         assert!(b.essentials().is_empty(), "the human picks Essentials");
+    }
+
+    #[test]
+    fn importing_opens_nothing() {
+        let mut b = Browser::new("Home");
+        b.apply_import(&setup());
+        assert!(b.active_tab().is_none());
+        assert!(b.active_space().recent().is_empty());
+    }
+
+    #[test]
+    fn imported_folders_start_folded() {
+        let mut b = Browser::new("Home");
+        b.apply_import(&setup());
+        let space = b.active_space();
+        assert!(!space.folders().is_empty());
+        assert!(space.folders().iter().all(|f| f.is_collapsed()));
+    }
+
+    #[test]
+    fn importing_keeps_the_page_showing() {
+        let mut b = Browser::new("Home");
+        let open = b.open_tab("https://example.net/", "Open");
+        b.apply_import(&setup());
+        assert_eq!(b.active_tab().map(|t| t.id), Some(open));
     }
 
     #[test]

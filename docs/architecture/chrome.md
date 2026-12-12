@@ -45,7 +45,7 @@ The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` own
 - Private windows share one in-memory CEF request context and one private `tandem-session` session. Neither touches disk, and both end when the last private window closes. Private tabs never reach the broker.
 - Each space belongs to a profile. Default uses the global CEF context. A named profile has its own on-disk context and `tandem-session` session, keyed by one `SessionId`. See [ADR 0018](../adr/0018-space-profiles.md).
 - The session file saves every normal window. A window closed while others stay open leaves it. See [what is never lost](data.md#what-is-never-lost).
-- A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > Tabs can open these links as tabs instead. See [ADR 0044](../adr/0044-links-from-other-apps-open-in-a-quick-window.md).
+- A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > General can open these links as tabs instead. See [ADR 0044](../adr/0044-links-from-other-apps-open-in-a-quick-window.md).
 - AppKit's own window restoration is off. The app delegate tells AppKit not to save or restore window state, since the session file already restores tandem's windows. See [ADR 0024](../adr/0024-launch-without-system-extras.md).
 
 ## Split view
@@ -92,7 +92,7 @@ The first launch opens a welcome that fills the browser window. `model::welcome`
 - The welcome covers the sidebar, the page and the command bar. While it shows, the sidebar does not peek and chrome commands and their menu items are off, so Return and Escape reach it. The traffic lights stay.
 - Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window. "Skip setup" and Escape leave without adding any.
 - When it closes on a window with no tabs, the command bar opens.
-- `settings.welcome.shown` is set when it opens, so leaving it early does not bring it back. The app menu's "Welcome to tandem" opens it again over the window the human used last.
+- `settings.welcome.shown` is set when it opens, so leaving it early does not bring it back.
 - Titles use the display serif, the only place in the app it appears.
 
 ## Settings

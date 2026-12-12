@@ -7,6 +7,7 @@ Changes that can move every crate, such as the lockfile or the toolchain, select
 
 Prints one line: `--workspace`, `-p a -p b ...`, or nothing when no crate is affected.
 With `--has NAME ...`, prints `yes` if any named crate is affected, else `no`.
+With `--mac`, prints only the affected crates in MAC, the same way. CI tests these on macOS.
 
 The base defaults to the merge base with origin/main. Uncommitted and untracked files
 count too, so `just ci` checks work in progress. CI passes `--base HEAD^1` on the merge
@@ -32,6 +33,22 @@ EVERYTHING = [
     ".github/workflows/ci.yml",
     "scripts/check/changed-crates.py",
 ]
+
+# Crates with code under cfg(target_os = "macos"), or a cfg! on it. Linux checks every crate,
+# so macOS checks only these. Keep this list in step with them.
+MAC = {
+    "tandem-access",
+    "tandem-account",
+    "tandem-core",
+    "tandem-energy",
+    "tandem-engine-cef",
+    "tandem-import",
+    "tandem-mcp-stdio",
+    "tandem-memory",
+    "tandem-passkeys",
+    "tandem-shell",
+    "tandem-ui-mac",
+}
 
 # Files outside a crate that the crate's own tests read. Only the crate itself is
 # selected, not its dependents, since their code did not change.
@@ -138,10 +155,13 @@ def main():
         help="ignore uncommitted and untracked files",
     )
     parser.add_argument("--has", nargs="+", metavar="NAME")
+    parser.add_argument("--mac", action="store_true", help="only crates with macOS code")
     args = parser.parse_args()
 
     files = changed_files(args.base or default_base(), args.committed_only)
     selected = affected(files)
+    if args.mac:
+        selected = MAC if selected is None else selected & MAC
     if args.has:
         print("yes" if selected is None or selected & set(args.has) else "no")
     elif selected is None:

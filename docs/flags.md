@@ -37,10 +37,10 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_PICTURE_BOOK` | Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints. | On | `apps/tandem-shell/src/picture_book/mod.rs` | [0072](adr/0072-seen-frames-are-kept-on-disk.md) |
-| `TANDEM_PASSWORDS` | Saved passwords fill in the human's tabs, a sign-in offers to save, Settings > Passwords lists them, and Settings > Import brings passwords from other browsers. Off in every build, signed releases included, until the human turns them on. In a build not signed with a keychain access group the store's key is a constant, so use only made-up logins there. Needs CEF patches 0012 and 0014. | Off | `crates/tandem-engine-cef/src/passwords/mod.rs` | [0073](adr/0073-import-and-fill-saved-passwords.md) |
+| `TANDEM_PASSWORDS` | Saved passwords fill in the human's tabs, a sign-in offers to save, Settings > Passwords lists them, and Settings > Import brings passwords from other browsers. On without it in a build signed with a keychain access group, where the store's key is real. Turns them on in any other build too, where the key is a constant, so use only made-up logins there. Needs CEF patches 0012 and 0014. | Off | `crates/tandem-engine-cef/src/passwords/mod.rs` | [0073](adr/0073-import-and-fill-saved-passwords.md) |
 | `TANDEM_ONE_LIVE_PAGE` | Quiet background tabs unload after 120 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input. | On | `apps/tandem-shell/src/settings.rs` |  |
 | `TANDEM_DISCARD_KEEPS_HISTORY` | An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009. | On | `crates/tandem-engine-cef/src/embed/discard.rs` |  |
-| `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. | Off | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` | [0064](adr/0064-prerender-links-on-hover.md) |
+| `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. `0` turns it off. | On | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` | [0064](adr/0064-prerender-links-on-hover.md) |
 | `TANDEM_GHOST_HISTORY` | Back and forward to a page the back/forward cache let go show its picture at once, from the picture book or as it was left scrolled, until it paints. Needs `TANDEM_PICTURE_BOOK` for pages left at their top. | On | `apps/tandem-shell/src/ghost_history.rs` |  |
 | `TANDEM_SHARE_RENDERERS` | Up to 3 tabs of one site share a renderer process while it stays under 2 GB, so a crash or End reaches at most 3 tabs. Agents' tabs never share. Needs CEF patch 0011. | Off | `crates/tandem-engine-cef/src/share_renderers/mod.rs` |  |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
@@ -63,6 +63,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_LAUNCH_BACKGROUND` | Launches without taking focus. | Off | `apps/tandem-shell/src/unattended.rs` |  |
+| `TANDEM_KEY_TEST_DROP` | `this-mac` or `all`: deletes those copies of the test key at launch, for `password-key-check.py --icloud`. Only in a build made with `TANDEM_KEY_TEST`. It never touches another item. | Deletes nothing | `crates/tandem-engine-cef/src/keychain/test_key.rs` | [0073](adr/0073-import-and-fill-saved-passwords.md) |
 | `TANDEM_PROBE_DIR` | Writes each window as a PNG, and `probe.json`, to this folder after launch. | No probe | `crates/tandem-ui-mac/src/mac/probe.rs` |  |
 | `TANDEM_TYPE_SCRIPT` | Types each line of this file into the command bar and presses Return. | No probe | `crates/tandem-ui-mac/src/mac/controller/type_probe.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
 | `TANDEM_INSTANT_DRIVER` | Listens on this socket for the instant benchmark's acts: the command bar and switching tabs. | No driver | `crates/tandem-ui-mac/src/mac/controller/instant_driver.rs` |  |
@@ -97,6 +98,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_WORKOS_CLIENT_ID` | The WorkOS client ID the tandem account signs in with. Public, not a secret. | The staging client | `crates/tandem-account/src/config.rs` | [0063](adr/0063-a-tandem-account-through-workos.md) |
+| `TANDEM_KEY_TEST` | Names the Keychain item `tandem key test` instead of `tandem Safe Storage`, so a signed check never touches the human's key. Only a `--try` build takes it. | The real item | `crates/tandem-engine-cef/src/keychain/mod.rs` | [0073](adr/0073-import-and-fill-saved-passwords.md) |
 | `TANDEM_TELEMETRY_KEY` | The PostHog project key. Without it a release build sends nothing. Debug builds never send. | Sends nothing | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_TELEMETRY_CHANNEL` | `release` marks every event from a build made for people to use. `just release` sets it. | Events say `dev` | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_TELEMETRY_HOST` | The PostHog host. | The EU host | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
@@ -211,7 +213,7 @@ All of it runs on the release Mac by a human. CI builds and tests on Linux and m
 4. The app is zipped into `TANDEM_RELEASES_DIR`. Sparkle's `generate_appcast` writes deltas from the last three releases and signs `appcast.xml` with the key in the login keychain.
 5. The commit is tagged `v<version>`. Nothing leaves the Mac.
 6. By hand: `git push origin v<version>`, then `just publish <version>`, which uploads to GitHub Releases in `TANDEM_RELEASES_REPO`, feed last.
-7. Copies out there check `https://tandem-browser.com/appcast.xml` once a day. The site, on Vercel, redirects it to GitHub's latest release through `RELEASES_URL`.
+7. Copies out there check `https://tandem-browser.com/appcast.xml` every hour. The site, on Vercel, redirects it to GitHub's latest release through `RELEASES_URL`.
 
 `just release 0.0.0 --try` signs and notarizes without a tag, archive or feed. It works without the profile, on the mock keychain. With one it gets the same checks as a release. `--unsigned` signs ad hoc, for trying updates on this Mac.
 
@@ -233,7 +235,7 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
 | Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
 | Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A line in the release notes: the first release with it signs people out of their sites once. `just release` refuses a real release without the provisioning profile. Any build without it is on the mock keychain |
-| Passwords | Fill, save, import and the passwords page, behind `TANDEM_PASSWORDS` in every build. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), decision 8 | The hand checks of [ADR 0075](adr/0075-a-passwords-page.md). Then `passwords::enabled()` turns them on in builds with the real key |
+| Passwords | Fill, save, import and the passwords page, behind `TANDEM_PASSWORDS` in every build. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), decision 8 | The hand checks of [ADR 0076](adr/0076-a-passwords-page.md). Then `passwords::enabled()` turns them on in builds with the real key |
 
 ## Findings
 

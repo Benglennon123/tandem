@@ -1,10 +1,16 @@
 //! Sums tallies into what `just responsiveness` and the benchmark print: a
-//! headline, percentiles per input kind and per action, hangs, and page INP by site.
+//! headline, percentiles per input kind and per action, hangs with where they
+//! sat and what to blame, and page INP by site.
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
+
+mod hangs;
+mod loads;
+
+pub use hangs::{CulpritRow, HangRow};
+pub use loads::{LoadRow, LoadSiteRow, PhaseRow};
 
 use crate::histogram::Histogram;
 use crate::kind::{Action, Input};
@@ -26,6 +32,9 @@ pub struct Summary {
     pub actions: Vec<ActionRow>,
     /// Main thread hangs.
     pub hangs: HangRow,
+    /// Page loads and where their time went.
+    #[serde(default)]
+    pub loads: LoadRow,
     /// Sites with page views, slowest INP first.
     pub pages: Vec<SiteRow>,
 }
@@ -77,21 +86,6 @@ pub struct ActionRow {
     pub to_frame_ms: Spread,
     /// Times it showed no frame.
     pub missed: u64,
-}
-
-/// Main thread hangs.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HangRow {
-    /// Hangs over 100 ms.
-    pub count: u64,
-    /// Per hour of running.
-    pub per_hour: f64,
-    /// The longest, in milliseconds.
-    pub max_ms: u64,
-    /// Hangs over the 250 ms budget, as far as the histogram can tell.
-    pub over_budget: u64,
-    /// The kept hangs by what was running, most first.
-    pub during: Vec<(String, u64)>,
 }
 
 /// One site's pages.
@@ -165,26 +159,8 @@ pub fn summarize(tallies: &[Tally]) -> Summary {
             missed: t.missed,
         })
         .collect();
-    let mut during: BTreeMap<String, u64> = BTreeMap::new();
-    for hang in &all.hangs.kept {
-        *during.entry(hang.during.clone()).or_default() += 1;
-    }
-    let mut during: Vec<(String, u64)> = during.into_iter().collect();
-    during.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let lengths = &all.hangs.lengths;
-    #[allow(clippy::cast_precision_loss)]
-    let per_hour = if hours > 0.0 {
-        lengths.count as f64 / hours
-    } else {
-        0.0
-    };
-    let hangs = HangRow {
-        count: lengths.count,
-        per_hour: (per_hour * 10.0).round() / 10.0,
-        max_ms: lengths.max_us / 1000,
-        over_budget: lengths.count - lengths.at_most(HANG_BUDGET),
-        during,
-    };
+    let hangs = HangRow::of(&all.hangs, hours);
+    let loads = LoadRow::of(&all.loads);
     let mut pages: Vec<SiteRow> = all
         .pages
         .iter()
@@ -214,6 +190,7 @@ pub fn summarize(tallies: &[Tally]) -> Summary {
         inputs,
         actions,
         hangs,
+        loads,
         pages,
     }
 }
@@ -310,15 +287,8 @@ impl Summary {
                 );
             }
         }
-        let h = &self.hangs;
-        let _ = writeln!(
-            out,
-            "\nhangs: {} over 100 ms, {:.1} per hour, longest {} ms, {} over 250 ms",
-            h.count, h.per_hour, h.max_ms, h.over_budget
-        );
-        for (during, n) in h.during.iter().take(5) {
-            let _ = writeln!(out, "  {n:>4}  during {during}");
-        }
+        self.hangs.render(&mut out);
+        self.loads.render(&mut out);
         if !self.pages.is_empty() {
             let _ = writeln!(
                 out,
@@ -359,6 +329,8 @@ fn spread(s: Spread) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kind::Shown;
+    use crate::stack::{Frame, Place};
     use crate::tally::{Hang, PageView};
     use std::time::Duration;
 
@@ -378,6 +350,22 @@ mod tests {
             at: 10,
             ms: 300,
             during: "tab switch".into(),
+            shown: Shown::Front,
+            place: Place::Tandem,
+            culprit: Some("tandem_ui_mac::mac::controller::State::render".into()),
+            stack: vec![Frame {
+                image: "tandem".into(),
+                offset: 0x40,
+                symbol: Some("tandem_ui_mac::mac::controller::State::render".into()),
+            }],
+        });
+        t.hang(Hang {
+            at: 11,
+            ms: 120,
+            during: "other".into(),
+            shown: Shown::Hidden,
+            place: Place::Waiting,
+            ..Hang::default()
         });
         t.page(
             "github.com",
@@ -403,11 +391,30 @@ mod tests {
         assert_eq!(s.interactions, 23);
         let share = s.instant_share.unwrap_or_default();
         assert!((share - 21.0 / 23.0).abs() < 1e-9);
-        assert_eq!(s.hangs.count, 1);
-        assert!((s.hangs.per_hour - 2.0).abs() < f64::EPSILON);
-        assert_eq!(s.hangs.during, vec![("tab switch".to_owned(), 1)]);
+        assert_eq!(s.hangs.count, 2);
+        assert!((s.hangs.per_hour - 4.0).abs() < f64::EPSILON);
+        assert_eq!(s.hangs.during[0], ("other".to_owned(), 1));
+        assert_eq!((s.hangs.front, s.hangs.front_max_ms), (1, 300));
+        assert_eq!(
+            s.hangs.places,
+            vec![(Place::Waiting, 1), (Place::Tandem, 1)]
+        );
         assert_eq!(s.pages[0].site, "github.com");
         assert!(s.pages[0].inp_p75_ms >= 250);
+    }
+
+    #[test]
+    fn felt_hangs_are_blamed_and_the_longest_shows_its_stack() {
+        let s = summarize(&[sample()]);
+        // The hidden wait is not felt, so it is not blamed.
+        assert_eq!(s.hangs.culprits.len(), 1);
+        let row = &s.hangs.culprits[0];
+        assert_eq!(row.culprit, "tandem_ui_mac::mac::controller::State::render");
+        assert_eq!((row.count, row.total_ms, row.max_ms), (1, 300, 300));
+        let text = s.render();
+        assert!(text.contains("1 in front, longest 300 ms"), "{text}");
+        assert!(text.contains("where: 1 waiting, 1 tandem"), "{text}");
+        assert!(text.contains("longest felt hang, 300 ms"), "{text}");
     }
 
     #[test]

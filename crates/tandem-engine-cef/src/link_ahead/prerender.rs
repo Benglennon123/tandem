@@ -15,8 +15,8 @@
 //! links in a new tab, and never prerenders those. See `browser`.
 //!
 //! A prerendered page is hidden, so it gets no frames, and its first style,
-//! layout and paint wait for the click. `TANDEM_PRERENDER_EARLY_PAINT=1` turns
-//! on Chromium's `EARLY_PAINT_FEATURE`, which runs them at DOMContentLoaded.
+//! layout and paint wait for the click. Chromium's `EARLY_PAINT_FEATURE` runs
+//! them at DOMContentLoaded. It is on unless `TANDEM_PRERENDER_EARLY_PAINT=0`.
 //! `cef-patches/0010-paint-prerendered-pages-early.patch` makes speculation
 //! rules ask for it. See `docs/research/instant-everything/activation-paint.md`.
 

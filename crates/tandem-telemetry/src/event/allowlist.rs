@@ -75,6 +75,16 @@ pub(crate) fn strings_allowed() -> Vec<(&'static str, &'static str, Allowed)> {
         ("control_changed", "to", words(&["human", "agent"])),
         ("control_changed", "last_tool", Allowed::CodeName),
         ("page_load_failed", "kind", words(&NET_KINDS)),
+        (
+            "responsiveness_sampled",
+            "hang_front_place",
+            words(&crate::perf::HANG_PLACES),
+        ),
+        (
+            "responsiveness_sampled",
+            "hang_front_module",
+            Allowed::Module,
+        ),
         ("page_unresponsive", "ended", words(&super::HANG_ENDS)),
         ("page_unresponsive", "wait", words(&WAIT_BUCKETS)),
         ("resources_sampled", "reason", words(&["periodic", "quit"])),
@@ -139,7 +149,8 @@ mod tests {
     use super::super::{Actor, Event};
     use super::*;
     use crate::perf::{
-        LastTool, Launch, LoadSummary, MemoryMb, Reloads, Resources, Responsiveness, SampleReason,
+        LastTool, Launch, LoadPhases, LoadSummary, MemoryMb, Reloads, Resources, Responsiveness,
+        SampleReason,
     };
     use crate::usage::{Daily, Script};
 
@@ -259,9 +270,12 @@ mod tests {
             }),
             Event::ResponsivenessSampled(Responsiveness {
                 inp_p75_ms: Some(80),
+                hang_front_place: Some("tandem"),
+                hang_front_module: Some("tandem_ui_mac::mac::controller".into()),
                 ..Responsiveness::default()
             }),
             Event::TabReloads(Reloads::default()),
+            Event::LoadPhases(LoadPhases::default()),
             Event::PageLoadFailed { code: -105 },
             Event::PageCrashed { status: 2 },
             Event::PageUnresponsive {

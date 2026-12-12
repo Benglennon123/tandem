@@ -15,7 +15,9 @@ pub use names::{
     CLIENTS, Feature, Missing, NET_KINDS, Via, WAIT_BUCKETS, client_kind, net_kind, wait_bucket,
 };
 
-use crate::perf::{LastTool, Launch, LoadSummary, Reloads, Resources, Responsiveness};
+use crate::perf::{
+    LOAD_PHASES, LastTool, Launch, LoadPhases, LoadSummary, Reloads, Resources, Responsiveness,
+};
 use crate::usage::{Daily, Script};
 
 /// Who did something: the human or one of their agents.
@@ -137,6 +139,9 @@ pub enum Event {
     /// Page load times since the last one, summed up. Sent with each resource
     /// sample, never once per page.
     PageLoads(LoadSummary),
+    /// Where page load time went since the last one, by phase, from the pages'
+    /// own timing. Sent with each resource sample, when anything loaded.
+    LoadPhases(LoadPhases),
     /// What tandem holds open and the memory it takes, now and then and on quit.
     ResourcesSampled(Resources),
     /// How responsive tandem was since the last one, summed up. Sent with each
@@ -206,7 +211,7 @@ pub const HANG_ENDS: [&str; 4] = ["recovered", "reloaded", "waited", "closed"];
 
 /// Every event name, in the order of [`Event`]. A test checks each one has an
 /// example in the allowlist tests and a row in `docs/telemetry.md`.
-pub const NAMES: [&str; 27] = [
+pub const NAMES: [&str; 28] = [
     "app_started",
     "app_launched",
     "app_quit",
@@ -223,6 +228,7 @@ pub const NAMES: [&str; 27] = [
     "tab_reopened",
     "control_changed",
     "page_loads",
+    "load_phases",
     "resources_sampled",
     "responsiveness_sampled",
     "tab_reloads",
@@ -257,6 +263,7 @@ impl Event {
             Self::AgentToolCalled { .. } => "agent_tool_called",
             Self::ControlChanged { .. } => "control_changed",
             Self::PageLoads(_) => "page_loads",
+            Self::LoadPhases(_) => "load_phases",
             Self::ResourcesSampled(_) => "resources_sampled",
             Self::ResponsivenessSampled(_) => "responsiveness_sampled",
             Self::TabReloads(_) => "tab_reloads",
@@ -345,6 +352,7 @@ impl Event {
                 "under_10s": s.under_10s,
                 "over_10s": s.over_10s,
             }),
+            Self::LoadPhases(p) => load_phases(p),
             Self::ResourcesSampled(r) => resources(r),
             Self::ResponsivenessSampled(r) => responsiveness(r),
             Self::TabReloads(r) => json!({
@@ -466,10 +474,42 @@ fn responsiveness(r: &Responsiveness) -> Value {
         "action_p95_ms": r.action_p95_ms,
         "hangs": r.hangs,
         "hang_max_ms": r.hang_max_ms,
+        "hangs_front": r.hangs_front,
+        "hang_front_max_ms": r.hang_front_max_ms,
         "page_views": r.page_views,
     });
-    if let (Some(inp), Some(map)) = (r.inp_p75_ms, v.as_object_mut()) {
-        map.insert("inp_p75_ms".to_owned(), json!(inp));
+    if let Some(map) = v.as_object_mut() {
+        for (place, n) in crate::perf::HANG_PLACES.iter().zip(r.hang_places) {
+            map.insert(format!("hangs_{place}"), json!(n));
+        }
+        if let Some(inp) = r.inp_p75_ms {
+            map.insert("inp_p75_ms".to_owned(), json!(inp));
+        }
+        if let Some(place) = r.hang_front_place {
+            map.insert("hang_front_place".to_owned(), json!(place));
+        }
+        if let Some(module) = &r.hang_front_module {
+            map.insert("hang_front_module".to_owned(), json!(module));
+        }
+    }
+    v
+}
+
+fn load_phases(p: &LoadPhases) -> Value {
+    let mut v = json!({
+        "loads": p.loads,
+        "reloads": p.reloads,
+        "back_forward": p.back_forward,
+        "prerendered": p.prerendered,
+        "cached": p.cached,
+    });
+    if let Some(map) = v.as_object_mut() {
+        for (name, phase) in LOAD_PHASES.iter().zip(p.phases) {
+            if let Some((p50, p90)) = phase {
+                map.insert(format!("{name}_p50_ms"), json!(p50));
+                map.insert(format!("{name}_p90_ms"), json!(p90));
+            }
+        }
     }
     v
 }
@@ -675,14 +715,21 @@ mod tests {
             instant_pct: 95,
             ..Responsiveness::default()
         };
-        let e = Event::ResponsivenessSampled(r);
+        let e = Event::ResponsivenessSampled(r.clone());
         assert_eq!(e.name(), "responsiveness_sampled");
         assert!(!keys(&e).contains(&"inp_p75_ms".to_owned()));
+        assert!(!keys(&e).contains(&"hang_front_place".to_owned()));
         assert!(e.properties().values().all(Value::is_u64));
+        assert_eq!(keys(&e).len(), 19);
         r.inp_p75_ms = Some(120);
+        r.hang_places[1] = 2;
+        r.hang_front_place = Some("tandem");
+        r.hang_front_module = Some("tandem_ui_mac::mac::controller".into());
         let e = Event::ResponsivenessSampled(r);
         assert_eq!(e.properties()["inp_p75_ms"], 120);
-        assert_eq!(keys(&e).len(), 12);
+        assert_eq!(e.properties()["hangs_tandem"], 2);
+        assert_eq!(e.properties()["hang_front_place"], "tandem");
+        assert_eq!(keys(&e).len(), 22);
     }
 
     #[test]
@@ -699,6 +746,24 @@ mod tests {
         assert!(e.properties().values().all(|v| v.is_u64() || v.is_i64()));
         assert_eq!(Reloads::percentiles(vec![300, 100, 200]), (200, 300));
         assert_eq!(Reloads::percentiles(Vec::new()), (0, 0));
+    }
+
+    #[test]
+    fn load_phases_send_only_the_phases_timed() {
+        let mut p = LoadPhases {
+            loads: 4,
+            prerendered: 1,
+            ..LoadPhases::default()
+        };
+        p.phases[3] = Some((120, 400));
+        p.phases[6] = Some((600, 1800));
+        let e = Event::LoadPhases(p);
+        assert_eq!(e.name(), "load_phases");
+        assert!(e.properties().values().all(Value::is_u64));
+        assert_eq!(e.properties()["server_p90_ms"], 400);
+        assert_eq!(e.properties()["first_paint_p50_ms"], 600);
+        assert!(!keys(&e).contains(&"dns_p50_ms".to_owned()));
+        assert_eq!(keys(&e).len(), 9);
     }
 
     #[test]

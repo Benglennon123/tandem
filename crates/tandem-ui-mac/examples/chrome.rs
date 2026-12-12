@@ -8,14 +8,14 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
 //! playing, `site-you`, `site-news`, `site-asks`, `site-card` and `site-working`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `key-unreachable`, `key-lost` and `key-lost-passwords`, the alerts of a launch
 //! without its key, only with `--snapshot`,
-//! `downloads-list`, the same with the Downloads list open, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
+//! `downloads-list`, the same with the Downloads list open, `landing`, the window as the welcome leaves it after adding Essentials and a Pinned folder, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
@@ -127,6 +127,9 @@ fn main() -> anyhow::Result<()> {
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
+    if demo.as_deref() == Some("landing") {
+        browser = landing_browser()?;
+    }
     if let Some(which @ ("many-tabs" | "many-tabs-end")) = demo.as_deref() {
         many_tabs(&mut browser, which == "many-tabs-end")?;
     }
@@ -260,6 +263,8 @@ fn main() -> anyhow::Result<()> {
                 .map_or("git", String::as_str);
             chrome.set_command_query(query);
         }
+        // As the welcome leaves after adding pages: the sidebar out, the bar open.
+        Some("landing") => chrome.perform(Command::NewTab),
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
         Some("closed") => chrome.perform(Command::ShowClosedTabs),
@@ -320,6 +325,11 @@ fn main() -> anyhow::Result<()> {
             Some(passwords_demo::show(mtm, &chrome, which)?)
         }
         Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
+        Some(which) if which.starts_with("settings-") => Some(settings_demo::pane(
+            mtm,
+            &chrome,
+            which.trim_start_matches("settings-"),
+        )?),
         _ => None,
     };
 
@@ -415,6 +425,38 @@ fn main() -> anyhow::Result<()> {
     }
 
     // Spaces and tabs to look at.
+    /// A first run once the welcome added Essentials and an imported folder:
+    /// nothing open yet.
+    fn landing_browser() -> anyhow::Result<Browser> {
+        let mut b = Browser::new("Personal");
+        for (url, title) in [
+            ("https://mail.google.com/", "Gmail"),
+            ("https://calendar.google.com/", "Calendar"),
+            ("https://github.com/", "GitHub"),
+            ("https://www.notion.so/", "Notion"),
+            ("https://www.figma.com/", "Figma"),
+            ("https://www.youtube.com/", "YouTube"),
+        ] {
+            b.add_essential_page(url, title);
+        }
+        // As the welcome's import does, through the same model call.
+        let page = |url: &str, title: &str| tandem_ui_mac::model::import_setup::SetupPage {
+            url: url.to_owned(),
+            title: title.to_owned(),
+        };
+        b.apply_import(&tandem_ui_mac::model::import_setup::ImportSetup {
+            folders: vec![tandem_ui_mac::model::import_setup::SetupFolder {
+                name: "Bookmarks bar".to_owned(),
+                pages: vec![
+                    page("https://news.ycombinator.com/", "Hacker News"),
+                    page("https://doc.rust-lang.org/book/", "The Rust Book"),
+                    page("https://developer.apple.com/documentation/appkit", "AppKit"),
+                ],
+            }],
+        });
+        Ok(b)
+    }
+
     fn demo_browser() -> anyhow::Result<Browser> {
         let mut b = Browser::new("Personal");
         let personal = b.active_space().id();

@@ -6,6 +6,7 @@
 //! changes a shortcut, the AppKit layer builds the bar again from here.
 
 use super::{Command, MenuGroup, Modifiers, Shortcut, active};
+use crate::model::split::SplitCommand;
 
 impl Modifiers {
     /// Control and Command.
@@ -28,6 +29,8 @@ impl Modifiers {
 /// A standard Mac menu item, handled through the responder chain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SystemAction {
+    /// Show the standard About panel, with the version.
+    About,
     /// Open settings. The app delegate answers it.
     Settings,
     /// Check for a new version now. The app delegate answers it, and hides it in
@@ -36,8 +39,6 @@ pub enum SystemAction {
     /// Restart into a new version that has downloaded. The app delegate answers it.
     /// The menu has it only once an update is ready. See ADR 0069.
     RestartToUpdate,
-    /// Show the welcome window again.
-    Welcome,
     /// Hide the app.
     Hide,
     /// Quit the app.
@@ -137,77 +138,180 @@ fn chrome(s: &Shortcut, hidden: bool) -> BarEntry {
     })
 }
 
-/// The whole menu bar, left to right.
+/// Joins sections with a separator between those that show something.
+fn sections(parts: Vec<Vec<BarEntry>>) -> Vec<BarEntry> {
+    let mut out = Vec::new();
+    for part in parts.into_iter().filter(|p| !p.is_empty()) {
+        if !out.is_empty() {
+            out.push(BarEntry::Separator);
+        }
+        out.extend(part);
+    }
+    out
+}
+
+/// The chrome shortcuts in use, laid out into menus.
+struct Layout {
+    visible: Vec<Shortcut>,
+    alternates: Vec<Shortcut>,
+}
+
+impl Layout {
+    /// The visible items for `commands`, in that order. An action with no item,
+    /// such as one shipped without a key the human never gave one, is skipped.
+    fn items(&self, commands: &[Command]) -> Vec<BarEntry> {
+        commands
+            .iter()
+            .filter_map(|c| self.visible.iter().find(|s| s.command == *c))
+            .map(|s| chrome(s, false))
+            .collect()
+    }
+
+    /// `entries`, then every other action of `group` and its alternates as
+    /// hidden items, so their keys work without crowding the menu. Tab 1 to 9
+    /// and Space 1 to 9 live here: they are found in Settings, not by reading.
+    fn finish(&self, group: MenuGroup, mut entries: Vec<BarEntry>) -> Vec<BarEntry> {
+        let shown: Vec<Command> = entries
+            .iter()
+            .filter_map(|e| match e {
+                BarEntry::Item(BarItem {
+                    action: MenuAction::Chrome(c),
+                    ..
+                }) => Some(*c),
+                _ => None,
+            })
+            .collect();
+        let rest = self
+            .visible
+            .iter()
+            .filter(|s| s.group == group && !shown.contains(&s.command));
+        let alternates = self.alternates.iter().filter(|s| s.group == group);
+        entries.extend(rest.chain(alternates).map(|s| chrome(s, true)));
+        entries
+    }
+}
+
+/// The whole menu bar, left to right. Each menu shows only what a person
+/// reaches for. Everything else keeps its key on a hidden item.
 #[must_use]
 pub fn menu_bar() -> Vec<BarMenu> {
+    use Command as C;
+    use MenuGroup as G;
     use Modifiers as M;
     use SystemAction as S;
     let keymap = active();
-    let visible = keymap.menu_shortcuts();
-    let alternates = keymap.alternates();
-    // Visible items in table order, then the group's hidden alternates.
-    let group = |g: MenuGroup| -> Vec<BarEntry> {
-        let shown = visible.iter().filter(|s| s.group == g);
-        let hidden = alternates.iter().filter(|s| s.group == g);
-        shown
-            .map(|s| chrome(s, false))
-            .chain(hidden.map(|s| chrome(s, true)))
-            .collect()
+    let l = Layout {
+        visible: keymap.menu_shortcuts(),
+        alternates: keymap.alternates(),
     };
 
-    let mut app = vec![
+    let mut settings = vec![
         system(S::Settings, "Settings\u{2026}", ",", M::CMD),
         system(S::CheckForUpdates, "Check for updates\u{2026}", "", M::NONE),
     ];
     // Only once an update is ready. The app builds the menu bar again then.
     if crate::model::update::ready().is_some() {
-        app.push(system(
+        settings.push(system(
             S::RestartToUpdate,
             crate::model::update::RESTART_MENU,
             "",
             M::NONE,
         ));
     }
-    app.extend([
-        system(S::Welcome, "Welcome to tandem", "", M::NONE),
-        BarEntry::Separator,
-        system(S::Hide, "Hide tandem", "h", M::CMD),
-        BarEntry::Separator,
-        system(S::Quit, "Quit tandem", "q", M::CMD),
+    let app = sections(vec![
+        vec![system(S::About, "About tandem", "", M::NONE)],
+        settings,
+        vec![system(S::Hide, "Hide tandem", "h", M::CMD)],
+        vec![system(S::Quit, "Quit tandem", "q", M::CMD)],
     ]);
+
+    let file = sections(vec![
+        l.items(&[C::NewTab, C::NewWindow, C::NewPrivateWindow]),
+        l.items(&[C::EditUrl, C::ReopenClosedTab]),
+        [
+            l.items(&[C::CloseTab]),
+            vec![system(S::CloseWindow, "Close window", "w", M::CMD_SHIFT)],
+        ]
+        .concat(),
+        l.items(&[C::SavePdf, C::Print]),
+    ]);
+
     // The command bar's text field needs these to cut, copy and paste.
-    let mut edit = vec![
-        system(S::Undo, "Undo", "z", M::CMD),
-        system(S::Redo, "Redo", "z", M::CMD_SHIFT),
-        system(S::Cut, "Cut", "x", M::CMD),
-        system(S::Copy, "Copy", "c", M::CMD),
-        system(S::Paste, "Paste", "v", M::CMD),
-        system(S::SelectAll, "Select All", "a", M::CMD),
-        BarEntry::Separator,
-    ];
-    edit.extend(group(MenuGroup::Edit));
-    let mut view = group(MenuGroup::View);
+    let edit = sections(vec![
+        vec![
+            system(S::Undo, "Undo", "z", M::CMD),
+            system(S::Redo, "Redo", "z", M::CMD_SHIFT),
+        ],
+        vec![
+            system(S::Cut, "Cut", "x", M::CMD),
+            system(S::Copy, "Copy", "c", M::CMD),
+            system(S::Paste, "Paste", "v", M::CMD),
+            system(S::SelectAll, "Select all", "a", M::CMD),
+        ],
+        l.items(&[C::CopyUrl, C::CopyMarkdownUrl]),
+        l.items(&[C::Find, C::FindNext, C::FindPrevious]),
+    ]);
+
+    let mut view = sections(vec![
+        l.items(&[
+            C::ToggleCompact,
+            C::OpenAgents,
+            C::ToggleAgentPanel,
+            C::TogglePanel,
+        ]),
+        l.items(&[C::Reload, C::Stop]),
+        l.items(&[C::ZoomIn, C::ZoomOut, C::ZoomReset]),
+    ]);
     view.push(BarEntry::Separator);
     view.push(BarEntry::Submenu(BarMenu::new(
         "Developer",
-        group(MenuGroup::Developer),
+        l.finish(G::Developer, l.items(&[C::DevTools, C::DevConsole])),
     )));
-    let window = vec![
-        system(S::Minimize, "Minimize", "m", M::CMD),
-        system(S::FullScreen, "Enter Full Screen", "f", M::CMD_CTRL),
-        system(S::WholeScreen, "Enter Whole Screen", "f", M::CMD_CTRL_SHIFT),
-        system(S::CloseWindow, "Close Window", "w", M::CMD_SHIFT),
-    ];
+
+    let history = sections(vec![
+        l.items(&[C::Back, C::Forward]),
+        l.items(&[C::ShowHistory, C::ShowClosedTabs]),
+        l.items(&[C::ClearBrowsingData]),
+    ]);
+
+    let tab = sections(vec![
+        l.items(&[C::NextTab, C::PreviousTab, C::RecentTab]),
+        l.items(&[
+            C::TogglePin,
+            C::DuplicateTab,
+            C::ToggleMute,
+            C::ToggleEssential,
+        ]),
+        l.items(&[
+            C::Split(SplitCommand::Toggle),
+            C::Split(SplitCommand::FocusOther),
+            C::Split(SplitCommand::Swap),
+        ]),
+    ]);
+
+    let spaces = sections(vec![
+        l.items(&[C::NewSpace, C::RenameSpace]),
+        l.items(&[C::NextSpace, C::PreviousSpace]),
+    ]);
+
+    let window = sections(vec![
+        vec![
+            system(S::Minimize, "Minimize", "m", M::CMD),
+            system(S::FullScreen, "Enter full screen", "f", M::CMD_CTRL),
+            system(S::WholeScreen, "Enter whole screen", "f", M::CMD_CTRL_SHIFT),
+        ],
+        l.items(&[C::ShowDownloads]),
+    ]);
 
     vec![
         BarMenu::new("tandem", app),
-        BarMenu::new("File", group(MenuGroup::File)),
-        BarMenu::new("Edit", edit),
-        BarMenu::new("View", view),
-        BarMenu::new("Tab", group(MenuGroup::Tab)),
-        BarMenu::new("Spaces", group(MenuGroup::Spaces)),
-        BarMenu::new("History", group(MenuGroup::History)),
-        BarMenu::new("Window", window),
+        BarMenu::new("File", l.finish(G::File, file)),
+        BarMenu::new("Edit", l.finish(G::Edit, edit)),
+        BarMenu::new("View", l.finish(G::View, view)),
+        BarMenu::new("History", l.finish(G::History, history)),
+        BarMenu::new("Tab", l.finish(G::Tab, tab)),
+        BarMenu::new("Spaces", l.finish(G::Spaces, spaces)),
+        BarMenu::new("Window", l.finish(G::Window, window)),
     ]
 }
 
@@ -264,6 +368,7 @@ mod tests {
             MenuGroup::Spaces => "Spaces",
             MenuGroup::Developer => "Developer",
             MenuGroup::History => "History",
+            MenuGroup::Window => "Window",
         }
     }
 
@@ -282,19 +387,87 @@ mod tests {
     }
 
     #[test]
-    fn every_shortcut_is_one_visible_item_in_its_menu() {
+    fn every_shortcut_is_one_item_in_its_menu() {
         let all = items();
         for s in shortcuts() {
             let matches: Vec<_> = all
                 .iter()
-                .filter(|(_, i)| i.action == MenuAction::Chrome(s.command) && !i.hidden)
+                .filter(|(_, i)| i.action == MenuAction::Chrome(s.command) && i.key == s.key)
                 .collect();
-            assert_eq!(matches.len(), 1, "{:?} should show once", s.command);
+            assert_eq!(matches.len(), 1, "{:?} should be there once", s.command);
             let (menu, item) = matches[0];
             assert_eq!(menu, menu_title(s.group), "{:?}", s.command);
             assert_eq!(item.title, s.title);
-            assert_eq!(item.key, s.key, "{:?}", s.command);
             assert_eq!(item.modifiers, s.modifiers, "{:?}", s.command);
+        }
+    }
+
+    /// Only these keep their key without a visible item. Anything new must be
+    /// placed in a menu on purpose, or added here on purpose.
+    #[test]
+    fn only_numbered_and_reverse_items_hide() {
+        let alternates: Vec<_> = alternate_shortcuts()
+            .into_iter()
+            .map(|s| (s.command, s.key))
+            .collect();
+        for (_, item) in items() {
+            let MenuAction::Chrome(command) = item.action else {
+                assert!(!item.hidden, "{}", item.title);
+                continue;
+            };
+            if !item.hidden || alternates.contains(&(command, item.key.clone())) {
+                continue;
+            }
+            assert!(
+                matches!(
+                    command,
+                    Command::SelectTab(_)
+                        | Command::SelectSpace(_)
+                        | Command::CloseFind
+                        | Command::RecentTabForward
+                ),
+                "{} is hidden",
+                item.title
+            );
+        }
+    }
+
+    #[test]
+    fn no_welcome_and_no_numbered_rows_in_sight() {
+        let shown: Vec<String> = items()
+            .into_iter()
+            .filter(|(_, i)| !i.hidden)
+            .map(|(_, i)| i.title)
+            .collect();
+        for gone in ["Welcome to tandem", "Tab 1", "Space 1", "Close find bar"] {
+            assert!(!shown.iter().any(|t| t == gone), "{gone} shows");
+        }
+    }
+
+    /// No menu starts or ends with a separator, or shows two in a row.
+    #[test]
+    fn separators_only_between_items() {
+        fn check(menu: &BarMenu) {
+            let shown: Vec<&BarEntry> = menu
+                .entries
+                .iter()
+                .filter(|e| !matches!(e, BarEntry::Item(i) if i.hidden))
+                .collect();
+            let sep = |e: Option<&&BarEntry>| matches!(e, Some(BarEntry::Separator));
+            assert!(!sep(shown.first()), "{} starts with one", menu.title);
+            assert!(!sep(shown.last()), "{} ends with one", menu.title);
+            for pair in shown.windows(2) {
+                let both = matches!(pair, [BarEntry::Separator, BarEntry::Separator]);
+                assert!(!both, "{} doubles one", menu.title);
+            }
+            for e in &menu.entries {
+                if let BarEntry::Submenu(sub) = e {
+                    check(sub);
+                }
+            }
+        }
+        for menu in menu_bar() {
+            check(&menu);
         }
     }
 
@@ -441,8 +614,8 @@ mod tests {
         use SystemAction as S;
         let all = items();
         for action in [
+            S::About,
             S::Settings,
-            S::Welcome,
             S::Hide,
             S::Quit,
             S::Undo,

@@ -21,16 +21,16 @@
 mod book_wire;
 mod wire;
 
-/// Whether tandem fills, saves and imports passwords at all. Off in every build unless
-/// `TANDEM_PASSWORDS=1`, until the human turns them on. The one place
-/// that decides: the app reads it too, to hide the import.
+/// Whether tandem fills, saves and imports passwords at all. On in a build signed with
+/// the real key, and anywhere with `TANDEM_PASSWORDS=1`. The one place that decides:
+/// the app reads it too, to hide the import.
 ///
-/// To ship passwords, make this `crate::keychain::real() || PASSWORDS.is_on()`, never
-/// on for all: without the real key a saved password is encrypted with a constant
-/// anyone can derive. See [`crate::keychain`] and ADR 0073.
+/// Never on for all: without the real key a saved password is encrypted with a constant
+/// anyone can derive, so a dev build stays off unless asked. See [`crate::keychain`]
+/// and ADR 0073.
 #[must_use]
 pub fn enabled() -> bool {
-    tandem_core::flags::PASSWORDS.is_on()
+    crate::keychain::real() || tandem_core::flags::PASSWORDS.is_on()
 }
 
 use std::fmt;

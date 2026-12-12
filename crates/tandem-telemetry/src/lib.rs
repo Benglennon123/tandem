@@ -42,8 +42,8 @@ pub use event::{
 };
 pub use exit::PreviousExit;
 pub use perf::{
-    LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Reloads, Resources, Responsiveness,
-    SampleReason,
+    HANG_PLACES, LOAD_PHASES, LastTool, Launch, LoadPhases, LoadSummary, LoadTimes, MemoryMb,
+    Reloads, Resources, Responsiveness, SampleReason,
 };
 pub use usage::{BROWSERS, Daily, SCRIPT_ERRORS, Script, script_error};
 pub use wire::Record;

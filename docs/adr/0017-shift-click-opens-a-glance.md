@@ -13,6 +13,8 @@ A Shift-clicked link opens in a Glance. CEF reports it as a `NEW_WINDOW` disposi
 
 The Glance page is a real page with its own `TabId`, asked from the content source like any tab's, but it sits in no space. The chrome routes its title, URL and loading reports to the Glance model in `model::glance`. Dismissing drops the page. "Open as tab" inserts the same tab below its opener and hands over the live view, so the page does not load again.
 
+The Glance loads in a space's profile, see ADR 0018. It starts in the opener's space, and the space button in its header moves it to another. A space of another profile loads the page again as a new page, since a page cannot change profile. "Open as tab" in the opener's space puts the tab below the opener. In another space it goes to the end of that space, which then shows. Either way the chrome notes the profile the page was made in, so a mismatch loads it again.
+
 Escape and Command Return are read by an app-local key monitor that runs only while a Glance is open, because the previewed page holds focus and the keys never reach a menu.
 
 ## Consequences

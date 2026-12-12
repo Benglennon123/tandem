@@ -153,7 +153,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 - **Lines:** 1 px hairlines in `rule`. Prefer a tone change over a line. Never use both.
 - **Shadow:** one only, for floating surfaces such as the command bar and menus: `0 8 24 rgba(34, 32, 28, 0.08)`. In dark mode, use a `rule` hairline instead.
 - **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk. The sheet is `sheet`, in normal and private windows alike. The browser canvas under a page is the light `sheet` in every appearance, never Chromium's white. A page that sets no background is a light page, so a dark canvas would hide its text. Pages that support dark mode get a dark canvas from Chromium through `color-scheme`. Until a new browser's first page commits, a veil of `sheet` in the current appearance covers it, then fades out over `fast`. A blank tab keeps the veil.
-- **Last frame:** a tab that loads again after it unloaded shows the picture of its page from when the human left, on the sheet, until the live page first paints, then fades out over `fast`. The picture is the page, so it carries no mark and no accent. If the page has not painted after `frame-stale` (0.8 s), the picture dims to `frame-dim` (55 percent over `sheet`) over `base`, so it cannot pass for the live page. After 6 s the plain sheet shows instead. A click, scroll or key on the picture takes it away at once. With Reduce Motion it dims and goes without a fade.
+- **Last frame:** a tab that loads again after it unloaded shows the picture of its page from when the human left, on the sheet, until the live page first paints, then fades out over `fast`. The picture is the page, so it carries no mark and no accent. If the page has not painted after `frame-stale` (1.5 s), the picture dims to `frame-dim` (80 percent over `sheet`) over `base`, so it cannot pass for the live page. After 6 s the plain sheet shows instead. A click, scroll or key on the picture takes it away at once. With Reduce Motion it dims and goes without a fade.
 - **Agent outline:** 2 pt around the page sheet, 1 pt on the control pill. Never on sidebar rows.
 - **Texture:** an optional paper grain on the sidebar at 2 to 3 percent opacity. Off by default.
 
@@ -448,16 +448,22 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `glance-inset` | 32 pt | Between the page sheet's edge and the card |
+| `glance-fill` | 85 percent | Of the page sheet the card takes each way, so the page that opened it shows all around |
+| `glance-inset` | 32 pt | The least space between the page sheet's edge and the card, in a small window |
+| `glance-scrim` | `paper` at 45 percent | Behind the card. Lighter than `prompt-scrim`, so the page stays in view. Flat, no blur |
 | `glance-max-width` | 1040 pt | The widest the card grows |
 | `glance-header` | 40 pt | The header row above the previewed page |
+| `glance-grow` | 92 percent | How large the card starts as it opens, and ends as it closes, about the link |
 
-- The card is a `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, centered on the page sheet. The edge keeps it crisp in dark mode, where there is no shadow. Behind it, the page gets the flat `prompt-scrim`.
-- The header is a `wash` bar, so the card reads as its own small window. It names the site in `ink`, then the page title in `ink-2`, then "Open as tab" and a close button, both `ink-2`. A `rule` hairline sits under it.
+- The card is a `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, centered on the page sheet. The edge keeps it crisp in dark mode, where there is no shadow. Behind it, the page gets the flat `glance-scrim`. A Glance is a layer you lift off, not a place you went, so the page that opened it stays in sight around the card.
+- The header is a `wash` bar, so the card reads as its own small window. It names the site in `ink`, then the page title in `ink-2`, then the space in `ink-2`, "Open as tab" in `ink`, the card's one main action, and a close button in `ink-2`. A `rule` hairline sits under it.
+- The space is the one whose sign-ins the page loads with, the opener's at first: its name in `small` and a `chevron.down`, 16 pt before "Open as tab". It shows only when the window has more than one space. Pressing it lists every space under a "Use sign-ins from" heading, the current one checked. Picking a space of another profile loads the page again there. "Open as tab" then puts it at the end of that space and shows the space, as a quick window does. A private window has no profiles, so it shows no space.
 - Glance is yours, so it is paper and ink. No accent.
 - Escape, the close button or a click on the scrim dismisses it. "Open as tab" or Command Return makes it a tab just below the one that opened it, keeping the page.
 - Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
-- Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
+- It grows out of the link you clicked: the card starts at `glance-grow` about the point where you Shift-clicked and scales to full size over `layout` (240 ms) with `ease-out`, while it and the scrim fade in over `fast`. A click outside the card grows it from the nearest point of its edge. Only a transform moves, on the render server, so the page inside never lays out on the way.
+- Closing draws it back toward the link as it and the scrim fade out, over `fast` with `ease-in`, and the page goes once they are gone. "Open as tab" puts the page in its tab at once, then the card empties to its header and edge and grows out to the page sheet's edges over `layout` (240 ms) with `ease-out`, fading as it goes, so the page shows through the whole way and you see the card become the tab. With Reduce Motion, opening only fades and closing and "Open as tab" are a cut.
+- The header's buttons are measured to their text, never a fixed width.
 
 ## Picture in picture
 
@@ -552,13 +558,17 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | Token | Value | Use |
 | --- | --- | --- |
 | `settings-nav` | 176 pt | The width of the list of panes on the left |
-| `settings-row` | 32 pt | The height of one row in that list |
+| `settings-row` | 32 pt | The height of one line in that list |
+| `settings-search` | 28 pt | The height of the search field over the list |
 | `settings-body` | 496 pt | The width of a pane's body. The list, a 48 pt gap and the body sit centred on the sheet, 48 pt from its left edge at least. A narrow sheet tightens both to 24 pt |
 | `settings-gear` | `shelf-tool` | The gear, first on the sidebar's tool shelf. The toolbar's button size, so it reads as the way in |
 
-- The page sits on `sheet`, like any page. "Settings" heads the list and the pane's title sits level with it, both `heading` in `ink`. The line under the title is `body` in `ink-2`.
-- List rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
-- "Done" is a quiet button in `ink-2` at the top right, its words on the body's right edge, `welcome-button` high. Escape does the same. Never the accent.
+- The page sits on `sheet`, like any page. A native search field, "Search settings", heads the list. Typing keeps only the panes whose name or settings match and turns to the first. The pane's title sits level with the field, `heading` in `ink`. There is no line under it.
+- The list has three groups: General, Appearance, Tabs, Agents and Privacy with no header, then "Your things" and "tandem", each a `caption` header in `ink-3`. Rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
+- A pane's body is cards of settings, one row per setting. A card is `wash` with the 10 pt radius, its rows split by `rule` hairlines inset 16 pt. A row is 44 pt high at least: its name in `body` `ink` on the left, at most one short hint under it in `small` `ink-2`, and its control on the right. A short `caption` header in `ink-3` may head a card. A `small` `ink-2` line may follow one.
+- On and off is a native switch. A choice is a native pop-up menu, 160 pt wide at least. An action is a native button with a short verb, such as Show, Open or Allow. A state with no action is one `small` `ink-2` word, such as "Allowed". Picture tiles, as for the theme, run the card wide under their row's name.
+- Hints say only what you need to decide. Longer explanations belong in the docs, not under a switch.
+- "Done" is a quiet button in `ink-2` at the foot of the list, its words on the list's words, `welcome-button` high. Escape does the same. Never the accent.
 - The sidebar's tool shelf starts with the gear, `settings-gear` in `ink-2` like the other tools, so the shelf reads as one family. It is first, on the favicon column, so it is found at a glance. The foot carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
@@ -571,7 +581,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `password-icon` | 18 pt | The site icon on that tile |
 | `password-label` | 72 pt | The names beside an open login's values |
 
-- The Updates pane ends with "Open source licenses", a native button under one `small` `ink-2` line. It leaves settings and opens the licenses in a tab.
+- The About pane ends with an "Open source licenses" row and an Open button. It leaves settings and opens the licenses in a tab.
 - The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
 
 | Token | Value | Use |

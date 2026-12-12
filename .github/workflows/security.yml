@@ -1,10 +1,13 @@
 name: security
 
 # The security suite: dependency advisories, workflow flaws, secrets in history, the
-# website's npm packages, and whether CEF is behind on Chromium's security fixes. The jobs
-# run side by side and the suite takes about 15 seconds. Runs on every pull request and
-# push to main, and every night, since new advisories and CEF releases land on code that
-# has not changed. Run it locally with `just security`. See docs/security-checks.md.
+# website's npm packages, and whether CEF is behind on Chromium's security fixes. Run it
+# locally with `just security`. See docs/security-checks.md.
+#
+# New advisories and CEF releases land on code that has not changed, so a pull request or
+# push runs a check only when the files it reads change, as cargo-deny and RustSec
+# recommend. The nightly run checks everything and opens an issue on a failure, so a new
+# advisory never turns an unrelated change red.
 on:
   pull_request:
   push:
@@ -22,8 +25,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    # Which checks this run needs. The nightly and manual runs need them all.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+      site: ${{ steps.diff.outputs.site }}
+      workflows: ${{ steps.diff.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        run: scripts/check/security-changes.sh
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+
   rust-deps:
     # RustSec advisories, yanked crates, and crates from anywhere but crates.io.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,6 +66,8 @@ jobs:
 
   workflows:
     # zizmor: injection, credential leaks and unpinned actions in our GitHub workflows.
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,10 +100,23 @@ jobs:
         env:
           VERSION: 8.30.1
           SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-      - run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .'
+      # A pull request or push scans only the history its own commit reaches, so another
+      # branch's finding fails that branch's pull request, not main. The nightly run scans
+      # every branch.
+      - run: |
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            range=--all
+          else
+            range=HEAD
+          fi
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="$range" .
+        env:
+          EVENT: ${{ github.event_name }}
 
   site-deps:
     # npm advisories in the website's packages. Dependabot opens the fixes.
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -90,7 +130,10 @@ jobs:
       - run: pnpm --dir site audit --audit-level moderate
 
   chromium:
-    # Fails when a newer stable CEF, and so newer Chromium security fixes, is out.
+    # Fails when a newer stable CEF, and so newer Chromium security fixes, is out. The CEF
+    # pin is in Cargo.lock, so it runs with the Rust checks.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -98,3 +141,27 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/check/chromium-fresh.sh
+
+  report:
+    # A nightly failure opens an issue, or comments on the open one, so it gets fixed
+    # without waiting for someone to push.
+    needs: [secrets, rust-deps, workflows, site-deps, chromium]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - run: |
+          title="Nightly security check failed"
+          body="The nightly security run failed: $RUN_URL. See docs/security-checks.md for what to do."
+          open="$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body" --label dependencies
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

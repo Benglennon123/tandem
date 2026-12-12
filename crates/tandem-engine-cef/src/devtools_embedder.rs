@@ -4,7 +4,7 @@
 //! Chromium's own embedder bindings answer everything else, such as settings. The
 //! host script in [`crate::devtools_host`] passes these few on as
 //! `{"method": ..., "params": [...]}`. Pure, so they are tested without CEF. See
-//! `devtools_bridge` for the socket and ADR 0077.
+//! `devtools_bridge` for the socket and ADR 0080.
 
 use serde::Deserialize;
 use serde_json::Value;

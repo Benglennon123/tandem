@@ -208,7 +208,7 @@ pub const PICTURE_BOOK: Flag = flag(
 pub const PASSWORDS: Flag = flag(
     "TANDEM_PASSWORDS",
     Kind::Product,
-    "Saved passwords fill in the human's tabs, a sign-in offers to save, Settings > Passwords lists them, and Settings > Import brings passwords from other browsers. Off in every build, signed releases included, until the human turns them on. In a build not signed with a keychain access group the store's key is a constant, so use only made-up logins there. Needs CEF patches 0012 and 0014.",
+    "Saved passwords fill in the human's tabs, a sign-in offers to save, Settings > Passwords lists them, and Settings > Import brings passwords from other browsers. On without it in a build signed with a keychain access group, where the store's key is real. Turns them on in any other build too, where the key is a constant, so use only made-up logins there. Needs CEF patches 0012 and 0014.",
     Unset::Off,
     "crates/tandem-engine-cef/src/passwords/mod.rs",
     Some(73),
@@ -235,8 +235,8 @@ pub const DISCARD_KEEPS_HISTORY: Flag = flag(
 pub const PRERENDER_EARLY_PAINT: Flag = flag(
     "TANDEM_PRERENDER_EARLY_PAINT",
     Kind::Product,
-    "A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010.",
-    Unset::Off,
+    "A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. `0` turns it off.",
+    Unset::On,
     "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
     Some(64),
 );
@@ -340,6 +340,15 @@ pub const LAUNCH_BACKGROUND: Flag = flag(
     Unset::Off,
     "apps/tandem-shell/src/unattended.rs",
     None,
+);
+/// Deletes copies of the test key before a launch, in a build made with `TANDEM_KEY_TEST`.
+pub const KEY_TEST_DROP: Flag = flag(
+    "TANDEM_KEY_TEST_DROP",
+    Kind::Hook,
+    "`this-mac` or `all`: deletes those copies of the test key at launch, for `password-key-check.py --icloud`. Only in a build made with `TANDEM_KEY_TEST`. It never touches another item.",
+    Unset::Means("Deletes nothing"),
+    "crates/tandem-engine-cef/src/keychain/test_key.rs",
+    Some(73),
 );
 /// The visual probe's folder.
 pub const PROBE_DIR: Flag = flag(
@@ -574,6 +583,7 @@ pub const ALL: &[Flag] = &[
     TELEMETRY,
     LAUNCH_TAB_GAP_MS,
     LAUNCH_BACKGROUND,
+    KEY_TEST_DROP,
     PROBE_DIR,
     TYPE_SCRIPT,
     INSTANT_DRIVER,
@@ -604,6 +614,14 @@ pub const ALL: &[Flag] = &[
         Unset::Means("The staging client"),
         "crates/tandem-account/src/config.rs",
         Some(63),
+    ),
+    flag(
+        "TANDEM_KEY_TEST",
+        Kind::Build,
+        "Names the Keychain item `tandem key test` instead of `tandem Safe Storage`, so a signed check never touches the human's key. Only a `--try` build takes it.",
+        Unset::Means("The real item"),
+        "crates/tandem-engine-cef/src/keychain/mod.rs",
+        Some(73),
     ),
     flag(
         "TANDEM_TELEMETRY_KEY",

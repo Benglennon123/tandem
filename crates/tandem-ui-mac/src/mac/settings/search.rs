@@ -1,22 +1,19 @@
-//! The search section: which engine the command bar searches with.
+//! The search section: which engine the command bar searches with, a custom
+//! address for one, and live suggestions.
 
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
-use objc2_app_kit::{
-    NSButton, NSControlStateValueOff, NSControlStateValueOn, NSPopUpButton, NSTextField, NSView,
-};
+use objc2_app_kit::{NSPopUpButton, NSSwitch, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use tandem_settings::{SearchEngine, SettingsError, validate_template};
 
-use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_text};
+use super::form::{Form, INNER_WIDTH, set_on, switch};
+use super::{Cx, Flipped, Section};
 use crate::mac::style::{color, font, set_text};
 use crate::tokens::{Color, Face, space, text};
-
-/// Width of the engine menu.
-const MENU_WIDTH: f64 = 200.0;
 /// Height of the custom URL field.
 const FIELD_HEIGHT: f64 = 24.0;
 /// Placeholder in the custom URL field.
@@ -26,13 +23,14 @@ const CUSTOM_HINT: &str = "Put %s where the search goes.";
 
 pub(super) struct SearchSection {
     cx: Rc<Cx>,
-    view: Retained<Flipped>,
+    form: Form,
     menu: Retained<NSPopUpButton>,
-    hint: Retained<NSTextField>,
+    /// Holds the custom address field and its note, under the engine.
+    custom_view: Retained<Flipped>,
     field: Retained<NSTextField>,
     note: Retained<NSTextField>,
     /// Live suggestions from the engine, on or off.
-    suggest: Retained<NSButton>,
+    suggest: Retained<NSSwitch>,
     /// True while the custom URL field shows.
     custom: Cell<bool>,
 }
@@ -40,11 +38,8 @@ pub(super) struct SearchSection {
 impl SearchSection {
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
         let mtm = cx.mtm;
-        let frame = NSRect::new(
-            NSPoint::new(0.0, 0.0),
-            NSSize::new(MENU_WIDTH, CONTROL_HEIGHT),
-        );
-        let menu = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), frame, false);
+        let menu =
+            NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), NSRect::ZERO, false);
         menu.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
         for engine in SearchEngine::BUILT_IN {
             menu.addItemWithTitle(&NSString::from_str(engine.name()));
@@ -58,57 +53,43 @@ impl SearchSection {
         if let Some(cell) = field.cell() {
             cell.setSendsActionOnEndEditing(true);
         }
+        let note = cx.label(CUSTOM_HINT, text::SMALL, Color::Ink2);
+        let custom_view = Flipped::new(mtm);
+        field.setFrame(NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(INNER_WIDTH, FIELD_HEIGHT),
+        ));
+        note.setFrame(NSRect::new(
+            NSPoint::new(0.0, FIELD_HEIGHT + space::S4),
+            NSSize::new(INNER_WIDTH, text::SMALL.line),
+        ));
+        custom_view.addSubview(&field);
+        custom_view.addSubview(&note);
+        custom_view.set_height(FIELD_HEIGHT + space::S4 + text::SMALL.line);
 
-        // SAFETY: no target or action yet. `on_action` sets both.
-        let suggest = unsafe {
-            NSButton::checkboxWithTitle_target_action(
-                &NSString::from_str("Show search suggestions as you type"),
-                None,
-                None,
-                mtm,
-            )
-        };
-        suggest.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
+        let prefs = Rc::clone(&cx.prefs);
+        let suggest = switch(cx, move |on| prefs.update(|s| s.search.suggestions = on));
+
+        let form = Form::new(mtm);
+        let row = form.row(cx, "Search engine");
+        row.control(&menu);
+        row.below(&custom_view);
+        form.row(cx, "Suggestions as you type").control(&suggest);
 
         let this = Rc::new(Self {
             cx: Rc::clone(cx),
-            view: Flipped::new(mtm),
+            form,
             menu,
-            hint: cx.paragraph(
-                "Used when what you type in the command bar is not an address.",
-                text::SMALL,
-                Color::Ink2,
-            ),
+            custom_view,
             field,
-            note: cx.label(CUSTOM_HINT, text::SMALL, Color::Ink2),
+            note,
             suggest,
             custom: Cell::new(false),
         });
 
-        let name = cx.label("Search engine", text::BODY, Color::Ink);
-        name.setFrame(NSRect::new(
-            NSPoint::new(0.0, space::S4),
-            NSSize::new(BODY_WIDTH - MENU_WIDTH - space::S16, text::BODY.line),
-        ));
-        this.menu.setFrame(NSRect::new(
-            NSPoint::new(BODY_WIDTH - MENU_WIDTH, 0.0),
-            NSSize::new(MENU_WIDTH, CONTROL_HEIGHT),
-        ));
-        for view in [
-            &*name as &NSView,
-            &*this.menu,
-            &*this.hint,
-            &*this.field,
-            &*this.note,
-            &*this.suggest,
-        ] {
-            this.view.addSubview(view);
-        }
-
         let weak = Rc::downgrade(&this);
         cx.on_action(&this.menu, with(&weak, Self::menu_changed));
         cx.on_action(&this.field, with(&weak, Self::template_entered));
-        cx.on_action(&this.suggest, with(&weak, Self::suggest_toggled));
         this.refresh();
         this
     }
@@ -130,18 +111,13 @@ impl SearchSection {
                 if let SearchEngine::Custom { template } = self.engine() {
                     self.field.setStringValue(&NSString::from_str(&template));
                 }
-                if let Some(window) = self.view.window() {
+                if let Some(window) = self.form.view().window() {
                     window.makeFirstResponder(Some(&self.field));
                 }
             }
         }
         self.layout();
         self.cx.relayout();
-    }
-
-    fn suggest_toggled(&self) {
-        let on = self.suggest.state() == NSControlStateValueOn;
-        self.cx.prefs.update(|s| s.search.suggestions = on);
     }
 
     fn template_entered(&self) {
@@ -170,31 +146,8 @@ impl SearchSection {
     }
 
     fn layout(&self) {
-        let mut y = CONTROL_HEIGHT + space::S8;
-        y += place_text(&self.hint, 0.0, y, BODY_WIDTH);
-        let custom = self.custom.get();
-        self.field.setHidden(!custom);
-        self.note.setHidden(!custom);
-        if custom {
-            y += space::S12;
-            self.field.setFrame(NSRect::new(
-                NSPoint::new(0.0, y),
-                NSSize::new(BODY_WIDTH, FIELD_HEIGHT),
-            ));
-            y += FIELD_HEIGHT + space::S4;
-            self.note.setFrame(NSRect::new(
-                NSPoint::new(0.0, y),
-                NSSize::new(BODY_WIDTH, text::SMALL.line),
-            ));
-            y += text::SMALL.line;
-        }
-        y += space::S16;
-        self.suggest.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(BODY_WIDTH, CONTROL_HEIGHT),
-        ));
-        y += CONTROL_HEIGHT;
-        self.view.set_height(y);
+        self.custom_view.setHidden(!self.custom.get());
+        self.form.layout();
     }
 }
 
@@ -210,7 +163,7 @@ fn with(weak: &Weak<SearchSection>, f: fn(&SearchSection)) -> impl Fn() + 'stati
 
 impl Section for SearchSection {
     fn view(&self) -> &NSView {
-        &self.view
+        self.form.view()
     }
 
     fn refresh(&self) {
@@ -226,12 +179,7 @@ impl Section for SearchSection {
         }
         self.custom
             .set(matches!(engine, SearchEngine::Custom { .. }));
-        let on = self.cx.prefs.get().search.suggestions;
-        self.suggest.setState(if on {
-            NSControlStateValueOn
-        } else {
-            NSControlStateValueOff
-        });
+        set_on(&self.suggest, self.cx.prefs.get().search.suggestions);
         self.layout();
     }
 }

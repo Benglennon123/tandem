@@ -34,6 +34,7 @@ fn lets_clicks_through(view: &str, lines: &[&str], line: usize) -> bool {
     if decoration.iter().any(|d| src.contains(d.as_str()))
         || src.contains(&format!("{view}.setHidden(true)"))
         || src.contains(&format!("{view}.setIgnoresMouseEvents(true)"))
+        || src.contains(&format!("{view}.set_passive(true)"))
     {
         return true;
     }

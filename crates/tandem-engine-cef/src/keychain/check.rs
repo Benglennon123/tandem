@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use super::gate::{self, Lookup, NO_ANSWER, Problem};
-use super::{lookup, marker};
+use super::{lookup, marker, settle};
 
 /// How long to wait for macOS to answer at all. Past it the human is told, rather than
 /// left with no window.
@@ -30,6 +30,9 @@ impl Check {
     /// in a build on the mock keychain, which has no key to lose.
     #[must_use]
     pub fn begin(root: &Path) -> Option<Self> {
+        if super::real() {
+            super::test_key::drop_copies();
+        }
         super::real().then(|| Self {
             root: root.to_path_buf(),
             pending: Some(look(root)),
@@ -79,8 +82,9 @@ fn look(root: &Path) -> Receiver<Lookup> {
     receive
 }
 
-/// Remembers that the data under `root` is under the real key, once the key is there.
-/// Call when Chromium has started. Does nothing on the mock keychain.
+/// Remembers that the data under `root` is under the real key, once the key is there,
+/// then adds the copy of it that is missing, so it reaches the human's other Macs. Call
+/// when Chromium has started. Does nothing on the mock keychain.
 pub fn note_use(root: &Path) {
     if !super::real() {
         return;
@@ -91,6 +95,7 @@ pub fn note_use(root: &Path) {
         .spawn(move || {
             for _ in 0..NOTE_TRIES {
                 if note(&root) {
+                    settle::settle();
                     return;
                 }
                 std::thread::sleep(NOTE_EVERY);

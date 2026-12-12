@@ -59,12 +59,15 @@ define_class!(
                     | Command::FindPrevious
                     | Command::CloseFind),
                 ) => self.with_state(|s| s.find_enabled(command)).unwrap_or(false),
+                // Out of sight while there is nothing to toggle. The key still
+                // reaches here, so it works the moment there is.
                 Some(Command::AddPanel | Command::TogglePanel) => {
-                    self.with_state(|s| s.has_panels()).unwrap_or(false)
+                    show_when(item, self.with_state(|s| s.has_panels()).unwrap_or(false))
                 }
-                Some(Command::ToggleAgentPanel) => self
-                    .with_state(|s| s.has_agent_panel())
-                    .unwrap_or(false),
+                Some(Command::ToggleAgentPanel) => show_when(
+                    item,
+                    self.with_state(|s| s.has_agent_panel()).unwrap_or(false),
+                ),
                 _ => true,
             }
         }
@@ -297,4 +300,12 @@ fn open_settings(mtm: MainThreadMarker, action: objc2::runtime::Sel) {
     if !sent {
         tracing::warn!(?action, "nothing opened the page");
     }
+}
+
+/// Shows `item` only while `available`, keeping its key live while hidden so
+/// AppKit still asks here when it is pressed. Returns `available`.
+fn show_when(item: &NSMenuItem, available: bool) -> bool {
+    item.setAllowsKeyEquivalentWhenHidden(true);
+    item.setHidden(!available);
+    available
 }

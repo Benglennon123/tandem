@@ -6,7 +6,7 @@
 //! - [`CoverMode::Window`], the welcome: over the whole window, above the sidebar,
 //!   the page and the command bar. The sidebar does not peek and chrome commands
 //!   wait, but the traffic lights stay so the window can still close. When it
-//!   closes on an empty window, the command bar opens.
+//!   closes with no page open, the command bar opens.
 //! - [`CoverMode::Page`], settings: on the page sheet, where a web page would be.
 //!   The sidebar and the command bar keep working. Showing another tab or space
 //!   leaves the page, and Cmd+W closes it instead of the tab under it.
@@ -162,14 +162,23 @@ impl State {
             .is_some_and(|v| std::ptr::eq(v, view))
     }
 
-    /// Fades `view` out, if it still shows. An empty window then opens the
-    /// command bar.
+    /// Fades `view` out, if it still shows. When the welcome leaves, the window
+    /// lands clean (see `model::welcome::Landing`): the sidebar comes out if the
+    /// welcome added pages, and with no page open the command bar opens.
     fn close_cover(&mut self, view: &NSView) {
         if !self.cover_is(view) {
             return;
         }
-        if self.drop_cover() == Some(CoverMode::Window) && self.browser.tabs().next().is_none() {
-            self.open_command(CommandMode::NewTab);
+        if self.drop_cover() == Some(CoverMode::Window) {
+            let landing =
+                crate::model::welcome::Landing::after_welcome(&self.browser, &self.sidebar);
+            if landing.show_sidebar {
+                self.sidebar.toggle_compact();
+            }
+            if landing.command_bar {
+                self.open_command(CommandMode::NewTab);
+            }
+            tracing::info!(?landing, "welcome landed");
         }
         self.render(FADE_DURATION);
     }
