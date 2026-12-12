@@ -74,10 +74,6 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
-    /// Move docked DevTools to the next side: right, bottom, then a window.
-    MoveDevTools,
-    /// Show the page at another screen's size, such as a phone's, or stop.
-    DeviceView,
     /// Show the tailors on the active page, with their switches. See ADR 0052.
     TailorsMenu,
     /// Reload the page without tailors.
@@ -143,8 +139,6 @@ impl Command {
                 | Self::SavePdf
                 | Self::DevTools
                 | Self::DevConsole
-                | Self::MoveDevTools
-                | Self::DeviceView
                 | Self::TailorsMenu
                 | Self::ReloadWithoutTailors
                 | Self::AddExtension
@@ -184,8 +178,6 @@ impl Command {
             Self::SavePdf => 44,
             Self::DevTools => 45,
             Self::DevConsole => 46,
-            Self::MoveDevTools => 65,
-            Self::DeviceView => 66,
             Self::TailorsMenu => 60,
             Self::ReloadWithoutTailors => 61,
             Self::SignIn => 62,
@@ -249,8 +241,6 @@ impl Command {
             44 => Self::SavePdf,
             45 => Self::DevTools,
             46 => Self::DevConsole,
-            65 => Self::MoveDevTools,
-            66 => Self::DeviceView,
             60 => Self::TailorsMenu,
             61 => Self::ReloadWithoutTailors,
             62 => Self::SignIn,
@@ -327,8 +317,6 @@ mod tests {
             Command::SavePdf,
             Command::DevTools,
             Command::DevConsole,
-            Command::MoveDevTools,
-            Command::DeviceView,
             Command::TailorsMenu,
             Command::ReloadWithoutTailors,
             Command::SignIn,
@@ -392,8 +380,6 @@ mod tests {
                 | Command::SavePdf
                 | Command::DevTools
                 | Command::DevConsole
-                | Command::MoveDevTools
-                | Command::DeviceView
                 | Command::TailorsMenu
                 | Command::ReloadWithoutTailors
                 | Command::SignIn
@@ -425,8 +411,7 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 14] = [
-        Command::MoveDevTools,
+    const NO_SHORTCUT: [Command; 13] = [
         Command::TailorsMenu,
         Command::ReloadWithoutTailors,
         Command::SignIn,
@@ -524,8 +509,6 @@ mod tests {
                 Command::SavePdf,
                 Command::DevTools,
                 Command::DevConsole,
-                Command::MoveDevTools,
-                Command::DeviceView,
                 Command::TailorsMenu,
                 Command::ReloadWithoutTailors,
                 Command::AddExtension,

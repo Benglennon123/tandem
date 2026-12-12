@@ -130,7 +130,6 @@ wrap_life_span_handler! {
                 hang::untrack(browser.identifier());
                 document_pip::forget(browser.identifier());
                 crate::docked_devtools::page_closed(browser.identifier());
-                crate::tools::forget_emulation(browser.identifier());
                 crate::ahead::release(browser.identifier());
                 load::forget(browser.identifier());
                 crate::link_ahead::browser::forget(browser.identifier());

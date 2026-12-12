@@ -2,11 +2,15 @@
 //!
 //! CEF can only open DevTools as Chrome's own window, which refuses to sit inside
 //! another view on macOS. So tandem opens Chromium's DevTools page itself, in a
-//! browser of its own inside a view that belongs to no window yet, and connects it
-//! to the page through [`crate::devtools_bridge`]. The app hears
-//! [`DevToolsEvent::Opened`], puts that view beside the page or in a window, and
-//! moves it as the human likes. Closing takes the browser's view out, as CEF needs
-//! to finish closing a browser it did not make a window for. See ADR 0077.
+//! browser of its own inside a view that belongs to no window yet, connects it to
+//! the page through [`crate::devtools_bridge`], and is its embedder, as Chrome is
+//! (see [`crate::devtools_host`]). The frontend then docks itself, draws its own
+//! split, dock menu and device toolbar, and says where the page goes.
+//!
+//! The app hears [`DevToolsEvent::Opened`] and puts that view over the whole tab,
+//! with the page above it where [`DevToolsEvent::PageBounds`] says, or in a window
+//! for [`DevToolsEvent::Docked`] false. Closing takes the browser's view out, as CEF
+//! needs to finish closing a browser it did not make a window for. See ADR 0077.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,7 +22,9 @@ use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-use crate::{browsers, devtools_bridge, embed};
+use crate::devtools_embedder::Action;
+pub use crate::devtools_embedder::PageBounds;
+use crate::{browsers, devtools_bridge, devtools_host, embed};
 
 /// The size of the view DevTools are made in, in points, until the app places it.
 const SIZE: (i32, i32) = (800, 600);
@@ -42,6 +48,28 @@ pub enum DevToolsEvent {
     Closed {
         /// The ID of the browser they inspected.
         inspected: i32,
+    },
+    /// Docked DevTools put the page here, in the DevTools view's points from its top
+    /// left: beside their own panels, or inside the device toolbar's frame.
+    PageBounds {
+        /// The ID of the browser they inspect.
+        inspected: i32,
+        /// Where the page goes.
+        bounds: PageBounds,
+    },
+    /// DevTools docked beside the page, or went to a window of their own.
+    Docked {
+        /// The ID of the browser they inspect.
+        inspected: i32,
+        /// True to dock, false for a window.
+        docked: bool,
+    },
+    /// DevTools asked to open a web address in a new tab, such as a link to docs.
+    OpenUrl {
+        /// The ID of the browser they inspect.
+        inspected: i32,
+        /// The address, `http` or `https` only.
+        url: String,
     },
 }
 
@@ -146,12 +174,14 @@ pub(crate) fn open(page: &Browser, panel: Panel) {
     let mut client = FrontendClient::new(inspected);
     // The page's own profile, so a private window's DevTools keep nothing.
     let mut context = host.request_context();
+    let mut extra = None;
+    devtools_host::add_extra_info(&mut extra);
     let started = browser_host_create_browser(
         Some(&info),
         Some(&mut client),
         Some(&CefString::from(url.as_str())),
         Some(&BrowserSettings::default()),
-        None,
+        extra.as_mut(),
         context.as_mut(),
     );
     if started == 0 {
@@ -183,6 +213,21 @@ pub(crate) fn close(inspected: i32) {
     });
     if let Some(host) = browser.and_then(|b| b.host()) {
         host.close_browser(1);
+    }
+}
+
+/// Does what the frontend asked of its embedder. UI thread only.
+pub(crate) fn embedder_action(inspected: i32, action: Action) {
+    match action {
+        Action::Close => close(inspected),
+        Action::Front => {
+            if let Some(view) = OPEN.with(|o| o.borrow().get(&inspected).map(|o| o.host.clone())) {
+                emit(DevToolsEvent::Opened { inspected, view });
+            }
+        }
+        Action::Bounds(bounds) => emit(DevToolsEvent::PageBounds { inspected, bounds }),
+        Action::Docked(docked) => emit(DevToolsEvent::Docked { inspected, docked }),
+        Action::Open(url) => emit(DevToolsEvent::OpenUrl { inspected, url }),
     }
 }
 

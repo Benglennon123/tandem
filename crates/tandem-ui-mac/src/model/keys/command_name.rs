@@ -44,8 +44,6 @@ impl Command {
             Self::SavePdf => "save_pdf",
             Self::DevTools => "dev_tools",
             Self::DevConsole => "dev_console",
-            Self::MoveDevTools => "move_dev_tools",
-            Self::DeviceView => "device_view",
             Self::TailorsMenu => "tailors_menu",
             Self::ReloadWithoutTailors => "reload_without_tailors",
             Self::SignIn => "sign_in",

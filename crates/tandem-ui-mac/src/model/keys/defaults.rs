@@ -48,11 +48,6 @@ pub fn actions() -> Vec<Action> {
             "Rename Space\u{2026}",
             MenuGroup::Spaces,
         ),
-        (
-            Command::MoveDevTools,
-            "Move developer tools",
-            MenuGroup::Developer,
-        ),
     ]
     .into_iter()
     .map(|(command, title, group)| Action {
@@ -138,13 +133,6 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
             "j",
             M::CMD_OPTION,
             "JavaScript console",
-            G::Developer,
-        ),
-        shortcut(
-            C::DeviceView,
-            "m",
-            M::CMD_SHIFT,
-            "Device view",
             G::Developer,
         ),
         shortcut(C::RecentTab, TAB_KEY, M::CTRL, "Last Used Tab", G::Tab),

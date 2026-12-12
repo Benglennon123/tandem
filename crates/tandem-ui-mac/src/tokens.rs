@@ -430,25 +430,6 @@ pub mod agents_page;
 /// The passwords page in Settings. See ADR 0076.
 pub mod passwords;
 
-/// The device view: the page at another screen's size, under a bar of its own.
-/// See ADR 0077.
-pub mod device_view {
-    /// The bar over the page with the device, its size, turn and close.
-    /// `device-bar`, the panel header's height.
-    pub const BAR: f64 = 40.0;
-    /// A button in the bar. `device-button`.
-    pub const BUTTON: f64 = 28.0;
-    /// Room between the page and the desk's edges. `device-margin`.
-    pub const MARGIN: f64 = 16.0;
-    /// The strip on the page's right and bottom edges that drags its size.
-    /// `device-grip`, the panel grip's width.
-    pub const GRIP: f64 = 8.0;
-    /// The mark in the middle of a grip: its thickness and length. `device-handle`.
-    pub const HANDLE: (f64, f64) = (3.0, 24.0);
-    /// An icon in the bar.
-    pub const ICON: f64 = 13.0;
-}
-
 /// Web panels: small web pages docked beside the page. See ADR 0049.
 pub mod web_panel {
     /// The header over the top of a panel's page while the pointer is there:

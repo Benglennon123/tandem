@@ -124,8 +124,6 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     (Command::Print, "Print page", Needs::Tab),
     (Command::SavePdf, "Save as PDF", Needs::Tab),
     (Command::DevTools, "Developer tools", Needs::Tab),
-    (Command::MoveDevTools, "Move developer tools", Needs::Tab),
-    (Command::DeviceView, "Device view", Needs::Tab),
     (
         Command::TailorsMenu,
         "Tailors for this site",

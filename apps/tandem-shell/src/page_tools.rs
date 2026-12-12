@@ -1,5 +1,5 @@
-//! Zoom and print for the visible tabs. DevTools and the device view are in
-//! [`crate::dev_stage`].
+//! Zoom and print for the visible tabs. DevTools are in
+//! [`crate::devtools`].
 //!
 //! Each tab registers here when its view is made, and hands over its page's tools
 //! once the browser arrives. Zoom is remembered
@@ -57,7 +57,7 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
 
 /// Registers a tab and lays the zoom indicator over its view.
 pub(crate) fn attach(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
-    crate::dev_stage::attach(tab, view);
+    crate::devtools::attach(tab, view);
     let badge = ZoomBadge::new(mtm, view);
     with_state(|s| {
         s.tabs.insert(
@@ -73,7 +73,7 @@ pub(crate) fn attach(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
 
 /// The tab's browser arrived. Its tools work from now on.
 pub(crate) fn set_tools(tab: TabId, tools: PageTools) {
-    crate::dev_stage::set_tools(tab, tools.clone());
+    crate::devtools::set_tools(tab, tools.clone());
     with_state(|s| {
         if let Some(t) = s.tabs.get_mut(&tab) {
             t.tools = Some(tools);
@@ -83,7 +83,7 @@ pub(crate) fn set_tools(tab: TabId, tools: PageTools) {
 
 /// Forgets a closed tab.
 pub(crate) fn detach(tab: TabId) {
-    crate::dev_stage::detach(tab);
+    crate::devtools::detach(tab);
     with_state(|s| {
         s.tabs.remove(&tab);
     });
@@ -112,7 +112,7 @@ pub(crate) fn address_changed(tab: TabId, url: &str) {
 /// Runs a zoom, print, DevTools or add extension command on a tab. Other commands
 /// are ignored.
 pub(crate) fn command(tab: TabId, command: Command) {
-    if crate::dev_stage::command(tab, command) {
+    if crate::devtools::command(tab, command) {
         return;
     }
     with_state(|s| {

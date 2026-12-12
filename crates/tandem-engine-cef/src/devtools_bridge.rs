@@ -17,6 +17,7 @@ use std::time::Duration;
 use cef::*;
 use serde_json::{Value, json};
 
+use crate::devtools_embedder as embedder;
 use crate::devtools_wire::{self as wire, FRONTEND_IDS, FRONTEND_ORIGIN, Frame};
 use crate::embed::{devtools, post_to_ui};
 use crate::{browsers, targets};
@@ -24,6 +25,9 @@ use crate::{browsers, targets};
 /// The ID of tandem's own call that finds the element to inspect. Below the
 /// frontend's range, so its reply never reaches the frontend as a reply.
 const INSPECT_ID: i64 = FRONTEND_IDS - 1;
+
+/// The path, after a DevTools' own, of its host's embedder connection.
+const EMBEDDER_PATH: &str = "/embedder";
 
 /// How long a new connection may take to send its request.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
@@ -51,8 +55,10 @@ enum Out {
 /// One open DevTools' place on the wire.
 struct Slot {
     inspected: i32,
-    /// The connection now, to end it when DevTools close.
+    /// The protocol connection now, to end it when DevTools close.
     stream: Option<TcpStream>,
+    /// The embedder connection now, from tandem's DevTools host.
+    embedder: Option<TcpStream>,
     /// Shared with the connection's threads.
     state: Arc<Mutex<Pending>>,
 }
@@ -106,12 +112,14 @@ pub(crate) fn frontend_url(inspected: i32, console: bool) -> Option<String> {
         Slot {
             inspected,
             stream: None,
+            embedder: None,
             state: Arc::default(),
         },
     );
     let panel = if console { "&panel=console" } else { "" };
+    // `can_dock` lets the frontend dock itself, as Chrome's does.
     Some(format!(
-        "devtools://devtools/bundled/devtools_app.html?ws=127.0.0.1:{port}/{path}{panel}"
+        "devtools://devtools/bundled/devtools_app.html?ws=127.0.0.1:{port}/{path}&can_dock=true{panel}"
     ))
 }
 
@@ -146,7 +154,7 @@ pub(crate) fn close(inspected: i32) {
     };
     // Ending the connection ends its thread, which undoes what the frontend left.
     for slot in gone {
-        if let Some(stream) = slot.stream {
+        for stream in [slot.stream, slot.embedder].into_iter().flatten() {
             let _ = stream.shutdown(Shutdown::Both);
         }
     }
@@ -197,6 +205,11 @@ fn serve(mut stream: TcpStream) {
         return;
     };
     let path = upgrade.path.trim_start_matches('/').to_owned();
+    if let Some(token) = path.strip_suffix(EMBEDDER_PATH) {
+        let origin_ok = upgrade.origin.as_deref() == Some(FRONTEND_ORIGIN);
+        serve_embedder(stream, &upgrade.key, token, origin_ok);
+        return;
+    }
     let claimed = (upgrade.origin.as_deref() == Some(FRONTEND_ORIGIN))
         .then(|| {
             let mut all = slots();
@@ -245,6 +258,67 @@ fn serve(mut stream: TcpStream) {
     let enabled = std::mem::take(&mut lock(&state).enabled);
     post_to_ui(move || detach(inspected, &enabled));
     tracing::info!(browser = inspected, "devtools frontend disconnected");
+}
+
+/// Runs the embedder connection from tandem's DevTools host: hands what the app
+/// must do to the UI thread.
+fn serve_embedder(mut stream: TcpStream, key: &str, token: &str, origin_ok: bool) {
+    let claimed = origin_ok
+        .then(|| {
+            let mut all = slots();
+            let slot = all.get_mut(token).filter(|s| s.embedder.is_none())?;
+            slot.embedder = stream.try_clone().ok();
+            Some(slot.inspected)
+        })
+        .flatten();
+    let Some(inspected) = claimed else {
+        tracing::warn!("devtools bridge refused an embedder connection");
+        let _ = stream.write_all(wire::REFUSED.as_bytes());
+        return;
+    };
+    if stream
+        .write_all(wire::accept_response(key).as_bytes())
+        .is_ok()
+    {
+        let _ = stream.set_read_timeout(None);
+        let _ = stream.set_nodelay(true);
+        embedder_loop(&mut stream, inspected);
+    }
+    let _ = stream.shutdown(Shutdown::Both);
+    if let Some(slot) = slots().get_mut(token) {
+        slot.embedder = None;
+    }
+}
+
+fn embedder_loop(stream: &mut TcpStream, inspected: i32) {
+    let mut decoder = wire::Decoder::default();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = match stream.read(&mut buf) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => n,
+        };
+        let Ok(frames) = decoder.push(&buf[..n]) else {
+            return;
+        };
+        for frame in frames {
+            match frame {
+                Frame::Text(raw) => {
+                    if let Some(action) = embedder::read(&raw) {
+                        post_to_ui(move || {
+                            crate::docked_devtools::embedder_action(inspected, action)
+                        });
+                    }
+                }
+                Frame::Ping(payload) => {
+                    if stream.write_all(&wire::pong_frame(&payload)).is_err() {
+                        return;
+                    }
+                }
+                Frame::Close => return,
+            }
+        }
+    }
 }
 
 /// Lets the frontend connect again on the same path, as after it reloads.
@@ -407,8 +481,6 @@ fn detach(inspected: i32, enabled: &[String]) {
         let params = serde_json::from_str(params).unwrap_or_else(|_| json!({}));
         devtools::send_once(&host, method, params);
     }
-    // The cleanup cleared emulation, which the device view may want on.
-    crate::tools::reapply_emulation(inspected);
 }
 
 wrap_dev_tools_message_observer! {
