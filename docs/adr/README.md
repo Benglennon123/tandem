@@ -81,3 +81,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0074](0074-calls-float-in-their-own-window.md) | Calls float in their own window | Proposed |
 | [0075](0075-chromiums-sandbox-is-on.md) | Chromium's sandbox is on | Accepted |
 | [0076](0076-a-passwords-page.md) | A passwords page in Settings | Accepted |
+| [0077](0077-searches-the-engine-suggested-load-ahead.md) | Searches the engine suggested load ahead | Accepted |

@@ -304,19 +304,33 @@ impl CommandBar {
         agent_tab: bool,
         now: SystemTime,
     ) -> Option<super::ahead::Target> {
-        let url = match &self.items.get(self.selected)?.action {
-            CommandAction::Open(url) => url.as_str(),
-            _ => return None,
+        let item = self.items.get(self.selected)?;
+        let CommandAction::Open(url) = &item.action else {
+            return None;
         };
         super::ahead::target(&super::ahead::Inputs {
             mode: self.mode?,
             typed: self.query.trim(),
             url: Some(url),
+            suggested_search: self.suggested_search(item, url),
             history: self.found.candidates(),
             private,
             agent_tab,
             now,
         })
+    }
+
+    /// True when `item` searches the default engine for a query the engine
+    /// suggested, as a suggestion row or the typed search matching one exactly.
+    /// A bang search opens another site, so it never counts.
+    fn suggested_search(&self, item: &CommandItem, url: &str) -> bool {
+        matches!(item.kind, RowKind::Search | RowKind::Suggestion)
+            && url == self.search.search_url(&item.title)
+            && self
+                .suggestions
+                .list()
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(&item.title))
     }
 
     /// A delete key is about to change the input. The edit that follows removes
@@ -729,6 +743,31 @@ mod tests {
         bar.set_query("quiet words", &b);
         let search = bar.ahead_target(false, false, SystemTime::now());
         assert!(search.is_some_and(|t| !t.load));
+        Ok(())
+    }
+
+    #[test]
+    fn a_search_the_engine_suggested_may_load_ahead() -> anyhow::Result<()> {
+        let (b, _, _) = sample();
+        let mut bar = CommandBar::default();
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("weather lon", &b);
+        bar.suggestions_arrived("weather lon", vec!["weather london".into()], &b);
+        // Half a word the engine never offered loads nothing.
+        let partial = bar.ahead_target(false, false, SystemTime::now());
+        assert!(partial.is_some_and(|t| !t.load));
+        bar.set_query("weather london", &b);
+        let target = bar.ahead_target(false, false, SystemTime::now());
+        let target = target.ok_or_else(|| anyhow::anyhow!("no target"))?;
+        assert!(target.load);
+        assert_eq!(
+            target.url,
+            SearchEngine::default().search_url("weather london")
+        );
+        // A bang opens another site, never loaded ahead as a search.
+        bar.set_query("!gh weather london", &b);
+        let bang = bar.ahead_target(false, false, SystemTime::now());
+        assert!(bang.is_none_or(|t| !t.load));
         Ok(())
     }
 

@@ -776,6 +776,8 @@ Measured December 2026 with `scripts/dev/ahead-test.sh` on a release bundle, CEF
 - With the guard rails, the same 8 sites were all still served ahead: none refused a request with `Sec-Purpose`. A local page that called `alert()` only when loaded ahead was refused and dropped, and Return loaded it fresh with no dialog.
 - At rest it costs nothing. `just mem-quick` with `TANDEM_LOAD_AHEAD=1` read 1152 MB for 6 tabs against 1219 to 1285 MB for the baseline, within its noise, since nothing is typed.
 
+Searches the engine suggested load ahead too (ADR 0077). On 8 live Google searches, 2 runs, 15 of 16 opens used the page loaded ahead: commit fell from 76 to 181 ms to 0 ms, while loaded stayed within noise, since Google's later requests run after Return. About one page per search loaded at a word end and was dropped at the next key.
+
 ### Launch findings
 
 Measured November 2026 on a release bundle, an isolated profile, 30 restored tabs in one space. Times are from process start, warm runs only. Pages end on Chromium's error page because DNS fails in the agent sandbox, so `first page` is `launch first failure`. Launched straight from the executable, not through Launch Services. The after runs still had a symbol warm-up thread that was then removed, since it did not help (see below).
