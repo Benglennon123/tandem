@@ -92,7 +92,7 @@ The first launch opens a welcome that fills the browser window. `model::welcome`
 - The welcome covers the sidebar, the page and the command bar. While it shows, the sidebar does not peek and chrome commands and their menu items are off, so Return and Escape reach it. The traffic lights stay.
 - Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window. "Skip setup" and Escape leave without adding any.
 - When it closes on a window with no tabs, the command bar opens.
-- `settings.welcome.shown` is set when it opens, so leaving it early does not bring it back. The app menu's "Welcome to tandem" opens it again over the window the human used last.
+- `settings.welcome.shown` is set when it opens, so leaving it early does not bring it back.
 - Titles use the display serif, the only place in the app it appears.
 
 ## Settings

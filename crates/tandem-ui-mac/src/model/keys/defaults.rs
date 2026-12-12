@@ -35,17 +35,17 @@ pub fn actions() -> Vec<Action> {
     let unbound = [
         (
             Command::ToggleEssential,
-            "Add to or Remove from Essentials",
+            "Add to or remove from Essentials",
             MenuGroup::Tab,
         ),
         (
             Command::Split(SplitCommand::Swap),
-            "Swap Split Panes",
+            "Swap split panes",
             MenuGroup::Tab,
         ),
         (
             Command::RenameSpace,
-            "Rename Space\u{2026}",
+            "Rename space\u{2026}",
             MenuGroup::Spaces,
         ),
     ]
@@ -66,50 +66,50 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
     use MenuGroup as G;
     use Modifiers as M;
     let mut all = vec![
-        shortcut(C::NewTab, "t", M::CMD, "New Tab", G::File),
-        shortcut(C::NewWindow, "n", M::CMD, "New Window", G::File),
+        shortcut(C::NewTab, "t", M::CMD, "New tab", G::File),
+        shortcut(C::NewWindow, "n", M::CMD, "New window", G::File),
         shortcut(
             C::NewPrivateWindow,
             "n",
             M::CMD_SHIFT,
-            "New Private Window",
+            "New private window",
             G::File,
         ),
-        shortcut(C::EditUrl, "l", M::CMD, "Open Location", G::File),
-        shortcut(C::CloseTab, "w", M::CMD, "Close Tab", G::File),
+        shortcut(C::EditUrl, "l", M::CMD, "Open location", G::File),
+        shortcut(C::CloseTab, "w", M::CMD, "Close tab", G::File),
         shortcut(
             C::ReopenClosedTab,
             "t",
             M::CMD_SHIFT,
-            "Reopen Closed Tab",
+            "Reopen closed tab",
             G::File,
         ),
         shortcut(C::Find, "f", M::CMD, "Find\u{2026}", G::Edit),
-        shortcut(C::FindNext, "g", M::CMD, "Find Next", G::Edit),
-        shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
-        shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
+        shortcut(C::FindNext, "g", M::CMD, "Find next", G::Edit),
+        shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find previous", G::Edit),
+        shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close find bar", G::Edit),
         shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
         super::super::link::copy_markdown_shortcut(),
-        shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
+        shortcut(C::ToggleCompact, "b", M::CMD, "Toggle sidebar", G::View),
         shortcut(C::OpenAgents, "a", M::CMD_SHIFT, "Agents", G::View),
         shortcut(
             C::ToggleAgentPanel,
             "b",
             M::CMD_OPTION,
-            "Toggle Agent Panel",
+            "Toggle agent panel",
             G::View,
         ),
         shortcut(
             C::TogglePanel,
             "p",
             M::CMD_OPTION,
-            "Toggle Web Panel",
+            "Toggle web panel",
             G::View,
         ),
-        shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
-        shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
-        shortcut(C::Back, "[", M::CMD, "Back", G::View),
-        shortcut(C::Forward, "]", M::CMD, "Forward", G::View),
+        shortcut(C::Reload, "r", M::CMD, "Reload page", G::View),
+        shortcut(C::Stop, ".", M::CMD, "Stop loading", G::View),
+        shortcut(C::Back, "[", M::CMD, "Back", G::History),
+        shortcut(C::Forward, "]", M::CMD, "Forward", G::History),
         shortcut(C::ZoomIn, "=", M::CMD, "Zoom in", G::View),
         shortcut(C::ZoomOut, "-", M::CMD, "Zoom out", G::View),
         shortcut(C::ZoomReset, "0", M::CMD, "Actual size", G::View),
@@ -135,52 +135,46 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
             "JavaScript console",
             G::Developer,
         ),
-        shortcut(C::RecentTab, TAB_KEY, M::CTRL, "Last Used Tab", G::Tab),
+        shortcut(C::RecentTab, TAB_KEY, M::CTRL, "Last used tab", G::Tab),
         shortcut(
             C::RecentTabForward,
             TAB_KEY,
             M::CTRL_SHIFT,
-            "Next Used Tab",
+            "Next used tab",
             G::Tab,
         ),
-        shortcut(C::NextTab, DOWN_KEY, M::CMD_OPTION, "Next Tab", G::Tab),
+        shortcut(C::NextTab, DOWN_KEY, M::CMD_OPTION, "Next tab", G::Tab),
         shortcut(
             C::PreviousTab,
             UP_KEY,
             M::CMD_OPTION,
-            "Previous Tab",
+            "Previous tab",
             G::Tab,
         ),
-        shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
-        shortcut(C::DuplicateTab, "d", M::CMD_SHIFT, "Duplicate Tab", G::Tab),
-        shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
-        shortcut(C::ShowHistory, "y", M::CMD, "Show History", G::History),
+        shortcut(C::TogglePin, "d", M::CMD, "Pin or unpin tab", G::Tab),
+        shortcut(C::DuplicateTab, "d", M::CMD_SHIFT, "Duplicate tab", G::Tab),
+        shortcut(C::ToggleMute, "m", M::CTRL, "Mute or unmute tab", G::Tab),
+        shortcut(C::ShowHistory, "y", M::CMD, "Show history", G::History),
         shortcut(
             C::ShowClosedTabs,
             "y",
             M::CMD_SHIFT,
-            "Closed Tabs",
+            "Closed tabs",
             G::History,
         ),
-        shortcut(
-            C::ShowDownloads,
-            "l",
-            M::CMD_OPTION,
-            "Downloads",
-            G::History,
-        ),
+        shortcut(C::ShowDownloads, "l", M::CMD_OPTION, "Downloads", G::Window),
         shortcut(
             C::ClearBrowsingData,
             DELETE_KEY,
             M::CMD_SHIFT,
-            "Clear Browsing Data…",
+            "Clear browsing data…",
             G::History,
         ),
     ];
     all.extend(super::super::split::shortcuts());
     for n in 1..=9u8 {
         let title = if n == 9 {
-            "Last Tab".to_owned()
+            "Last tab".to_owned()
         } else {
             format!("Tab {n}")
         };
@@ -196,21 +190,21 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
         C::NewSpace,
         "n",
         M::CTRL_SHIFT,
-        "New Space…",
+        "New space…",
         G::Spaces,
     ));
     all.push(shortcut(
         C::NextSpace,
         "]",
         M::CMD_SHIFT,
-        "Next Space",
+        "Next space",
         G::Spaces,
     ));
     all.push(shortcut(
         C::PreviousSpace,
         "[",
         M::CMD_SHIFT,
-        "Previous Space",
+        "Previous space",
         G::Spaces,
     ));
     for n in 1..=9u8 {
@@ -244,7 +238,7 @@ pub fn default_alternates() -> Vec<Shortcut> {
             Command::ToggleCompact,
             "s",
             Modifiers::CMD,
-            "Toggle Sidebar",
+            "Toggle sidebar",
             MenuGroup::View,
         ),
     ]
