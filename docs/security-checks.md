@@ -1,6 +1,8 @@
 # Security checks
 
-The security suite looks for known holes in what tandem ships and how it is built. It runs in `.github/workflows/security.yml` on every pull request and push to main, and every night at 04:00 UTC, since new advisories and CEF releases land on code that has not changed. The checks run side by side, the suite takes about 15 seconds, and none of them builds the app.
+The security suite looks for known holes in what tandem ships and how it is built. It runs in `.github/workflows/security.yml` on every pull request and push to main, and every night at 04:00 UTC. The checks run side by side, the suite takes about 15 seconds, and none of them builds the app.
+
+New advisories and CEF releases land on code that has not changed. So a pull request or push runs a check only when the files it reads change, as the cargo-deny and RustSec docs recommend. `scripts/check/security-changes.sh` decides which. The secrets check always runs. The nightly run checks everything, and a failure opens an issue titled "Nightly security check failed", or comments on the open one. Close the issue once the fix is merged.
 
 Run it locally with `just security`. It needs `uv`, `gitleaks` and `pnpm`.
 
@@ -8,11 +10,11 @@ Run it locally with `just security`. It needs `uv`, `gitleaks` and `pnpm`.
 
 | Check | Tool | Fails when |
 | --- | --- | --- |
-| Rust dependencies | `cargo deny check advisories sources` | A crate has a RustSec advisory, is yanked, or comes from somewhere other than crates.io. |
-| Workflows | `zizmor` | A GitHub workflow can be injected into, leaks a credential, or uses an action with a known flaw. |
+| Rust dependencies | `cargo deny check advisories sources` | A crate has a RustSec advisory, is yanked, or comes from somewhere other than crates.io. Runs when a `Cargo.toml`, `Cargo.lock` or `deny.toml` changes. |
+| Workflows | `zizmor` | A GitHub workflow can be injected into, leaks a credential, or uses an action with a known flaw. Runs when a workflow changes. |
 | Secrets | `gitleaks` | A secret is anywhere in the git history, even one committed and then deleted. A pull request or push scans the history its commit reaches. The nightly run scans every branch. `just ci` scans the commits a branch adds. |
-| Website packages | `pnpm audit` | A package in `site/pnpm-lock.yaml` has a moderate or worse advisory. |
-| Chromium | `scripts/check/chromium-fresh.sh` | A newer stable CEF than the one tandem pins is out for macOS on Apple silicon. |
+| Website packages | `pnpm audit` | A package in `site/pnpm-lock.yaml` has a moderate or worse advisory. Runs when the site's packages change. |
+| Chromium | `scripts/check/chromium-fresh.sh` | A newer stable CEF than the one tandem pins is out for macOS on Apple silicon. Runs when `Cargo.lock` changes, where the pin lives. |
 
 The Chromium check matters most. Chromium is most of what tandem ships, and each CEF release carries its security fixes. The check also warns, without failing, when Chrome stable is a major version ahead of the newest CEF. Those fixes reach tandem once CEF ships them.
 
