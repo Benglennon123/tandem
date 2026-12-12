@@ -15,7 +15,7 @@ use crate::model::{licenses, update};
 use crate::tokens::{Color, space, text};
 
 /// Under the checkbox, when this build can update.
-const AUTOMATIC_HINT: &str = "tandem checks once a day and downloads new versions in the \
+const AUTOMATIC_HINT: &str = "tandem checks every hour and downloads new versions in the \
      background. They install the next time you quit, so nothing restarts while you or an \
      agent is working.";
 /// Under the checkbox, in a build that cannot update.
