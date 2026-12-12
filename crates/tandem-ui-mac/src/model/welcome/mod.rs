@@ -8,14 +8,17 @@
 //! Essentials are suggested from history, which holds what the import brought in,
 //! so the suggestions are the human's own sites.
 //!
+//! - `landing`: what the window shows as the welcome leaves.
 //! - `layout`: where everything sits in the window, from measured text heights.
 //! - `suggest`: the Essentials to offer.
 //! - `picks`: which of them are picked, and the grid they sit in.
 
+mod landing;
 mod layout;
 mod picks;
 mod suggest;
 
+pub use landing::Landing;
 pub use layout::{BUTTON_HEIGHT, COLUMN, PROGRESS_HEIGHT, SHIFT, WelcomeHeights, WelcomeLayout};
 pub use picks::{EssentialPicks, PICK_COLUMNS, PICK_GAP, PICK_ICON, PICK_TILE_HEIGHT, pick_grid};
 pub use suggest::{

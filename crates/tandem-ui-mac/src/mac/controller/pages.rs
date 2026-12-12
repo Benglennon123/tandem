@@ -31,7 +31,11 @@ impl State {
                 }
             }
         }
-        self.ui.empty.setHidden(active.is_some());
+        // "No tabs yet" only when the space truly has none. A space with tabs but
+        // none open, as after the welcome adds Essentials, is a quiet sheet.
+        let space_empty =
+            self.browser.active_space().is_empty() && self.browser.essentials().is_empty();
+        self.ui.empty.setHidden(active.is_some() || !space_empty);
         let Some(tab) = active else { return };
         let mtm = self.mtm;
         let profile = self.browser.profile_of(tab.id);

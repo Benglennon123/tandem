@@ -15,7 +15,7 @@
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `key-unreachable`, `key-lost` and `key-lost-passwords`, the alerts of a launch
 //! without its key, only with `--snapshot`,
-//! `downloads-list`, the same with the Downloads list open, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
+//! `downloads-list`, the same with the Downloads list open, `landing`, the window as the welcome leaves it after adding Essentials and a Pinned folder, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
@@ -127,6 +127,9 @@ fn main() -> anyhow::Result<()> {
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
+    if demo.as_deref() == Some("landing") {
+        browser = landing_browser()?;
+    }
     if let Some(which @ ("many-tabs" | "many-tabs-end")) = demo.as_deref() {
         many_tabs(&mut browser, which == "many-tabs-end")?;
     }
@@ -260,6 +263,8 @@ fn main() -> anyhow::Result<()> {
                 .map_or("git", String::as_str);
             chrome.set_command_query(query);
         }
+        // As the welcome leaves after adding pages: the sidebar out, the bar open.
+        Some("landing") => chrome.perform(Command::NewTab),
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
         Some("closed") => chrome.perform(Command::ShowClosedTabs),
@@ -415,6 +420,38 @@ fn main() -> anyhow::Result<()> {
     }
 
     // Spaces and tabs to look at.
+    /// A first run once the welcome added Essentials and an imported folder:
+    /// nothing open yet.
+    fn landing_browser() -> anyhow::Result<Browser> {
+        let mut b = Browser::new("Personal");
+        for (url, title) in [
+            ("https://mail.google.com/", "Gmail"),
+            ("https://calendar.google.com/", "Calendar"),
+            ("https://github.com/", "GitHub"),
+            ("https://www.notion.so/", "Notion"),
+            ("https://www.figma.com/", "Figma"),
+            ("https://www.youtube.com/", "YouTube"),
+        ] {
+            b.add_essential_page(url, title);
+        }
+        // As the welcome's import does, through the same model call.
+        let page = |url: &str, title: &str| tandem_ui_mac::model::import_setup::SetupPage {
+            url: url.to_owned(),
+            title: title.to_owned(),
+        };
+        b.apply_import(&tandem_ui_mac::model::import_setup::ImportSetup {
+            folders: vec![tandem_ui_mac::model::import_setup::SetupFolder {
+                name: "Bookmarks bar".to_owned(),
+                pages: vec![
+                    page("https://news.ycombinator.com/", "Hacker News"),
+                    page("https://doc.rust-lang.org/book/", "The Rust Book"),
+                    page("https://developer.apple.com/documentation/appkit", "AppKit"),
+                ],
+            }],
+        });
+        Ok(b)
+    }
+
     fn demo_browser() -> anyhow::Result<Browser> {
         let mut b = Browser::new("Personal");
         let personal = b.active_space().id();
