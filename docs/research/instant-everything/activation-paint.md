@@ -4,7 +4,7 @@ Overnight round, 2026-12-08. Spin-off from [pointer intent](pointer-intent.md). 
 
 ## Result
 
-Painting a prerendered page before the click wins, and is kept behind `TANDEM_PRERENDER_EARLY_PAINT`, off. Link clicks under 50 ms went from 69% to 83%, and the prerendered clicks among them from 78% to 94%, with the slowest prerendered click at 56 ms instead of 143 ms. Memory at peak was 16 MB lower and at the end 2 MB lower, within noise. It needs CEF patch `0010-paint-prerendered-pages-early.patch`. Without it, or with the flag off, nothing changes.
+Painting a prerendered page before the click wins, and was kept behind `TANDEM_PRERENDER_EARLY_PAINT`, off. It is on by default since 2026-12-12. Link clicks under 50 ms went from 69% to 83%, and the prerendered clicks among them from 78% to 94%, with the slowest prerendered click at 56 ms instead of 143 ms. Memory at peak was 16 MB lower and at the end 2 MB lower, within noise. It needs CEF patch `0010-paint-prerendered-pages-early.patch`. Without it, or with the flag off, nothing changes.
 
 Of the 20 to 60 ms from the click to a prerendered page's paint, almost none is input or activation: the browser has activated the page about 3 ms after the button goes up. The rest is the new page's first frame, which a hidden page never drew: about 4 ms waiting for a frame, 3 to 25 ms of first style, layout and paint, and about 12 ms of raster, draw and swap. The patch moves the style, layout and paint before the click.
 
