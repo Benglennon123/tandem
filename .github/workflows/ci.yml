@@ -36,6 +36,7 @@ jobs:
       packages: ${{ steps.crates.outputs.packages }}
       v8: ${{ steps.crates.outputs.v8 }}
       mac: ${{ steps.crates.outputs.mac }}
+      deps: ${{ steps.crates.outputs.deps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,12 +51,20 @@ jobs:
               echo "v8=$(scripts/check/changed-crates.py "${base[@]}" --has tandem-v8 tandem-codemode tandem-mcp)"
               # Crates with code under cfg(target_os = "macos"). Keep this list in step with them.
               echo "mac=$(scripts/check/changed-crates.py "${base[@]}" --has tandem-ui-mac tandem-passkeys tandem-access tandem-engine-cef tandem-shell tandem-memory tandem-mcp-stdio)"
+              # The files hakari and licenses read. Most pull requests touch none, and
+              # licenses alone took 1.5 to 2 minutes, longer than every other job.
+              if grep -qE '(^|/)Cargo\.(toml|lock)$|^about\.toml$|^\.config/hakari\.toml$|^rust-toolchain\.toml$|^scripts/release/licenses\.sh$|^scripts/check/check-hakari\.sh$|^\.github/workflows/ci\.yml$' <<<"$(git diff --name-only HEAD^1 HEAD)"; then
+                echo "deps=yes"
+              else
+                echo "deps=no"
+              fi
             } >> "$GITHUB_OUTPUT"
           else
             {
               echo "packages=--workspace"
               echo "v8=yes"
               echo "mac=yes"
+              echo "deps=yes"
             } >> "$GITHUB_OUTPUT"
           fi
           cat "$GITHUB_OUTPUT"
@@ -123,6 +132,8 @@ jobs:
 
   hakari:
     # The same check as `just hakari-check`: crates/tandem-workspace-hack matches the tree.
+    needs: changes
+    if: needs.changes.outputs.deps == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -139,6 +150,8 @@ jobs:
 
   licenses:
     # The same check as `just licenses-check`: every shipped crate's license is in about.toml.
+    needs: changes
+    if: needs.changes.outputs.deps == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
