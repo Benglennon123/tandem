@@ -420,6 +420,23 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_agent_task(tab, task));
     }
 
+    /// What the agent in `tab`'s chat said or did, or `None` once it ended. See
+    /// ADR 0081.
+    pub fn chat_event(&self, tab: TabId, event: Option<tandem_chat::Event>) {
+        self.controller.with_state(|s| s.chat_event(tab, event));
+    }
+
+    /// Asks the agent in the active tab's panel, as if the human typed `text` in
+    /// the ask box and pressed Return. Does nothing while chat is off.
+    pub fn ask_agent(&self, text: &str) {
+        self.controller.with_state(|s| s.ask_agent(text));
+    }
+
+    /// The agent for `tab`'s chat could not start, worded for the human.
+    pub fn chat_failed(&self, tab: TabId, why: &str) {
+        self.controller.with_state(|s| s.chat_failed(tab, why));
+    }
+
     /// Adds a step an agent took to its tab's trail, as the broker reports it.
     pub fn agent_step(&self, tab: TabId, step: tandem_core::trail::Step) {
         self.controller.with_state(|s| s.agent_step(tab, step));

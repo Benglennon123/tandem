@@ -67,6 +67,9 @@ impl State {
             (Source::Pill, ViewEvent::Pointer { kind, x, y, .. }) => self.pill_pointer(kind, x, y),
             (Source::Pill, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
             (Source::Trail, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
+            (source @ (Source::Chat | Source::ChatTabs), ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.chat_pointer(source, kind, x, y)
+            }
             // The card takes its own clicks, so they never reach the page.
             (Source::Trail, ViewEvent::Pointer { kind, x, y, .. }) => self.ask_pointer(kind, x, y),
             (Source::Replay, ViewEvent::Pointer { kind, x, y, .. }) => {

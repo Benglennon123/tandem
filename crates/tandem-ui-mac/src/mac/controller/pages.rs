@@ -95,6 +95,7 @@ impl State {
         self.idle.forget(tab);
         self.row_spinners.forget(tab);
         self.content.tab_closed(tab);
+        self.chat_tab_closed(tab);
         if self.hover == Some(SidebarHit::Close(tab)) {
             self.hover = None;
         }

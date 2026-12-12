@@ -287,6 +287,21 @@ mod tests {
     }
 
     #[test]
+    fn a_second_ask_gets_its_own_run() {
+        let mut c = Chat::default();
+        c.ask("one");
+        c.step("read the page".into());
+        c.event(&Event::Text("done".into()));
+        c.event(&done(None));
+        c.ask("two");
+        c.step("read the page".into());
+        assert!(matches!(
+            c.rows().last(),
+            Some(ChatRow::Run { live: true, .. })
+        ));
+    }
+
+    #[test]
     fn nothing_is_sent_while_working_or_blank() {
         let mut c = Chat::default();
         assert_eq!(c.ask("   "), None);

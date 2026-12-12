@@ -31,6 +31,8 @@ mod agents;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod blocking;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod chat;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;

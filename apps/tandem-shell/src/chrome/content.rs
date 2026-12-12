@@ -553,6 +553,7 @@ impl ContentSource for CefContent {
 
     fn tab_closed(&mut self, tab: TabId) {
         crate::places::forget(tab);
+        crate::chat::stop(tab);
         crate::last_frames::forget(tab);
         crate::picture_book::forget_tab(tab);
         super::reloads::closed(tab);
@@ -732,6 +733,10 @@ impl ContentSource for CefContent {
 
     fn answer_approval(&mut self, tab: TabId, answer: Answer) {
         self.reporter.answer(tab, answer);
+    }
+
+    fn chat_ask(&mut self, tab: TabId, here: &tandem_chat::Here, message: &str) {
+        crate::chat::ask(tab, here, message);
     }
 
     fn cancel_download(&mut self, id: DownloadId) {

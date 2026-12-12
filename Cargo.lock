@@ -3566,6 +3566,7 @@ dependencies = [
  "tandem-account",
  "tandem-adblock",
  "tandem-broker",
+ "tandem-chat",
  "tandem-core",
  "tandem-durable",
  "tandem-engine",

@@ -53,6 +53,8 @@ pub(super) struct Ui {
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.
     pub(super) trail: super::trail::TrailViews,
+    /// The Steps and Chat tabs, the conversation and the ask box. See ADR 0081.
+    pub(super) chat: super::chat::ChatViews,
     /// The approval ask in the panel's steps, and the card over the page.
     pub(super) approval: super::approval::ApprovalViews,
     /// The replay card over the page.
@@ -239,6 +241,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let pill = build_pill(mtm, controller, &root);
     let trail = super::trail::build_trail(mtm, controller, &root);
     let approval = super::approval::build_approval(mtm, controller, &trail.host);
+    let chat = super::chat::build_chat(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
 
     window.setContentView(Some(&root));
@@ -277,6 +280,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         update,
         pill,
         trail,
+        chat,
         approval,
         replay,
         dots: Vec::new(),

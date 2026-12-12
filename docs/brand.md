@@ -401,7 +401,7 @@ The human can ask the agent in its panel. Behind `TANDEM_CHAT`. See [ADR 0081](a
 - "Thinking" before the first step is a breathing accent dot alone.
 - A problem is one `small` line in `needs-you`, worded for the human.
 - The ask box shows only when tandem can run the agent. The "This tab" chip is `wash` with the tab's icon. Under the chips, "Claude Code" in `caption` `ink-3` says what runs.
-- With no agent in the tab, ⌥⌘B opens the panel on Chat alone, with the ring mark and "Ask an agent" as its name.
+- With no agent in the tab, ⌥⌘B opens the panel on Chat alone: the mark and name of the agent that will run, "Ask about this tab" in `ink-3` under it, and the fold, which closes it. No action, no replay.
 
 ### The agents page
 

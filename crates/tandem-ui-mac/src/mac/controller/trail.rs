@@ -47,6 +47,7 @@ const TEXT_X: f64 = PAD + MARKER_COLUMN + space::S12;
 impl State {
     /// The broker reports a step an agent took in `tab`.
     pub(crate) fn agent_step(&mut self, tab: TabId, step: Step) {
+        self.chat_step(tab, &step);
         if let Err(error) = self.browser.push_step(tab, step) {
             tracing::debug!(%tab, %error, "step for a tab that is not an agent's");
             return;
@@ -55,6 +56,7 @@ impl State {
             let chrome = self.chrome_now();
             self.sync_pill(&chrome);
             self.sync_trail(&chrome);
+            self.sync_chat(&chrome);
         }
     }
 
@@ -93,6 +95,7 @@ impl State {
             let agent = tab.agent.as_ref()?;
             Some((tab.id, agent, panel?.0))
         });
+        let shown = shown.filter(|_| self.steps_showing());
         let Some((tab, agent, panel)) = shown else {
             trail.host.setHidden(true);
             ask_views.hide();
@@ -105,7 +108,7 @@ impl State {
         let live = self.appearance.tone(GroupState::of([&agent.control])) == Tone::Live;
         let lines = agent.lines(live);
         let steps_top = self.steps_top();
-        let room = (panel.height - steps_top - PAD).max(0.0);
+        let room = (panel.height - steps_top - PAD - self.chat_reserve()).max(0.0);
         let frame = Rect::new(panel.x, panel.y + steps_top, panel.width, room);
         let text_w = (frame.width - TEXT_X - PAD).max(0.0);
         // The ask sits under its line, so it counts as part of that line's height.

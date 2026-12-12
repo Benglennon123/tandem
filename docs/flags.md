@@ -33,6 +33,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_RECIPES` | Recipes: saving a code mode script that worked and running it again without the model. | Off | `crates/tandem-recipes/src/lib.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
+| `TANDEM_CHAT` | Chat in the agent panel: ask the agent, run on your own Claude Code, from the panel beside the page. | Off | `crates/tandem-ui-mac/src/mac/controller/chat.rs` | [0081](adr/0081-chat-with-an-agent-in-its-panel.md) |
 | `TANDEM_ACCOUNT` | The tandem account: sign in through WorkOS, kept in the Keychain. | Off | `crates/tandem-account/src/lib.rs` | [0063](adr/0063-a-tandem-account-through-workos.md) |
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |

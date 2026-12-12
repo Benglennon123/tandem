@@ -104,10 +104,14 @@ impl State {
 
     /// How the active tab wants its panel: `None` on a tab no agent owns.
     fn wanted_dock(&self) -> Option<Dock> {
-        self.browser.active_tab()?.agent.as_ref()?;
         if self.cover_open() {
             return None;
         }
+        // A chat on a tab no agent holds is always open. ⌥⌘B closes it.
+        if self.chat_only() {
+            return Some(Dock::Open);
+        }
+        self.browser.active_tab()?.agent.as_ref()?;
         Some(if self.trail_open() {
             Dock::Open
         } else {
@@ -147,6 +151,9 @@ impl State {
         pill.press.set(press);
         self.show_pill_buttons();
         match clicked {
+            Some(Part::Fold) if self.chat_only() => {
+                self.toggle_chat_panel();
+            }
             Some(Part::Fold) => self.toggle_trail(),
             Some(Part::Replay) => {
                 if self.replay_showing() {
@@ -194,6 +201,12 @@ impl State {
     pub(super) fn sync_pill(&self, _chrome: &ChromeLayout) {
         let pill = &self.ui.pill;
         let agent = self.browser.active_tab().and_then(|t| t.agent.as_ref());
+        if agent.is_none()
+            && self.chat_only()
+            && let Some((frame, _)) = pill.docked.get()
+        {
+            return self.sync_pill_chat(frame);
+        }
         let (Some(agent), Some((frame, dock))) = (agent, pill.docked.get()) else {
             pill.host.setHidden(true);
             self.ui.card.set_outline(None);
@@ -272,6 +285,11 @@ impl State {
         let open = dock == Dock::Open;
         for view in [&pill.name, &pill.status, &pill.steps, &pill.count] {
             view.setHidden(!open);
+        }
+        // With chat, the Steps and Chat tabs take the steps row.
+        if self.chat_here() {
+            pill.steps.setHidden(true);
+            pill.count.setHidden(true);
         }
         pill.task.setHidden(!open || agent.task.is_none());
         let acts = !agent.done;
@@ -406,6 +424,65 @@ impl State {
             spots = rail_spots(spots, Rect::new(0.0, 0.0, w, h));
         }
         *pill.spots.borrow_mut() = spots;
+        self.show_pill_buttons();
+        pill.host.setHidden(false);
+    }
+}
+
+impl State {
+    /// The open panel on a tab no agent holds, opened to chat: the agent's mark
+    /// and name, a quiet line, and the fold. No action, no replay, no steps yet.
+    fn sync_pill_chat(&self, frame: Rect) {
+        let pill = &self.ui.pill;
+        self.ui.card.set_outline(None);
+        breathe(&pill.dot, false);
+        pill.dot.setHidden(true);
+        pill.host.setFrame(ns_rect(frame));
+        let (w, h) = (frame.width, frame.height);
+        pill.body.setFrame(ns_rect(Rect::new(0.0, 0.0, w, h)));
+        for view in [&pill.steps, &pill.count, &pill.task] {
+            view.setHidden(true);
+        }
+        pill.action.body.setHidden(true);
+        pill.action_icon.body.setHidden(true);
+        pill.replay.body.setHidden(true);
+        pill.unfold.body.setHidden(true);
+        pill.name.setHidden(false);
+        pill.status.setHidden(false);
+        pill.rule.setHidden(false);
+        let on_right = PanelSide::across_from(self.sidebar.side()) == PanelSide::Right;
+        pill.fold.set_icon(if on_right {
+            "sidebar.right"
+        } else {
+            "sidebar.left"
+        });
+        pill.fold
+            .set_word(&tool_tip("Close panel", Command::ToggleAgentPanel));
+        let fold = Rect::new(fold_x(w, BUTTON, RAIL, on_right), PAD, BUTTON, BUTTON);
+        let mark_x = if on_right {
+            PAD
+        } else {
+            fold.max_x() + space::S8
+        };
+        pill.mark
+            .show(self.mtm, mark_for("claude"), mark_x, PAD, MARK);
+        let text_x = mark_x + MARK + space::S12;
+        let name_end = if on_right {
+            fold.x - space::S8
+        } else {
+            w - PAD
+        };
+        set_text(&pill.name, &title_for("claude"));
+        place_at(&pill.name, text_x, PAD - 2.0, name_end - text_x, 30.0);
+        set_text(&pill.status, "Ask about this tab");
+        pill.status.setTextColor(Some(&color(Color::Ink3)));
+        place_at(&pill.status, text_x, PAD + 28.0, w - text_x - PAD, 18.0);
+        let rule_y = self.steps_top() - 32.0 - space::S8 - space::S8;
+        pill.rule
+            .setFrame(ns_rect(Rect::new(0.0, rule_y, w, HAIRLINE)));
+        pill.fold.place_box(fold);
+        pill.fold.body.setHidden(false);
+        *pill.spots.borrow_mut() = vec![(Part::Fold, fold)];
         self.show_pill_buttons();
         pill.host.setHidden(false);
     }

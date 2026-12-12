@@ -159,6 +159,15 @@ pub const RECIPES: Flag = flag(
     "crates/tandem-recipes/src/lib.rs",
     Some(29),
 );
+/// Chat with an agent in its panel, run on the human's own Claude Code.
+pub const CHAT: Flag = flag(
+    "TANDEM_CHAT",
+    Kind::Product,
+    "Chat in the agent panel: ask the agent, run on your own Claude Code, from the panel beside the page.",
+    Unset::Off,
+    "crates/tandem-ui-mac/src/mac/controller/chat.rs",
+    Some(81),
+);
 /// The free, optional tandem account, signed in through WorkOS.
 pub const ACCOUNT: Flag = flag(
     "TANDEM_ACCOUNT",
@@ -563,6 +572,7 @@ pub const APP: Flag = flag(
 /// Every variable, in the order `docs/flags.md` lists them within each kind.
 pub const ALL: &[Flag] = &[
     RECIPES,
+    CHAT,
     ACCOUNT,
     TAILORS,
     WEB_PANELS,
@@ -930,6 +940,7 @@ const ADR_FILES: &[(u16, &str)] = &[
     (64, "0064-prerender-links-on-hover.md"),
     (72, "0072-seen-frames-are-kept-on-disk.md"),
     (73, "0073-import-and-fill-saved-passwords.md"),
+    (81, "0081-chat-with-an-agent-in-its-panel.md"),
 ];
 
 #[cfg(test)]
