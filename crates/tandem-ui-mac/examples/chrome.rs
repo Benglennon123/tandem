@@ -320,6 +320,11 @@ fn main() -> anyhow::Result<()> {
             Some(passwords_demo::show(mtm, &chrome, which)?)
         }
         Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
+        Some(which) if which.starts_with("settings-") => Some(settings_demo::pane(
+            mtm,
+            &chrome,
+            which.trim_start_matches("settings-"),
+        )?),
         _ => None,
     };
 

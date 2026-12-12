@@ -45,7 +45,7 @@ The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` own
 - Private windows share one in-memory CEF request context and one private `tandem-session` session. Neither touches disk, and both end when the last private window closes. Private tabs never reach the broker.
 - Each space belongs to a profile. Default uses the global CEF context. A named profile has its own on-disk context and `tandem-session` session, keyed by one `SessionId`. See [ADR 0018](../adr/0018-space-profiles.md).
 - The session file saves every normal window. A window closed while others stay open leaves it. See [what is never lost](data.md#what-is-never-lost).
-- A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > Tabs can open these links as tabs instead. See [ADR 0044](../adr/0044-links-from-other-apps-open-in-a-quick-window.md).
+- A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > General can open these links as tabs instead. See [ADR 0044](../adr/0044-links-from-other-apps-open-in-a-quick-window.md).
 - AppKit's own window restoration is off. The app delegate tells AppKit not to save or restore window state, since the session file already restores tandem's windows. See [ADR 0024](../adr/0024-launch-without-system-extras.md).
 
 ## Split view

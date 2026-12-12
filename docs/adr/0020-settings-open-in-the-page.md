@@ -1,6 +1,6 @@
 # 0020. Settings open in the page
 
-- Status: accepted
+- Status: accepted. The layout inside the page is ADR 0078
 - Date: 2026-11-28
 
 ## Context
