@@ -205,15 +205,13 @@ pub fn menu_bar() -> Vec<BarMenu> {
         alternates: keymap.alternates(),
     };
 
-    let mut updates = vec![system(
-        S::CheckForUpdates,
-        "Check for updates\u{2026}",
-        "",
-        M::NONE,
-    )];
+    let mut settings = vec![
+        system(S::Settings, "Settings\u{2026}", ",", M::CMD),
+        system(S::CheckForUpdates, "Check for updates\u{2026}", "", M::NONE),
+    ];
     // Only once an update is ready. The app builds the menu bar again then.
     if crate::model::update::ready().is_some() {
-        updates.push(system(
+        settings.push(system(
             S::RestartToUpdate,
             crate::model::update::RESTART_MENU,
             "",
@@ -222,8 +220,7 @@ pub fn menu_bar() -> Vec<BarMenu> {
     }
     let app = sections(vec![
         vec![system(S::About, "About tandem", "", M::NONE)],
-        vec![system(S::Settings, "Settings\u{2026}", ",", M::CMD)],
-        updates,
+        settings,
         vec![system(S::Hide, "Hide tandem", "h", M::CMD)],
         vec![system(S::Quit, "Quit tandem", "q", M::CMD)],
     ]);
