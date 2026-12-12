@@ -34,7 +34,7 @@ The flag goes. The picture is on for every human tab in a normal window. The rul
 ### The stale picture
 
 - The picture catches every click and scroll. They would land on a page the human cannot see yet. A press, a scroll or a key gives way at once: the picture goes, and the live page shows if it has committed, or the sheet until it does. The press itself is not passed on, so it never lands in the wrong place. A key goes on to the page as it would in any loading tab.
-- If the live page has not painted after 0.8 s, the picture dims to 55 percent over the sheet, over `base`. After 6 s it gives way to the sheet. A failed load lifts it at once, for the problem page. With Reduce Motion the picture dims and goes without a fade.
+- If the live page has not painted after 1.5 s, the picture dims to 80 percent over the sheet, over `base`. After 6 s it gives way to the sheet. A failed load lifts it at once, for the problem page. With Reduce Motion the picture dims and goes without a fade.
 - The picture carries no mark of its own. It is the page, so it stays in ink, and the dim says it is not live.
 
 ### Memory

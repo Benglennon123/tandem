@@ -26,7 +26,7 @@ pub const MAX_AGE: Duration = Duration::from_secs(30 * 60);
 
 /// How long the picture shows as it was before it dims, so it cannot pass for
 /// the live page when the page is slow.
-pub const STALE_AFTER: Duration = Duration::from_millis(800);
+pub const STALE_AFTER: Duration = Duration::from_millis(1500);
 
 /// How long the picture shows at most. After this the page sheet shows until
 /// the live page paints, as for any tab that loads.
