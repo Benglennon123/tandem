@@ -3486,6 +3486,7 @@ dependencies = [
 name = "tandem-responsiveness"
 version = "0.0.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
  "tandem-core",

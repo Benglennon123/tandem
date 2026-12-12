@@ -1,4 +1,5 @@
-//! What gets timed: kinds of input and the chrome actions the human waits on.
+//! What gets timed: kinds of input, the chrome actions the human waits on, and
+//! whether tandem was in front while it happened.
 
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +76,69 @@ impl Action {
     }
 }
 
+/// Whether the human could see tandem, and was using it, at a moment.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Shown {
+    /// tandem was the active app with a window on screen. A hang here is felt.
+    Front,
+    /// A window was on screen, but another app was active.
+    Behind,
+    /// No window was on screen: minimized, covered, or the display asleep or locked.
+    Hidden,
+    /// Not known, such as before the app finished launching, or in older files.
+    #[default]
+    Unknown,
+}
+
+impl Shown {
+    /// Every state, in report order.
+    pub const ALL: [Shown; 4] = [Shown::Front, Shown::Behind, Shown::Hidden, Shown::Unknown];
+
+    /// The state from whether tandem is the active app and has a window on screen.
+    #[must_use]
+    pub fn of(active: bool, visible: bool) -> Shown {
+        match (active, visible) {
+            (true, true) => Shown::Front,
+            (false, true) => Shown::Behind,
+            (_, false) => Shown::Hidden,
+        }
+    }
+
+    /// A small number for the state, for an atomic.
+    pub(crate) const fn index(self) -> u8 {
+        match self {
+            Shown::Front => 0,
+            Shown::Behind => 1,
+            Shown::Hidden => 2,
+            Shown::Unknown => 3,
+        }
+    }
+
+    /// The state an [`index`](Self::index) stands for.
+    pub(crate) fn from_index(index: u8) -> Shown {
+        match index {
+            0 => Shown::Front,
+            1 => Shown::Behind,
+            2 => Shown::Hidden,
+            _ => Shown::Unknown,
+        }
+    }
+
+    /// The name in files and reports.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Shown::Front => "front",
+            Shown::Behind => "behind",
+            Shown::Hidden => "hidden",
+            Shown::Unknown => "unknown",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,6 +157,19 @@ mod tests {
                 format!("\"{}\"", input.name())
             );
         }
+        for shown in Shown::ALL {
+            assert_eq!(
+                serde_json::to_string(&shown)?,
+                format!("\"{}\"", shown.name())
+            );
+        }
         Ok(())
+    }
+
+    #[test]
+    fn only_an_active_app_on_screen_is_in_front() {
+        assert_eq!(Shown::of(true, true), Shown::Front);
+        assert_eq!(Shown::of(false, true), Shown::Behind);
+        assert_eq!(Shown::of(true, false), Shown::Hidden);
     }
 }

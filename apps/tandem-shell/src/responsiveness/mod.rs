@@ -1,9 +1,10 @@
 //! Responsiveness: starts the hang watcher, and now and then writes what
 //! `tandem_responsiveness` measured to the profile and sends it as telemetry.
 //!
-//! The engine times input events and pages, and the chrome times its actions.
-//! This module only moves their tallies: to `<profile>/responsiveness/`, a file per
-//! day, and to one `responsiveness_sampled` event while usage telemetry is on. It
+//! The engine times input events, pages and their loads, and the chrome times its
+//! actions. This module only moves their tallies: to `<profile>/responsiveness/`,
+//! a file per day, and to one `responsiveness_sampled` event, and a `load_phases`
+//! event when anything loaded, while usage telemetry is on. It
 //! flushes with each resource sample and on quit. `just responsiveness` reads the
 //! files. See docs/performance.md, Responsiveness.
 
@@ -43,5 +44,8 @@ pub(crate) fn flush() {
         tandem_telemetry::record(tandem_telemetry::Event::ResponsivenessSampled(
             telemetry::totals(&tally),
         ));
+        if let Some(phases) = telemetry::load_phases(&tally) {
+            tandem_telemetry::record(tandem_telemetry::Event::LoadPhases(phases));
+        }
     }
 }

@@ -6,6 +6,9 @@
 //! `file:` URLs. The Settings menu item sends `showSettings:` down the responder
 //! chain, which ends here, and so do Check for updates and Restart to update.
 //!
+//! It also tells the hang watcher whether tandem is in front, as the app becomes
+//! active or not and its windows show or hide, so a hang says if it was felt.
+//!
 //! tandem restores its own session, so AppKit neither saves nor restores window
 //! state. Its restoration ran at every launch before the first frame, and after a
 //! crash it asked whether to reopen windows it could not reopen.
@@ -15,8 +18,11 @@ use std::cell::RefCell;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSApplicationDelegate, NSMenuItem};
-use objc2_foundation::{NSArray, NSCoder, NSObject, NSURL};
+use objc2_app_kit::{
+    NSApplication, NSApplicationDelegate, NSApplicationOcclusionState, NSMenuItem,
+};
+use objc2_foundation::{NSArray, NSCoder, NSNotification, NSObject, NSURL};
+use tandem_responsiveness::{Shown, recorder};
 
 /// What the app does when macOS or the menu bar asks.
 pub struct AppHooks {
@@ -91,6 +97,21 @@ define_class!(
     unsafe impl NSObjectProtocol for AppDelegate {}
 
     unsafe impl NSApplicationDelegate for AppDelegate {
+        #[unsafe(method(applicationDidBecomeActive:))]
+        fn did_become_active(&self, _notification: &NSNotification) {
+            note_shown(self.mtm());
+        }
+
+        #[unsafe(method(applicationDidResignActive:))]
+        fn did_resign_active(&self, _notification: &NSNotification) {
+            note_shown(self.mtm());
+        }
+
+        #[unsafe(method(applicationDidChangeOcclusionState:))]
+        fn did_change_occlusion_state(&self, _notification: &NSNotification) {
+            note_shown(self.mtm());
+        }
+
         #[unsafe(method(applicationSupportsSecureRestorableState:))]
         fn supports_secure_restorable_state(&self, _application: &NSApplication) -> bool {
             true
@@ -117,6 +138,15 @@ thread_local! {
     static DELEGATE: RefCell<Option<Retained<AppDelegate>>> = const { RefCell::new(None) };
 }
 
+/// Tells the hang watcher whether tandem is the active app with a window on screen.
+fn note_shown(mtm: MainThreadMarker) {
+    let app = NSApplication::sharedApplication(mtm);
+    let visible = app
+        .occlusionState()
+        .contains(NSApplicationOcclusionState::Visible);
+    recorder::set_shown(Shown::of(app.isActive(), visible));
+}
+
 /// Schemes tandem opens when another app hands it a URL.
 fn is_openable(url: &str) -> bool {
     ["http://", "https://", "file://"]
@@ -137,6 +167,7 @@ pub fn install_app_delegate(mtm: MainThreadMarker, hooks: AppHooks) {
     let delegate: Retained<AppDelegate> = unsafe { msg_send![super(delegate), init] };
     app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     DELEGATE.with(|d| *d.borrow_mut() = Some(delegate));
+    note_shown(mtm);
 }
 
 #[cfg(test)]

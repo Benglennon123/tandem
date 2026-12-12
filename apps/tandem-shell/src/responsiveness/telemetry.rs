@@ -1,8 +1,11 @@
-//! The `responsiveness_sampled` event's totals, from one tally. Counts and
-//! milliseconds only.
+//! The `responsiveness_sampled` and `load_phases` events' totals, from one tally.
+//! Counts and milliseconds, plus where the longest felt hang sat and its module in
+//! tandem. Never a site.
 
-use tandem_responsiveness::{Histogram, Tally};
-use tandem_telemetry::Responsiveness;
+use tandem_responsiveness::load::LoadTally;
+use tandem_responsiveness::stack::module_of;
+use tandem_responsiveness::{Histogram, LoadKind, Phase, Place, Shown, Tally};
+use tandem_telemetry::{LoadPhases, Responsiveness};
 
 /// The totals of `tally`.
 pub(super) fn totals(tally: &Tally) -> Responsiveness {
@@ -22,6 +25,21 @@ pub(super) fn totals(tally: &Tally) -> Responsiveness {
         inp.merge(&page.inp);
         page_views += page.views;
     }
+    let longest_front = tally
+        .hangs
+        .kept
+        .iter()
+        .filter(|h| h.shown == Shown::Front)
+        .max_by_key(|h| h.ms);
+    let mut hang_places = [0; 6];
+    for (slot, name) in hang_places.iter_mut().zip(tandem_telemetry::HANG_PLACES) {
+        *slot = Place::ALL
+            .iter()
+            .find(|p| p.name() == name)
+            .and_then(|p| tally.hangs.places.get(p))
+            .copied()
+            .unwrap_or(0);
+    }
     let (interactions, instant) = tally.interactions();
     let instant_pct = (instant * 100).checked_div(interactions).unwrap_or(0);
     Responsiveness {
@@ -35,9 +53,44 @@ pub(super) fn totals(tally: &Tally) -> Responsiveness {
         action_p95_ms: actions.percentile_ms(95),
         hangs: tally.hangs.lengths.count,
         hang_max_ms: tally.hangs.lengths.max_us / 1000,
+        hangs_front: tally.hangs.front.count,
+        hang_front_max_ms: tally.hangs.front.max_us / 1000,
+        hang_places,
+        hang_front_place: longest_front.map(|h| h.place.name()),
+        hang_front_module: longest_front
+            .and_then(|h| h.culprit.as_deref())
+            .and_then(module_of),
         page_views,
         inp_p75_ms: (!inp.is_empty()).then(|| inp.percentile_ms(75)),
     }
+}
+
+/// Where page load time went in `tally`, across sites. None if nothing loaded.
+pub(super) fn load_phases(tally: &Tally) -> Option<LoadPhases> {
+    let mut all = LoadTally::default();
+    for site in tally.loads.values() {
+        all.merge(site);
+    }
+    if all.count == 0 {
+        return None;
+    }
+    let kind = |k| all.kinds.get(&k).copied().unwrap_or(0);
+    let mut phases = [None; 9];
+    for (slot, name) in phases.iter_mut().zip(tandem_telemetry::LOAD_PHASES) {
+        *slot = Phase::ALL
+            .iter()
+            .find(|p| p.name() == name)
+            .and_then(|p| all.phases.get(p))
+            .map(|h| (h.percentile_ms(50), h.percentile_ms(90)));
+    }
+    Some(LoadPhases {
+        loads: all.count,
+        reloads: kind(LoadKind::Reload),
+        back_forward: kind(LoadKind::BackForward),
+        prerendered: kind(LoadKind::Prerender),
+        cached: all.cached,
+        phases,
+    })
 }
 
 #[cfg(test)]
@@ -67,6 +120,18 @@ mod tests {
             at: 1,
             ms: 140,
             during: "render".into(),
+            shown: Shown::Front,
+            place: Place::Tandem,
+            culprit: Some("tandem_ui_mac::mac::controller::State::render".into()),
+            ..Hang::default()
+        });
+        t.hang(Hang {
+            at: 2,
+            ms: 900,
+            during: "other".into(),
+            shown: Shown::Hidden,
+            place: Place::Waiting,
+            ..Hang::default()
         });
         t.page(
             "example.com",
@@ -80,13 +145,42 @@ mod tests {
         assert_eq!(r.input_events, 2);
         assert_eq!(r.slow_inputs, 1);
         assert_eq!(r.actions, 2);
-        assert_eq!(r.hangs, 1);
-        assert_eq!(r.hang_max_ms, 140);
+        assert_eq!(r.hangs, 2);
+        assert_eq!(r.hang_max_ms, 900);
+        // Only the hang in front was felt.
+        assert_eq!((r.hangs_front, r.hang_front_max_ms), (1, 140));
+        assert_eq!(r.hang_places, [1, 1, 0, 0, 0, 0]);
+        assert_eq!(r.hang_front_place, Some("tandem"));
+        assert_eq!(
+            r.hang_front_module.as_deref(),
+            Some("tandem_ui_mac::mac::controller")
+        );
         assert_eq!(r.page_views, 1);
         assert_eq!(r.inp_p75_ms, Some(120));
         // Two actions and two page interactions; the tab switch and the short
         // page interaction were under 50 ms.
         assert_eq!((r.interactions, r.instant_pct), (4, 50));
+    }
+
+    #[test]
+    fn load_phases_sum_every_site() {
+        let mut t = Tally::starting(0, 1);
+        assert_eq!(load_phases(&t), None);
+        let mut load = tandem_responsiveness::PageLoad {
+            kind: LoadKind::Prerender,
+            cached: true,
+            ..Default::default()
+        };
+        load.phases.insert(Phase::FirstPaint, 40);
+        t.load("a.com", &load);
+        load.kind = LoadKind::Reload;
+        load.phases.insert(Phase::Server, 300);
+        t.load("b.com", &load);
+        let p = load_phases(&t).unwrap_or_default();
+        assert_eq!((p.loads, p.prerendered, p.reloads, p.cached), (2, 1, 1, 2));
+        assert_eq!(p.phases[0], None);
+        assert!(p.phases[3].is_some_and(|(p50, _)| p50 >= 290));
+        assert!(p.phases[6].is_some());
     }
 
     #[test]
