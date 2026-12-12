@@ -91,9 +91,6 @@ pub struct Target {
     pub connect: bool,
     /// Load the page itself ahead.
     pub load: bool,
-    /// It is a search the engine itself suggested. Loads ahead only while
-    /// `TANDEM_SEARCH_AHEAD` is on.
-    pub search: bool,
 }
 
 /// Everything [`target`] reads about the bar.
@@ -168,7 +165,6 @@ pub fn target(input: &Inputs<'_>) -> Option<Target> {
         origin,
         connect,
         load,
-        search: input.suggested_search,
     })
 }
 
@@ -537,7 +533,6 @@ mod tests {
             origin: url.into(),
             connect: true,
             load: true,
-            search: false,
         }
     }
 

@@ -44,8 +44,6 @@ struct Opened {
 /// One window's loading ahead: the model, its timer and the hidden page.
 pub(super) struct AheadRunner {
     mode: AheadMode,
-    /// Suggested searches may load ahead: `TANDEM_SEARCH_AHEAD`.
-    search: bool,
     ahead: Ahead,
     page: Option<AheadPage>,
     opened: Option<Opened>,
@@ -60,13 +58,8 @@ impl AheadRunner {
         if mode != AheadMode::Off {
             tracing::info!(?mode, "loading ahead from the command bar is on");
         }
-        let search = tandem_core::flags::SEARCH_AHEAD.is_on();
-        if search {
-            tracing::info!("loading suggested searches ahead is on");
-        }
         Self {
             mode,
-            search,
             ahead: Ahead::default(),
             page: None,
             opened: None,
@@ -124,10 +117,7 @@ impl State {
         let target = self
             .command
             .ahead_target(private, agent_tab, SystemTime::now());
-        let mut target = self.ahead.mode.limit(target);
-        if let Some(t) = &mut target {
-            t.load &= self.ahead.search || !t.search;
-        }
+        let target = self.ahead.mode.limit(target);
         if self.ahead.ahead.aims_at(target.as_ref()) {
             return;
         }

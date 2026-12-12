@@ -195,15 +195,6 @@ pub const LOAD_AHEAD: Flag = flag(
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
 );
-/// Loads a search the engine suggested ahead from the command bar.
-pub const SEARCH_AHEAD: Flag = flag(
-    "TANDEM_SEARCH_AHEAD",
-    Kind::Product,
-    "The command bar loads its top search ahead when the engine suggested that very query, so Return shows results at once. The engine sees searches never opened.",
-    Unset::Off,
-    "crates/tandem-ui-mac/src/mac/controller/ahead.rs",
-    Some(77),
-);
 /// Shows a page opened again as it looked on an earlier visit while it loads.
 pub const PICTURE_BOOK: Flag = flag(
     "TANDEM_PICTURE_BOOK",
@@ -567,7 +558,6 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
-    SEARCH_AHEAD,
     PICTURE_BOOK,
     PASSWORDS,
     ONE_LIVE_PAGE,
@@ -922,7 +912,6 @@ const ADR_FILES: &[(u16, &str)] = &[
     (64, "0064-prerender-links-on-hover.md"),
     (72, "0072-seen-frames-are-kept-on-disk.md"),
     (73, "0073-import-and-fill-saved-passwords.md"),
-    (77, "0077-searches-the-engine-suggested-load-ahead.md"),
 ];
 
 #[cfg(test)]

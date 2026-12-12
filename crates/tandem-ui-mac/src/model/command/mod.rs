@@ -742,7 +742,7 @@ mod tests {
         // A search warms its engine and loads nothing.
         bar.set_query("quiet words", &b);
         let search = bar.ahead_target(false, false, SystemTime::now());
-        assert!(search.is_some_and(|t| !t.load && !t.search));
+        assert!(search.is_some_and(|t| !t.load));
         Ok(())
     }
 
@@ -755,11 +755,11 @@ mod tests {
         bar.suggestions_arrived("weather lon", vec!["weather london".into()], &b);
         // Half a word the engine never offered loads nothing.
         let partial = bar.ahead_target(false, false, SystemTime::now());
-        assert!(partial.is_some_and(|t| !t.load && !t.search));
+        assert!(partial.is_some_and(|t| !t.load));
         bar.set_query("weather london", &b);
         let target = bar.ahead_target(false, false, SystemTime::now());
         let target = target.ok_or_else(|| anyhow::anyhow!("no target"))?;
-        assert!(target.load && target.search);
+        assert!(target.load);
         assert_eq!(
             target.url,
             SearchEngine::default().search_url("weather london")
@@ -767,7 +767,7 @@ mod tests {
         // A bang opens another site, never loaded ahead as a search.
         bar.set_query("!gh weather london", &b);
         let bang = bar.ahead_target(false, false, SystemTime::now());
-        assert!(bang.is_none_or(|t| !t.search));
+        assert!(bang.is_none_or(|t| !t.load));
         Ok(())
     }
 
