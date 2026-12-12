@@ -143,24 +143,9 @@ pub(crate) fn install(mtm: MainThreadMarker) {
                     }
                 });
             }),
-            show_welcome: Box::new(|| {
-                SETTINGS.with(|s| {
-                    if let Some(window) = s.borrow().as_ref() {
-                        show_welcome(window);
-                    }
-                });
-            }),
             show_agents: Box::new(crate::agent_center::show),
         },
     );
-}
-
-/// Shows the welcome over the normal window the human used last.
-fn show_welcome(window: &SettingsUi) {
-    match crate::chrome::welcome_host() {
-        Some(host) => window.show_welcome(host),
-        None => tracing::warn!("no normal window for the welcome"),
-    }
 }
 
 /// Shows the welcome at launch, on the step it was left on if tandem quit while

@@ -24,8 +24,6 @@ pub struct AppHooks {
     pub open_urls: Box<dyn Fn(Vec<String>)>,
     /// Show settings over the window used last.
     pub show_settings: Box<dyn Fn()>,
-    /// Show the first-run welcome again.
-    pub show_welcome: Box<dyn Fn()>,
     /// Show the agents page over the window used last. See ADR 0050.
     pub show_agents: Box<dyn Fn()>,
 }
@@ -53,11 +51,6 @@ define_class!(
         #[unsafe(method(showAgents:))]
         fn show_agents(&self, _sender: Option<&AnyObject>) {
             (self.ivars().hooks.show_agents)();
-        }
-
-        #[unsafe(method(showWelcome:))]
-        fn show_welcome(&self, _sender: Option<&AnyObject>) {
-            (self.ivars().hooks.show_welcome)();
         }
 
         // AppKit asks for these by selector. They sit here, not in the

@@ -527,20 +527,9 @@ impl SettingsUi {
         !welcome.shown || welcome.resume.is_some()
     }
 
-    /// Shows the first-run welcome over the browser window `host` reaches, and
-    /// records that it was shown, so it does not come back on the next launch once
-    /// it is finished or skipped. Opening it again, from the menu, starts over.
-    pub fn show_welcome(&self, host: CoverHost) {
-        self.close_pages();
-        self.cx.prefs.update(|s| {
-            s.welcome.shown = true;
-            s.welcome.resume = None;
-        });
-        self.open_welcome(host, None);
-    }
-
     /// Shows the welcome where it was when tandem quit, or from the start if it
-    /// was never shown. Allowing screen recording makes macOS restart tandem, and
+    /// was never shown. It records that it was shown, so it does not come back on
+    /// the next launch once it is finished or skipped. Allowing screen recording makes macOS restart tandem, and
     /// this brings the human back to the step they were on.
     pub fn resume_welcome(&self, host: CoverHost) {
         // Read first: leaving an open welcome clears where it was.

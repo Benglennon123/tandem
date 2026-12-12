@@ -123,10 +123,10 @@ fn add_submenu(mtm: MainThreadMarker, parent: &NSMenu, model: &BarMenu, target: 
 fn selector(action: SystemAction) -> Sel {
     match action {
         // `showSettings:` travels the responder chain to the app delegate.
+        SystemAction::About => sel!(orderFrontStandardAboutPanel:),
         SystemAction::Settings => sel!(showSettings:),
         SystemAction::CheckForUpdates => sel!(checkForUpdates:),
         SystemAction::RestartToUpdate => sel!(restartToUpdate:),
-        SystemAction::Welcome => sel!(showWelcome:),
         SystemAction::Hide => sel!(hide:),
         SystemAction::Quit => sel!(terminate:),
         SystemAction::Undo => sel!(undo:),
