@@ -93,6 +93,7 @@ fn staged(version: &str, install: RcBlock<dyn Fn()>) {
     tracing::info!(version, "update ready to install");
     INSTALL.with(|i| *i.borrow_mut() = Some(install));
     update::set_ready(version);
+    super::warm::warm_staged();
     ON_READY.with(|h| {
         if let Some(hook) = h.borrow().as_ref() {
             hook(version);

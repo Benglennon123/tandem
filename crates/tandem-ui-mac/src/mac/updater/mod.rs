@@ -11,6 +11,7 @@
 //! chrome, and the human can restart into it. See ADR 0069.
 
 mod ready;
+mod warm;
 
 use self::ready::UpdaterDelegate;
 pub use self::ready::{on_update_ready, restart_to_update};
