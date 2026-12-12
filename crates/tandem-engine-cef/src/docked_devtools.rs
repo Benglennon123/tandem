@@ -12,7 +12,7 @@
 //! for [`DevToolsEvent::Docked`] false. Closing takes the browser's view out, as CEF
 //! needs to finish closing a browser it did not make a window for. See ADR 0080.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -31,6 +31,10 @@ const SIZE: (i32, i32) = (800, 600);
 
 /// The only pages the DevTools browser may show.
 const FRONTEND_SCHEME: &str = "devtools://";
+
+/// Shows the console in DevTools that are already open, as their `panel=console`
+/// address does for new ones.
+const SHOW_CONSOLE: &str = "import('devtools://devtools/bundled/ui/legacy/legacy.js').then((ui) => ui.ViewManager.ViewManager.instance().showView('console'))";
 
 /// What happened to a page's DevTools, for the app to place or take away.
 #[derive(Debug)]
@@ -86,6 +90,8 @@ pub(crate) enum Panel {
 
 /// One page's DevTools.
 struct Open {
+    /// Which frontend this is, so a closing one never forgets the one opened after it.
+    frontend: u64,
     /// The view the DevTools browser fills.
     host: Retained<NSView>,
     /// The DevTools browser, once CEF made it.
@@ -99,6 +105,8 @@ type Listener = Rc<dyn Fn(DevToolsEvent)>;
 thread_local! {
     /// Open DevTools, by the ID of the browser they inspect.
     static OPEN: RefCell<HashMap<i32, Open>> = RefCell::new(HashMap::new());
+    /// The number the next frontend gets.
+    static NEXT_FRONTEND: Cell<u64> = const { Cell::new(0) };
     /// Hears [`DevToolsEvent`]s. Set once by the app.
     static LISTENER: RefCell<Option<Listener>> = const { RefCell::new(None) };
     /// Events waiting for the next turn of the UI loop.
@@ -141,9 +149,20 @@ pub(crate) fn is_open(inspected: i32) -> bool {
 /// Opens DevTools for `page` on `panel`, or brings open ones forward.
 pub(crate) fn open(page: &Browser, panel: Panel) {
     let inspected = page.identifier();
-    if let Some(view) = OPEN.with(|o| o.borrow().get(&inspected).map(|o| o.host.clone())) {
-        if let Panel::Element(x, y) = panel {
-            devtools_bridge::inspect(inspected, x, y);
+    let open = OPEN.with(|o| {
+        let all = o.borrow();
+        let open = all.get(&inspected)?;
+        Some((open.host.clone(), open.browser.clone()))
+    });
+    if let Some((view, browser)) = open {
+        match panel {
+            Panel::Element(x, y) => devtools_bridge::inspect(inspected, x, y),
+            Panel::Console => {
+                if let Some(frame) = browser.and_then(|b| b.main_frame()) {
+                    frame.execute_java_script(Some(&CefString::from(SHOW_CONSOLE)), None, 0);
+                }
+            }
+            Panel::Last => {}
         }
         emit(DevToolsEvent::Opened { inspected, view });
         return;
@@ -171,7 +190,8 @@ pub(crate) fn open(page: &Browser, panel: Panel) {
         ..Default::default()
     }
     .set_as_child(view_ptr.cast_mut().cast(), &bounds);
-    let mut client = FrontendClient::new(inspected);
+    let frontend = NEXT_FRONTEND.with(|n| n.replace(n.get() + 1));
+    let mut client = FrontendClient::new(inspected, frontend);
     // The page's own profile, so a private window's DevTools keep nothing.
     let mut context = host.request_context();
     let mut extra = None;
@@ -193,6 +213,7 @@ pub(crate) fn open(page: &Browser, panel: Panel) {
         o.borrow_mut().insert(
             inspected,
             Open {
+                frontend,
                 host: view.clone(),
                 browser: None,
                 closing: false,
@@ -256,9 +277,17 @@ fn browser_view(browser: &Browser) -> Option<Retained<NSView>> {
     .view()
 }
 
-/// The page's DevTools are going. Tells the app once.
-fn forget(inspected: i32) {
-    if OPEN.with(|o| o.borrow_mut().remove(&inspected)).is_some() {
+/// The page's DevTools are going. Tells the app once. Only `frontend`'s own entry
+/// goes, never one opened for the page while it closed.
+fn forget(inspected: i32, frontend: u64) {
+    let gone = OPEN.with(|o| {
+        let mut all = o.borrow_mut();
+        let ours = all
+            .get(&inspected)
+            .is_some_and(|open| open.frontend == frontend);
+        ours.then(|| all.remove(&inspected)).flatten()
+    });
+    if gone.is_some() {
         devtools_bridge::close(inspected);
         emit(DevToolsEvent::Closed { inspected });
         tracing::info!(browser = inspected, "devtools closed");
@@ -268,11 +297,12 @@ fn forget(inspected: i32) {
 wrap_client! {
     struct FrontendClient {
         inspected: i32,
+        frontend: u64,
     }
 
     impl Client {
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
-            Some(FrontendLifeSpan::new(self.inspected))
+            Some(FrontendLifeSpan::new(self.inspected, self.frontend))
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
@@ -303,6 +333,7 @@ wrap_request_handler! {
 wrap_life_span_handler! {
     struct FrontendLifeSpan {
         inspected: i32,
+        frontend: u64,
     }
 
     impl LifeSpanHandler {
@@ -333,6 +364,9 @@ wrap_life_span_handler! {
             let closing = OPEN.with(|o| {
                 let mut all = o.borrow_mut();
                 let open = all.get_mut(&self.inspected)?;
+                if open.frontend != self.frontend {
+                    return None;
+                }
                 open.browser = Some(browser.clone());
                 Some(open.closing)
             });
@@ -364,12 +398,12 @@ wrap_life_span_handler! {
             if let Some(view) = browser.and_then(|b| browser_view(b)) {
                 view.removeFromSuperview();
             }
-            forget(self.inspected);
+            forget(self.inspected, self.frontend);
             1
         }
 
         fn on_before_close(&self, browser: Option<&mut Browser>) {
-            forget(self.inspected);
+            forget(self.inspected, self.frontend);
             if let Some(browser) = browser {
                 browsers::unregister_browser(browser.identifier(), embed::is_quitting());
             }
