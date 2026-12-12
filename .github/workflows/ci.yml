@@ -1,8 +1,9 @@
 name: ci
 
 # Runs on pull requests and pushes to main. Pushes to main and manual runs check Linux and
-# macOS. Pull requests check macOS only when they affect a crate with code that builds only
-# on macOS, since macOS runners are slower to start and to build.
+# macOS. Pull requests check macOS only when they affect a crate with macOS code, and then
+# only those crates, since macOS runners are slower to start and to build. Linux checks
+# every affected crate.
 # Agents and humans still run `just ci` locally before pushing.
 on:
   pull_request:
@@ -35,7 +36,7 @@ jobs:
     outputs:
       packages: ${{ steps.crates.outputs.packages }}
       v8: ${{ steps.crates.outputs.v8 }}
-      mac: ${{ steps.crates.outputs.mac }}
+      mac_packages: ${{ steps.crates.outputs.mac_packages }}
       deps: ${{ steps.crates.outputs.deps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,8 +50,8 @@ jobs:
             {
               echo "packages=$(scripts/check/changed-crates.py "${base[@]}")"
               echo "v8=$(scripts/check/changed-crates.py "${base[@]}" --has tandem-v8 tandem-codemode tandem-mcp)"
-              # Crates with code under cfg(target_os = "macos"). Keep this list in step with them.
-              echo "mac=$(scripts/check/changed-crates.py "${base[@]}" --has tandem-ui-mac tandem-passkeys tandem-access tandem-engine-cef tandem-shell tandem-memory tandem-mcp-stdio)"
+              # macOS checks only the affected crates with macOS code. Linux checks them all.
+              echo "mac_packages=$(scripts/check/changed-crates.py "${base[@]}" --mac)"
               # The files hakari and licenses read. Most pull requests touch none, and
               # licenses alone took 1.5 to 2 minutes, longer than every other job.
               if grep -qE '(^|/)Cargo\.(toml|lock)$|^about\.toml$|^\.config/hakari\.toml$|^rust-toolchain\.toml$|^scripts/release/licenses\.sh$|^scripts/check/check-hakari\.sh$|^\.github/workflows/ci\.yml$' <<<"$(git diff --name-only HEAD^1 HEAD)"; then
@@ -63,7 +64,7 @@ jobs:
             {
               echo "packages=--workspace"
               echo "v8=yes"
-              echo "mac=yes"
+              echo "mac_packages=--workspace"
               echo "deps=yes"
             } >> "$GITHUB_OUTPUT"
           fi
@@ -87,7 +88,7 @@ jobs:
     if: needs.changes.outputs.packages != ''
     strategy:
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.mac == 'yes' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(needs.changes.outputs.mac_packages != '' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -106,14 +107,14 @@ jobs:
       # Through env, not inlined into the script, so the value can't inject shell (zizmor).
       - run: cargo clippy $PACKAGES --all-targets -- -D warnings
         env:
-          PACKAGES: ${{ needs.changes.outputs.packages }}
+          PACKAGES: ${{ matrix.os == 'macos-latest' && needs.changes.outputs.mac_packages || needs.changes.outputs.packages }}
 
   test:
     needs: changes
     if: needs.changes.outputs.packages != ''
     strategy:
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.mac == 'yes' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(needs.changes.outputs.mac_packages != '' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -128,7 +129,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test $PACKAGES
         env:
-          PACKAGES: ${{ needs.changes.outputs.packages }}
+          PACKAGES: ${{ matrix.os == 'macos-latest' && needs.changes.outputs.mac_packages || needs.changes.outputs.packages }}
 
   hakari:
     # The same check as `just hakari-check`: crates/tandem-workspace-hack matches the tree.
