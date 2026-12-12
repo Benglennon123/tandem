@@ -101,8 +101,10 @@ pub enum MenuGroup {
     Spaces,
     /// The Developer submenu of the View menu.
     Developer,
-    /// History menu.
+    /// History menu: back, forward and pages seen.
     History,
+    /// Window menu: downloads, beside the standard window items.
+    Window,
 }
 
 /// The Tab key, as AppKit spells it in key equivalents.

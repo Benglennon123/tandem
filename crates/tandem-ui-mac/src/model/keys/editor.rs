@@ -235,10 +235,10 @@ fn refusal(binding: &KeyBinding, found: Clash) -> String {
 /// A standard menu item's name, as a sentence says it.
 fn menu_name(action: SystemAction) -> &'static str {
     match action {
+        SystemAction::About => "About tandem",
         SystemAction::Settings => "Settings",
         SystemAction::CheckForUpdates => "Check for updates",
         SystemAction::RestartToUpdate => "Restart to update",
-        SystemAction::Welcome => "Welcome to tandem",
         SystemAction::Hide => "Hide tandem",
         SystemAction::Quit => "Quit tandem",
         SystemAction::Undo => "Undo",
