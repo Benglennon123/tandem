@@ -235,7 +235,7 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
 | Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
 | Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), "The store's key" | A line in the release notes: the first release with it signs people out of their sites once. `just release` refuses a real release without the provisioning profile. Any build without it is on the mock keychain |
-| Passwords | Fill, save, import and the passwords page, behind `TANDEM_PASSWORDS` in every build. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), decision 8 | The hand checks of [ADR 0075](adr/0075-a-passwords-page.md). Then `passwords::enabled()` turns them on in builds with the real key |
+| Passwords | Fill, save, import and the passwords page, behind `TANDEM_PASSWORDS` in every build. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md), decision 8 | The hand checks of [ADR 0076](adr/0076-a-passwords-page.md). Then `passwords::enabled()` turns them on in builds with the real key |
 
 ## Findings
 
