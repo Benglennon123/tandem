@@ -273,6 +273,7 @@ mod tests {
             Some(Command::DevConsole)
         );
         assert_eq!(lookup(F12_KEY, Modifiers::NONE), Some(Command::DevTools));
+        assert_eq!(lookup("m", Modifiers::CMD_SHIFT), Some(Command::DeviceView));
         for c in [
             Command::ZoomIn,
             Command::Print,

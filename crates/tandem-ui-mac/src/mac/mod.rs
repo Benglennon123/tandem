@@ -18,7 +18,6 @@ mod content;
 mod controller;
 mod cover_watch;
 mod cursor;
-mod devtools_dock;
 mod frame_watch;
 mod history_swipe;
 mod input_field;
@@ -39,6 +38,7 @@ mod replay;
 mod settings;
 mod style;
 mod swipe_veil;
+mod tab_stage;
 mod timing;
 mod updater;
 mod usage;
@@ -65,7 +65,6 @@ pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, T
 pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
-pub use self::devtools_dock::DevToolsDock;
 pub use self::history_swipe::{SwipeWatch, watch_history_swipes};
 pub use self::key_alert::{ask_key_notice, key_alert};
 pub use self::menu::{apply_shortcuts, rebuild_menu_bar};
@@ -79,6 +78,7 @@ pub use self::settings::{
     set_tailor_store,
 };
 pub use self::swipe_veil::SwipeVeil;
+pub use self::tab_stage::TabStage;
 pub use self::updater::{
     app_version, check_for_updates, on_update_ready, restart_to_update, set_automatic_updates,
     start_updater, updates_available,

@@ -36,6 +36,8 @@ mod browsers;
 mod cdp;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub mod device_emulation;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod devtools_bridge;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]

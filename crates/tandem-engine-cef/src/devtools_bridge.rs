@@ -407,6 +407,8 @@ fn detach(inspected: i32, enabled: &[String]) {
         let params = serde_json::from_str(params).unwrap_or_else(|_| json!({}));
         devtools::send_once(&host, method, params);
     }
+    // The cleanup cleared emulation, which the device view may want on.
+    crate::tools::reapply_emulation(inspected);
 }
 
 wrap_dev_tools_message_observer! {

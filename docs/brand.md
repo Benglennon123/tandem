@@ -526,6 +526,23 @@ Small pages beside the page, such as a chat, music or notes, opened from icons i
 - Panels are yours, so they are paper and ink. No accent.
 - Fade the panel in over `fast`. Nothing moves. Reduce Motion skips the fade.
 
+## Device view
+
+The page at another screen's size, such as a phone's, for the human building a site. Turned on with ⌘⇧M or from the command bar. See [ADR 0077](adr/0077-developer-tools-dock-in-the-tab.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `device-bar` | 40 pt | The bar over the page: the device, its size, turn and close |
+| `device-button` | 28 pt | A button in the bar |
+| `device-margin` | 16 pt | Between the page and the desk's edges |
+| `device-grip` | 8 pt | The strip on the page's right and bottom edges that drags its size |
+| `device-handle` | 3 by 24 pt | The mark in the middle of a grip |
+
+- The bar and the desk around the page are `paper`, one surface with no line between them. The page sits on the desk at its size, top aligned and centred across, drawn smaller when it does not fit, never cut off.
+- The bar centres the device's name with a chevron, its size in `ink-2` as "393 × 852", the scale in `ink-3` when the page is drawn smaller, and turn. Close sits at the right end. Buttons are clear at rest and `wash` under the pointer.
+- Responsive pages have grips on the right edge, the bottom edge and the corner. Each shows a `rule` handle at rest and `wash` under the pointer, with the resize pointer. A device has no grips: pick Responsive to drag.
+- It is the human's tool, so it is paper and ink. No accent.
+
 ## Welcome
 
 The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.

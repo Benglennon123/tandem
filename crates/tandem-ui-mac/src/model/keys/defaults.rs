@@ -140,6 +140,13 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
             "JavaScript console",
             G::Developer,
         ),
+        shortcut(
+            C::DeviceView,
+            "m",
+            M::CMD_SHIFT,
+            "Device view",
+            G::Developer,
+        ),
         shortcut(C::RecentTab, TAB_KEY, M::CTRL, "Last Used Tab", G::Tab),
         shortcut(
             C::RecentTabForward,

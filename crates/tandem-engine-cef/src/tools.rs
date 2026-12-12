@@ -5,6 +5,8 @@
 //! cheap handle to the same browser, so the app can keep one per tab. DevTools
 //! themselves are in [`crate::docked_devtools`].
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use cef::*;
@@ -13,9 +15,39 @@ use objc2::rc::Retained;
 use objc2_app_kit::{NSModalResponseOK, NSSavePanel, NSView};
 use objc2_foundation::NSString;
 
+pub use crate::device_emulation::{EmulatedAgent, Emulation};
 use crate::docked_devtools::{self, Panel};
 pub use crate::docked_devtools::{DevToolsEvent, set_dev_tools_listener};
-use crate::{embed, file_name};
+use crate::embed::devtools;
+use crate::{browsers, device_emulation, embed, file_name};
+
+thread_local! {
+    /// The device each page is shown as, by browser ID, so it can be put back after
+    /// DevTools clear emulation as they go.
+    static EMULATING: RefCell<HashMap<i32, Emulation>> = RefCell::new(HashMap::new());
+}
+
+/// Shows the page as its device again, if it has one. For the DevTools bridge,
+/// whose cleanup clears emulation.
+pub(crate) fn reapply_emulation(browser: i32) {
+    let Some(emulation) = EMULATING.with(|e| e.borrow().get(&browser).copied()) else {
+        return;
+    };
+    if let Some(host) = browsers::by_id(browser).and_then(|b| b.host()) {
+        send_emulation(&host, Some(&emulation));
+    }
+}
+
+/// The page closed: forget its device.
+pub(crate) fn forget_emulation(browser: i32) {
+    EMULATING.with(|e| e.borrow_mut().remove(&browser));
+}
+
+fn send_emulation(host: &BrowserHost, emulation: Option<&Emulation>) {
+    for (method, params) in device_emulation::calls(emulation) {
+        devtools::send_once(host, method, params);
+    }
+}
 
 /// Chromium zoom levels are powers of 1.2: level 1 is 120 percent.
 const ZOOM_BASE: f64 = 1.2;
@@ -149,6 +181,24 @@ impl PageTools {
     /// Opens DevTools on its console panel.
     pub fn show_console(&self) {
         docked_devtools::open(&self.browser, Panel::Console);
+    }
+
+    /// Shows the page as `emulation`, or as itself again for `None`. Repeating the
+    /// same one sends nothing.
+    pub fn emulate(&self, emulation: Option<Emulation>) {
+        let id = self.id();
+        let same = EMULATING.with(|e| e.borrow().get(&id).copied() == emulation);
+        if same {
+            return;
+        }
+        EMULATING.with(|e| match emulation {
+            Some(em) => e.borrow_mut().insert(id, em),
+            None => e.borrow_mut().remove(&id),
+        });
+        if let Some(host) = self.browser.host() {
+            send_emulation(&host, emulation.as_ref());
+        }
+        tracing::debug!(browser = id, on = emulation.is_some(), "device emulation");
     }
 
     /// Opens DevTools on the element at a point in the page's view.
