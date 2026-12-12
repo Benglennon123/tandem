@@ -9,22 +9,20 @@ use std::sync::Mutex;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSTextField, NSView, NSWorkspace};
-use objc2_foundation::{NSBundle, NSError, NSPoint, NSRect, NSSize, NSString, NSURL};
+use objc2_app_kit::{NSButton, NSView, NSWorkspace};
+use objc2_foundation::{NSBundle, NSError, NSString, NSURL};
 
-use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_text};
+use super::form::{Form, Row};
+use super::{Cx, Section};
 use crate::mac::main_queue::{Ticket, ticket};
-use crate::mac::style::set_text;
-use crate::tokens::{Color, space, text};
 
 /// The schemes tandem asks to handle, in order. macOS confirms each change.
 const SCHEMES: [&str; 2] = ["http", "https"];
 
 pub(super) struct DefaultBrowserSection {
-    view: Retained<Flipped>,
-    status: Retained<NSTextField>,
+    form: Form,
+    row: Rc<Row>,
     button: Retained<NSButton>,
-    hint: Retained<NSTextField>,
 }
 
 /// Where the default browser stands.
@@ -47,6 +45,15 @@ impl Status {
             Self::NoBundle => {
                 "Open tandem from its app bundle to make it your default browser.".to_owned()
             }
+        }
+    }
+
+    /// The hint under the line.
+    fn hint(&self) -> &'static str {
+        match self {
+            Self::Tandem => "Links you open in other apps open here.",
+            Self::Other(_) => "Links you open in other apps open there. macOS asks you to confirm.",
+            Self::NoBundle => "",
         }
     }
 }
@@ -131,7 +138,7 @@ impl DefaultBrowserSection {
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
         let this = Rc::new_cyclic(|weak: &Weak<Self>| {
             let weak = weak.clone();
-            let button = cx.button("Make tandem the default browser", move || {
+            let button = cx.button("Make default", move || {
                 let Some(this) = weak.upgrade() else {
                     return;
                 };
@@ -150,52 +157,29 @@ impl DefaultBrowserSection {
                     }),
                 );
             });
-            Self {
-                view: Flipped::new(cx.mtm),
-                status: cx.label("", text::BODY, Color::Ink),
-                button,
-                hint: cx.paragraph(
-                    "Links you open in other apps will open here. macOS asks you to confirm.",
-                    text::SMALL,
-                    Color::Ink2,
-                ),
-            }
+            let form = Form::new(cx.mtm);
+            let row = form.row(cx, "");
+            row.control(&button);
+            Self { form, row, button }
         });
-        for view in [&*this.status, &*this.button as &NSView, &*this.hint] {
-            this.view.addSubview(view);
-        }
         this.refresh();
         this
-    }
-
-    fn layout(&self) {
-        let mut y = 0.0;
-        self.status.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(BODY_WIDTH, text::BODY.line),
-        ));
-        y += text::BODY.line + space::S12;
-        let width = self.button.fittingSize().width.ceil();
-        self.button.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(width, CONTROL_HEIGHT),
-        ));
-        y += CONTROL_HEIGHT + space::S8;
-        y += place_text(&self.hint, 0.0, y, BODY_WIDTH);
-        self.view.set_height(y);
     }
 }
 
 impl Section for DefaultBrowserSection {
     fn view(&self) -> &NSView {
-        &self.view
+        self.form.view()
     }
 
     fn refresh(&self) {
         let status = status();
-        set_text(&self.status, &status.line());
-        self.button.setEnabled(matches!(status, Status::Other(_)));
-        self.layout();
+        self.row.set_title(&status.line());
+        self.row.set_hint(status.hint());
+        let other = matches!(status, Status::Other(_));
+        self.button.setHidden(!other);
+        self.button.setEnabled(other);
+        self.form.layout();
     }
 }
 

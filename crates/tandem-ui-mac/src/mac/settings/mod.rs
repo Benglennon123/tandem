@@ -4,15 +4,21 @@
 //! Settings open from the sidebar's gear, Cmd+Comma or the command bar. A list of panes runs down
 //! the left and the pane you pick shows on the right. A pane's body is a type
 //! that implements [`Section`]: it builds one flipped view, sets its height, and
-//! calls [`Cx::relayout`] when that height changes. To add one, write a module
-//! here, add a pane to `model::settings_page`, and build it in `page::section`.
+//! calls [`Cx::relayout`] when that height changes. Most build their body as a
+//! `form::Form`, cards of one row per setting, and a pane made of several
+//! sections stacks them with `stack::Stack`. To add one, write a module here, add
+//! a pane to `model::settings_page`, and build it in `page::section`.
 //!
 //! Settings are read from and written to [`tandem_settings::SettingsStore`]. Every
 //! change is saved at once and passed to the app's change callback.
 
+mod about;
 mod account;
+mod agents;
 mod appearance;
 mod default_browser;
+mod form;
+mod general;
 mod import;
 mod import_access;
 mod import_passwords;
@@ -22,13 +28,12 @@ mod passwords;
 mod permissions;
 mod preview;
 mod privacy;
-mod rows;
 mod search;
 mod shortcuts;
+mod stack;
 mod stage;
 mod tabs;
 mod tailors;
-mod updates;
 mod welcome;
 
 pub use self::default_browser::is_default_browser;
@@ -69,6 +74,9 @@ pub(super) trait Section {
     /// Re-reads anything that may have changed outside tandem. Runs each time its
     /// pane is shown.
     fn refresh(&self) {}
+    /// Lays its body out again, for a section made of others. Runs before the
+    /// page measures it.
+    fn fit(&self) {}
 }
 
 /// The settings file and the app's change callback.
@@ -151,6 +159,8 @@ pub(super) struct Cx {
     actions: RefCell<Vec<Bound>>,
     /// Lays the page out again. Set once the page exists.
     relayout: RefCell<Option<Box<dyn Fn()>>>,
+    /// Reads the pane showing again and lays the page out. Set by the settings page.
+    reload: RefCell<Option<Box<dyn Fn()>>>,
     /// Leaves the page, as Done does. Set once the page exists.
     leave: RefCell<Option<Box<dyn Fn()>>>,
     /// Turns the page to another pane. Set by the settings page.
@@ -169,6 +179,7 @@ impl Cx {
             profile,
             actions: RefCell::new(Vec::new()),
             relayout: RefCell::new(None),
+            reload: RefCell::new(None),
             leave: RefCell::new(None),
             go_to: RefCell::new(None),
             imported: RefCell::new(None),
@@ -211,6 +222,20 @@ impl Cx {
             f();
         }
         self.prefs.open(url);
+    }
+
+    /// Sets what [`Cx::reload`] runs.
+    fn set_reload(&self, f: impl Fn() + 'static) {
+        *self.reload.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Reads the pane showing again after a change that shows or hides part of it.
+    /// Only lays the page out where there are no panes, as in the welcome.
+    pub(super) fn reload(&self) {
+        match self.reload.borrow().as_ref() {
+            Some(f) => f(),
+            None => self.relayout(),
+        }
     }
 
     /// Sets what [`Cx::relayout`] runs.

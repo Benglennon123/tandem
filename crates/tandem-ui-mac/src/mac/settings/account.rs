@@ -5,22 +5,22 @@
 use std::rc::{Rc, Weak};
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSTextField, NSView};
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2_app_kit::{NSButton, NSView};
+use objc2_foundation::NSString;
 
-use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_text};
-use crate::mac::style::set_text;
+use super::form::{Form, Row};
+use super::{Cx, Section};
 use crate::model::Command;
 use crate::model::account::{self, AccountState};
-use crate::tokens::{Color, space, text};
+use crate::tokens::Color;
+
+/// Under the status, when nothing went wrong.
+const HINT: &str = "Signing in opens a tab. Signing out keeps everything on this Mac.";
 
 pub(super) struct AccountSection {
-    view: Retained<Flipped>,
-    status: Retained<NSTextField>,
-    /// What went wrong last, hidden when nothing did.
-    problem: Retained<NSTextField>,
+    form: Form,
+    row: Rc<Row>,
     button: Retained<NSButton>,
-    hint: Retained<NSTextField>,
 }
 
 impl AccountSection {
@@ -37,62 +37,32 @@ impl AccountSection {
                 }
                 crate::mac::account::run(command);
             });
-            Self {
-                view: Flipped::new(cx.mtm),
-                status: cx.label("", text::BODY, Color::Ink),
-                problem: cx.paragraph("", text::SMALL, Color::Ink2),
-                button,
-                hint: cx.paragraph(
-                    "Signing in opens a tab. Signing out keeps everything on this Mac.",
-                    text::SMALL,
-                    Color::Ink2,
-                ),
-            }
+            let form = Form::new(cx.mtm);
+            let row = form.row(cx, "");
+            row.control(&button);
+            Self { form, row, button }
         });
-        for view in [
-            &*this.status,
-            &*this.problem,
-            &*this.button as &NSView,
-            &*this.hint,
-        ] {
-            this.view.addSubview(view);
-        }
         this.refresh();
         this
-    }
-
-    fn layout(&self) {
-        let mut y = 0.0;
-        self.status.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(BODY_WIDTH, text::BODY.line),
-        ));
-        y += text::BODY.line + space::S12;
-        if !self.problem.isHidden() {
-            y += place_text(&self.problem, 0.0, y, BODY_WIDTH) + space::S12;
-        }
-        let width = self.button.fittingSize().width.ceil();
-        self.button.setFrame(NSRect::new(
-            NSPoint::new(0.0, y),
-            NSSize::new(width, CONTROL_HEIGHT),
-        ));
-        y += CONTROL_HEIGHT + space::S8;
-        y += place_text(&self.hint, 0.0, y, BODY_WIDTH);
-        self.view.set_height(y);
     }
 }
 
 impl Section for AccountSection {
     fn view(&self) -> &NSView {
-        &self.view
+        self.form.view()
     }
 
     fn refresh(&self) {
         let email = account::email();
-        set_text(&self.status, &account::status_line(email.as_deref()));
+        self.row.set_title(&account::status_line(email.as_deref()));
         let problem = account::problem();
-        set_text(&self.problem, problem.map_or("", account::Problem::message));
-        self.problem.setHidden(problem.is_none());
+        self.row
+            .set_hint(problem.map_or(HINT, account::Problem::message));
+        self.row.set_hint_tint(if problem.is_some() {
+            Color::Danger
+        } else {
+            Color::Ink2
+        });
         let title = if email.is_some() {
             "Sign out"
         } else {
@@ -100,6 +70,6 @@ impl Section for AccountSection {
         };
         self.button.setTitle(&NSString::from_str(title));
         self.button.setEnabled(true);
-        self.layout();
+        self.form.layout();
     }
 }

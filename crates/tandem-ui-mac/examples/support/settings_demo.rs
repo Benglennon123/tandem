@@ -34,7 +34,7 @@ pub(super) fn shortcuts(
     Ok(ui)
 }
 
-// Settings on the Updates pane, on an empty settings file of its own. Outside an app
+// Settings on the About pane, on an empty settings file of its own. Outside an app
 // bundle there are no licenses, so their button shows off.
 pub(super) fn updates(
     mtm: MainThreadMarker,
@@ -48,6 +48,29 @@ pub(super) fn updates(
     std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
     let store = tandem_settings::SettingsStore::open(&dir);
     let ui = SettingsUi::new(mtm, store, dir.clone(), dir, |_| {});
-    ui.show_pane(chrome.cover_host(), SettingsPane::Updates);
+    ui.show_pane(chrome.cover_host(), SettingsPane::About);
+    Ok(ui)
+}
+
+// Settings on any pane by its name, such as `settings-privacy`, on an empty
+// settings file of its own.
+pub(super) fn pane(
+    mtm: MainThreadMarker,
+    chrome: &BrowserChrome,
+    name: &str,
+) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
+    use tandem_ui_mac::mac::SettingsUi;
+    use tandem_ui_mac::model::settings_page::SettingsPane;
+
+    let pane = SettingsPane::ALL
+        .into_iter()
+        .find(|p| p.title().to_lowercase().replace(' ', "-") == name)
+        .with_context(|| format!("no settings pane named {name}"))?;
+    let dir = std::env::temp_dir().join("tandem-settings-demo");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
+    let store = tandem_settings::SettingsStore::open(&dir);
+    let ui = SettingsUi::new(mtm, store, dir.clone(), dir, |_| {});
+    ui.show_pane(chrome.cover_host(), pane);
     Ok(ui)
 }
