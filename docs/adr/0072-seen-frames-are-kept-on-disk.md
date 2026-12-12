@@ -49,7 +49,7 @@ Seen frames become the picture book, behind `TANDEM_PICTURE_BOOK`, off by defaul
 
 ### The stale picture
 
-0061's rules hold. The picture lifts when the live page first paints, over `fast`. It dims after 0.8 s and gives way after 6 s. A press, a scroll or a key gives way at once. Reduce Motion drops the fades.
+0061's rules hold. The picture lifts when the live page first paints, over `fast`. It dims after 1.5 s and gives way after 6 s. A press, a scroll or a key gives way at once. Reduce Motion drops the fades.
 
 ## Consequences
 

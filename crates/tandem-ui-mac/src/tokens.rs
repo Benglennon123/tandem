@@ -382,7 +382,7 @@ pub mod glance {
 /// A tab's last frame, shown while its page loads again. See ADR 0062.
 pub mod last_frame {
     /// Opacity of the picture over `sheet` once the live page is late.
-    pub const DIM_OPACITY: f64 = 0.55;
+    pub const DIM_OPACITY: f64 = 0.8;
 }
 
 /// The quick window: a link from another app, in a small window of its own.
