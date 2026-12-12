@@ -235,8 +235,8 @@ pub const DISCARD_KEEPS_HISTORY: Flag = flag(
 pub const PRERENDER_EARLY_PAINT: Flag = flag(
     "TANDEM_PRERENDER_EARLY_PAINT",
     Kind::Product,
-    "A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010.",
-    Unset::Off,
+    "A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. `0` turns it off.",
+    Unset::On,
     "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
     Some(64),
 );
