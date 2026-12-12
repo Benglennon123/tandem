@@ -372,7 +372,7 @@ publish VERSION:
 update-keys:
     scripts/release/update-keys.sh
 
-# Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
+# Point an agent tool at the bundled tandem-mcp: t3-code, claude-code, claude-desktop, cursor, codex or print.
 # Builds the bundle only if it is missing, so it never replaces a running app.
 connect CLIENT:
     @test -x target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp || scripts/release/bundle-shell-macos.sh

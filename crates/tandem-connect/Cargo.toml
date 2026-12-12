@@ -1,0 +1,21 @@
+[package]
+name = "tandem-connect"
+description = "Connects agent apps to tandem: finds them, and adds or removes tandem in their MCP configs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tandem-workspace-hack.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

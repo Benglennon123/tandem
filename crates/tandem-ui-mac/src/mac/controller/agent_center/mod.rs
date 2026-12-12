@@ -10,6 +10,7 @@
 mod body;
 mod cards;
 mod chip;
+mod connect;
 mod list;
 mod page;
 mod rules;

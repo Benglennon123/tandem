@@ -19,7 +19,17 @@ pub(crate) fn show(
 ) -> anyhow::Result<AgentsPage> {
     // Site rules go to a scratch profile, never the human's.
     let profile = std::env::temp_dir().join("tandem-agents-demo");
-    show_in(mtm, chrome, profile, false)
+    show_in(mtm, chrome, profile, None)
+}
+
+/// The page on Connect an agent: `--demo connect`. It reads which agent apps this
+/// Mac has, and changes nothing unless a button is pressed.
+pub(crate) fn connect(
+    mtm: objc2::MainThreadMarker,
+    chrome: &BrowserChrome,
+) -> anyhow::Result<AgentsPage> {
+    let profile = std::env::temp_dir().join("tandem-agents-demo");
+    show_in(mtm, chrome, profile, Some(Pick::Connect))
 }
 
 /// The page on its Site rules, with two sample rules: `--demo site-rules`. Keep
@@ -40,7 +50,7 @@ pub(crate) fn site_rules(
         "Export is in the Download menu",
         RuleAuthor::Agent("claude".into()),
     )?;
-    let page = show_in(mtm, chrome, profile.path().to_owned(), true)?;
+    let page = show_in(mtm, chrome, profile.path().to_owned(), Some(Pick::Rules))?;
     Ok((page, profile))
 }
 
@@ -48,7 +58,7 @@ fn show_in(
     mtm: objc2::MainThreadMarker,
     chrome: &BrowserChrome,
     profile: std::path::PathBuf,
-    on_rules: bool,
+    pick: Option<Pick>,
 ) -> anyhow::Result<AgentsPage> {
     use anyhow::Context as _;
     let browser = chrome.browser().context("the chrome has no browser")?;
@@ -58,8 +68,8 @@ fn show_in(
         _ => anyhow::bail!("the demo has no agent tabs"),
     };
     let mut center = center(shop, login);
-    if on_rules {
-        center.choose(Pick::Rules);
+    if let Some(pick) = pick {
+        center.choose(pick);
     }
     let page = AgentsPage::new(mtm, profile, |action| tracing::info!(?action, "pressed"));
     let label = move |tab: TabId| {

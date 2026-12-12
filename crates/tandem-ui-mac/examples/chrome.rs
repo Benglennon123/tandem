@@ -8,7 +8,7 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
 //! playing, `site-you`, `site-news`, `site-asks`, `site-card` and `site-working`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `connect`, its Connect an agent pane, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
@@ -276,7 +276,7 @@ fn main() -> anyhow::Result<()> {
         Some(
             "agent" | "trail" | "site-you" | "site-news" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
-            | "site-rules" | "agents" | "approval" | "approval-answered" | "many-tabs"
+            | "site-rules" | "connect" | "agents" | "approval" | "approval-answered" | "many-tabs"
             | "many-tabs-end" | "save-password",
         ) => {}
         Some(which) if which.starts_with("passwords") => {}
@@ -335,6 +335,7 @@ fn main() -> anyhow::Result<()> {
 
     let agents = match demo.as_deref() {
         Some("agents") => Some((agents_demo::show(mtm, &chrome)?, None)),
+        Some("connect") => Some((agents_demo::connect(mtm, &chrome)?, None)),
         Some("site-rules") => {
             let (page, profile) = agents_demo::site_rules(mtm, &chrome)?;
             Some((page, Some(profile)))

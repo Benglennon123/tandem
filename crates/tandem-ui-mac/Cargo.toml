@@ -20,6 +20,7 @@ tandem-tailors.workspace = true
 tandem-history.workspace = true
 tandem-import.workspace = true
 tandem-site-rules.workspace = true
+tandem-connect.workspace = true
 tandem-favicons.workspace = true
 tandem-extensions.workspace = true
 tandem-telemetry.workspace = true

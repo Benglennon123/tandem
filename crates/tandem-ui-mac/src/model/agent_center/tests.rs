@@ -135,15 +135,16 @@ fn control_changes_and_needs_you() {
     assert_eq!(c.needs_you(), [(id, tab, "claude · sign in".to_owned())]);
     let rows = list_rows(&c);
     assert_eq!(rows[0], ListRow::Rules { picked: false });
-    assert_eq!(rows[1], ListRow::Heading("Needs you"));
+    assert_eq!(rows[1], ListRow::Connect { picked: false });
+    assert_eq!(rows[2], ListRow::Heading("Needs you"));
     assert!(matches!(
-        &rows[4],
+        &rows[5],
         ListRow::Agent {
             dot: Dot::NeedsYou,
             ..
         }
     ));
-    assert!(matches!(&rows[4], ListRow::Agent { status, title, .. }
+    assert!(matches!(&rows[5], ListRow::Agent { status, title, .. }
         if status == "needs you" && title == "Claude"));
     c.control(tab, &Control::Agent, at(4));
     assert!(c.needs_you().is_empty());
@@ -436,9 +437,21 @@ fn long_histories_are_capped_and_counted() {
 #[test]
 fn site_rules_lead_the_list_and_stay_picked() {
     let mut c = AgentCenter::default();
-    assert_eq!(list_rows(&c), [ListRow::Rules { picked: false }]);
+    assert_eq!(
+        list_rows(&c),
+        [
+            ListRow::Rules { picked: false },
+            ListRow::Connect { picked: false }
+        ]
+    );
     assert_eq!(c.choose(Pick::Rules), None);
-    assert_eq!(list_rows(&c), [ListRow::Rules { picked: true }]);
+    assert_eq!(
+        list_rows(&c),
+        [
+            ListRow::Rules { picked: true },
+            ListRow::Connect { picked: false }
+        ]
+    );
     assert!(
         body_rows(&c, &[], at(1)).is_none(),
         "the rules have no agent head"
