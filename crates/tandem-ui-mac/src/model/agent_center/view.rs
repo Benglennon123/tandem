@@ -36,6 +36,11 @@ pub enum ListRow {
         /// The page shows them.
         picked: bool,
     },
+    /// Connecting agent apps to tandem, second in the list.
+    Connect {
+        /// The page shows it.
+        picked: bool,
+    },
     /// A section's name: "Needs you", "Agents" or "Earlier".
     Heading(&'static str),
     /// A tab waiting on the human. Pressing it goes to the tab.
@@ -77,14 +82,19 @@ pub enum ListRow {
     },
 }
 
-/// The list on the left: the site rules, what needs the human, this session's
-/// agents, earlier tasks.
+/// The list on the left: the site rules, connecting an agent, what needs the
+/// human, this session's agents, earlier tasks.
 #[must_use]
 pub fn list_rows(center: &AgentCenter) -> Vec<ListRow> {
     let picked = center.pick();
-    let mut rows = vec![ListRow::Rules {
-        picked: picked == Some(&Pick::Rules),
-    }];
+    let mut rows = vec![
+        ListRow::Rules {
+            picked: picked == Some(&Pick::Rules),
+        },
+        ListRow::Connect {
+            picked: picked == Some(&Pick::Connect),
+        },
+    ];
     let needs = center.needs_you();
     if !needs.is_empty() {
         rows.push(ListRow::Heading("Needs you"));
@@ -246,7 +256,7 @@ pub fn body_rows(
             .iter()
             .find(|e| &e.task.key == key)
             .map(earlier_body),
-        Pick::Rules => None,
+        Pick::Rules | Pick::Connect => None,
     }
 }
 

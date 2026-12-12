@@ -1,5 +1,5 @@
-//! The list on the left: the site rules, what needs the human, this session's
-//! agents, and earlier tasks. Each agent shows its mark, its name, and its state
+//! The list on the left: the site rules, connecting an agent, what needs the
+//! human, this session's agents, and earlier tasks. Each agent shows its mark, its name, and its state
 //! in mono. The rules are the human's, so their row stays in ink.
 
 use objc2::MainThreadOnly;
@@ -13,6 +13,7 @@ use crate::mac::style::{breathe, symbol_view};
 use crate::mac::views::{Fill, Surface};
 use crate::model::agent_center::{Dot, ListRow, Pick};
 use crate::model::agent_mark::mark_for;
+use crate::model::connect::{LIST_NOTE as CONNECT_NOTE, TITLE as CONNECT};
 use crate::model::settings_page::ROW_HEIGHT;
 use crate::model::site_rules::TITLE as RULES;
 use crate::tokens::agents_page::{LIST_MARK, LIST_ROW};
@@ -33,33 +34,12 @@ pub(super) fn fill_list(col: &Column<'_>, rows: &[ListRow]) -> f64 {
     for (i, row) in rows.iter().enumerate() {
         match row {
             ListRow::Rules { picked } => {
-                let y = col.y();
-                let tile = tile(col, *picked, LIST_ROW);
-                let icon = symbol_view(
-                    col.view().mtm(),
-                    "list.bullet",
-                    text::BODY.size,
-                    Weight::Medium,
-                    Color::Ink2,
-                );
-                icon.setFrame(rect(
-                    INSET,
-                    y + (LIST_ROW - LIST_MARK) / 2.0,
-                    LIST_MARK,
-                    LIST_MARK,
-                ));
-                col.view().addSubview(&icon);
-                let top = y + (LIST_ROW - medium.line - text::CAPTION.line) / 2.0;
-                col.text_at(RULES, (words_x, top, words_w), medium, Face::Ui, Color::Ink);
-                col.text_at(
-                    "For every agent",
-                    (words_x, top + medium.line, words_w),
-                    text::CAPTION,
-                    Face::Ui,
-                    Color::Ink3,
-                );
-                col.press(&tile, AgentsAction::Pick(Pick::Rules));
-                col.skip(LIST_ROW + space::S4);
+                let words = ("list.bullet", RULES, "For every agent");
+                own_row(col, *picked, words, Pick::Rules, (words_x, words_w));
+            }
+            ListRow::Connect { picked } => {
+                let words = ("link", CONNECT, CONNECT_NOTE);
+                own_row(col, *picked, words, Pick::Connect, (words_x, words_w));
             }
             ListRow::Heading(name) => {
                 if i > 0 {
@@ -147,6 +127,47 @@ pub(super) fn fill_list(col: &Column<'_>, rows: &[ListRow]) -> f64 {
         }
     }
     col.y()
+}
+
+/// A row for the human's own pane, in ink: its symbol, its name and a quiet line.
+fn own_row(
+    col: &Column<'_>,
+    picked: bool,
+    (symbol, name, note): (&str, &str, &str),
+    pick: Pick,
+    (words_x, words_w): (f64, f64),
+) {
+    let medium = TypeStyle {
+        weight: Weight::Medium,
+        ..text::BODY
+    };
+    let y = col.y();
+    let tile = tile(col, picked, LIST_ROW);
+    let icon = symbol_view(
+        col.view().mtm(),
+        symbol,
+        text::BODY.size,
+        Weight::Medium,
+        Color::Ink2,
+    );
+    icon.setFrame(rect(
+        INSET,
+        y + (LIST_ROW - LIST_MARK) / 2.0,
+        LIST_MARK,
+        LIST_MARK,
+    ));
+    col.view().addSubview(&icon);
+    let top = y + (LIST_ROW - medium.line - text::CAPTION.line) / 2.0;
+    col.text_at(name, (words_x, top, words_w), medium, Face::Ui, Color::Ink);
+    col.text_at(
+        note,
+        (words_x, top + medium.line, words_w),
+        text::CAPTION,
+        Face::Ui,
+        Color::Ink3,
+    );
+    col.press(&tile, AgentsAction::Pick(pick));
+    col.skip(LIST_ROW + space::S4);
 }
 
 /// A row's tile at the current line: `wash` when it is the one showing.

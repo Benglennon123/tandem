@@ -18,6 +18,7 @@ use super::super::pill::mark::MarkView;
 use super::super::rows::STATUS_DOT;
 use super::body::{Column, fill_body, rect};
 use super::chip::{Chip, ChipLook};
+use super::connect::Connect;
 use super::list::fill_list;
 use super::rules::Rules;
 use super::{AgentsAction, AgentsView};
@@ -71,6 +72,10 @@ pub(super) struct Page {
     rules: Rc<Rules>,
     /// The site rules show.
     on_rules: Cell<bool>,
+    /// Connecting agent apps, in place of an agent's column while picked.
+    connect: Rc<Connect>,
+    /// Connect an agent shows.
+    on_connect: Cell<bool>,
     /// What each row target does, from [`FIRST_ROW`].
     pub(super) presses: RefCell<Vec<AgentsAction>>,
     header: RefCell<Option<AgentHeader>>,
@@ -88,6 +93,8 @@ impl Page {
         let stage = Stage::new(mtm, Fill::Page);
         let rules = Rules::new(mtm, profile, &stage);
         stage.scroll_with(rules.scroll());
+        let connect = Connect::new(mtm, &stage);
+        stage.scroll_with(connect.scroll());
         let ui = |s: &str, style, tint| label(mtm, s, style, Face::Ui, tint);
         let chip = |words: &str, look| Chip::new(mtm, &stage, words, look, false);
         let this = Rc::new(Self {
@@ -118,12 +125,15 @@ impl Page {
                 Color::Ink,
             ),
             empty_line: ui(
-                "When an agent connects to tandem, you see here what it does.",
+                "When an agent connects to tandem, you see here what it does. \
+                 Connect an agent to start.",
                 text::BODY,
                 Color::Ink2,
             ),
             rules,
             on_rules: Cell::new(false),
+            connect,
+            on_connect: Cell::new(false),
             presses: RefCell::new(Vec::new()),
             header: RefCell::new(None),
             confirming: Cell::new(false),
@@ -244,6 +254,12 @@ impl Page {
             self.rules.refresh();
         }
         self.on_rules.set(on_rules);
+        let on_connect = view.center.pick() == Some(&Pick::Connect);
+        // Look for apps again each time the pane is picked, not on every redraw.
+        if on_connect && !self.on_connect.get() {
+            self.connect.refresh();
+        }
+        self.on_connect.set(on_connect);
         let (_, width) = self.columns();
         let body = body_rows(view.center, view.rules, SystemTime::now());
         let list_height = fill_list(&Column::new(self, &self.list, NAV), &rows);
@@ -263,8 +279,10 @@ impl Page {
         if let Some(head) = &header {
             self.show_head(head);
         }
-        let empty =
-            !on_rules && view.center.agents().is_empty() && view.center.earlier().is_empty();
+        let empty = !on_rules
+            && !on_connect
+            && view.center.agents().is_empty()
+            && view.center.earlier().is_empty();
         self.empty.setHidden(!empty);
         self.empty_line.setHidden(!empty);
         *self.header.borrow_mut() = header;
@@ -372,9 +390,11 @@ impl Page {
         ] {
             v.setHidden(!shown);
         }
-        let rules = (self.on_rules.get() && !shown)
-            .then(|| rect(x, top, w + space::S16, (size.height - top).max(0.0)));
-        self.rules.place(rules, w);
+        let pane = |on: bool| {
+            (on && !shown).then(|| rect(x, top, w + space::S16, (size.height - top).max(0.0)))
+        };
+        self.rules.place(pane(self.on_rules.get()), w);
+        self.connect.place(pane(self.on_connect.get()), w);
         let Some(head) = head else {
             self.mark.hide();
             for chip in [&self.halt, &self.stop, &self.confirm, &self.cancel] {

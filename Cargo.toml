@@ -21,6 +21,7 @@ tandem-session = { path = "crates/tandem-session" }
 tandem-durable = { path = "crates/tandem-durable" }
 tandem-picture-book = { path = "crates/tandem-picture-book" }
 tandem-site-rules = { path = "crates/tandem-site-rules" }
+tandem-connect = { path = "crates/tandem-connect" }
 tandem-mcp = { path = "crates/tandem-mcp" }
 tandem-ui-mac = { path = "crates/tandem-ui-mac" }
 tandem-settings = { path = "crates/tandem-settings" }

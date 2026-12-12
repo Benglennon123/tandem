@@ -81,8 +81,14 @@ The main app's Info.plist carries a usage string for each device a site can ask 
 
 ## Connect an agent
 
+Connecting an agent is optional. In the app, open the agents page (Cmd+Shift+A) and pick Connect an agent. It lists the agent apps on this Mac, with T3 Code first as the one we recommend, and a Connect button on each. Restart the app after you connect it.
+
+Web chats on claude.ai or chatgpt.com can't use tandem. Their tools run on Anthropic's and OpenAI's servers, which can't reach your Mac. Use the Claude app or Codex on the same account instead. See `docs/adr/0079-connect-an-agent-in-the-app.md`.
+
+From the command line, for a dev build:
+
 ```sh
-just connect claude-code      # or claude-desktop, cursor, codex, print
+just connect t3-code      # or claude-code, claude-desktop, cursor, codex, print
 ```
 
 This points the agent tool at `tandem-mcp` inside `target/bundle`. It builds the bundle only if it is missing, so it never replaces an app that is running. Run `just bundle-shell` yourself to pick up new changes.
@@ -90,7 +96,7 @@ This points the agent tool at `tandem-mcp` inside `target/bundle`. It builds the
 The agent entry points into `target/`, so `cargo clean` breaks it until you bundle again. For daily use, install the DMG and run the installed copy's own setup instead:
 
 ```sh
-/Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
+/Applications/tandem.app/Contents/MacOS/tandem-mcp setup t3-code
 ```
 
 ## Optional: many worktrees at once

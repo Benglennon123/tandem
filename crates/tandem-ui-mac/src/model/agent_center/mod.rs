@@ -139,6 +139,8 @@ pub enum Pick {
     Earlier(String),
     /// The human's site rules for every agent.
     Rules,
+    /// Connecting agent apps to tandem.
+    Connect,
 }
 
 /// What the shell keeps in the profile.
@@ -206,7 +208,7 @@ impl AgentCenter {
                 .iter()
                 .find(|e| &e.task.key == key && e.lines.is_none())
                 .map(|e| e.task.key.clone()),
-            Pick::Agent(_) | Pick::Rules => None,
+            Pick::Agent(_) | Pick::Rules | Pick::Connect => None,
         };
         self.pick = Some(pick);
         unread
@@ -218,7 +220,7 @@ impl AgentCenter {
         let still = match &self.pick {
             Some(Pick::Agent(id)) => self.agent(*id).is_some(),
             Some(Pick::Earlier(key)) => self.earlier.iter().any(|e| &e.task.key == key),
-            Some(Pick::Rules) => true,
+            Some(Pick::Rules | Pick::Connect) => true,
             None => false,
         };
         let needs = self.agents.iter().find(|a| a.needs_you()).map(|a| a.id);
