@@ -387,6 +387,11 @@ impl AgentPage {
                 .await
                 .into_iter()
                 .collect();
+            let frame = kept.live.frame.id.clone();
+            kept.live.frame.hidden = super::read::hidden(&devtools, &frame)
+                .await
+                .into_iter()
+                .collect();
         }
         Ok(Some(kept))
     }

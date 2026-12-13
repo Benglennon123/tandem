@@ -2,9 +2,10 @@
 //!
 //! Frames are inlined under their `iframe` node. Shadow DOM is already flat in
 //! Chromium's tree. Subtrees that are `aria-hidden`, `inert` or not rendered, such as
-//! hidden inputs, are left out. Containers that add nothing, such as an unnamed
-//! `generic`, give their children to their parent. Text that only repeats a node's
-//! name is dropped.
+//! hidden inputs, are left out. Under an element whose text a person cannot see
+//! (see `hidden.js`), only controls are kept. Containers that add nothing, such as an
+//! unnamed `generic`, give their children to their parent. Text that only repeats a
+//! node's name is dropped.
 
 use std::collections::HashMap;
 
@@ -138,6 +139,15 @@ impl Walk<'_> {
     }
 
     fn node(&mut self, frame: &Frame, node: &AxNode) -> Vec<Item> {
+        let items = self.shown(frame, node);
+        if node.backend.is_some_and(|b| frame.hidden.contains(&b)) {
+            return controls_only(items);
+        }
+        items
+    }
+
+    /// A node's items, before text a person cannot see is left out.
+    fn shown(&mut self, frame: &Frame, node: &AxNode) -> Vec<Item> {
         let draggable = node.backend.is_some_and(|b| frame.draggable.contains(&b));
         if node.ignored && node.hidden() {
             return Vec::new();
@@ -275,6 +285,23 @@ impl Walk<'_> {
             None => Vec::new(),
         }
     }
+}
+
+/// The controls among `items` and their descendants, without the text around them,
+/// for an element whose text a person cannot see. A control keeps its name, which
+/// the agent needs to act on it.
+fn controls_only(items: Vec<Item>) -> Vec<Item> {
+    items
+        .into_iter()
+        .flat_map(|mut item| {
+            if item.actionable {
+                item.children = controls_only(item.children);
+                vec![item]
+            } else {
+                controls_only(item.children)
+            }
+        })
+        .collect()
 }
 
 /// The `draggable` state, for a node the agent can drag.
