@@ -122,6 +122,42 @@ async function session(browser, port) {
 
 const clip = (s) => String(s || '').split('\n')[0].slice(0, 240);
 
+// Records each permission a page asks for and refuses it at once, so Chrome never
+// shows a prompt and a device grant can never reach macOS. It runs in every
+// document before the page's own script and reports through a marked console line.
+// tandem gets no recorder: it shows its own prompt, which no one answers, and logs
+// it. So tandem's page waits where Chrome's hears no, which never favours tandem.
+const ASK = '__tandem_site_ask:';
+const RECORDER = `(() => {
+  const ask = (k) => { try { console.debug('${ASK}' + k); } catch (e) {} };
+  const no = () => new DOMException('Permission denied', 'NotAllowedError');
+  const media = (c) => { if (c && c.video) ask('camera'); if (c && c.audio) ask('microphone'); };
+  const md = navigator.mediaDevices;
+  if (md) {
+    md.getUserMedia = function (c) { media(c); return Promise.reject(no()); };
+    md.getDisplayMedia = function () { ask('screen'); return Promise.reject(no()); };
+  }
+  for (const k of ['getUserMedia', 'webkitGetUserMedia']) {
+    if (navigator[k]) navigator[k] = function (c, ok, fail) { media(c); if (typeof fail === 'function') setTimeout(() => fail(no())); };
+  }
+  if (window.Notification) {
+    Notification.requestPermission = function (cb) { ask('notifications'); if (typeof cb === 'function') setTimeout(() => cb('denied')); return Promise.resolve('denied'); };
+  }
+  const geo = navigator.geolocation;
+  if (geo) {
+    const fail = (e) => { if (typeof e === 'function') setTimeout(() => e({ code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 })); };
+    geo.getCurrentPosition = function (s, e) { ask('location'); fail(e); };
+    geo.watchPosition = function (s, e) { ask('location'); fail(e); return 0; };
+  }
+  const cb = navigator.clipboard;
+  if (cb) {
+    if (cb.read) cb.read = function () { ask('clipboard'); return Promise.reject(no()); };
+    if (cb.readText) cb.readText = function () { ask('clipboard'); return Promise.reject(no()); };
+  }
+  if (navigator.requestMIDIAccess) navigator.requestMIDIAccess = function () { ask('midi'); return Promise.reject(no()); };
+  if (document.requestStorageAccess) document.requestStorageAccess = function () { ask('storage access'); return Promise.reject(no()); };
+})()`;
+
 // A site's step, as tandem's runner takes it: click the download link and read the
 // saved file, or put the upload file in the file input. Downloads go to a temp folder.
 async function step(browser, s, site, downloads) {
@@ -186,7 +222,7 @@ async function journey(s, site, settle) {
 async function visit(browser, port, site, probe, settle, downloads) {
   const obs = {
     site: site.name, mode: 'chrome', nav_error: null, load_ms: 0, probe: null, probe_error: null,
-    snapshot_lines: null, console: [], blocked: [], crashed: false, hung: false,
+    snapshot_lines: null, console: [], blocked: [], crashed: false, hung: false, asks: [],
   };
   let s;
   try { s = await session(browser, port); } catch (e) { obs.probe_error = clip(e.message); return obs; }
@@ -199,6 +235,10 @@ async function visit(browser, port, site, probe, settle, downloads) {
   s.on((m) => {
     if (m.method === 'Page.loadEventFired') loaded();
     if (m.method === 'Inspector.targetCrashed') { obs.crashed = true; loaded(); }
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'debug') {
+      const text = String(m.params.args[0]?.value ?? '');
+      if (text.startsWith(ASK) && !obs.asks.includes(text.slice(ASK.length))) obs.asks.push(text.slice(ASK.length));
+    }
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
       const text = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
       add(m.params.stackTrace?.callFrames?.[0]?.url, text);
@@ -212,6 +252,7 @@ async function visit(browser, port, site, probe, settle, downloads) {
   try {
     await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable', 'Inspector.enable'].map((m) => s.send(m)));
     await s.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await s.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORDER });
     const started = Date.now();
     const nav = await timeout(s.send('Page.navigate', { url: site.url }), 30000, 'navigation');
     if (nav.result?.errorText) obs.nav_error = nav.result.errorText;

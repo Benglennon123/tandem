@@ -441,6 +441,14 @@ site-journeys *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- sites --sites bench/sites/journeys.toml --mode on --mode chrome --settle 3 --out target/site-journeys {{ARGS}}
 
+# Everyday sites people who are not developers use: banking, meetings, streaming,
+# shopping, sign-in, government, maps and travel, in tandem and in Chrome. Adds
+# "unsupported browser" text, permission asks and missing web APIs. Needs the network,
+# about 3 minutes. Run before a release. See docs/site-compat.md.
+site-everyday *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites --sites bench/sites/everyday.toml --mode on --mode chrome --out target/site-everyday {{ARGS}}
+
 # The wide pass: about 400 of the Tranco top sites, checked only for crashes, hangs,
 # error pages, bot checks and blank pages, in tandem and in Chrome. Needs the network,
 # not yet timed since every browser runs at once. Run it at most once a night. See docs/site-compat.md.

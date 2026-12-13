@@ -256,4 +256,22 @@ news.example#@#div[data-ad-slot]
             nyt
         ));
     }
+
+    #[test]
+    fn apple_tv_gets_its_config_and_its_reports_stay_blocked() {
+        let b = Blocker::builtin().unwrap();
+        let tv = "https://tv.apple.com/";
+        assert!(!b.blocks(
+            "https://xp.apple.com/config/1/report/xp_amp_tv_main",
+            ResourceKind::Xhr,
+            "GET",
+            tv
+        ));
+        assert!(b.blocks(
+            "https://xp.apple.com/report/2/xp_amp_tv_main",
+            ResourceKind::Xhr,
+            "POST",
+            tv
+        ));
+    }
 }

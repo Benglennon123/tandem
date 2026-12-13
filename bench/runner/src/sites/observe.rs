@@ -160,6 +160,12 @@ pub struct Probe {
     pub media: Option<MediaSeen>,
     /// A feature page's own check, `window.__feature()`.
     pub feature: Option<Check>,
+    /// Text saying the browser is unsupported or out of date, with a little around it.
+    pub unsupported: Option<String>,
+    /// Web APIs the browser lacks, from the probe's list.
+    pub apis_missing: Vec<String>,
+    /// The client hint brands, as `brand version` pairs.
+    pub brands: Option<String>,
 }
 
 /// Who a console error is down to.
@@ -225,6 +231,11 @@ pub struct Observation {
     /// Whether the page stopped responding.
     #[serde(default)]
     pub hung: bool,
+    /// Permissions the page asked for, such as `camera` or `location`. None is ever
+    /// granted. tandem's come from its log, where each unanswered prompt shows, and
+    /// Chrome's from a recorder that refuses each ask before any prompt shows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asks: Vec<String>,
     /// The site's step, when it has one.
     #[serde(default)]
     pub step: Option<Check>,
@@ -249,6 +260,7 @@ impl Observation {
             blocked: Vec::new(),
             crashed: false,
             hung: false,
+            asks: Vec::new(),
             step: None,
             journey: Vec::new(),
         }

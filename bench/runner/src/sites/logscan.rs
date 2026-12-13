@@ -27,6 +27,9 @@ pub struct LogFacts {
     pub crashed: bool,
     /// Whether a page stopped responding.
     pub hung: bool,
+    /// Permissions the page asked for: those tandem showed a prompt for, which no one
+    /// answers here, and those it refused unasked, marked `refused`.
+    pub asks: Vec<String>,
 }
 
 /// Reads `log`, a stretch of the app's log. Console errors count only from the first
@@ -54,6 +57,20 @@ pub fn scan(log: &str) -> LogFacts {
             let source = field(line, "source").unwrap_or_default();
             let text = field(line, "text").unwrap_or_default();
             errors.push((source, text));
+        } else if line.contains("prompt shown") && line.contains("kind=Permission(") {
+            if tab.is_some() && field(line, "browser") != tab {
+                continue;
+            }
+            for ask in prompt_asks(line) {
+                push_new(&mut facts.asks, ask);
+            }
+        } else if line.contains("permission request denied") {
+            let bits = field(line, "requested_permissions")
+                .and_then(|b| b.parse().ok())
+                .unwrap_or(0);
+            for name in refused(bits) {
+                push_new(&mut facts.asks, format!("{name} (refused)"));
+            }
         } else if line.contains("page process ended") {
             facts.crashed = true;
         } else if line.contains("page not responding") {
@@ -74,6 +91,79 @@ pub fn scan(log: &str) -> LogFacts {
         }
     }
     facts
+}
+
+/// The permissions in a `prompt shown` line's `kind=Permission([Camera, Location])`,
+/// in the names the Chrome recorder uses.
+fn prompt_asks(line: &str) -> Vec<String> {
+    let Some(start) = line.find("kind=Permission([") else {
+        return Vec::new();
+    };
+    let rest = &line[start + "kind=Permission([".len()..];
+    let list = rest.split(']').next().unwrap_or("");
+    list.split(',')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| match p {
+            "ScreenShare" => "screen".to_owned(),
+            other => other.to_lowercase(),
+        })
+        .collect()
+}
+
+/// CEF's permission request bits tandem has no prompt for, so refuses without asking.
+/// From `cef_permission_request_types_t`.
+const REFUSED: [(u32, &str); 30] = [
+    (1, "ar session"),
+    (1 << 1, "camera pan tilt zoom"),
+    (1 << 2, "camera"),
+    (1 << 3, "captured surface control"),
+    (1 << 4, "clipboard"),
+    (1 << 5, "top level storage access"),
+    (1 << 6, "disk quota"),
+    (1 << 7, "local fonts"),
+    (1 << 8, "location"),
+    (1 << 9, "hand tracking"),
+    (1 << 10, "identity provider"),
+    (1 << 11, "idle detection"),
+    (1 << 12, "microphone"),
+    (1 << 13, "midi sysex"),
+    (1 << 14, "multiple downloads"),
+    (1 << 15, "notifications"),
+    (1 << 16, "keyboard lock"),
+    (1 << 17, "pointer lock"),
+    (1 << 18, "protected media identifier"),
+    (1 << 19, "register protocol handler"),
+    (1 << 20, "storage access"),
+    (1 << 21, "vr session"),
+    (1 << 22, "web app installation"),
+    (1 << 23, "window management"),
+    (1 << 24, "file system access"),
+    (1 << 25, "local network access"),
+    (1 << 26, "local network"),
+    (1 << 27, "loopback network"),
+    (1 << 28, "sensors"),
+    (1 << 29, "ambient login"),
+];
+
+/// The names of the bits in `bits`, and `other` for any CEF adds later.
+fn refused(bits: u32) -> Vec<&'static str> {
+    let mut out: Vec<&str> = REFUSED
+        .iter()
+        .filter(|(bit, _)| bits & bit != 0)
+        .map(|(_, name)| *name)
+        .collect();
+    let known = REFUSED.iter().fold(0, |acc, (bit, _)| acc | bit);
+    if bits & !known != 0 {
+        out.push("other");
+    }
+    out
+}
+
+fn push_new(list: &mut Vec<String>, item: String) {
+    if !list.contains(&item) {
+        list.push(item);
+    }
 }
 
 /// Who a console error is down to. A request the blocker cancelled fails with
@@ -160,6 +250,21 @@ mod tests {
 2026-12-04T10:00:02.000003Z DEBUG tandem::console: console error browser=4 source="" line=1 text="Uncaught SyntaxError: bad"
 2026-12-04T10:00:03.000001Z  WARN tandem_engine_cef::embed::request: page process ended status=2 error_code=9 why=""
 "#;
+
+    #[test]
+    fn permission_prompts_and_refusals_read_as_asks() {
+        let log = r#"2026-12-13T10:00:00.000001Z  INFO tandem_engine_cef::embed::life_span: embedded browser created browser=7
+2026-12-13T10:00:01.000001Z  INFO tandem_engine_cef::prompts: prompt shown id=1 browser=7 kind=Permission([Camera, Microphone])
+2026-12-13T10:00:01.000002Z  INFO tandem_engine_cef::prompts: prompt shown id=2 browser=3 kind=Permission([Location])
+2026-12-13T10:00:01.000003Z  INFO tandem_engine_cef::prompts: prompt shown id=3 browser=7 kind=Permission([ScreenShare])
+2026-12-13T10:00:02.000001Z  INFO tandem_engine_cef::prompts::handlers: permission request denied requested_permissions=1048576
+"#;
+        assert_eq!(
+            scan(log).asks,
+            vec!["camera", "microphone", "screen", "storage access (refused)"]
+        );
+        assert_eq!(refused(1 << 17 | 1 << 31), vec!["pointer lock", "other"]);
+    }
 
     #[test]
     fn a_stretch_of_log_reads() {

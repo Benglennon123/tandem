@@ -1,0 +1,435 @@
+# Everyday sites: what people who are not developers use, beside sites.toml.
+# See "Everyday sites" in docs/site-compat.md.
+#
+# Logged out only. The suite opens each page, waits, and reads it. It never signs in,
+# never types, never submits a form and never buys anything. A permission a page asks
+# for is never granted.
+#
+# Same fields as sites.toml. The expectations are loose on purpose: something to
+# click or type in, or a sign-in form. This list looks for what the browser does
+# wrong, such as "unsupported browser" text, a refused permission or a missing API,
+# more than for each site's own content.
+
+
+# Office
+
+
+[[site]]
+name = "google-sheets"
+kind = "office"
+url = "https://docs.google.com/spreadsheets/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "google-meet"
+kind = "office"
+url = "https://meet.google.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "google-meet-join"
+kind = "office"
+url = "https://meet.google.com/abc-defg-hij"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "zoom"
+kind = "office"
+url = "https://zoom.us/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "zoom-web-join"
+kind = "office"
+url = "https://app.zoom.us/wc/join"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "teams-work"
+kind = "office"
+url = "https://teams.microsoft.com/v2/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "webex"
+kind = "office"
+url = "https://web.webex.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "figma-login"
+kind = "office"
+url = "https://www.figma.com/login"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "canva"
+kind = "office"
+url = "https://www.canva.com/"
+expect = ["a[href], button, input"]
+
+# Video
+
+
+[[site]]
+name = "disney-plus"
+kind = "video"
+url = "https://www.disneyplus.com/"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "prime-video"
+kind = "video"
+url = "https://www.primevideo.com/"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "max"
+kind = "video"
+url = "https://www.max.com/"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "hulu"
+kind = "video"
+url = "https://www.hulu.com/welcome"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "apple-tv"
+kind = "video"
+url = "https://tv.apple.com/"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "bbc-iplayer"
+kind = "video"
+url = "https://www.bbc.co.uk/iplayer"
+expect = ["a[href], button, input"]
+
+# Media
+
+
+[[site]]
+name = "apple-music"
+kind = "media"
+url = "https://music.apple.com/us/new"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "youtube-music"
+kind = "media"
+url = "https://music.youtube.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "deezer"
+kind = "media"
+url = "https://www.deezer.com/"
+media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
+expect = ["a[href], button, input"]
+
+# Shopping
+
+
+[[site]]
+name = "walmart"
+kind = "shopping"
+url = "https://www.walmart.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "target"
+kind = "shopping"
+url = "https://www.target.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "bestbuy"
+kind = "shopping"
+url = "https://www.bestbuy.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "costco"
+kind = "shopping"
+url = "https://www.costco.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "aliexpress"
+kind = "shopping"
+url = "https://www.aliexpress.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "tesco"
+kind = "shopping"
+url = "https://www.tesco.com/"
+expect = ["a[href], button, input"]
+
+# Checkout
+
+
+[[site]]
+name = "target-cart"
+kind = "checkout"
+url = "https://www.target.com/cart"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "walmart-cart"
+kind = "checkout"
+url = "https://www.walmart.com/cart"
+expect = ["a[href], button, input"]
+
+# Banking
+
+
+[[site]]
+name = "wells-fargo"
+kind = "banking"
+url = "https://www.wellsfargo.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "citi"
+kind = "banking"
+url = "https://www.citi.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "capital-one"
+kind = "banking"
+url = "https://www.capitalone.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "american-express"
+kind = "banking"
+url = "https://www.americanexpress.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "barclays"
+kind = "banking"
+url = "https://www.barclays.co.uk/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "hsbc-uk"
+kind = "banking"
+url = "https://www.hsbc.co.uk/"
+expect = ["a[href], button, input"]
+
+# Sign-in
+
+
+[[site]]
+name = "google-signin"
+kind = "sign-in"
+url = "https://accounts.google.com/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "microsoft-signin"
+kind = "sign-in"
+url = "https://login.microsoftonline.com/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "microsoft-account"
+kind = "sign-in"
+url = "https://login.live.com/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "okta"
+kind = "sign-in"
+url = "https://okta.okta.com/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "apple-account"
+kind = "sign-in"
+url = "https://account.apple.com/sign-in"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "clever"
+kind = "sign-in"
+url = "https://clever.com/login"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "canvas"
+kind = "sign-in"
+url = "https://canvas.instructure.com/login/canvas"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "google-classroom"
+kind = "sign-in"
+url = "https://classroom.google.com/"
+expect = ["a[href], button, input"]
+
+# Government
+
+
+[[site]]
+name = "gov-uk"
+kind = "government"
+url = "https://www.gov.uk/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "gov-uk-sign-in"
+kind = "government"
+url = "https://www.access.service.gov.uk/login/signin/creds"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "nhs"
+kind = "government"
+url = "https://www.nhs.uk/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "usa-gov"
+kind = "government"
+url = "https://www.usa.gov/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "irs"
+kind = "government"
+url = "https://www.irs.gov/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "login-gov"
+kind = "government"
+url = "https://secure.login.gov/"
+signin = true
+expect = ["input, button, iframe"]
+
+[[site]]
+name = "ssa"
+kind = "government"
+url = "https://www.ssa.gov/"
+expect = ["a[href], button, input"]
+
+# Maps
+
+
+[[site]]
+name = "bing-maps"
+kind = "maps"
+url = "https://www.bing.com/maps"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "waze"
+kind = "maps"
+url = "https://www.waze.com/live-map/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "google-earth"
+kind = "maps"
+url = "https://earth.google.com/web/"
+expect = ["a[href], button, input"]
+
+# Travel
+
+
+[[site]]
+name = "united"
+kind = "travel"
+url = "https://www.united.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "delta"
+kind = "travel"
+url = "https://www.delta.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "american-airlines"
+kind = "travel"
+url = "https://www.aa.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "ryanair"
+kind = "travel"
+url = "https://www.ryanair.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "british-airways"
+kind = "travel"
+url = "https://www.britishairways.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "booking"
+kind = "travel"
+url = "https://www.booking.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "airbnb"
+kind = "travel"
+url = "https://www.airbnb.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "expedia"
+kind = "travel"
+url = "https://www.expedia.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "google-flights"
+kind = "travel"
+url = "https://www.google.com/travel/flights"
+expect = ["a[href], button, input"]
+
+# Social
+
+
+[[site]]
+name = "tiktok"
+kind = "social"
+url = "https://www.tiktok.com/"
+expect = ["a[href], button, input"]
+
+[[site]]
+name = "pinterest"
+kind = "social"
+url = "https://www.pinterest.com/"
+expect = ["a[href], button, input"]
