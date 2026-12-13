@@ -37,7 +37,7 @@ open(os.path.join(profile, "settings.json"), "w").write('{"version":1,"welcome":
 env = [
     f"TANDEM_PROFILE={profile}", f"TANDEM_CEF_CACHE={dir_}/cef", f"TANDEM_SOCKET={dir_}/t.sock",
     "TANDEM_LAUNCH_BACKGROUND=1", "TANDEM_TELEMETRY=off", "TANDEM_BENCH_FRONT_SECS=100000",
-    "TANDEM_BENCH_WINDOW=1280x820", f"TANDEM_INSTANT_DRIVER={drv}", "TANDEM_RESIDENT_APPS=4",
+    "TANDEM_BENCH_WINDOW=1280x820", f"TANDEM_INSTANT_DRIVER={drv}", "TANDEM_RESIDENT_APPS=1",
     f"TANDEM_CHROMIUM_SWITCHES=--disable-backgrounding-occluded-windows --remote-debugging-port={port} --remote-allow-origins=*",
     "NO_COLOR=1", "RUST_LOG=info,tandem::perf=debug",
 ]

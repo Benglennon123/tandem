@@ -1373,6 +1373,10 @@ Weighed against the human's real week: 34 of 154 tab switches came back to an un
 - Resident only while macOS reports plenty free, such as above 50%, so the memory is spent only when nothing else wants it. Pressure already unloads frozen tabs first when it rises.
 - Cutting the reload instead: an unloaded tab's last frame already shows at once, and loading ahead on hover already starts the load. What is left is the app's own server and boot time.
 
+Making macOS keep a frozen app on disk and bring it back on return was looked at and dropped. No app can page its own memory out: `madvise(MADV_PAGEOUT)` answers `ENOTSUP` on macOS, and the kernel's freezer needs root. macOS compresses and swaps a frozen page by itself only under pressure, which is when tandem's pressure rules unload it anyway. phys_footprint counts swapped pages too.
+
+So the flag now does the first two. `TANDEM_RESIDENT_APPS=1` keeps one tab frozen, on the most used site, and only while macOS counts at least half of memory as free (`model::resident::PLENTY_FREE_PERCENT`). Below that, frozen tabs unload by their time off screen, so pressure handling is as before. A fresh benchmark profile has no history, so nothing freezes in the memory benchmarks. The trial is a week in the human's everyday app with the flag on, then `just mem-history` and the `tab_reloads` event against the week before: returns to unloaded tabs per active hour and the wait on them, next to the total.
+
 Not measured: apps that break after a freeze, sign-ins that expire while frozen, and a frozen chat or mail tab catching up when shown. Chromium refuses to freeze a page that plays or captures media, holds a device or a web lock, or has a WebRTC connection; such a page stays live and hidden, so a resident Google Docs or Gmail tab, which hold web locks, would keep running. A websocket in a frozen page stops being read. The server may drop it, and the app must reconnect when shown.
 
 ### Agent responsiveness

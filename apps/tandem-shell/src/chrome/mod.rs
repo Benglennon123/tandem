@@ -287,11 +287,15 @@ pub(crate) fn start_unloader() {
                 let sample = (report::sample_due(minute) && tandem_telemetry::usage_allowed())
                     .then(report::memory);
                 let squeeze = pressure::read();
-                if let Some(system) = tandem_memory::system::system() {
-                    tandem_memory::feel::minute(&system);
+                let system = tandem_memory::system::system();
+                if let Some(system) = &system {
+                    tandem_memory::feel::minute(system);
                 }
+                let free = system.and_then(|s| s.free_percent);
                 let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
+                        // Resident apps freeze only while memory is plentiful.
+                        windows.each(|chrome| chrome.set_memory_free(free));
                         let mut idle = 0;
                         windows.each(|chrome| idle += chrome.unload_idle_tabs());
                         let squeezed = pressure::relieve(&windows, squeeze.as_ref());

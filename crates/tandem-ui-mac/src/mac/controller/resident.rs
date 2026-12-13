@@ -4,7 +4,8 @@
 //! [`crate::model::resident`] picks the sites and the tabs. This reads history
 //! now and then, asks the content source to freeze each tab picked, and marks
 //! it in [`crate::model::IdleTabs`]. A tab the source cannot freeze unloads as
-//! before.
+//! before. The shell passes the Mac's free memory each minute. While it is
+//! short, nothing freezes and frozen tabs unload by their time off screen.
 
 use std::time::SystemTime;
 
@@ -22,11 +23,21 @@ pub(super) fn from_env() -> ResidentSites {
 }
 
 impl State {
+    /// The Mac's latest reading: the share of memory it counts as free. When it
+    /// runs short, frozen tabs go back to unloading by their time off screen.
+    pub(crate) fn set_memory_free(&mut self, free_percent: Option<u8>) {
+        if self.resident.set_free(free_percent) {
+            let frozen = self.idle.frozen_tabs().count();
+            self.idle.unfreeze_all();
+            tracing::info!(target: "tandem::perf", what = "resident freeze", frozen, ?free_percent, "memory short, frozen tabs unload as before");
+        }
+    }
+
     /// Freezes those of `tabs`, all due to unload, that sit on a site the human
     /// uses most, one per site and up to the limit. Returns the rest, to unload.
     pub(super) fn freeze_resident(&mut self, tabs: Vec<TabId>) -> Vec<TabId> {
         let limit = self.resident.limit();
-        if limit == 0 || tabs.is_empty() {
+        if !self.resident.active() || tabs.is_empty() {
             return tabs;
         }
         self.refresh_resident_sites();

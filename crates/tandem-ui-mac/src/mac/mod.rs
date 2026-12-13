@@ -571,6 +571,14 @@ impl BrowserChrome {
             .unwrap_or(0)
     }
 
+    /// The share of memory macOS counts as free, 0 to 100, read each minute. With
+    /// `TANDEM_RESIDENT_APPS`, tabs freeze only while it is plentiful. See
+    /// [`crate::model::resident`].
+    pub fn set_memory_free(&self, free_percent: Option<u8>) {
+        self.controller
+            .with_state(|s| s.set_memory_free(free_percent));
+    }
+
     /// Under memory pressure: unloads up to `count` hidden tabs whose pages hold
     /// the most memory. `sizes` is each process's footprint in bytes, by process ID.
     /// Returns how many unloaded. See [`crate::model::unload`].

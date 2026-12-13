@@ -214,7 +214,7 @@ pub const ONE_LIVE_PAGE: Flag = flag(
 pub const RESIDENT_APPS: Flag = flag(
     "TANDEM_RESIDENT_APPS",
     Kind::Product,
-    "Idle hidden tabs on the human's most used sites, by history frecency, freeze instead of unloading, one per site: `1` keeps up to 4 frozen, a number above 1 that many, up to 12. Memory pressure still unloads them. Needs CEF patch 0011.",
+    "Idle hidden tabs on the human's most used sites, by history frecency, freeze instead of unloading, one per site, while macOS counts at least half of memory free: `1` keeps the top site's tab frozen, a number above 1 that many sites', up to 12. Below half free, and under memory pressure, they unload as before. Needs CEF patch 0011.",
     Unset::Means("Off, every idle tab unloads"),
     "crates/tandem-ui-mac/src/mac/controller/resident.rs",
 );

@@ -128,6 +128,12 @@ impl IdleTabs {
         }
     }
 
+    /// Frozen tabs go back to unloading by their time off screen, as when the
+    /// Mac runs short of memory.
+    pub fn unfreeze_all(&mut self) {
+        self.frozen.clear();
+    }
+
     /// The tabs frozen now.
     pub fn frozen_tabs(&self) -> impl Iterator<Item = TabId> + '_ {
         self.frozen.iter().copied()
@@ -573,6 +579,14 @@ mod tests {
         idle.shown(old);
         assert_eq!(idle.frozen_tabs().count(), 0);
         idle.hidden(old, start + MIN);
+        assert_eq!(idle.due(&b, |_| true, start + 11 * MIN), vec![old]);
+    }
+
+    #[test]
+    fn unfrozen_tabs_come_due_by_their_old_time() {
+        let (b, mut idle, old, _, start) = setup();
+        idle.frozen(old);
+        idle.unfreeze_all();
         assert_eq!(idle.due(&b, |_| true, start + 11 * MIN), vec![old]);
     }
 

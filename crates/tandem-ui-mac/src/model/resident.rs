@@ -6,7 +6,10 @@
 //! page keeps its renderer, runs no task, and shows at once. It costs the memory
 //! the hidden page held, so only a handful of tabs freeze: one per site, on the
 //! sites history says the human uses most. Every other tab unloads as before,
-//! and memory pressure still unloads frozen tabs, largest first.
+//! and memory pressure still unloads frozen tabs, largest first. Tabs freeze
+//! only while macOS counts at least [`PLENTY_FREE_PERCENT`] of memory as free,
+//! so the memory is spent only when nothing else wants it. Below that, frozen
+//! tabs unload as any other idle tab does.
 //!
 //! [`frequent_sites`] picks the sites from history and [`pick`] the tabs to
 //! freeze from those due to unload. This is plain data. The chrome asks the
@@ -20,8 +23,19 @@ use tandem_history::HistoryEntry;
 use tandem_history::frecency::frecency;
 use url::Url;
 
-/// Tabs that may sit frozen when the flag is `1`.
-pub const DEFAULT_COUNT: usize = 4;
+/// Tabs that may sit frozen when the flag is `1`: the most used site's.
+pub const DEFAULT_COUNT: usize = 1;
+
+/// The least share of memory macOS must count as free, 0 to 100, for tabs to
+/// freeze. Below it, idle tabs unload as before.
+pub const PLENTY_FREE_PERCENT: u8 = 50;
+
+/// True when `free_percent`, the share of memory macOS counts as free, leaves
+/// room for frozen tabs. Unknown counts as not.
+#[must_use]
+pub fn plenty(free_percent: Option<u8>) -> bool {
+    free_percent.is_some_and(|free| free >= PLENTY_FREE_PERCENT)
+}
 
 /// The most tabs the flag may keep frozen, whatever it says.
 pub const MAX_COUNT: usize = 12;
@@ -120,6 +134,8 @@ pub struct ResidentSites {
     limit: usize,
     /// The sites picked, and when.
     picked: Option<(SystemTime, Vec<String>)>,
+    /// Whether the Mac has memory to spare, from the last reading.
+    plenty: bool,
 }
 
 impl ResidentSites {
@@ -129,7 +145,23 @@ impl ResidentSites {
         Self {
             limit,
             picked: None,
+            plenty: false,
         }
+    }
+
+    /// The Mac's latest reading: the share of memory it counts as free. Returns
+    /// true when that turned tabs from may freeze to may not, so frozen tabs
+    /// should unload as before.
+    pub fn set_free(&mut self, free_percent: Option<u8>) -> bool {
+        let was = self.plenty;
+        self.plenty = plenty(free_percent);
+        was && !self.plenty
+    }
+
+    /// True when tabs may freeze now: the flag is on and memory is plentiful.
+    #[must_use]
+    pub fn active(&self) -> bool {
+        self.limit > 0 && self.plenty
     }
 
     /// Tabs that may sit frozen.
@@ -269,6 +301,24 @@ mod tests {
         assert!(!resident.stale(now + REFRESH / 2));
         assert!(resident.stale(now + REFRESH));
         assert!(!ResidentSites::new(0).stale(now));
+    }
+
+    #[test]
+    fn tabs_freeze_only_while_memory_is_plentiful() {
+        assert!(!plenty(None));
+        assert!(!plenty(Some(49)));
+        assert!(plenty(Some(50)));
+        let mut resident = ResidentSites::new(1);
+        assert!(!resident.active());
+        assert!(!resident.set_free(Some(70)));
+        assert!(resident.active());
+        assert!(!resident.set_free(Some(60)));
+        assert!(resident.set_free(Some(30)));
+        assert!(!resident.active());
+        assert!(!resident.set_free(None));
+        let mut off = ResidentSites::new(0);
+        assert!(!off.set_free(Some(90)));
+        assert!(!off.active());
     }
 
     #[test]
