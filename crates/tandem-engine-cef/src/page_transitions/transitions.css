@@ -1,0 +1,50 @@
+@view-transition { navigation: auto; }
+/*
+  A push, as a native app does it. The old page never fades: it stays solid
+  and drifts a little the other way. The new page slides over it, opaque by
+  60% of the way, so no frame shows both half see-through. Both pages share
+  one duration and one curve, so they move as one.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(tandem-forward)::view-transition-old(root),
+  html:active-view-transition-type(tandem-forward)::view-transition-new(root),
+  html:active-view-transition-type(tandem-back)::view-transition-old(root),
+  html:active-view-transition-type(tandem-back)::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+    animation-fill-mode: both;
+  }
+  html:active-view-transition-type(tandem-forward)::view-transition-old(root) {
+    animation-name: tandem-page-drift-left;
+  }
+  html:active-view-transition-type(tandem-forward)::view-transition-new(root) {
+    animation-name: tandem-page-in-from-right;
+  }
+  html:active-view-transition-type(tandem-back)::view-transition-old(root) {
+    animation-name: tandem-page-drift-right;
+  }
+  html:active-view-transition-type(tandem-back)::view-transition-new(root) {
+    animation-name: tandem-page-in-from-left;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:active-view-transition-type(tandem-forward)::view-transition-old(root),
+  html:active-view-transition-type(tandem-forward)::view-transition-new(root),
+  html:active-view-transition-type(tandem-back)::view-transition-old(root),
+  html:active-view-transition-type(tandem-back)::view-transition-new(root) {
+    animation-duration: 120ms;
+  }
+}
+@keyframes tandem-page-drift-left { to { transform: translateX(-12px); } }
+@keyframes tandem-page-drift-right { to { transform: translateX(12px); } }
+@keyframes tandem-page-in-from-right {
+  from { opacity: 0; transform: translateX(32px); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tandem-page-in-from-left {
+  from { opacity: 0; transform: translateX(-32px); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}

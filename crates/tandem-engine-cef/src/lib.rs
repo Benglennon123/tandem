@@ -82,6 +82,8 @@ pub(crate) mod new_page;
 #[cfg(feature = "cef")]
 mod notify;
 pub mod page_timing;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod page_transitions;
 #[cfg(feature = "cef")]
 pub mod passkeys;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
