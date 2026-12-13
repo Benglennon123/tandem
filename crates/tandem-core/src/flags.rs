@@ -191,7 +191,7 @@ pub const PICTURE_BOOK: Flag = flag(
     "TANDEM_PICTURE_BOOK",
     Kind::Product,
     "Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints.",
-    Unset::On,
+    Unset::Off,
     "apps/tandem-shell/src/picture_book/mod.rs",
 );
 /// Fills, saves and imports passwords with Chromium's password manager.
