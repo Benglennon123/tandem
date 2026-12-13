@@ -3,10 +3,6 @@
 // Every claim here is in the repo: LICENSE, docs/telemetry.md, apps/tandem-memstat and bench/.
 import GitHubIcon from './GitHubIcon.astro';
 import { repo } from '../lib/links';
-import { stars } from '../lib/github';
-import { formatStars } from '../lib/stars';
-
-const count = await stars();
 
 const points = [
   ['Read every line', 'The browser, the tools your agents use and this site live in one repo.'],
@@ -22,9 +18,8 @@ const points = [
       <div>
         <h2>All of it, in the open.</h2>
         <p class="intro">Every part of tandem is open source under Apache 2.0, and the repo is open to everyone.</p>
-        <p class="meta">Apache 2.0{count !== null && <><span aria-hidden="true">·</span>{formatStars(count)} stars</>}</p>
         <div class="buttons">
-          <a class="button" href={repo}><GitHubIcon />Star on GitHub</a>
+          <a class="button" href={repo}><GitHubIcon />View on GitHub</a>
           <a class="button quiet" href={`${repo}/tree/main`}>Browse source</a>
         </div>
       </div>
@@ -43,7 +38,6 @@ const points = [
 <style>
   .split { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: start; }
   .intro { margin-bottom: 24px; }
-  .meta { display: flex; gap: 8px; margin: 0 0 16px; color: var(--ink-3); font-size: 14px; font-weight: 500; }
   .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
   .points {
     display: grid;

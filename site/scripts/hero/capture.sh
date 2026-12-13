@@ -24,6 +24,11 @@ cap http://localhost:4327/ "$tmp/tandem-light.png" 1032 804 light "$notoolbar"
 cap http://localhost:4327/ "$tmp/tandem-dark.png" 1032 804 dark "$notoolbar"
 # You again, on Hacker News, tall enough to scroll.
 cap https://news.ycombinator.com/ "$tmp/news.png" 1032 2400 light
+# The browser section's everyday window: tandem's own repo on GitHub, signed out, in
+# GitHub's light and dark themes so the page matches the window around it.
+repo=https://github.com/Benglennon123/tandem
+cap "$repo" "$tmp/page-light.png" 1032 804 light
+cap "$repo" "$tmp/page-dark.png" 1032 804 dark
 for f in "$tmp"/*.png; do
   python3 -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], quality=90)" "$f" "$out/$(basename "${f%.png}").webp"
 done

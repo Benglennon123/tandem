@@ -1,8 +1,19 @@
 ---
-// The browser on its own merits, as a bento grid: the command bar large, the rest around it.
+// The browser on its own merits: the real window first, then a bento grid, the command bar
+// large and the rest around it. The window is `just snapshot --demo site-hero` with a real
+// page drawn in by scripts/hero/make.sh.
 import Screen from './Screen.astro';
+import type { ImageMetadata } from 'astro';
 import commandLight from '../assets/screens/command-light.png';
 import commandDark from '../assets/screens/command-dark.png';
+
+// page.py names each frame hero-<mode>.<hash>.webp, so a redraw gets new URLs.
+const frames = import.meta.glob<{ default: ImageMetadata }>('../assets/screens/hero-*.webp', { eager: true });
+const frame = (mode: string): ImageMetadata => {
+  const hit = Object.entries(frames).find(([path]) => path.includes(`/hero-${mode}.`));
+  if (!hit) throw new Error(`no hero-${mode} frame, run scripts/hero/make.sh`);
+  return hit[1].default;
+};
 
 const keys = [
   ['Open a tab', ['⌘', 'T']],
@@ -16,6 +27,11 @@ const keys = [
     <p class="eyebrow chapter">The browser</p>
     <h2>A browser you'd pick even without the agents.</h2>
     <p class="intro">Native AppKit around Chromium. It feels like a Mac app, and the sites you use behave as you expect.</p>
+
+    <div class="window">
+      <Screen light={frame('light')} dark={frame('dark')} width={1120}
+        alt="The tandem window. A sidebar on the left holds the address, Essentials, a pinned reading list and your tabs. tandem's repo on GitHub fills the page beside it." />
+    </div>
 
     <div class="bento">
       <article class="card command">
@@ -74,6 +90,7 @@ const keys = [
 
 <style>
   h2 { max-width: 22ch; }
+  .window { margin-bottom: 16px; }
   .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
   .bento .card { grid-column: span 4; display: flex; flex-direction: column; }
   .bento .command { grid-column: span 8; grid-row: span 2; }

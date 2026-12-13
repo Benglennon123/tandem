@@ -7,8 +7,12 @@
 //! - `--demo site-card`: you opened Claude's tab, and it asks in its panel.
 //! - `--demo site-working`: you allowed it, and Claude carries on in its tab.
 //!
+//! And one everyday window, for the browser section:
+//!
+//! - `--demo site-hero`: you are on tandem's repo on GitHub, with no agent at work.
+//!
 //! `--icons <dir>` gives each tab the icon in `<dir>/<host>.png`, so tiles and rows
-//! show icons, not letters. `site/scripts/hero/make.sh` draws all five.
+//! show icons, not letters. `site/scripts/hero/make.sh` draws all six.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -18,7 +22,8 @@ use tandem_core::{Ask, AskKind, Control};
 use tandem_ui_mac::model::{Browser, Section};
 
 /// The demo names this module draws.
-pub(crate) const STEPS: [&str; 5] = [
+pub(crate) const STEPS: [&str; 6] = [
+    "site-hero",
     "site-you",
     "site-news",
     "site-asks",
@@ -82,6 +87,7 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
     let personal = b.active_space().id();
     b.add_space("Work");
     b.add_space("Home");
+    let everyday = step == "site-hero";
     let mut ids = Vec::new();
     for (section, url, title) in [
         (Section::Essentials, "https://mail.example.com/", "Mail"),
@@ -97,11 +103,19 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
             "https://reader.example.com/",
             "Reading list",
         ),
-        (
-            Section::Tabs,
-            "https://tandem-browser.com/",
-            "tandem, a calm Mac browser",
-        ),
+        if everyday {
+            (
+                Section::Tabs,
+                "https://github.com/Benglennon123/tandem",
+                "Benglennon123/tandem",
+            )
+        } else {
+            (
+                Section::Tabs,
+                "https://tandem-browser.com/",
+                "tandem, a calm Mac browser",
+            )
+        },
         (
             Section::Tabs,
             "https://news.ycombinator.com/",
@@ -110,6 +124,11 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
         (Section::Tabs, "https://www.youtube.com/", "YouTube"),
     ] {
         ids.push(b.add_tab(personal, section, url, title, false)?);
+    }
+    if everyday {
+        b.activate(ids[5])?;
+        add_icons(&mut b, icons)?;
+        return Ok(b);
     }
     let table = b.open_agent_tab(
         "claude",
@@ -137,7 +156,13 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
         "site-card" | "site-working" => table,
         _ => ids[6],
     })?;
+    add_icons(&mut b, icons)?;
+    Ok(b)
+}
 
+/// Gives each tab its icon from `dir`, when there is one. Tabs whose file is missing keep
+/// their letter.
+fn add_icons(b: &mut Browser, icons: Option<&Path>) -> anyhow::Result<()> {
     if let Some(dir) = icons {
         let all: Vec<_> = b
             .tabs()
@@ -149,7 +174,7 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
             }
         }
     }
-    Ok(b)
+    Ok(())
 }
 
 /// The host of a URL, without a scheme, port or path.
