@@ -154,7 +154,7 @@ pub const RECIPES: Flag = flag(
     Unset::Off,
     "crates/tandem-recipes/src/lib.rs",
 );
-/// The free, optional tandem account, signed in through WorkOS.
+/// The optional tandem account, signed in through WorkOS.
 pub const ACCOUNT: Flag = flag(
     "TANDEM_ACCOUNT",
     Kind::Product,

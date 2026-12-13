@@ -1,4 +1,4 @@
-//! The free, optional tandem account, signed in through WorkOS AuthKit.
+//! The optional tandem account, signed in through WorkOS AuthKit.
 //!
 //! tandem is a public client: no secret ships in the app. Sign-in uses PKCE in a tab
 //! of its own, and only the refresh token is kept, in the Keychain.
