@@ -1,0 +1,9 @@
+# The fixture pages `just scroll-bench` opens, one tab each, in this order. Each
+# times its own frames with `probe=scroll` (see scrollprobe.js): text, a feed with
+# ads in cross-site frames, a grid of photos, and a plain discussion. The
+# benchmark serves this folder and fills in {port}. Change the list or a page in
+# its own commit, since results from different lists do not compare.
+http://wiki.localhost:{port}/article.html?probe=scroll
+http://news.localhost:{port}/feed.html?probe=scroll
+http://photos.localhost:{port}/photos.html?probe=scroll
+http://forum.localhost:{port}/forum.html?probe=scroll
