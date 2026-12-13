@@ -85,6 +85,11 @@ pub fn app_version() -> String {
     info_string("CFBundleShortVersionString").unwrap_or_else(|| "0.0.0".to_owned())
 }
 
+/// The bundle's build number, or `0` outside a bundle.
+pub(crate) fn app_build() -> String {
+    info_string("CFBundleVersion").unwrap_or_else(|| "0".to_owned())
+}
+
 impl Sparkle {
     fn set_automatic(&self, on: bool) {
         // SAFETY: updater returns the controller's SPUUpdater, which lives as long as it.

@@ -18,6 +18,7 @@ pub(crate) mod closed_rows;
 pub mod command;
 pub mod devtools_dock;
 pub mod downloads;
+pub mod feedback;
 pub mod find;
 pub mod folder;
 pub mod frame_timing;

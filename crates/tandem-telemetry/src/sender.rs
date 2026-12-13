@@ -208,7 +208,7 @@ impl Worker {
 }
 
 /// The macOS version, such as `15.2`, from the system's version file.
-fn os_version() -> String {
+pub(crate) fn os_version() -> String {
     let text = std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist")
         .unwrap_or_default();
     product_version(&text).unwrap_or_default()

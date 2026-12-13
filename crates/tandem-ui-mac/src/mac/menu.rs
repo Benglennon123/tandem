@@ -139,6 +139,7 @@ fn selector(action: SystemAction) -> Sel {
         SystemAction::FullScreen => sel!(toggleFullScreen:),
         SystemAction::WholeScreen => sel!(toggleWholeScreen:),
         SystemAction::CloseWindow => sel!(performClose:),
+        SystemAction::SendFeedback => sel!(sendFeedback:),
     }
 }
 

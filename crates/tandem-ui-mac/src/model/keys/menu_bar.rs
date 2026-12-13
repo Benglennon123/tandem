@@ -63,6 +63,8 @@ pub enum SystemAction {
     WholeScreen,
     /// Close the whole window.
     CloseWindow,
+    /// Open the Send feedback window. The app delegate answers it.
+    SendFeedback,
 }
 
 /// What a menu item does when chosen.
@@ -313,6 +315,15 @@ pub fn menu_bar() -> Vec<BarMenu> {
         BarMenu::new("Tab", l.finish(G::Tab, tab)),
         BarMenu::new("Spaces", l.finish(G::Spaces, spaces)),
         BarMenu::new("Window", l.finish(G::Window, window)),
+        BarMenu::new(
+            "Help",
+            vec![system(
+                S::SendFeedback,
+                crate::model::feedback::MENU,
+                "",
+                M::NONE,
+            )],
+        ),
     ]
 }
 
@@ -633,6 +644,7 @@ mod tests {
             S::FullScreen,
             S::WholeScreen,
             S::CloseWindow,
+            S::SendFeedback,
         ] {
             let n = all
                 .iter()
