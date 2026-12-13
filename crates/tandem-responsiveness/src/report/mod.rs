@@ -8,9 +8,11 @@ use serde::{Deserialize, Serialize};
 
 mod hangs;
 mod loads;
+mod served;
 
 pub use hangs::{CulpritRow, HangRow};
 pub use loads::{LoadRow, LoadSiteRow, PhaseRow};
+pub use served::{ServedRow, ServedSourceRow};
 
 use crate::histogram::Histogram;
 use crate::kind::{Action, Input};
@@ -35,6 +37,9 @@ pub struct Summary {
     /// Page loads and where their time went.
     #[serde(default)]
     pub loads: LoadRow,
+    /// Pages the human waited on, by how they were served.
+    #[serde(default)]
+    pub served: ServedRow,
     /// Sites with page views, slowest INP first.
     pub pages: Vec<SiteRow>,
 }
@@ -161,6 +166,7 @@ pub fn summarize(tallies: &[Tally]) -> Summary {
         .collect();
     let hangs = HangRow::of(&all.hangs, hours);
     let loads = LoadRow::of(&all.loads);
+    let served = ServedRow::of(&all.served);
     let mut pages: Vec<SiteRow> = all
         .pages
         .iter()
@@ -191,6 +197,7 @@ pub fn summarize(tallies: &[Tally]) -> Summary {
         actions,
         hangs,
         loads,
+        served,
         pages,
     }
 }
@@ -289,6 +296,7 @@ impl Summary {
         }
         self.hangs.render(&mut out);
         self.loads.render(&mut out);
+        self.served.render(&mut out);
         if !self.pages.is_empty() {
             let _ = writeln!(
                 out,

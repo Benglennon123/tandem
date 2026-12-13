@@ -137,6 +137,10 @@ pub enum PageEvent {
     Responsive,
     /// The main frame's document first painted something.
     Painted,
+    /// The main frame's document reported its load: how it was served and where
+    /// the time went. Only a document that started loading on screen reports.
+    /// Counts and milliseconds, never a URL. See `page_timing`.
+    LoadTimed(tandem_responsiveness::PageLoad),
     /// The main frame started opening a page afresh at this URL: a link, a typed
     /// address or a bookmark. Not history, reloads, form posts or redirects, and
     /// never for a page loaded ahead. Sent before any request goes out.

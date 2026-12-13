@@ -183,6 +183,9 @@ fn events_for(tab: TabId) -> PageEvents {
                     }
                     if !chrome.kind().is_private() {
                         super::reloads::step(step);
+                        if super::human_drives(chrome, tab) {
+                            super::served::step(tab, step.cached, step.commit);
+                        }
                     }
                 }
                 PageEvent::OpenTab(url) => {
@@ -197,6 +200,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::LoadFailed { url, code } => {
                     super::reloads::failed(tab);
+                    super::served::failed(tab);
                     crate::veils::lift(tab);
                     crate::launch::page_failed(tab);
                     super::report::load_failed(tab);
@@ -206,6 +210,11 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
                 PageEvent::Painted => crate::veils::painted(tab),
+                PageEvent::LoadTimed(load) => {
+                    if !chrome.kind().is_private() && super::human_drives(chrome, tab) {
+                        super::served::reported(tab, &load);
+                    }
+                }
                 PageEvent::Navigating(url) => {
                     if !chrome.kind().is_private() && super::human_drives(chrome, tab) {
                         crate::veils::navigating(tab, &url);
@@ -225,6 +234,10 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::LoadStarted { url } => {
                     super::reloads::committed(tab);
+                    // A page loading ahead starts blank: only its real page counts.
+                    if !url.is_empty() && url != "about:blank" {
+                        super::served::committed(tab);
+                    }
                     crate::veils::load_started(tab, &url);
                     crate::last_frames::navigated(&url);
                     crate::picture_book::navigated(&url);
@@ -522,6 +535,9 @@ impl ContentSource for CefContent {
     ) -> Retained<NSView> {
         // A tab that kept its browser loads its own entry again, history and all.
         if super::set_aside::holds(tab.id) {
+            if !self.kind.is_private() {
+                super::served::ahead_from_command_bar(tab.id);
+            }
             return self.view_for_tab(tab, profile, mtm);
         }
         // Its first request must already say it loads ahead, so the page starts
@@ -531,6 +547,9 @@ impl ContentSource for CefContent {
             ..tab.clone()
         };
         let view = self.view_for_tab(&blank, profile, mtm);
+        if !self.kind.is_private() {
+            super::served::ahead_from_command_bar(tab.id);
+        }
         let (id, url) = (tab.id, url_of(tab).to_owned());
         let refused: tandem_engine_cef::ahead::Refused = Arc::new(move |_| {
             post_to_ui(move || {
@@ -545,6 +564,12 @@ impl ContentSource for CefContent {
         self.with_page(tab, LiveBrowser::end_ahead);
     }
 
+    fn loading_ahead(&mut self, tab: TabId) {
+        if !self.kind.is_private() {
+            super::served::ahead_on_hover(tab);
+        }
+    }
+
     fn navigate(&mut self, tab: &Tab) {
         let url = url_of(tab).to_owned();
         // Covered now, in the frame of the input, not when the page event comes.
@@ -557,6 +582,7 @@ impl ContentSource for CefContent {
         crate::last_frames::forget(tab);
         crate::picture_book::forget_tab(tab);
         super::reloads::closed(tab);
+        super::served::closed(tab);
         self.drop_page(tab);
     }
 
@@ -565,6 +591,7 @@ impl ContentSource for CefContent {
         if !self.kind.is_private() {
             super::reloads::unloaded(tab, reason);
         }
+        super::served::closed(tab);
         if reason == UnloadReason::Profile {
             // It loads again in another profile: its picture belongs to this one.
             crate::last_frames::forget(tab);
@@ -581,6 +608,7 @@ impl ContentSource for CefContent {
     fn tab_shown(&mut self, tab: TabId) {
         if !self.kind.is_private() {
             super::reloads::shown(tab);
+            super::served::shown(tab);
         }
         lock(&self.shown).insert(tab);
         crate::picture_book::shown(tab, true);

@@ -101,9 +101,13 @@ wrap_client! {
                     request::leaves_start_page(&self.start_page, url)
                 })
                 || frame_check::on_process_message(browser.as_deref(), frame, message)
-                || crate::page_timing::on_process_message(message).is_some_and(|painted| {
-                    if painted {
-                        (self.events)(PageEvent::Painted);
+                || crate::page_timing::on_process_message(message).is_some_and(|note| {
+                    match note {
+                        crate::page_timing::Note::Painted => (self.events)(PageEvent::Painted),
+                        crate::page_timing::Note::Load(load) => {
+                            (self.events)(PageEvent::LoadTimed(load));
+                        }
+                        crate::page_timing::Note::View => {}
                     }
                     true
                 })

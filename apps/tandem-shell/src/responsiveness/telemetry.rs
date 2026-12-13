@@ -1,11 +1,12 @@
-//! The `responsiveness_sampled` and `load_phases` events' totals, from one tally.
+//! The `responsiveness_sampled`, `load_phases` and `pages_served` events' totals,
+//! from one tally.
 //! Counts and milliseconds, plus where the longest felt hang sat and its module in
 //! tandem. Never a site.
 
 use tandem_responsiveness::load::LoadTally;
 use tandem_responsiveness::stack::module_of;
-use tandem_responsiveness::{Histogram, LoadKind, Phase, Place, Shown, Tally};
-use tandem_telemetry::{LoadPhases, Responsiveness};
+use tandem_responsiveness::{Histogram, LoadKind, Phase, Place, Served, Shown, Tally};
+use tandem_telemetry::{LoadPhases, PagesServed, Responsiveness};
 
 /// The totals of `tally`.
 pub(super) fn totals(tally: &Tally) -> Responsiveness {
@@ -91,6 +92,31 @@ pub(super) fn load_phases(tally: &Tally) -> Option<LoadPhases> {
         cached: all.cached,
         phases,
     })
+}
+
+/// How the pages in `tally` were served. None if no page was.
+pub(super) fn pages_served(tally: &Tally) -> Option<PagesServed> {
+    let served = &tally.served;
+    if served.is_empty() {
+        return None;
+    }
+    let mut p = PagesServed::default();
+    for (i, name) in tandem_telemetry::SERVED_SOURCES.iter().enumerate() {
+        let Some(source) = Served::ALL.iter().find(|s| s.name() == *name) else {
+            continue;
+        };
+        if let Some(slot) = p.counts.get_mut(i) {
+            *slot = served.count(*source);
+        }
+        if let Some(slot) = p.waits.get_mut(i) {
+            *slot = served
+                .waits
+                .get(source)
+                .filter(|h| !h.is_empty())
+                .map(|h| (h.percentile_ms(50), h.percentile_ms(90)));
+        }
+    }
+    Some(p)
 }
 
 #[cfg(test)]
@@ -181,6 +207,24 @@ mod tests {
         assert_eq!(p.phases[0], None);
         assert!(p.phases[3].is_some_and(|(p50, _)| p50 >= 290));
         assert!(p.phases[6].is_some());
+    }
+
+    #[test]
+    fn pages_served_follow_the_telemetry_order() {
+        let mut t = Tally::starting(0, 1);
+        assert_eq!(pages_served(&t), None);
+        t.served(Served::AheadHover, Some(Duration::ZERO));
+        t.served(Served::Frame, None);
+        t.served(Served::Cold, Some(Duration::from_millis(900)));
+        let p = pages_served(&t).unwrap_or_default();
+        assert_eq!(p.counts, [0, 1, 0, 0, 0, 1, 0, 0, 1]);
+        assert_eq!(p.waits[1], Some((0, 0)));
+        assert_eq!(p.waits[5], None);
+        assert!(p.waits[8].is_some_and(|(p50, _)| p50 >= 870));
+        // Every source has a slot by the same name.
+        for s in Served::ALL {
+            assert!(tandem_telemetry::SERVED_SOURCES.contains(&s.name()));
+        }
     }
 
     #[test]

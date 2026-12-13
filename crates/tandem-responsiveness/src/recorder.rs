@@ -22,6 +22,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::kind::{Action, Input, Shown};
 use crate::load::PageLoad;
+use crate::served::Served;
 use crate::tally::{Hang, PageView, Tally};
 
 static TALLY: Mutex<Option<Tally>> = Mutex::new(None);
@@ -76,6 +77,11 @@ pub fn record_page(site: &str, view: &PageView) {
 /// Counts one page load on `site`, a registrable domain.
 pub fn record_load(site: &str, load: &PageLoad) {
     with_tally(|t| t.load(site, load));
+}
+
+/// Counts one page the human waited on, served by `served`, with the wait if known.
+pub fn record_served(served: Served, wait: Option<Duration>) {
+    with_tally(|t| t.served(served, wait));
 }
 
 /// Everything since the last call, ended now, and starts a new tally.

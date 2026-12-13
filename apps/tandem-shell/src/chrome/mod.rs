@@ -18,6 +18,7 @@ mod pressure;
 mod relief;
 mod reloads;
 mod report;
+pub(crate) mod served;
 mod set_aside;
 pub(crate) mod sign_in;
 

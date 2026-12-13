@@ -16,7 +16,8 @@ pub use names::{
 };
 
 use crate::perf::{
-    LOAD_PHASES, LastTool, Launch, LoadPhases, LoadSummary, Reloads, Resources, Responsiveness,
+    LOAD_PHASES, LastTool, Launch, LoadPhases, LoadSummary, PagesServed, Reloads, Resources,
+    Responsiveness, SERVED_SOURCES,
 };
 use crate::usage::{Daily, Script};
 
@@ -142,6 +143,11 @@ pub enum Event {
     /// Where page load time went since the last one, by phase, from the pages'
     /// own timing. Sent with each resource sample, when anything loaded.
     LoadPhases(LoadPhases),
+    /// How the pages the human waited on were served since the last one: loaded
+    /// ahead, prerendered, prefetched, from a cache, under a frame, or over the
+    /// network, with the wait on each. Sent with each resource sample, when any
+    /// page was served.
+    PagesServed(PagesServed),
     /// What tandem holds open and the memory it takes, now and then and on quit.
     ResourcesSampled(Resources),
     /// How responsive tandem was since the last one, summed up. Sent with each
@@ -211,7 +217,7 @@ pub const HANG_ENDS: [&str; 4] = ["recovered", "reloaded", "waited", "closed"];
 
 /// Every event name, in the order of [`Event`]. A test checks each one has an
 /// example in the allowlist tests and a row in `docs/telemetry.md`.
-pub const NAMES: [&str; 28] = [
+pub const NAMES: [&str; 29] = [
     "app_started",
     "app_launched",
     "app_quit",
@@ -229,6 +235,7 @@ pub const NAMES: [&str; 28] = [
     "control_changed",
     "page_loads",
     "load_phases",
+    "pages_served",
     "resources_sampled",
     "responsiveness_sampled",
     "tab_reloads",
@@ -264,6 +271,7 @@ impl Event {
             Self::ControlChanged { .. } => "control_changed",
             Self::PageLoads(_) => "page_loads",
             Self::LoadPhases(_) => "load_phases",
+            Self::PagesServed(_) => "pages_served",
             Self::ResourcesSampled(_) => "resources_sampled",
             Self::ResponsivenessSampled(_) => "responsiveness_sampled",
             Self::TabReloads(_) => "tab_reloads",
@@ -353,6 +361,7 @@ impl Event {
                 "over_10s": s.over_10s,
             }),
             Self::LoadPhases(p) => load_phases(p),
+            Self::PagesServed(p) => pages_served(p),
             Self::ResourcesSampled(r) => resources(r),
             Self::ResponsivenessSampled(r) => responsiveness(r),
             Self::TabReloads(r) => json!({
@@ -512,6 +521,19 @@ fn load_phases(p: &LoadPhases) -> Value {
         }
     }
     v
+}
+
+fn pages_served(p: &PagesServed) -> Value {
+    let mut map = Map::new();
+    map.insert("pages".to_owned(), json!(p.counts.iter().sum::<u64>()));
+    for ((name, count), wait) in SERVED_SOURCES.iter().zip(p.counts).zip(p.waits) {
+        map.insert((*name).to_owned(), json!(count));
+        if let Some((p50, p90)) = wait {
+            map.insert(format!("{name}_p50_ms"), json!(p50));
+            map.insert(format!("{name}_p90_ms"), json!(p90));
+        }
+    }
+    Value::Object(map)
 }
 
 fn resources(r: &Resources) -> Value {
@@ -746,6 +768,25 @@ mod tests {
         assert!(e.properties().values().all(|v| v.is_u64() || v.is_i64()));
         assert_eq!(Reloads::percentiles(vec![300, 100, 200]), (200, 300));
         assert_eq!(Reloads::percentiles(Vec::new()), (0, 0));
+    }
+
+    #[test]
+    fn pages_served_send_every_count_and_only_the_waits_timed() {
+        let mut p = PagesServed::default();
+        p.counts[0] = 2;
+        p.waits[0] = Some((0, 40));
+        p.counts[5] = 1;
+        p.counts[8] = 3;
+        p.waits[8] = Some((900, 2100));
+        let e = Event::PagesServed(p);
+        assert_eq!(e.name(), "pages_served");
+        assert!(e.properties().values().all(Value::is_u64));
+        assert_eq!(e.properties()["pages"], 6);
+        assert_eq!(e.properties()["ahead_commandbar_p90_ms"], 40);
+        assert_eq!(e.properties()["cold_p50_ms"], 900);
+        assert_eq!(e.properties()["prefetch"], 0);
+        assert!(!keys(&e).contains(&"frame_p50_ms".to_owned()));
+        assert_eq!(keys(&e).len(), 14);
     }
 
     #[test]

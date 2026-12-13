@@ -13,7 +13,9 @@
 //! - Page interactions: Chromium's Event Timing and long animation frames for each
 //!   page, kept by registrable domain only, never a URL.
 //! - Page loads: where each document's load time went, from its Navigation Timing
-//!   and paint timing, by registrable domain too. See [`load`].
+//!   and paint timing, by registrable domain too. See [`load`]. And how each page
+//!   the human waited on was served: loaded ahead, prerendered, from a cache, or
+//!   over the network. See [`served`].
 //!
 //! Everything goes to one [`recorder`] as plain numbers. The shell takes a
 //! [`Tally`] from it now and then, appends it to a file per day ([`daily`]), and
@@ -33,6 +35,7 @@ pub mod report;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod sampler;
+pub mod served;
 pub mod stack;
 pub mod tally;
 
@@ -41,6 +44,7 @@ use std::time::Duration;
 pub use histogram::Histogram;
 pub use kind::{Action, Input, Shown};
 pub use load::{LoadKind, PageLoad, Phase};
+pub use served::{Served, ServedTally};
 pub use stack::{Frame, Place};
 pub use tally::{Hang, PageView, Tally};
 

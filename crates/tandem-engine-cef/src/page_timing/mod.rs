@@ -5,8 +5,10 @@
 //! animation frames. When the page hides or goes away, the renderer sends what it
 //! saw with the page's registrable domain, never its URL, and the browser process
 //! hands it to `tandem_responsiveness`. Once per document it also sends where the
-//! load's time went, from Navigation Timing and paint timing. Agents' tabs are not
-//! measured.
+//! load's time went, from Navigation Timing and paint timing, and whether it was
+//! prerendered, prefetched or from the HTTP cache. The tab gets that load as
+//! `PageEvent::LoadTimed`, so the shell can count how the page was served.
+//! Agents' tabs are not measured.
 
 #[cfg(feature = "cef")]
 pub(crate) mod renderer;
@@ -41,24 +43,35 @@ pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>) {
     }
 }
 
-/// Records a report from a renderer. None if the message was not one, else
-/// whether it said the page first painted.
+/// What a renderer's report said, once recorded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub(crate) enum Note {
+    /// The page first painted.
+    Painted,
+    /// The document's load, recorded by site, for the tab to count how it was
+    /// served.
+    Load(PageLoad),
+    /// A page view, or a report that did not parse.
+    View,
+}
+
+/// Records a report from a renderer. None if the message was not one.
 #[cfg(feature = "cef")]
-pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> Option<bool> {
+pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> Option<Note> {
     let message = message?;
     if CefString::from(&message.name()).to_string() != REPORT_MESSAGE {
         return None;
     }
     let Some(args) = message.argument_list() else {
-        return Some(false);
+        return Some(Note::View);
     };
     let json = CefString::from(&args.string(1)).to_string();
     if json == PAINTED {
-        return Some(true);
+        return Some(Note::Painted);
     }
     let site = CefString::from(&args.string(0)).to_string();
-    record(&site, &json);
-    Some(false)
+    Some(record(&site, &json).unwrap_or(Note::View))
 }
 
 /// One report from the script: a document's load, or a view.
@@ -77,15 +90,20 @@ enum Report {
 /// Records one report on `site` from the script's JSON. Ignores a report that
 /// does not parse, or has no site.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
-fn record(site: &str, json: &str) -> Option<()> {
+fn record(site: &str, json: &str) -> Option<Note> {
     if site.is_empty() {
         return None;
     }
     match serde_json::from_str(json).ok()? {
-        Report::Load { load } => tandem_responsiveness::recorder::record_load(site, &load),
-        Report::View(view) => tandem_responsiveness::recorder::record_page(site, &view),
+        Report::Load { load } => {
+            tandem_responsiveness::recorder::record_load(site, &load);
+            Some(Note::Load(load))
+        }
+        Report::View(view) => {
+            tandem_responsiveness::recorder::record_page(site, &view);
+            Some(Note::View)
+        }
     }
-    Some(())
 }
 
 #[cfg(test)]
@@ -103,7 +121,11 @@ mod tests {
 
     #[test]
     fn a_load_report_reads_as_a_load_not_a_view() {
-        let json = r#"{"load":{"kind":"navigate","cached":false,"phases":{"server":90,"render":200,"first_paint":340}}}"#;
+        let json = r#"{"load":{"kind":"navigate","cached":false,"prefetched":true,"phases":{"server":90,"render":200,"first_paint":340}}}"#;
+        assert!(matches!(
+            record("example.com", json),
+            Some(Note::Load(load)) if load.prefetched
+        ));
         let report: Result<Report, _> = serde_json::from_str(json);
         assert!(matches!(
             report,

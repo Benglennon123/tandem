@@ -144,6 +144,7 @@ impl State {
             self.tab_ahead.model.done_with(tab);
             return;
         };
+        self.content.loading_ahead(tab);
         let profile = self.browser.profile_of(tab);
         let mtm = self.mtm;
         let content = &mut self.content;

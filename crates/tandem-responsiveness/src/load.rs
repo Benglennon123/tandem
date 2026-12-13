@@ -111,6 +111,9 @@ pub struct PageLoad {
     /// Whether the response came from the HTTP cache.
     #[serde(default)]
     pub cached: bool,
+    /// Whether the document was prefetched ahead, by link ahead's speculation rule.
+    #[serde(default)]
+    pub prefetched: bool,
     /// Each phase it timed, in milliseconds.
     #[serde(default)]
     pub phases: BTreeMap<Phase, u32>,
