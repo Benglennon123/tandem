@@ -8,19 +8,31 @@
 //!
 //! The steps of a write, and what a crash after each one leaves:
 //!
-//! 1. The bytes go to `<name>.tmp`, synced to disk. The old file is untouched.
-//! 2. The old backup is removed. The old file is untouched.
-//! 3. The old file is hard linked as the new backup. Both names hold the old file.
-//! 4. The temp file is renamed over the file. That rename is atomic.
-//! 5. The folder is synced, so the rename survives power loss too.
+//! 1. The bytes go to a temp file of this write's own, synced to disk. The old
+//!    file is untouched.
+//! 2. The old file is hard linked to a second temp name. The old file and the
+//!    old backup are untouched.
+//! 3. That link is renamed over the backup. The rename is atomic, so the backup
+//!    is the one before or the old file, never missing.
+//! 4. The temp file is renamed over the file. That rename is atomic too.
+//! 5. The folder is synced, so the renames survive power loss.
+//!
+//! Each write's temp names hold the process id and a counter, so two processes
+//! saving the same file at once, as can happen for a moment while an update
+//! swaps the app, never write into each other's files. One of them wins and the
+//! file stays whole. [`read`] removes the temp files a crash left behind, once
+//! they are a minute old.
 //!
 //! The sync in step 1 uses `F_FULLFSYNC` on macOS, through `File::sync_all`, so the
 //! bytes reach the disk itself and not only its cache. It costs a few milliseconds,
 //! so callers on the main thread write only on a human's action.
 
+use std::ffi::OsString;
 use std::fs;
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 /// The suffix of the copy of the file before the last write.
 pub const BACKUP: &str = "bak";
@@ -89,10 +101,69 @@ pub fn backup_path(path: &Path) -> PathBuf {
     with_suffix(path, BACKUP)
 }
 
-/// Where a write of `path` stages its bytes: `<name>.tmp` beside it.
+/// Where [`replace_cached`] stages its bytes: `<name>.tmp` beside it.
 #[must_use]
 pub fn temp_path(path: &Path) -> PathBuf {
     with_suffix(path, "tmp")
+}
+
+/// A temp name beside `path` that no other write, in this process or another,
+/// uses: `<name>.<pid>-<n>.tmp`.
+fn unique_temp(path: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    with_suffix(path, &format!("{}-{n}.tmp", std::process::id()))
+}
+
+/// True when `name` is a temp file a write of `path` made: `<name>.tmp` from an
+/// older tandem, or `<name>.<pid>-<n>.tmp`.
+fn is_temp_of(path: &Path, name: &OsString) -> bool {
+    let (Some(own), Some(name)) = (path.file_name().and_then(|n| n.to_str()), name.to_str()) else {
+        return false;
+    };
+    name.strip_prefix(own)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .and_then(|rest| rest.strip_suffix("tmp"))
+        .is_some_and(|middle| {
+            middle.is_empty()
+                || middle.strip_suffix('.').is_some_and(|id| {
+                    id.split_once('-').is_some_and(|(pid, n)| {
+                        [pid, n]
+                            .iter()
+                            .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+                    })
+                })
+        })
+}
+
+/// How old a temp file must be before [`read`] takes it for one a stopped write
+/// left. A write takes milliseconds, so this never removes one still in use.
+const STALE: Duration = Duration::from_secs(60);
+
+/// Removes the temp files writes of `path` left behind when they were stopped.
+fn remove_stray_temps(path: &Path) {
+    let dir = match path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let stale = || {
+            entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > STALE))
+        };
+        if is_temp_of(path, &entry.file_name())
+            && stale()
+            && let Err(error) = fs::remove_file(entry.path())
+            && error.kind() != ErrorKind::NotFound
+        {
+            tracing::debug!(%error, "could not remove a stray temp file");
+        }
+    }
 }
 
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
@@ -119,10 +190,10 @@ enum Step {
     TempTorn,
     /// The temp file is complete and synced.
     TempSynced,
-    /// The old backup is gone.
-    BackupRemoved,
-    /// The old file is linked as the backup.
+    /// The old file is linked to the backup's temp name.
     BackupLinked,
+    /// That link is renamed over the backup.
+    BackupReplaced,
     /// The temp file is renamed into place.
     Renamed,
 }
@@ -138,9 +209,9 @@ fn write_until(
         _ => Path::new("."),
     };
     fs::create_dir_all(dir)?;
-    let tmp = temp_path(path);
+    let tmp = unique_temp(path);
     {
-        let mut file = fs::File::create(&tmp)?;
+        let mut file = fs::File::create_new(&tmp)?;
         let half = bytes.len() / 2;
         file.write_all(&bytes[..half])?;
         if crash(Step::TempTorn) {
@@ -153,29 +224,29 @@ fn write_until(
         return Ok(());
     }
     if path.exists() {
-        let backup = backup_path(path);
-        match fs::remove_file(&backup) {
-            Err(e) if e.kind() != ErrorKind::NotFound => {
-                tracing::debug!(error = %e, "could not remove the old backup");
-            }
-            _ => {}
-        }
-        if crash(Step::BackupRemoved) {
-            return Ok(());
-        }
         // A link costs nothing and never leaves a moment with no file at `path`.
-        // A copy is the fallback where links are refused. Losing the backup loses
-        // nothing the new file does not hold, so a failure is only logged.
-        if let Err(error) =
-            fs::hard_link(path, &backup).or_else(|_| fs::copy(path, &backup).map(drop))
-        {
-            tracing::debug!(%error, "could not keep a backup");
-        }
+        // A copy is the fallback where links are refused. Either goes to a name of
+        // this write's own and is renamed into place, so the backup is never
+        // missing and never a file another write still has open. Losing the backup
+        // loses nothing the new file does not hold, so a failure is only logged.
+        let link = unique_temp(path);
+        let kept = fs::hard_link(path, &link).or_else(|_| fs::copy(path, &link).map(drop));
         if crash(Step::BackupLinked) {
             return Ok(());
         }
+        if let Err(error) = kept.and_then(|()| fs::rename(&link, backup_path(path))) {
+            tracing::debug!(%error, "could not keep a backup");
+        }
+        // Renaming onto another name of the same file keeps both names, as when
+        // two writes link the same file, so the link can still be there.
+        let _ = fs::remove_file(&link);
+        if crash(Step::BackupReplaced) {
+            return Ok(());
+        }
     }
-    fs::rename(&tmp, path)?;
+    fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })?;
     if crash(Step::Renamed) {
         return Ok(());
     }
@@ -192,9 +263,12 @@ fn write_until(
 ///
 /// A file that cannot be read, or that `parse` refuses, is moved aside with
 /// [`set_aside`], so the next write never turns it into the backup and the human
-/// can still get it back. `parse` refusing a file from a newer tandem moves it aside
+/// can still get it back. Temp files that stopped writes left behind are removed
+/// once they are a minute old, so a write still running keeps its own.
+/// `parse` refusing a file from a newer tandem moves it aside
 /// too, so a caller that wants to keep such a file must accept it.
 pub fn read<T>(path: &Path, parse: impl Fn(&[u8]) -> Result<T, String>) -> Read<T> {
+    remove_stray_temps(path);
     let backup = backup_path(path);
     let mut set = Vec::new();
     for (file, from_backup) in [(path, false), (backup.as_path(), true)] {
@@ -319,7 +393,48 @@ mod tests {
         write(&path, b"one.").unwrap();
         write(&path, b"two.").unwrap();
         assert_eq!(fs::read(backup_path(&path)).unwrap(), b"one.");
-        assert!(!temp_path(&path).exists());
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            2,
+            "no temp files"
+        );
+    }
+
+    #[test]
+    fn a_read_removes_the_temps_stopped_writes_left() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = file(dir.path());
+        write(&path, b"one.").unwrap();
+        let old = std::time::SystemTime::now() - STALE * 2;
+        let make = |name: &str| {
+            let file = fs::File::create(dir.path().join(name)).unwrap();
+            file.set_modified(old).unwrap();
+        };
+        for stray in ["thing.json.tmp", "thing.json.123-4.tmp"] {
+            make(stray);
+        }
+        // Not this file's temps, so they stay.
+        for other in ["thing.json.x.tmp", "other.json.123-4.tmp", "thing.json.bad"] {
+            make(other);
+        }
+        // A write still running keeps its temp.
+        fs::write(dir.path().join("thing.json.123-5.tmp"), b"half").unwrap();
+        assert_eq!(read(&path, text).value.as_deref(), Some("one"));
+        let mut left: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "other.json.123-4.tmp",
+                "thing.json",
+                "thing.json.123-5.tmp",
+                "thing.json.bad",
+                "thing.json.x.tmp"
+            ]
+        );
     }
 
     #[test]
@@ -390,8 +505,8 @@ mod tests {
     const STEPS: [Step; 5] = [
         Step::TempTorn,
         Step::TempSynced,
-        Step::BackupRemoved,
         Step::BackupLinked,
+        Step::BackupReplaced,
         Step::Renamed,
     ];
 

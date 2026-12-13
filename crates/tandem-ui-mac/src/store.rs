@@ -505,7 +505,7 @@ mod tests {
         fs::rename(&path, dir.path().join(BACKUP_NAME)).unwrap();
         fs::write(path.with_extension("json.tmp"), b"{\"version\":4,").unwrap();
         assert_eq!(url_of(&load(dir.path()).unwrap()), "https://b.test/");
-        // The next write replaces the stale temp file.
+        // The next write works with the stale temp file still there.
         write(&path, &session("https://c.test/")).unwrap();
         assert_eq!(url_of(&load(dir.path()).unwrap()), "https://c.test/");
     }
