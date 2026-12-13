@@ -397,6 +397,23 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// The sign-in chooser: a site asks to sign in with an account the human holds
+/// elsewhere, through FedCM.
+pub mod sign_in {
+    /// `sign-in-width`: the chooser card.
+    pub const WIDTH: f64 = 360.0;
+    /// `sign-in-row`: an account's row.
+    pub const ROW: f64 = 52.0;
+    /// `sign-in-avatar`: an account's round picture.
+    pub const AVATAR: f64 = 32.0;
+    /// `sign-in-icon`: the identity provider's icon beside the title.
+    pub const ICON: f64 = 20.0;
+    /// `sign-in-close`: the close button.
+    pub const CLOSE: f64 = 24.0;
+    /// `sign-in-button`: the height of "Continue as".
+    pub const BUTTON: f64 = 32.0;
+}
+
 /// The Send feedback window.
 pub mod feedback {
     /// Height of the message box.

@@ -125,6 +125,8 @@ impl AgentPage {
         crate::link_ahead::browser::hold(&browser, true);
         // An agent never fills or saves a password. See `passwords`.
         crate::passwords::follow_owner(&browser);
+        // Nor signs in with FedCM. See `fedcm`.
+        crate::fedcm::follow_owner(&browser);
         Self {
             browser,
             devtools: None,

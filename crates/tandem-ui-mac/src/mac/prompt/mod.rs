@@ -16,16 +16,21 @@ use std::cell::{Cell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{
+    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
+};
 use objc2_app_kit::{
-    NSAppearanceCustomization, NSAutoresizingMaskOptions, NSEvent, NSResponder, NSTextField, NSView,
+    NSAppearanceCustomization, NSAutoresizingMaskOptions, NSEvent, NSResponder, NSTextField,
+    NSTrackingArea, NSTrackingAreaOptions, NSView,
 };
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 
 mod card;
+mod chooser;
 
 use self::card::build_card;
 pub(crate) use self::card::{site_tile, wrapping};
+pub use self::chooser::ChooserSpec;
 use super::style::{FADE_DURATION, animate, is_dark, resolved};
 use super::views::{Surface, hit_answer};
 use crate::model::pointer::HitRule;
@@ -48,7 +53,7 @@ pub struct PromptSpec {
     pub code: Option<String>,
     /// Text fields, in order. Empty for none.
     pub fields: Vec<PromptField>,
-    /// The button that accepts.
+    /// The button that accepts. Empty for none, when the rows are the answers.
     pub accept: String,
     /// The button that declines, if there is a choice.
     pub decline: Option<String>,
@@ -81,6 +86,20 @@ pub struct PromptField {
     pub secret: bool,
 }
 
+/// One row to choose on a [`ChooserSpec`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PromptRow {
+    /// The main line, such as an account's name.
+    pub name: String,
+    /// The line under it, such as the account's email. May be empty.
+    pub detail: String,
+    /// A round picture beside it, such as the account's profile picture, as image
+    /// bytes. Its first letter shows in its place when there is none.
+    pub picture: Option<std::sync::Arc<[u8]>>,
+    /// A way to more choices, such as "Use another account", drawn quieter.
+    pub more: bool,
+}
+
 /// Which button the human chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
@@ -90,6 +109,8 @@ pub enum Choice {
     Also,
     /// The decline button, or Escape.
     Decline,
+    /// The [`ChooserSpec::rows`] row at this index.
+    Row(usize),
 }
 
 impl Choice {
@@ -120,21 +141,36 @@ const KEY_ESCAPE: u16 = 53;
 const KEY_RETURN: u16 = 36;
 const KEY_ENTER: u16 = 76;
 
+/// How a button paints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Look {
+    /// Filled with ink: the accepting button.
+    Ink,
+    /// On wash: the other buttons.
+    Wash,
+    /// Clear at rest, wash under the pointer: rows and the close button.
+    Quiet,
+}
+
 struct Button {
     view: Retained<NSView>,
     choice: Choice,
+    look: Look,
 }
 
 /// Instance variables of [`PromptView`].
 pub(crate) struct PromptIvars {
     modal: bool,
     has_decline: bool,
+    has_accept: bool,
     over: Retained<NSView>,
     card: RefCell<Option<Retained<Surface>>>,
     buttons: RefCell<Vec<Button>>,
     field_boxes: RefCell<Vec<Retained<NSView>>>,
     fields: RefCell<Vec<Retained<NSTextField>>>,
     pressed: Cell<Option<Choice>>,
+    /// The button under the pointer, by index in `buttons`.
+    hovered: Cell<Option<usize>>,
     on_answer: RefCell<Option<OnAnswer>>,
 }
 
@@ -208,10 +244,30 @@ define_class!(
             }
         }
 
+        #[unsafe(method(mouseMoved:))]
+        fn mouse_moved(&self, event: &NSEvent) {
+            let point = self.convertPoint_fromView(event.locationInWindow(), None);
+            let hovered = self.ivars().buttons.borrow().iter().position(|b| {
+                let frame = b.view.convertRect_toView(b.view.bounds(), Some(self));
+                contains(frame, point)
+            });
+            if hovered != self.ivars().hovered.get() {
+                self.ivars().hovered.set(hovered);
+                self.paint();
+            }
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, _event: &NSEvent) {
+            if self.ivars().hovered.take().is_some() {
+                self.paint();
+            }
+        }
+
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             match event.keyCode() {
-                KEY_RETURN | KEY_ENTER => self.answer(Choice::Accept),
+                KEY_RETURN | KEY_ENTER => self.submit_key(),
                 KEY_ESCAPE => self.escape(),
                 // SAFETY: passes other keys on to NSView's own keyDown:.
                 _ => unsafe { msg_send![super(self), keyDown: event] },
@@ -227,7 +283,7 @@ define_class!(
         /// Return from inside the text field.
         #[unsafe(method(submit:))]
         fn submit(&self, _sender: Option<&AnyObject>) {
-            self.answer(Choice::Accept);
+            self.submit_key();
         }
     }
 
@@ -250,8 +306,19 @@ impl PromptView {
         })
     }
 
+    /// Return accepts, if there is an accept button. A prompt whose rows are the
+    /// answers waits for a click on one.
+    fn submit_key(&self) {
+        if self.ivars().has_accept {
+            self.answer(Choice::Accept);
+        }
+    }
+
     fn escape(&self) {
         // An alert has nothing to decline. Escape closes it, as OK would.
+        if !self.ivars().has_decline && !self.ivars().has_accept {
+            return;
+        }
         self.answer(if self.ivars().has_decline {
             Choice::Decline
         } else {
@@ -270,14 +337,16 @@ impl PromptView {
                 .then(|| resolved(Color::Paper, dark, prompt::SCRIM_OPACITY).CGColor());
             layer.setBackgroundColor(scrim.as_deref());
         }
-        for button in self.ivars().buttons.borrow().iter() {
+        let hovered = self.ivars().hovered.get();
+        for (i, button) in self.ivars().buttons.borrow().iter().enumerate() {
             if let Some(layer) = button.view.layer() {
-                let fill = if button.choice.accepted() {
-                    Color::Ink
-                } else {
-                    Color::Wash
+                let fill = match button.look {
+                    Look::Ink => Some(Color::Ink),
+                    Look::Wash => Some(Color::Wash),
+                    Look::Quiet => (hovered == Some(i)).then_some(Color::Wash),
                 };
-                layer.setBackgroundColor(Some(&resolved(fill, dark, 1.0).CGColor()));
+                let fill = fill.map(|f| resolved(f, dark, 1.0).CGColor());
+                layer.setBackgroundColor(fill.as_deref());
             }
         }
         for field_box in self.ivars().field_boxes.borrow().iter() {
@@ -344,27 +413,63 @@ impl TabPrompt {
         spec: &PromptSpec,
         on_answer: OnAnswer,
     ) -> Self {
-        let this = PromptView::alloc(mtm).set_ivars(PromptIvars {
-            modal: spec.modal,
-            has_decline: spec.decline.is_some(),
-            over: over.retain(),
-            card: RefCell::new(None),
-            buttons: RefCell::new(Vec::new()),
-            field_boxes: RefCell::new(Vec::new()),
-            fields: RefCell::new(Vec::new()),
-            pressed: Cell::new(None),
-            on_answer: RefCell::new(Some(on_answer)),
-        });
-        // SAFETY: initWithFrame: is NSView's designated initializer.
-        let view: Retained<PromptView> =
-            unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
-        view.setWantsLayer(true);
-
-        let width = prompt::WIDTH
-            .min(over.frame().size.width - 2.0 * space::S16)
-            .max(240.0);
+        let keys = Keys {
+            accept: !spec.accept.is_empty(),
+            decline: spec.decline.is_some(),
+        };
+        let view = new_view(mtm, over, spec.modal, keys, on_answer);
+        let width = fit(prompt::WIDTH, over);
         let (card, height) = build_card(mtm, &view, spec, width);
-        place(&view, &card, over, spec.modal, NSSize::new(width, height));
+        let at = if spec.modal { At::Modal } else { At::Top };
+        Self::present(
+            view,
+            card,
+            over,
+            at,
+            NSSize::new(width, height),
+            spec.takes_focus,
+        )
+    }
+
+    /// Draws a chooser over `over`, the page's view: rows to choose from, such as
+    /// accounts to sign in with. `on_answer` runs once, with [`Choice::Row`] for a
+    /// row, [`Choice::Accept`] for the primary button and [`Choice::Decline`] for the
+    /// close button or Escape.
+    #[must_use]
+    pub fn show_chooser(
+        mtm: MainThreadMarker,
+        over: &NSView,
+        spec: &ChooserSpec,
+        on_answer: OnAnswer,
+    ) -> Self {
+        let keys = Keys {
+            accept: spec.primary.is_some(),
+            decline: true,
+        };
+        let view = new_view(mtm, over, spec.modal, keys, on_answer);
+        let width = fit(crate::tokens::sign_in::WIDTH, over);
+        let (card, height) = chooser::build(mtm, &view, spec, width);
+        // Asked as the page loaded, it waits in the corner, as Chrome's does.
+        let at = if spec.modal { At::Modal } else { At::Corner };
+        Self::present(
+            view,
+            card,
+            over,
+            at,
+            NSSize::new(width, height),
+            spec.takes_focus,
+        )
+    }
+
+    fn present(
+        view: Retained<PromptView>,
+        card: Retained<Surface>,
+        over: &NSView,
+        at: At,
+        size: NSSize,
+        takes_focus: bool,
+    ) -> Self {
+        place(&view, &card, over, at, size);
         *view.ivars().card.borrow_mut() = Some(card);
         view.setNeedsDisplay(true);
 
@@ -372,7 +477,7 @@ impl TabPrompt {
         animate(FADE_DURATION, || view.setAlphaValue(1.0));
 
         let prompt = Self { view };
-        if spec.takes_focus {
+        if takes_focus {
             prompt.focus();
         }
         prompt
@@ -407,7 +512,74 @@ impl TabPrompt {
 }
 
 /// Puts the prompt in `over`'s superview, above it, or inside `over` when it has none.
-fn place(view: &PromptView, card: &Surface, over: &NSView, modal: bool, card_size: NSSize) {
+/// Which keys a prompt answers: Return with its accept, Escape with its decline.
+#[derive(Clone, Copy)]
+struct Keys {
+    accept: bool,
+    decline: bool,
+}
+
+/// Where a card goes over its page.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum At {
+    /// Centred near the top, over a scrim that blocks the page.
+    Modal,
+    /// Centred near the top. The page keeps working.
+    Top,
+    /// In the page's top right corner. The page keeps working.
+    Corner,
+}
+
+/// The card's width: `want`, narrowed to fit a small page.
+fn fit(want: f64, over: &NSView) -> f64 {
+    want.min(over.frame().size.width - 2.0 * space::S16)
+        .max(240.0)
+}
+
+/// A prompt view, not yet placed, that tracks the pointer for its rows' hover.
+fn new_view(
+    mtm: MainThreadMarker,
+    over: &NSView,
+    modal: bool,
+    keys: Keys,
+    on_answer: OnAnswer,
+) -> Retained<PromptView> {
+    let this = PromptView::alloc(mtm).set_ivars(PromptIvars {
+        modal,
+        has_decline: keys.decline,
+        has_accept: keys.accept,
+        over: over.retain(),
+        card: RefCell::new(None),
+        buttons: RefCell::new(Vec::new()),
+        field_boxes: RefCell::new(Vec::new()),
+        fields: RefCell::new(Vec::new()),
+        pressed: Cell::new(None),
+        hovered: Cell::new(None),
+        on_answer: RefCell::new(Some(on_answer)),
+    });
+    // SAFETY: initWithFrame: is NSView's designated initializer.
+    let view: Retained<PromptView> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
+    view.setWantsLayer(true);
+    let options = NSTrackingAreaOptions::MouseMoved
+        | NSTrackingAreaOptions::MouseEnteredAndExited
+        | NSTrackingAreaOptions::ActiveInActiveApp
+        | NSTrackingAreaOptions::InVisibleRect;
+    let owner: &AnyObject = &view;
+    // SAFETY: the owner is the view itself, which outlives its own tracking areas.
+    let area = unsafe {
+        NSTrackingArea::initWithRect_options_owner_userInfo(
+            NSTrackingArea::alloc(),
+            NSRect::ZERO,
+            options,
+            Some(owner),
+            None,
+        )
+    };
+    view.addTrackingArea(&area);
+    view
+}
+
+fn place(view: &PromptView, card: &Surface, over: &NSView, at: At, card_size: NSSize) {
     // SAFETY: reads the page view's superview on the main thread.
     let (parent, area) = match unsafe { over.superview() } {
         Some(parent) => (parent, over.frame()),
@@ -422,8 +594,16 @@ fn place(view: &PromptView, card: &Surface, over: &NSView, modal: bool, card_siz
     } else {
         NSAutoresizingMaskOptions::ViewMinYMargin
     };
-    let x = ((area.size.width - card_size.width) / 2.0).round();
-    if modal {
+    let (x, sides) = if at == At::Corner {
+        // Pinned to the right edge as the page resizes.
+        (
+            (area.size.width - card_size.width - space::S12).round(),
+            NSAutoresizingMaskOptions::ViewMinXMargin,
+        )
+    } else {
+        (((area.size.width - card_size.width) / 2.0).round(), left)
+    };
+    if at == At::Modal {
         view.setFrame(area);
         view.setAutoresizingMask(
             NSAutoresizingMaskOptions::ViewWidthSizable
@@ -440,7 +620,7 @@ fn place(view: &PromptView, card: &Surface, over: &NSView, modal: bool, card_siz
             area.origin.y + area.size.height - top - card_size.height
         };
         view.setFrame(NSRect::new(NSPoint::new(area.origin.x + x, y), card_size));
-        view.setAutoresizingMask(left | pin_top);
+        view.setAutoresizingMask(sides | pin_top);
         card.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), card_size));
     }
     parent.addSubview_positioned_relativeTo(

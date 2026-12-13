@@ -11,7 +11,8 @@
 //! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
-//! `notice-more`, the protected media notice and its explanation, `downloads`, one
+//! `notice-more`, the protected media notice and its explanation, `sign-in` and
+//! `sign-in-many`, the FedCM sign-in chooser with one account and with several, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `key-unreachable`, `key-lost` and `key-lost-passwords`, the alerts of a launch
 //! without its key, only with `--snapshot`, `feedback`, `feedback-sending`, `feedback-sent`,
@@ -62,6 +63,8 @@ mod settings_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/settle.rs"]
 mod settle;
+#[path = "support/sign_in_demo.rs"]
+mod sign_in_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/site_demo.rs"]
 mod site_demo;
@@ -370,6 +373,15 @@ fn main() -> anyhow::Result<()> {
         Some("save-password") => {
             let window = chrome.window().context("the chrome has no window")?;
             Some(passwords_demo::save_card(mtm, &window, &browsers)?)
+        }
+        Some(which @ ("sign-in" | "sign-in-many")) => {
+            let window = chrome.window().context("the chrome has no window")?;
+            Some(sign_in_demo::show(
+                mtm,
+                &window,
+                &browsers,
+                which == "sign-in-many",
+            )?)
         }
         Some(which @ ("notice" | "notice-more")) => {
             let window = chrome.window().context("the chrome has no window")?;

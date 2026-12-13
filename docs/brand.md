@@ -446,6 +446,27 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything.
 - Fade in with `fast`. Nothing moves.
 
+### Sign-in chooser
+
+When a site asks to sign in with an account you hold elsewhere, such as "Sign in with Google", a chooser card shows over the tab.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `sign-in-width` | 360 pt | The chooser card |
+| `sign-in-row` | 52 pt | An account's row |
+| `sign-in-avatar` | 32 pt | An account's round picture |
+| `sign-in-icon` | 20 pt | The provider's icon beside the title |
+| `sign-in-close` | 24 pt | The close button |
+| `sign-in-button` | 32 pt | "Continue as" |
+
+- The card is a `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge. The title names the site, "Sign in to stackoverflow.com", with the provider under it in `small` ink-2, "with google.com".
+- Each account is a row: its picture, or its first letter on a disc, then its name over its email. Rows are clear until the pointer is over one, then `wash`. "Use another account" has a plus on its disc and reads in ink-2.
+- With one account, "Continue as Ada" fills the card's width in `ink`. With more, the rows are the answers.
+- A quiet line in `small` ink-2 at the foot says what the site will get, on a first sign-in.
+- A small cross in the corner closes it, as Escape does. No Cancel button.
+- A site that asks as its page loads gets the card in the page's top right corner, and the page keeps working. One you asked by pressing its button gets it centred over a scrim.
+- Only the human's tabs show it. An agent's tab never does.
+
 ## Feedback
 
 Help, "Send feedback" and the Privacy pane open a small window of its own, `prompt-width` wide on `paper`, with 24 pt padding and a see-through title bar that reads "Send feedback".

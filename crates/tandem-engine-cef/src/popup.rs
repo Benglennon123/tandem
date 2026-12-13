@@ -96,6 +96,47 @@ pub(crate) fn on_before_popup(
     0
 }
 
+/// Opens `url` in a sign-in popup for a FedCM request from `opener`'s page, with the
+/// same profile. Unlike a script popup the page has no `window.opener` to it: the
+/// identity provider reports back through FedCM. Returns the popup, made at once.
+pub(crate) fn open_for_sign_in(
+    opener: &Browser,
+    url: &str,
+    events: PageEvents,
+    private: bool,
+) -> Option<Browser> {
+    let host = opener.host()?;
+    let requested = Requested::default();
+    let (width, height) = popup_rules::content_size(&requested);
+    let window_info = WindowInfo {
+        runtime_style: RuntimeStyle::ALLOY,
+        bounds: Rect {
+            x: 0,
+            y: 0,
+            width: to_px(width),
+            height: to_px(height),
+        },
+        ..Default::default()
+    };
+    let mut client = PopupClient::new(events, requested, private);
+    // Like any page: passkeys for the sign-in, and the tailor set.
+    let mut extra = crate::passkeys::extra_info();
+    crate::tailors::add_extra_info(&mut extra);
+    let mut context = host.request_context();
+    let popup = browser_host_create_browser_sync(
+        Some(&window_info),
+        Some(&mut client),
+        Some(&CefString::from(url)),
+        Some(&BrowserSettings::default()),
+        extra.as_mut(),
+        context.as_mut(),
+    )?;
+    // CEF knows no opener for it, so place it over the page that asked.
+    place_over(&popup, &requested, window_of(opener));
+    tracing::info!("opening sign-in popup");
+    Some(popup)
+}
+
 /// True for a link the human Shift-clicked, which Chromium asks to open in a new
 /// window. tandem previews it in a Glance over the page instead.
 pub(crate) fn wants_glance(disposition: WindowOpenDisposition, user_gesture: i32) -> bool {
@@ -187,11 +228,15 @@ fn to_frame(rect: NSRect) -> ScreenFrame {
 
 /// Places a new popup window and attaches it above its opener's window.
 fn place(browser: &Browser, requested: &Requested) {
+    place_over(browser, requested, opener_window_of(browser));
+}
+
+/// Places a new popup window and attaches it above `opener`, if given.
+fn place_over(browser: &Browser, requested: &Requested, opener: Option<Retained<NSWindow>>) {
     let (Some(window), Some(mtm)) = (window_of(browser), MainThreadMarker::new()) else {
         return;
     };
     window.setTitle(&NSString::from_str(""));
-    let opener = opener_window_of(browser);
     let screen = opener
         .as_ref()
         .and_then(|o| o.screen())

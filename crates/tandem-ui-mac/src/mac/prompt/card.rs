@@ -11,8 +11,8 @@ use objc2_foundation::{NSData, NSPoint, NSRect, NSSize, NSString};
 use super::super::style::{center_text, color, font, label, text_width};
 use super::super::views::{Fill, Outline, Surface};
 use super::{
-    Button, CONTROL_HEIGHT, Choice, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSite,
-    PromptSpec, PromptView,
+    Button, CONTROL_HEIGHT, Choice, Look, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField,
+    PromptSite, PromptSpec, PromptView,
 };
 use crate::tokens::passwords::{ICON, TILE};
 use crate::tokens::{Color, Face, HAIRLINE, TypeStyle, Weight, radius, space, text};
@@ -256,7 +256,9 @@ pub(super) fn build_card(
     };
     let mut right = width - pad;
     // From the right: accept, then the quieter accept, then decline.
-    let choices = std::iter::once((spec.accept.as_str(), Choice::Accept))
+    let accept = (!spec.accept.is_empty()).then_some((spec.accept.as_str(), Choice::Accept));
+    let choices = accept
+        .into_iter()
         .chain(spec.also.as_deref().map(|a| (a, Choice::Also)))
         .chain(spec.decline.as_deref().map(|d| (d, Choice::Decline)));
     for (title, choice) in choices {
@@ -287,9 +289,15 @@ pub(super) fn build_card(
         center_text(&name);
         button.addSubview(&name);
         card.addSubview(&button);
+        let look = if choice.accepted() {
+            Look::Ink
+        } else {
+            Look::Wash
+        };
         view.ivars().buttons.borrow_mut().push(Button {
             view: button,
             choice,
+            look,
         });
         if !apart {
             right -= w + space::S8;

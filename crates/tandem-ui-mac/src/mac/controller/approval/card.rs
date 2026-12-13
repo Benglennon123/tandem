@@ -74,7 +74,8 @@ impl Fallback {
             let choice = match choice {
                 CardChoice::Accept => Choice::Accept,
                 CardChoice::Also => Choice::Also,
-                CardChoice::Decline => Choice::Decline,
+                // An approval card has no rows.
+                CardChoice::Decline | CardChoice::Row(_) => Choice::Decline,
             };
             controller.with_state(|s| s.answer_approval(tab, choice));
             controller.flush_requests();

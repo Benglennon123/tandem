@@ -1,0 +1,786 @@
+Lets tandem draw FedCM's account chooser, so "Sign in with Google" and
+other FedCM sign-ins work as in Chrome.
+
+An Alloy style tab is in no Chrome window. IdentityDialogController read the
+tab's BrowserWindowInterface, which is null there, and the browser process
+crashed when a page asked for FedCM. tandem turned FedCm off for that.
+
+IdentityDialogController now asks a factory the embedder sets for a tab in no
+Chrome window. TandemFedCmView, the AccountSelectionView it makes, hands each
+dialog to the embedder as a "Tandem.fedcm*" event through the DevTools
+controller's observers, the channel patch 0012 uses. The embedder answers
+with "Tandem.answerFedCm". The identity provider's sign-in popup is opened by
+the embedder, which names it with "Tandem.fedcmPopupShown" from the popup's
+own browser.
+
+FedCM's UI shows only in a tab the embedder turned on with "Tandem.setFedCm".
+In any other tab, such as an agent's, every dialog is dismissed before it
+shows, so the request fails at once, and auto re-authentication is off, as
+Chrome turns it off in a tab its own agent drives.
+
+diff --git a/chrome/browser/ui/webid/identity_dialog_controller.h b/chrome/browser/ui/webid/identity_dialog_controller.h
+--- a/chrome/browser/ui/webid/identity_dialog_controller.h
++++ b/chrome/browser/ui/webid/identity_dialog_controller.h
+@@ -50,6 +50,15 @@
+ 
+ class IdentityDialogControllerBrowserTest;
+ 
++// tandem: makes the FedCM view for a tab that is in no Chrome window, such as
++// CEF's Alloy style tabs. In a tab the embedder did not turn FedCM on in, the
++// view refuses every dialog, so the request fails at once.
++using TandemAccountSelectionViewFactory =
++    std::unique_ptr<AccountSelectionView> (*)(AccountSelectionView::Delegate*,
++                                              content::WebContents*);
++void SetTandemAccountSelectionViewFactory(
++    TandemAccountSelectionViewFactory factory);
++
+ // The IdentityDialogController controls the views that are used across
+ // browser-mediated federated sign-in flows.
+ class IdentityDialogController
+diff --git a/chrome/browser/ui/webid/identity_dialog_controller.cc b/chrome/browser/ui/webid/identity_dialog_controller.cc
+--- a/chrome/browser/ui/webid/identity_dialog_controller.cc
++++ b/chrome/browser/ui/webid/identity_dialog_controller.cc
+@@ -657,6 +657,15 @@
+ void IdentityDialogController::SetActingTaskIdForTesting(
+     actor::TaskId task_id) {
+   UpdateTaskId(task_id);
++}
++
++namespace {
++TandemAccountSelectionViewFactory g_tandem_view_factory = nullptr;
++}  // namespace
++
++void SetTandemAccountSelectionViewFactory(
++    TandemAccountSelectionViewFactory factory) {
++  g_tandem_view_factory = factory;
+ }
+ 
+ bool IdentityDialogController::TrySetAccountView() {
+@@ -668,6 +677,18 @@
+ #else
+   tabs::TabInterface* tab =
+       tabs::TabInterface::MaybeGetFromContents(rp_web_contents_);
++  // tandem: a tab in no Chrome window gets the embedder's view, or none.
++  if (!tab || !tab->GetBrowserWindowInterface()) {
++    if (!g_tandem_view_factory) {
++      return false;
++    }
++    account_view_ = g_tandem_view_factory(this, rp_web_contents_);
++    if (!account_view_) {
++      return false;
++    }
++    account_view_->SetCanShowUi(ShouldShowFedCmUi());
++    return true;
++  }
+   // FedCM is supported in general web content, but not in chrome UI. Of the
+   // BrowserWindow types, devtools show Chrome UI and the rest show general web
+   // content.
+diff --git a/chrome/browser/webid/federated_identity_auto_reauthn_permission_context.cc b/chrome/browser/webid/federated_identity_auto_reauthn_permission_context.cc
+--- a/chrome/browser/webid/federated_identity_auto_reauthn_permission_context.cc
++++ b/chrome/browser/webid/federated_identity_auto_reauthn_permission_context.cc
+@@ -12,6 +12,7 @@
+ #include "components/password_manager/core/browser/password_manager_setting.h"
+ #include "components/password_manager/core/browser/password_manager_settings_service.h"
+ #include "components/permissions/permission_decision_auto_blocker.h"
++#include "chrome/browser/webid/tandem_fedcm_hook.h"
+ #include "content/public/browser/web_contents.h"
+ #include "url/origin.h"
+ 
+@@ -57,6 +58,11 @@
+   if (!web_contents) {
+     return false;
+   }
++  // tandem: no silent sign-in in a tab the embedder did not turn FedCM on in,
++  // such as an agent's.
++  if (tandem_fedcm::IsOffInTab(web_contents)) {
++    return true;
++  }
+   Profile* profile =
+       Profile::FromBrowserContext(web_contents->GetBrowserContext());
+   auto* actor_service = actor::ActorKeyedService::Get(profile);
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+--- a/cef/BUILD.gn
++++ b/cef/BUILD.gn
+@@ -640,6 +640,8 @@
+     "libcef/browser/devtools/devtools_controller.cc",
+     "libcef/browser/devtools/tandem_password_channel.cc",
+     "libcef/browser/devtools/tandem_password_channel.h",
++    "libcef/browser/devtools/tandem_fedcm.cc",
++    "libcef/browser/devtools/tandem_fedcm.h",
+     "libcef/browser/devtools/devtools_controller.h",
+     "libcef/browser/devtools/devtools_protocol_manager.cc",
+     "libcef/browser/devtools/devtools_protocol_manager.h",
+diff --git a/cef/libcef/browser/devtools/devtools_controller.h b/cef/libcef/browser/devtools/devtools_controller.h
+--- a/cef/libcef/browser/devtools/devtools_controller.h
++++ b/cef/libcef/browser/devtools/devtools_controller.h
+@@ -22,6 +22,8 @@
+ class CefDevToolsController : public content::DevToolsAgentHostClient {
+   // tandem: answers the password methods through DeliverMessage.
+   friend class TandemPasswordChannel;
++  // tandem: answers the FedCM methods the same way.
++  friend class TandemFedCmChannel;
+ 
+  public:
+   class Observer : public base::CheckedObserver {
+diff --git a/cef/libcef/browser/devtools/devtools_protocol_manager.cc b/cef/libcef/browser/devtools/devtools_protocol_manager.cc
+--- a/cef/libcef/browser/devtools/devtools_protocol_manager.cc
++++ b/cef/libcef/browser/devtools/devtools_protocol_manager.cc
+@@ -7,6 +7,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "cef/libcef/browser/browser_host_base.h"
+ #include "cef/libcef/browser/devtools/devtools_controller.h"
++#include "cef/libcef/browser/devtools/tandem_fedcm.h"
+ #include "cef/libcef/browser/devtools/tandem_password_channel.h"
+ #include "cef/libcef/browser/thread_util.h"
+ #include "content/public/browser/web_contents.h"
+@@ -126,6 +127,13 @@
+     return true;
+   }
+ 
++  // tandem: the FedCM methods, answered the same way.
++  if (TandemFedCmChannel::Handle(
++          devtools_controller_.get(), inspected_browser_->GetWebContents(),
++          std::string_view(static_cast<const char*>(message), message_size))) {
++    return true;
++  }
++
+   return devtools_controller_->SendDevToolsMessage(
+       std::string_view(static_cast<const char*>(message), message_size));
+ }
+diff --git a/chrome/browser/webid/tandem_fedcm_hook.h b/chrome/browser/webid/tandem_fedcm_hook.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/webid/tandem_fedcm_hook.h
+@@ -0,0 +1,31 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_WEBID_TANDEM_FEDCM_HOOK_H_
++#define CHROME_BROWSER_WEBID_TANDEM_FEDCM_HOOK_H_
++
++namespace content {
++class WebContents;
++}
++
++// tandem: which tabs the embedder turned FedCM on in. Set by CEF once the
++// embedder first turns FedCM on or off in a tab. Header only, so it adds no
++// dependency between the targets that read it.
++namespace tandem_fedcm {
++
++using EnabledInTab = bool (*)(content::WebContents*);
++
++inline EnabledInTab& EnabledInTabHook() {
++  static EnabledInTab hook = nullptr;
++  return hook;
++}
++
++// True for a tab the embedder did not turn FedCM on in, once it set the hook.
++inline bool IsOffInTab(content::WebContents* contents) {
++  EnabledInTab hook = EnabledInTabHook();
++  return hook && !hook(contents);
++}
++
++}  // namespace tandem_fedcm
++
++#endif  // CHROME_BROWSER_WEBID_TANDEM_FEDCM_HOOK_H_
+diff --git a/cef/libcef/browser/devtools/tandem_fedcm.h b/cef/libcef/browser/devtools/tandem_fedcm.h
+new file mode 100644
+--- /dev/null
++++ b/cef/libcef/browser/devtools/tandem_fedcm.h
+@@ -0,0 +1,52 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#ifndef CEF_LIBCEF_BROWSER_DEVTOOLS_TANDEM_FEDCM_H_
++#define CEF_LIBCEF_BROWSER_DEVTOOLS_TANDEM_FEDCM_H_
++
++#include <string>
++#include <string_view>
++
++#include "base/memory/weak_ptr.h"
++
++class CefDevToolsController;
++
++namespace content {
++class WebContents;
++}
++
++// tandem: FedCM's account chooser, drawn by the embedder. An Alloy style tab
++// is in no Chrome window, so Chrome's own FedCM dialog has nowhere to go.
++// "Tandem." methods are no protocol methods, and these are answered here
++// without a DevTools session, as patch 0012 answers the password methods.
++//
++// Tandem.setFedCm {enabled} turns FedCM's UI on or off in the tab and answers
++// {fedcm}. In a tab that is off, every FedCM request fails at once, as in a
++// page that may show no UI. When on, the tab's controller observers get:
++//
++//   Tandem.fedcmAccounts {request, rp, active, disclosure, accounts: [{name,
++//     email, idp}], idps: [{name, addAccount}]}
++//   Tandem.fedcmFailure {request, rp, idp}: the IdP says the human is signed
++//     in but sent no account. Continuing opens its sign-in page.
++//   Tandem.fedcmError {request, rp, idp}: the sign-in failed.
++//   Tandem.fedcmPopup {request, url}: open |url| in a popup for the IdP.
++//   Tandem.fedcmClosed {request}: the request ended. Remove its prompt.
++//
++// Tandem.answerFedCm {request, account | login | dismiss} answers a prompt
++// with the index of an account, the index of the IdP to sign in to, or
++// nothing. Tandem.fedcmPopupShown {request}, sent on the popup's own browser,
++// tells the request which page is its popup.
++class TandemFedCmChannel {
++ public:
++  // Handles |message| if it calls one of the methods above. Returns false for
++  // any other message.
++  static bool Handle(CefDevToolsController* controller,
++                     content::WebContents* contents,
++                     std::string_view message);
++
++ private:
++  static void Deliver(base::WeakPtr<CefDevToolsController> controller,
++                      const std::string& message);
++};
++
++#endif  // CEF_LIBCEF_BROWSER_DEVTOOLS_TANDEM_FEDCM_H_
+diff --git a/cef/libcef/browser/devtools/tandem_fedcm.cc b/cef/libcef/browser/devtools/tandem_fedcm.cc
+new file mode 100644
+--- /dev/null
++++ b/cef/libcef/browser/devtools/tandem_fedcm.cc
+@@ -0,0 +1,539 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#include "cef/libcef/browser/devtools/tandem_fedcm.h"
++
++#include <map>
++#include <memory>
++#include <optional>
++#include <utility>
++#include <vector>
++
++#include "base/base64.h"
++#include "base/functional/bind.h"
++#include "base/functional/callback.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/ref_counted_memory.h"
++#include "base/no_destructor.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/values.h"
++#include "cef/libcef/browser/browser_host_base.h"
++#include "cef/libcef/browser/devtools/devtools_controller.h"
++#include "chrome/browser/ui/webid/account_selection_view.h"
++#include "chrome/browser/ui/webid/identity_dialog_controller.h"
++#include "chrome/browser/webid/tandem_fedcm_hook.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "content/public/browser/web_contents_user_data.h"
++#include "ui/gfx/image/image.h"
++
++namespace {
++
++using Sink = base::RepeatingCallback<void(const std::string&)>;
++using DismissReason = content::IdentityRequestDialogController::DismissReason;
++
++// Whether a tab may show FedCM's UI, and where its events go.
++class FedCmTab : public content::WebContentsUserData<FedCmTab> {
++ public:
++  ~FedCmTab() override = default;
++
++  bool enabled = false;
++  Sink sink;
++
++ private:
++  friend class content::WebContentsUserData<FedCmTab>;
++  explicit FedCmTab(content::WebContents* contents)
++      : content::WebContentsUserData<FedCmTab>(*contents) {}
++
++  WEB_CONTENTS_USER_DATA_KEY_DECL();
++};
++
++WEB_CONTENTS_USER_DATA_KEY_IMPL(FedCmTab);
++
++std::string Json(const base::DictValue& value) {
++  std::string json;
++  base::JSONWriter::Write(value, &json);
++  return json;
++}
++
++// A protocol event named |method| with |params|.
++std::string Event(const char* method, base::DictValue params) {
++  base::DictValue message;
++  message.Set("method", method);
++  message.Set("params", std::move(params));
++  return Json(message);
++}
++
++// A protocol reply to |message_id|: |result|, or an error without one.
++std::string Reply(int message_id, std::optional<base::DictValue> result) {
++  base::DictValue message;
++  message.Set("id", message_id);
++  if (result) {
++    message.Set("result", std::move(*result));
++  } else {
++    base::DictValue error;
++    error.Set("code", -32000);
++    error.Set("message", "fedcm call failed");
++    message.Set("error", std::move(error));
++  }
++  return Json(message);
++}
++
++// |image| as base64 PNG, or empty when there is none.
++std::string Png(const gfx::Image& image) {
++  if (image.IsEmpty()) {
++    return std::string();
++  }
++  scoped_refptr<base::RefCountedMemory> png = image.As1xPNGBytes();
++  if (!png || png->size() == 0) {
++    return std::string();
++  }
++  return base::Base64Encode(base::span(*png));
++}
++
++content::IdentityRequestAccount::LoginState LoginStateOf(
++    const IdentityRequestAccountPtr& account) {
++  return account->idp_claimed_login_state.value_or(
++      account->browser_trusted_login_state);
++}
++
++class TandemFedCmView;
++
++// Open views by request, on the UI thread.
++std::map<int, TandemFedCmView*>& Views() {
++  static base::NoDestructor<std::map<int, TandemFedCmView*>> views;
++  return *views;
++}
++
++int g_next_request = 1;
++
++// Closes the CEF browser that shows |contents|, if any.
++void CloseBrowserOf(content::WebContents* contents) {
++  if (auto browser = CefBrowserHostBase::GetBrowserForContents(contents)) {
++    browser->CloseBrowser(/*force_close=*/true);
++  }
++}
++
++// One FedCM request's UI, as events for the embedder.
++class TandemFedCmView : public AccountSelectionView,
++                        public content::WebContentsObserver {
++ public:
++  TandemFedCmView(Delegate* delegate, content::WebContents* rp, Sink sink)
++      : AccountSelectionView(delegate),
++        rp_(rp),
++        sink_(std::move(sink)),
++        request_(g_next_request++) {
++    Views()[request_] = this;
++  }
++
++  ~TandemFedCmView() override {
++    Views().erase(request_);
++    ClosePopup();
++    base::DictValue params;
++    params.Set("request", request_);
++    sink_.Run(Event("Tandem.fedcmClosed", std::move(params)));
++  }
++
++  static TandemFedCmView* Find(int request) {
++    auto it = Views().find(request);
++    return it == Views().end() ? nullptr : it->second;
++  }
++
++  content::WebContents* rp() const { return rp_; }
++
++  // The human's answer. Each branch may destroy |this|, so each returns.
++  void Answer(const base::DictValue& params) {
++    if (std::optional<int> index = params.FindInt("account")) {
++      if (*index < 0 || static_cast<size_t>(*index) >= accounts_.size()) {
++        return;
++      }
++      const IdentityRequestAccountPtr account = accounts_[*index];
++      delegate_->OnAccountSelected(
++          account->identity_provider->idp_metadata.config_url, account->id,
++          LoginStateOf(account));
++      return;
++    }
++    if (std::optional<int> index = params.FindInt("login")) {
++      if (*index < 0 || static_cast<size_t>(*index) >= logins_.size()) {
++        return;
++      }
++      const Login login = logins_[*index];
++      delegate_->OnLoginToIdP(login.config_url, login.login_url);
++      return;
++    }
++    delegate_->OnDismiss(DismissReason::kCloseButton);
++  }
++
++  // The embedder opened |popup| for this request.
++  void PopupShown(content::WebContents* popup) {
++    if (popup_ || !on_popup_shown_) {
++      CloseBrowserOf(popup);
++      return;
++    }
++    popup_ = popup;
++    Observe(popup);
++    std::move(on_popup_shown_).Run(popup);
++  }
++
++  // AccountSelectionView:
++  void OnPageActionClicked() override {}
++
++  bool Show(const content::RelyingPartyData& rp_data,
++            const std::vector<IdentityProviderDataPtr>& idp_list,
++            const std::vector<IdentityRequestAccountPtr>& accounts,
++            blink::mojom::RpMode rp_mode,
++            const std::vector<IdentityRequestAccountPtr>& new_accounts)
++      override {
++    logins_.clear();
++    accounts_.clear();
++    bool disclosure = false;
++    base::ListValue rows;
++    for (const auto& account : accounts) {
++      if (account->is_filtered_out) {
++        continue;
++      }
++      accounts_.push_back(account);
++      if (LoginStateOf(account) ==
++              content::IdentityRequestAccount::LoginState::kSignUp &&
++          !account->identity_provider->disclosure_fields.empty()) {
++        disclosure = true;
++      }
++      base::DictValue row;
++      row.Set("name", account->display_name.empty() ? account->name
++                                                    : account->display_name);
++      row.Set("email", account->display_identifier.empty()
++                           ? account->email
++                           : account->display_identifier);
++      row.Set("idp", account->identity_provider->idp_for_display);
++      row.Set("givenName", account->given_name);
++      row.Set("picture", Png(account->decoded_picture));
++      rows.Append(std::move(row));
++    }
++    base::ListValue idps;
++    for (const auto& idp : idp_list) {
++      logins_.push_back(
++          {idp->idp_metadata.config_url, idp->idp_metadata.idp_login_url});
++      base::DictValue entry;
++      entry.Set("name", idp->idp_for_display);
++      entry.Set("icon", Png(idp->idp_metadata.brand_decoded_icon));
++      entry.Set("addAccount", idp->idp_metadata.supports_add_account &&
++                                  idp->idp_metadata.idp_login_url.is_valid());
++      idps.Append(std::move(entry));
++    }
++    base::DictValue params;
++    params.Set("request", request_);
++    params.Set("rp", base::UTF16ToUTF8(rp_data.rp_for_display));
++    params.Set("active", rp_mode == blink::mojom::RpMode::kActive);
++    params.Set("disclosure", disclosure);
++    params.Set("accounts", std::move(rows));
++    params.Set("idps", std::move(idps));
++    title_ = "Sign in to " + base::UTF16ToUTF8(rp_data.rp_for_display);
++    sink_.Run(Event("Tandem.fedcmAccounts", std::move(params)));
++    delegate_->OnAccountsDisplayed();
++    return true;
++  }
++
++  bool ShowFailureDialog(
++      const content::RelyingPartyData& rp_data,
++      const std::string& idp_for_display,
++      blink::mojom::RpContext rp_context,
++      blink::mojom::RpMode rp_mode,
++      const content::IdentityProviderMetadata& idp_metadata) override {
++    // The failure prompt continues to this IdP's sign-in page, as "login": 0.
++    logins_ = {{idp_metadata.config_url, idp_metadata.idp_login_url}};
++    accounts_.clear();
++    SendNotice("Tandem.fedcmFailure", rp_data, idp_for_display);
++    return true;
++  }
++
++  bool ShowErrorDialog(const content::RelyingPartyData& rp_data,
++                       const std::string& idp_for_display,
++                       blink::mojom::RpContext rp_context,
++                       blink::mojom::RpMode rp_mode,
++                       const content::IdentityProviderMetadata& idp_metadata,
++                       const std::optional<TokenError>& error) override {
++    logins_.clear();
++    accounts_.clear();
++    SendNotice("Tandem.fedcmError", rp_data, idp_for_display);
++    return true;
++  }
++
++  // Chrome shows a spinner for these. The embedder shows nothing.
++  bool ShowLoadingDialog(const content::RelyingPartyData& rp_data,
++                         const std::string& idp_for_display,
++                         blink::mojom::RpContext rp_context,
++                         blink::mojom::RpMode rp_mode) override {
++    return true;
++  }
++
++  bool ShowVerifyingDialog(const content::RelyingPartyData& rp_data,
++                           const IdentityProviderDataPtr& idp_data,
++                           const IdentityRequestAccountPtr& account,
++                           Account::SignInMode sign_in_mode,
++                           blink::mojom::RpMode rp_mode) override {
++    return true;
++  }
++
++  bool ShowNativeAppUi(
++      const content::NativeAppRequestOptions& request_options) override {
++    return false;
++  }
++
++  std::string GetTitle() const override { return title_; }
++
++  std::optional<std::string> GetSubtitle() const override {
++    return std::nullopt;
++  }
++
++  // Only Chrome's own dialog has links to follow.
++  void ShowUrl(LinkType type, const GURL& url) override {}
++
++  content::WebContents* ShowModalDialog(
++      const GURL& url,
++      blink::mojom::RpMode rp_mode,
++      content::IdentityRequestDialogController::ShownModalAsyncCallback
++          on_shown_async) override {
++    if (popup_) {
++      return popup_;
++    }
++    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
++      return nullptr;
++    }
++    // The embedder opens the popup and names it with Tandem.fedcmPopupShown.
++    on_popup_shown_ = std::move(on_shown_async);
++    base::DictValue params;
++    params.Set("request", request_);
++    params.Set("url", url.spec());
++    sink_.Run(Event("Tandem.fedcmPopup", std::move(params)));
++    return nullptr;
++  }
++
++  void CloseModalDialog() override { ClosePopup(); }
++
++  content::WebContents* GetRpWebContents() override { return rp_; }
++
++  // content::WebContentsObserver, for the popup:
++  void WebContentsDestroyed() override {
++    // The human closed the popup. As in Chrome, that ends the request.
++    popup_ = nullptr;
++    Observe(nullptr);
++    delegate_->OnDismiss(DismissReason::kOther);
++  }
++
++ private:
++  // Where "login": i goes: an IdP's config and its sign-in page.
++  struct Login {
++    GURL config_url;
++    GURL login_url;
++  };
++
++  void SendNotice(const char* method,
++                  const content::RelyingPartyData& rp_data,
++                  const std::string& idp_for_display) {
++    base::DictValue params;
++    params.Set("request", request_);
++    params.Set("rp", base::UTF16ToUTF8(rp_data.rp_for_display));
++    params.Set("idp", idp_for_display);
++    title_ = "Sign in to " + base::UTF16ToUTF8(rp_data.rp_for_display);
++    sink_.Run(Event(method, std::move(params)));
++  }
++
++  void ClosePopup() {
++    on_popup_shown_.Reset();
++    content::WebContents* popup = popup_;
++    if (!popup) {
++      return;
++    }
++    // Not the human's close, so it must not end the request.
++    popup_ = nullptr;
++    Observe(nullptr);
++    CloseBrowserOf(popup);
++  }
++
++  raw_ptr<content::WebContents> rp_;
++  Sink sink_;
++  const int request_;
++  std::string title_;
++  std::vector<Login> logins_;
++  std::vector<IdentityRequestAccountPtr> accounts_;
++  raw_ptr<content::WebContents> popup_ = nullptr;
++  content::IdentityRequestDialogController::ShownModalAsyncCallback
++      on_popup_shown_;
++};
++
++// The view in a tab FedCM is off in. Each dialog is dismissed before it shows,
++// which fails the request, as the controller expects of a view that cannot
++// show one. Returning false alone would leave the request waiting forever.
++class TandemFedCmRefusal : public AccountSelectionView {
++ public:
++  TandemFedCmRefusal(Delegate* delegate, content::WebContents* rp)
++      : AccountSelectionView(delegate), rp_(rp) {}
++
++  void OnPageActionClicked() override {}
++
++  bool Show(const content::RelyingPartyData& rp_data,
++            const std::vector<IdentityProviderDataPtr>& idp_list,
++            const std::vector<IdentityRequestAccountPtr>& accounts,
++            blink::mojom::RpMode rp_mode,
++            const std::vector<IdentityRequestAccountPtr>& new_accounts)
++      override {
++    return Refuse();
++  }
++
++  bool ShowFailureDialog(
++      const content::RelyingPartyData& rp_data,
++      const std::string& idp_for_display,
++      blink::mojom::RpContext rp_context,
++      blink::mojom::RpMode rp_mode,
++      const content::IdentityProviderMetadata& idp_metadata) override {
++    return Refuse();
++  }
++
++  bool ShowErrorDialog(const content::RelyingPartyData& rp_data,
++                       const std::string& idp_for_display,
++                       blink::mojom::RpContext rp_context,
++                       blink::mojom::RpMode rp_mode,
++                       const content::IdentityProviderMetadata& idp_metadata,
++                       const std::optional<TokenError>& error) override {
++    return Refuse();
++  }
++
++  bool ShowLoadingDialog(const content::RelyingPartyData& rp_data,
++                         const std::string& idp_for_display,
++                         blink::mojom::RpContext rp_context,
++                         blink::mojom::RpMode rp_mode) override {
++    return Refuse();
++  }
++
++  bool ShowVerifyingDialog(const content::RelyingPartyData& rp_data,
++                           const IdentityProviderDataPtr& idp_data,
++                           const IdentityRequestAccountPtr& account,
++                           Account::SignInMode sign_in_mode,
++                           blink::mojom::RpMode rp_mode) override {
++    return Refuse();
++  }
++
++  bool ShowNativeAppUi(
++      const content::NativeAppRequestOptions& request_options) override {
++    return false;
++  }
++
++  std::string GetTitle() const override { return std::string(); }
++
++  std::optional<std::string> GetSubtitle() const override {
++    return std::nullopt;
++  }
++
++  void ShowUrl(LinkType type, const GURL& url) override {}
++
++  content::WebContents* ShowModalDialog(
++      const GURL& url,
++      blink::mojom::RpMode rp_mode,
++      content::IdentityRequestDialogController::ShownModalAsyncCallback
++          on_shown_async) override {
++    return nullptr;
++  }
++
++  void CloseModalDialog() override {}
++
++  content::WebContents* GetRpWebContents() override { return rp_; }
++
++ private:
++  // May destroy |this|, so nothing is read after it.
++  bool Refuse() {
++    delegate_->OnDismiss(DismissReason::kOther);
++    return false;
++  }
++
++  raw_ptr<content::WebContents> rp_;
++};
++
++bool IsEnabledIn(content::WebContents* contents) {
++  FedCmTab* tab = FedCmTab::FromWebContents(contents);
++  return tab && tab->enabled && tab->sink;
++}
++
++std::unique_ptr<AccountSelectionView> CreateView(
++    AccountSelectionView::Delegate* delegate,
++    content::WebContents* contents) {
++  if (!IsEnabledIn(contents)) {
++    return std::make_unique<TandemFedCmRefusal>(delegate, contents);
++  }
++  FedCmTab* tab = FedCmTab::FromWebContents(contents);
++  return std::make_unique<TandemFedCmView>(delegate, contents, tab->sink);
++}
++
++}  // namespace
++
++// static
++bool TandemFedCmChannel::Handle(CefDevToolsController* controller,
++                                content::WebContents* contents,
++                                std::string_view message) {
++  if (!controller || !contents ||
++      message.find("\"Tandem.") == std::string_view::npos ||
++      (message.find("FedCm\"") == std::string_view::npos &&
++       message.find("fedcmPopupShown\"") == std::string_view::npos)) {
++    return false;
++  }
++  auto parsed = base::JSONReader::ReadDict(message, base::JSON_PARSE_RFC);
++  if (!parsed) {
++    return false;
++  }
++  const std::string* method = parsed->FindString("method");
++  if (!method) {
++    return false;
++  }
++  const int id = parsed->FindInt("id").value_or(0);
++  const base::DictValue* params = parsed->FindDict("params");
++  const int request = params ? params->FindInt("request").value_or(0) : 0;
++  auto weak = controller->GetWeakPtr();
++
++  if (*method == "Tandem.setFedCm") {
++    SetTandemAccountSelectionViewFactory(&CreateView);
++    tandem_fedcm::EnabledInTabHook() = &IsEnabledIn;
++    const bool enabled = params && params->FindBool("enabled").value_or(false);
++    FedCmTab::CreateForWebContents(contents);
++    FedCmTab* tab = FedCmTab::FromWebContents(contents);
++    tab->enabled = enabled;
++    tab->sink = base::BindRepeating(&TandemFedCmChannel::Deliver, weak);
++    base::DictValue result;
++    result.Set("fedcm", enabled);
++    Deliver(weak, Reply(id, std::move(result)));
++    return true;
++  }
++  if (*method == "Tandem.answerFedCm") {
++    TandemFedCmView* view = TandemFedCmView::Find(request);
++    // Only the tab that asked answers its prompt.
++    const bool ours = view && params && view->rp() == contents;
++    Deliver(weak,
++            Reply(id, ours ? std::make_optional(base::DictValue())
++                           : std::nullopt));
++    if (ours) {
++      view->Answer(*params);
++    }
++    return true;
++  }
++  if (*method == "Tandem.fedcmPopupShown") {
++    TandemFedCmView* view = TandemFedCmView::Find(request);
++    Deliver(weak, Reply(id, view ? std::make_optional(base::DictValue())
++                                 : std::nullopt));
++    if (view) {
++      view->PopupShown(contents);
++    } else {
++      CloseBrowserOf(contents);
++    }
++    return true;
++  }
++  return false;
++}
++
++// static
++void TandemFedCmChannel::Deliver(
++    base::WeakPtr<CefDevToolsController> controller,
++    const std::string& message) {
++  if (controller) {
++    controller->DeliverMessage(message);
++  }
++}

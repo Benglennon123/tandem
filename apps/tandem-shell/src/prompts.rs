@@ -14,7 +14,7 @@ use tandem_access::Access;
 use tandem_core::SitePermission;
 use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
 use tandem_session::SitePermissions;
-use tandem_ui_mac::mac::{Choice, PromptField, PromptSpec, TabPrompt};
+use tandem_ui_mac::mac::{Choice, ChooserSpec, PromptField, PromptRow, PromptSpec, TabPrompt};
 
 use crate::notifications;
 
@@ -103,6 +103,32 @@ impl PromptHost for Host {
             return;
         };
         let asks_notifications = matches!(&kind, PromptKind::Permission(p) if p.contains(&SitePermission::Notifications));
+        let modal = kind.blocks_page();
+        let takes_focus = kind.takes_focus();
+        // A sign-in with accounts is a chooser. Its notices are plain cards.
+        let chooser = match kind {
+            PromptKind::SignIn {
+                icon, rows, note, ..
+            } if !rows.is_empty() => Some(ChooserSpec {
+                icon,
+                title: copy.title.clone(),
+                subtitle: copy.message.clone(),
+                rows: rows
+                    .into_iter()
+                    .map(|row| PromptRow {
+                        name: row.name,
+                        detail: row.detail,
+                        picture: row.picture,
+                        more: row.more,
+                    })
+                    .collect(),
+                primary: (!copy.accept.is_empty()).then(|| copy.accept.clone()),
+                note,
+                modal,
+                takes_focus,
+            }),
+            _ => None,
+        };
         let spec = PromptSpec {
             site: None,
             code: None,
@@ -121,19 +147,26 @@ impl PromptHost for Host {
             accept: copy.accept,
             decline: copy.decline,
             also: None,
-            modal: kind.blocks_page(),
-            takes_focus: true,
+            modal,
+            takes_focus,
         };
         let on_answer = Box::new(move |choice: Choice, fields: Vec<String>| {
             let accepted = choice.accepted();
             let closed = OPEN.with(|open| open.borrow_mut().remove(&id));
             drop(closed);
+            if let Choice::Row(index) = choice {
+                reply.pick(index);
+                return;
+            }
             if accepted && asks_notifications {
                 notifications::request_authorization();
             }
             reply.answer(accepted, &fields);
         });
-        let shown = TabPrompt::show(mtm, &view, &spec, on_answer);
+        let shown = match &chooser {
+            Some(chooser) => TabPrompt::show_chooser(mtm, &view, chooser, on_answer),
+            None => TabPrompt::show(mtm, &view, &spec, on_answer),
+        };
         OPEN.with(|open| open.borrow_mut().insert(id, (browser, shown)));
         crate::chrome::reveal_prompt(browser);
     }
