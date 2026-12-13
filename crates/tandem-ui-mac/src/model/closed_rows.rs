@@ -106,6 +106,28 @@ mod tests {
     }
 
     #[test]
+    fn cmd_delete_removes_the_highlighted_tab_and_keeps_the_place() {
+        let (mut b, ids) = closed_three();
+        let mut bar = CommandBar::default();
+        bar.open(CommandMode::Closed, &b);
+        bar.move_selection(1);
+        let tab = bar.selected_closed();
+        assert_eq!(tab, Some(ids[1]));
+        assert!(b.forget_closed(ids[1]));
+        bar.relist(&b);
+        assert_eq!(bar.items().len(), 2);
+        assert_eq!(
+            bar.selected_closed(),
+            Some(ids[0]),
+            "the next row takes its place"
+        );
+
+        // Other lists have no closed tab to remove.
+        bar.open(CommandMode::NewTab, &b);
+        assert_eq!(bar.selected_closed(), None);
+    }
+
+    #[test]
     fn an_empty_list_says_so() {
         let b = Browser::new("Home");
         let mut bar = CommandBar::default();

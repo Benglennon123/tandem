@@ -12,6 +12,8 @@ pub(super) struct Ui {
     /// Rounds the page's corners from above, in the backdrop's color.
     pub(super) corners: Retained<Surface>,
     pub(super) empty: Retained<NSTextField>,
+    /// The line under a private window's empty state. None in a normal window.
+    pub(super) empty_note: Option<Retained<NSTextField>>,
     pub(super) sidebar_host: Retained<Surface>,
     pub(super) sidebar_bg: Retained<Surface>,
     /// Holds the Downloads list under the tab strip, where the strip has no room for it.
@@ -252,6 +254,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         clip,
         corners,
         empty,
+        empty_note: None,
         sidebar_host,
         sidebar_bg,
         downloads_card,

@@ -112,6 +112,12 @@ impl State {
         let (shown, tint, icon) = if self.cover_in_page() {
             let (words, icon) = self.cover_title();
             (words.to_owned(), Color::Ink, icon)
+        } else if text.is_empty() && self.kind().is_private() {
+            (
+                super::private_window::ADDRESS_PLACEHOLDER.to_owned(),
+                Color::Ink3,
+                super::private_window::SYMBOL,
+            )
         } else if text.is_empty() {
             (
                 "Search or enter address".to_owned(),

@@ -95,6 +95,12 @@ impl State {
         {
             // Cmd+Delete removes the highlighted page from history.
             self.command.remove_selected(&self.browser);
+        } else if selector == sel!(deleteToBeginningOfLine:)
+            && let Some(tab) = self.command.selected_closed()
+        {
+            // And the highlighted tab from the closed list.
+            self.forget_picked(tab);
+            self.command.relist(&self.browser);
         } else {
             if is_delete(selector) {
                 // The text view deletes next. That edit must not complete inline,

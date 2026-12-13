@@ -396,6 +396,24 @@ impl CommandBar {
             return false;
         }
         self.found.remove(url);
+        self.relist(browser);
+        true
+    }
+
+    /// In the closed list, the tab of the highlighted row, for ⌘⌫ to remove.
+    #[must_use]
+    pub fn selected_closed(&self) -> Option<TabId> {
+        if self.mode != Some(CommandMode::Closed) {
+            return None;
+        }
+        match self.items.get(self.selected).map(|i| &i.action) {
+            Some(CommandAction::Reopen(tab)) => Some(*tab),
+            _ => None,
+        }
+    }
+
+    /// Lists the results again after one left, keeping the highlight in place.
+    pub fn relist(&mut self, browser: &Browser) {
         let (selected, scroll) = (self.selected, self.scroll);
         let query = std::mem::take(&mut self.query);
         self.set_query(query, browser);
@@ -404,7 +422,6 @@ impl CommandBar {
             self.scroll = scroll.min(self.selected);
             self.scroll_to_selection();
         }
-        true
     }
 
     /// Chooses the highlighted result and closes the bar.

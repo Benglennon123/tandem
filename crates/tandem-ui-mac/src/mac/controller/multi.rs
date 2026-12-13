@@ -10,12 +10,9 @@ use objc2_app_kit::{NSEvent, NSView};
 use objc2_foundation::NSString;
 use tandem_core::TabId;
 
-use super::super::style::{color, label, place_label, set_text};
-use super::super::views::{Fill, Outline};
 use super::super::windows::{Hook, WindowRequest};
 use super::{ChromeController, ROWS_DURATION, State};
-use crate::model::{Command, Tab, WindowKind, layout};
-use crate::tokens::{Color, Face, text};
+use crate::model::{Command, Tab, WindowKind};
 
 /// Ties a window's controller to the coordinator.
 pub(crate) struct WindowLink {
@@ -24,9 +21,6 @@ pub(crate) struct WindowLink {
     /// Receives this window's requests.
     pub(crate) hook: Hook,
 }
-
-/// Shown in an empty private window.
-const PRIVATE_EMPTY: &str = "Private window. Nothing here is saved, and agents can't see it.";
 
 impl State {
     /// Joins this window to the coordinator and styles it for its kind.
@@ -42,33 +36,6 @@ impl State {
     /// The window's kind. Unlinked windows are normal.
     pub(crate) fn kind(&self) -> WindowKind {
         self.link.as_ref().map_or(WindowKind::Normal, |l| l.kind)
-    }
-
-    /// A private window sits on a deeper paper and says so after the gear.
-    /// No accent: color means agent, and agents never see this window.
-    fn style_private(&mut self) {
-        self.ui
-            .window
-            .setBackgroundColor(Some(&color(Color::PrivatePaper)));
-        self.ui.backdrop.set_fill(Fill::PrivatePaper);
-        self.ui.sidebar_bg.set_fill(Fill::PrivatePaper);
-        self.ui.downloads_card.set_fill(Fill::PrivatePaper);
-        self.closed_on_private_paper();
-        self.ui.corners.set_outline(Some(Outline {
-            color: Color::PrivatePaper,
-            width: layout::CORNER_BAND,
-        }));
-        set_text(&self.ui.empty, PRIVATE_EMPTY);
-
-        for old in self.ui.bar_tag.subviews().iter() {
-            old.removeFromSuperview();
-        }
-        let tag = label(self.mtm, "Private", text::SMALL, Face::Ui, Color::Ink2);
-        place_label(&tag, 0.0, 64.0, layout::BAR_TAG_HEIGHT);
-        tag.setToolTip(Some(&NSString::from_str(
-            "Nothing in this window is saved. Agents can't see it.",
-        )));
-        self.ui.bar_tag.addSubview(&tag);
     }
 
     /// The human asked for a new window from inside this one.

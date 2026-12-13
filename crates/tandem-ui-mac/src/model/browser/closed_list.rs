@@ -5,6 +5,7 @@
 //! tabs are not a second list, they are entries marked "archived". "Reopen closed
 //! tab" still takes the newest batch whole. Picking an entry here takes only that
 //! tab out of its batch and puts it back in its own space, section and folder.
+//! Removing an entry forgets that one tab for good and leaves its batch mates.
 
 use std::time::SystemTime;
 
@@ -119,6 +120,24 @@ impl Browser {
         Some(id)
     }
 
+    /// Forgets one closed tab, so it leaves the list and no reopen brings it
+    /// back. The rest of its batch stays closed. Returns false if it is not closed.
+    pub fn forget_closed(&mut self, tab: TabId) -> bool {
+        let Some(b) = self
+            .closed
+            .iter()
+            .position(|batch| batch.iter().any(|c| c.tab.id == tab))
+        else {
+            return false;
+        };
+        self.closed[b].retain(|c| c.tab.id != tab);
+        if self.closed[b].is_empty() {
+            self.closed.remove(b);
+        }
+        tracing::debug!(%tab, "closed tab removed from the list");
+        true
+    }
+
     /// Marks closed tabs as closed by auto-archive.
     pub fn mark_archived(&mut self, tabs: &[TabId]) {
         self.mark_closed(tabs, |_| ClosedBy::Archive);
@@ -212,6 +231,30 @@ mod tests {
         assert_eq!(b.active_space().tabs(), &[ids[0], ids[1], ids[2]]);
         assert_eq!(b.closed_count(), 0);
         assert_eq!(b.reopen_one(ids[0]), None);
+    }
+
+    #[test]
+    fn removing_one_forgets_only_that_tab() {
+        let (mut b, ids) = browser_with(3);
+        b.close_many(&[ids[0], ids[1]]);
+        b.close(ids[2]).unwrap();
+
+        assert!(b.forget_closed(ids[1]));
+        assert!(!b.forget_closed(ids[1]), "already gone");
+        let tabs: Vec<_> = b.closed_entries().iter().map(|e| e.tab).collect();
+        assert_eq!(tabs, vec![ids[2], ids[0]]);
+
+        // Its batch mate still comes back with the batch, without it.
+        assert_eq!(b.reopen_closed(), Some(ids[2]));
+        assert_eq!(b.reopen_closed(), Some(ids[0]));
+        assert_eq!(b.closed_count(), 0);
+        assert!(b.tab(ids[1]).is_none());
+
+        // Removing a batch's last tab drops the batch, so undo skips it.
+        b.close(ids[0]).unwrap();
+        assert!(b.forget_closed(ids[0]));
+        assert_eq!(b.closed_count(), 0);
+        assert_eq!(b.reopen_closed(), None);
     }
 
     #[test]

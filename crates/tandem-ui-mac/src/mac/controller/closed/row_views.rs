@@ -1,5 +1,5 @@
 //! The views of one closed tab's row: title, the quiet line, the age, and the
-//! reopen button that takes the age's place on the highlighted row.
+//! remove button that takes the age's place on the highlighted row.
 
 use std::cell::Cell;
 
@@ -41,16 +41,12 @@ pub(super) fn build_row(mtm: MainThreadMarker, parent: &NSView) -> RowViews {
     age.setAlignment(objc2_app_kit::NSTextAlignment::Right);
     root.addSubview(&age);
     let button = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
-    let icon = symbol_view(
-        mtm,
-        "arrow.uturn.backward",
-        ICON_TINY,
-        Weight::Medium,
-        Color::Ink2,
-    );
+    let icon = symbol_view(mtm, "xmark", ICON_TINY, Weight::Medium, Color::Ink2);
     icon.setFrame(ns_rect(Rect::new(0.0, 0.0, CLOSED_ACTION, CLOSED_ACTION)));
     button.addSubview(&icon);
-    button.setToolTip(Some(&NSString::from_str("Reopen")));
+    button.setToolTip(Some(&NSString::from_str(
+        "Remove from list  \u{2318}\u{232b}",
+    )));
     button.setHidden(true);
     root.addSubview(&button);
     parent.addSubview(&root);

@@ -691,6 +691,12 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.link_window(kind, hook));
     }
 
+    /// Styles a window no coordinator owns as `kind`, for offscreen pictures of
+    /// the chrome. Its requests for new windows go nowhere.
+    pub fn style_as(&self, kind: WindowKind) {
+        self.link(kind, std::rc::Rc::new(|_| {}));
+    }
+
     /// Takes a tab and its page view out of this window.
     pub(crate) fn detach_tab(&self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
         self.controller.with_state(|s| s.detach_tab(tab)).flatten()
