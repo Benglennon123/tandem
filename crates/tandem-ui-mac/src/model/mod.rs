@@ -50,6 +50,7 @@ pub mod profile;
 pub mod protected_media;
 pub mod quick;
 pub mod replay;
+pub mod resident;
 pub mod row_spinner;
 pub mod saved;
 pub mod scripted_session;

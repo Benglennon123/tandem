@@ -18,6 +18,11 @@
 //! the human most likely returns to, the tab they left last. A tab stays on the
 //! usual time when it is pinned or an Essential, or when the window says it must
 //! stay live: a call, unsent input, or no picture to show on return.
+//!
+//! With `TANDEM_RESIDENT_APPS`, a tab on one of the human's most used sites
+//! freezes instead, see [`super::resident`]. [`IdleTabs::frozen`] marks it, so
+//! [`IdleTabs::due`] and [`IdleTabs::due_soon`] pass it over while
+//! [`IdleTabs::largest`] can still unload it under memory pressure.
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -98,6 +103,8 @@ pub struct IdleTabs {
     hidden_at: HashMap<TabId, Instant>,
     /// Downloads in progress, by the tab that started them.
     downloading: HashMap<TabId, HashSet<DownloadId>>,
+    /// Hidden tabs frozen instead of unloaded, resident apps.
+    frozen: HashSet<TabId>,
 }
 
 impl IdleTabs {
@@ -106,9 +113,24 @@ impl IdleTabs {
         self.policy = policy;
     }
 
-    /// A tab came on screen. It is not idle while shown.
+    /// A tab came on screen. It is not idle while shown, and showing a frozen
+    /// page lets it run again.
     pub fn shown(&mut self, tab: TabId) {
         self.hidden_at.remove(&tab);
+        self.frozen.remove(&tab);
+    }
+
+    /// A hidden tab froze instead of unloading. It stays loaded until it shows,
+    /// closes, or memory pressure unloads it.
+    pub fn frozen(&mut self, tab: TabId) {
+        if self.hidden_at.contains_key(&tab) {
+            self.frozen.insert(tab);
+        }
+    }
+
+    /// The tabs frozen now.
+    pub fn frozen_tabs(&self) -> impl Iterator<Item = TabId> + '_ {
+        self.frozen.iter().copied()
     }
 
     /// A loaded tab left the screen at `now`.
@@ -127,6 +149,7 @@ impl IdleTabs {
     /// The tab closed, moved away or unloaded. Forget it.
     pub fn forget(&mut self, tab: TabId) {
         self.hidden_at.remove(&tab);
+        self.frozen.remove(&tab);
     }
 
     /// A download from `tab` started, moved on or ended.
@@ -160,11 +183,14 @@ impl IdleTabs {
         self.hidden_at
             .retain(|id, _| browser.tab(*id).is_some() && loaded(*id));
         self.downloading.retain(|id, _| browser.tab(*id).is_some());
+        let hidden = &self.hidden_at;
+        self.frozen.retain(|id| hidden.contains_key(id));
         let Some(after) = self.policy.after else {
             return Vec::new();
         };
         let mut due: Vec<(Instant, TabId)> = self
             .eligible(browser, after, now)
+            .filter(|(id, _)| !self.frozen.contains(id))
             .map(|(id, at)| (at, id))
             .collect();
         due.sort();
@@ -195,7 +221,7 @@ impl IdleTabs {
             .map(|(id, _)| *id);
         let mut due: Vec<(Instant, TabId)> = self
             .eligible(browser, soon, now)
-            .filter(|(id, _)| Some(*id) != next)
+            .filter(|(id, _)| Some(*id) != next && !self.frozen.contains(id))
             .filter(|(id, _)| {
                 let pinned = browser
                     .position(*id)
@@ -525,5 +551,47 @@ mod tests {
             idle.due_soon(&b, |_| true, |_| false, start + MIN)
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_frozen_tab_never_comes_due_but_pressure_still_unloads_it() {
+        let (b, mut idle, old, _, start) = setup();
+        idle.frozen(old);
+        assert!(idle.due(&b, |_| true, start + 60 * MIN).is_empty());
+        let bytes = HashMap::from([(old, 200 * MB)]);
+        assert_eq!(
+            idle.largest(&b, |_| true, &bytes, start + 2 * MIN, 1),
+            vec![old]
+        );
+        assert_eq!(idle.frozen_tabs().collect::<Vec<_>>(), vec![old]);
+    }
+
+    #[test]
+    fn a_frozen_tab_shown_again_is_live_and_can_come_due_later() {
+        let (b, mut idle, old, _, start) = setup();
+        idle.frozen(old);
+        idle.shown(old);
+        assert_eq!(idle.frozen_tabs().count(), 0);
+        idle.hidden(old, start + MIN);
+        assert_eq!(idle.due(&b, |_| true, start + 11 * MIN), vec![old]);
+    }
+
+    #[test]
+    fn a_frozen_tab_is_passed_over_soon_too() {
+        let (b, mut idle, hidden, start) = soon_setup(3);
+        idle.frozen(hidden[0]);
+        let soon = idle.due_soon(&b, |_| true, |_| false, start + SOON_AFTER + MIN);
+        assert!(!soon.contains(&hidden[0]));
+    }
+
+    #[test]
+    fn only_a_hidden_tab_can_freeze_and_a_closed_one_is_forgotten() {
+        let (mut b, mut idle, old, active, start) = setup();
+        idle.frozen(active);
+        assert_eq!(idle.frozen_tabs().count(), 0);
+        idle.frozen(old);
+        assert!(b.close(old).is_ok());
+        assert!(idle.due(&b, |_| true, start + 60 * MIN).is_empty());
+        assert_eq!(idle.frozen_tabs().count(), 0);
     }
 }

@@ -26,7 +26,9 @@
 //! clicking its row does, `unload <text>` unloads that tab as idle unloading
 //! does, `hover <text>` rests the pointer on that tab's row, `close` closes the
 //! front tab, and `back` and `forward` step the front tab through its history,
-//! as the toolbar buttons and their shortcuts do. A select of a tab that loaded
+//! as the toolbar buttons and their shortcuts do. `renderer <text>` replies `ok
+//! <epoch ms> pid <pid>` with the process that runs that tab's page, for
+//! measuring one tab's memory. A select of a tab that loaded
 //! again under the resting pointer replies `ok <epoch ms>
 //! ahead <frame epoch ms>`.
 
@@ -59,6 +61,7 @@ enum Act {
     Back,
     Forward,
     Covered(f64),
+    Renderer(String),
 }
 
 /// Reads one line of the protocol. None for a line it does not know.
@@ -78,6 +81,7 @@ fn parse(line: &str) -> Option<Act> {
         "back" => Act::Back,
         "forward" => Act::Forward,
         "covered" => Act::Covered(rest.trim().parse().ok()?),
+        "renderer" => Act::Renderer(needs(rest)?),
         _ => return None,
     })
 }
@@ -243,6 +247,18 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
     if let Act::Covered(since) = act {
         return (covered_since(*since, at, uptime), None);
     }
+    if let Act::Renderer(text) = act {
+        let pid = this
+            .with_state(|s| s.driver_tab(text).map(|t| s.content.tab_renderer(t)))
+            .map(|found| {
+                found.and_then(|pid| pid.ok_or_else(|| format!("no renderer for {text}")))
+            });
+        return match pid {
+            Some(Ok(pid)) => (format!("ok {at:.3} pid {pid}"), None),
+            Some(Err(why)) => (format!("err {why}"), None),
+            None => ("err busy".to_owned(), None),
+        };
+    }
     let covers = crate::mac::page_veil::frame_covers();
     let done = recorder::with_input(uptime, || {
         this.with_state(|s| match act {
@@ -305,7 +321,7 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 }
                 Ok("")
             }
-            Act::Covered(_) => Ok(""),
+            Act::Covered(_) | Act::Renderer(_) => Ok(""),
         })
     });
     this.flush_requests();
@@ -388,6 +404,10 @@ mod tests {
         assert_eq!(parse("unload x y"), Some(Act::Unload("x y".into())));
         assert_eq!(parse("hover x"), Some(Act::Hover("x".into())));
         assert_eq!(parse("covered 12.5"), Some(Act::Covered(12.5)));
+        assert_eq!(
+            parse("renderer youtube"),
+            Some(Act::Renderer("youtube".into()))
+        );
         assert_eq!(parse("back"), Some(Act::Back));
         assert_eq!(parse("forward\n"), Some(Act::Forward));
         assert_eq!(parse("covered x"), None);

@@ -606,6 +606,19 @@ impl ContentSource for CefContent {
         self.drop_page(tab);
     }
 
+    fn freeze_tab(&mut self, tab: TabId) -> bool {
+        // Private windows keep nothing past its use.
+        if self.kind.is_private() {
+            return false;
+        }
+        let pages = self.pages.borrow();
+        let Some(page) = pages.get(&tab) else {
+            return false;
+        };
+        page.freeze();
+        true
+    }
+
     fn tab_shown(&mut self, tab: TabId) {
         if !self.kind.is_private() {
             super::reloads::shown(tab);

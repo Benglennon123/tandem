@@ -120,6 +120,13 @@ pub trait ContentSource {
         self.tab_closed(tab);
     }
 
+    /// Freezes the hidden tab's page instead of unloading it, so it shows at once
+    /// when the human comes back. With `TANDEM_RESIDENT_APPS`. False if the
+    /// source cannot, and the tab unloads as before.
+    fn freeze_tab(&mut self, _tab: TabId) -> bool {
+        false
+    }
+
     /// The process ID of the renderer that runs the tab's page, if it is loaded
     /// and known. Memory pressure unloads the tabs whose renderers are largest.
     fn tab_renderer(&self, _tab: TabId) -> Option<i32> {

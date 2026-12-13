@@ -1326,6 +1326,55 @@ Recommendations, none applied:
 
 Smoothness, checked the same day on a release bundle with the ten live pages: 40 tab switches in the chrome took 2.6 ms at the median and 10.7 ms at worst, with no `slow frame` line. A `gpuBenchmarking.smoothScrollBy` scroll of the front tab ran 319 frames at 8.3 ms, 120 Hz, with none dropped. Hidden tab heaps were 150 MB of 875 MB of renderers. `Memory.forciblyPurgeJavaScriptMemory` on every hidden tab freed 12 MB, so a per-tab purge is not worth it. What renderers hold is DOM, layout and images, which only an unload frees.
 
+#### Resident apps, December 2026
+
+`TANDEM_RESIDENT_APPS`, off by default, freezes a hidden tab on one of the human's most used sites instead of unloading it. See [architecture](architecture/chrome.md#idle-tabs). Measured on December 13 2026 on a release bundle, one background launch per app on a temp profile, driven by the instant driver. Each number is the whole process tree's phys_footprint from `top`, so it counts the app's renderer, its cross-site frames, the GPU's share and the media process.
+
+| App | Visible | Hidden 1 min | Frozen 1 min | After a pressure purge | Frozen 8 min | Unloaded | Frozen minus unloaded |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| YouTube | 390 MB | 363 MB | 381 MB | 373 MB | 377 MB | 236 MB | 141 MB |
+| GitHub, pull requests | 496 MB | 484 MB | 464 MB | 454 MB | 471 MB | 258 MB | 213 MB |
+| NYT home | 559 MB | 538 MB | 554 MB | 544 MB | 534 MB | 259 MB | 275 MB |
+| Spotify web player | 454 MB | 454 MB | 472 MB | 463 MB | 479 MB | 244 MB | 235 MB |
+| Figma community | 1081 MB | 481 MB | 481 MB | 472 MB | 490 MB | 253 MB | 237 MB |
+| Discord login | 440 MB | 461 MB | 476 MB | 466 MB | 461 MB | 275 MB | 186 MB |
+
+The app's own renderer, frozen 8 minutes, and how much of it macOS had compressed:
+
+| App | Renderer | Compressed |
+| --- | --- | --- |
+| NYT | 209 MB | 36 MB |
+| Spotify | 135 MB | 3 MB |
+| Figma | 215 MB | 210 MB |
+| Discord | 155 MB | 131 MB |
+
+What it shows:
+
+- A resident app costs 140 to 275 MB over an unloaded tab, about 215 MB on average. Freezing frees nothing over hiding, as the quick loop found before ([tab lifecycle](#tab-lifecycle-and-process-model-december-2026)). A moderate pressure notification on top frees about 10 MB. Chromium offers nothing else on freeze that tandem can reach.
+- phys_footprint counts compressed pages at their full size, so the table does not fall when macOS compresses. A frozen page is never touched, so it compresses well, but when is up to macOS: Figma's renderer was 98% compressed after 8 minutes, Spotify's 2%. The compressor held about 2.3 times less than it stored on this Mac that day, so a compressed resident app takes roughly 40% of its footprint in real memory. No pressure was made on purpose, since the human was using the Mac.
+- Chromium froze every one of the six (`frozen=Some(true)`). The app renderer's CPU time stopped while frozen, except NYT's, which grew 0.7 s in 8 minutes, and Spotify's, 0.4 s in the first minute. Showing the tab lets it run again.
+
+Return time. With `--ab "" "TANDEM_RESIDENT_APPS=6"`, the instant benchmark's tab phase, 3 rounds, frozen tabs came back in 8 ms at the median, 16 ms at worst, against 14 ms and 40 ms for unloaded tabs. The benchmark times the frame that shows the tab, and an unloaded tab shows its last frame at once while its page loads under it, after the pointer resting on its row started the load. The replay serves simple documents locally, so the live page is ready by about 6 ms in both. The benchmark cannot show a web app's wait.
+
+So the reload on live apps was timed apart: open the app, switch away, unload it, return, three times each, reading `what=tab return`. The load event came at 0.22 to 2.35 s, 0.67 s at the median: YouTube 0.56, 1.2 and 0.78 s, GitHub 0.80, 0.25 and 0.22 s, NYT 1.7, 2.4 and 1.1 s, Spotify 0.63, 0.26 and 0.25 s, Figma 0.25, 0.71 and 1.3 s, Discord 0.70, 0.37 and 0.42 s. The first return is the coldest; the next come from the HTTP cache. An app keeps working after its load event, so real waits are longer. The human's week of telemetry had a 1.3 s median and up to 11 s.
+
+Over a day, `just mem-day` with `--variant resident= --variant-env resident=TANDEM_RESIDENT_APPS=4`, a 6 hour day, seed 1, at 30 times, 2 runs each:
+
+| Setting | Mean total | p95 | Idle unloads | Returns to an unloaded tab | Back steps missed |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 802 MB | 1339 MB | 32.5 | 22.5, 3.75 an hour | 3 of 17 |
+| Four resident apps | 1038 MB, +236 MB, +29% | 1586 MB | 21 | 14, 2.33 an hour, -38% | 3 of 17 |
+
+Fixture pages are light, 30 to 150 MB a renderer, so four resident fixtures cost about 60 MB each. Four resident real apps at the 215 MB above would cost about 860 MB, or about 350 MB once macOS has compressed them.
+
+Weighed against the human's real week: 34 of 154 tab switches came back to an unloaded tab, a 1.3 s median wait. If four resident apps spared the same 38% of those, that is about 13 waits a week, around 17 s a week, for 350 to 860 MB held all day. The back/forward cache was turned down at +313 MB for a similar trade. Not shipped. The flag stays off. Worth trying instead, in order:
+
+- One resident app, the human's top site, about 215 MB. Real history, not fixtures, says how many returns it alone spares.
+- Resident only while macOS reports plenty free, such as above 50%, so the memory is spent only when nothing else wants it. Pressure already unloads frozen tabs first when it rises.
+- Cutting the reload instead: an unloaded tab's last frame already shows at once, and loading ahead on hover already starts the load. What is left is the app's own server and boot time.
+
+Not measured: apps that break after a freeze, sign-ins that expire while frozen, and a frozen chat or mail tab catching up when shown. Chromium refuses to freeze a page that plays or captures media, holds a device or a web lock, or has a WebRTC connection; such a page stays live and hidden, so a resident Google Docs or Gmail tab, which hold web locks, would keep running. A websocket in a frozen page stops being read. The server may drop it, and the app must reconnect when shown.
+
 ### Agent responsiveness
 
 Measured November 29 2026 on a release bundle, on the quick loop's fixture pages served from 127.0.0.1, with other builds loading the Mac. Times are from inside an `execute` script.

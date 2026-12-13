@@ -33,6 +33,7 @@ mod download;
 mod favicon_fetch;
 mod find;
 mod frame_check;
+mod freeze;
 mod hang;
 mod history_entries;
 pub(crate) mod jsdialog;

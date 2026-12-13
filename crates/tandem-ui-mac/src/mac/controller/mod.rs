@@ -93,6 +93,7 @@ mod profiles;
 mod quick;
 mod recent;
 mod replay;
+mod resident;
 mod rows;
 mod scripted;
 mod session;
@@ -229,6 +230,8 @@ pub(crate) struct State {
     frames: crate::mac::frame_watch::FrameWatch,
     /// When loaded tabs left the screen, for idle unloading.
     idle: crate::model::IdleTabs,
+    /// The most used sites, whose hidden tabs freeze instead of unloading.
+    resident: crate::model::resident::ResidentSites,
     /// Tabs whose page comes back on its own, so their row does not spin.
     row_spinners: crate::model::RowSpinners,
     /// When tabs were last on screen, for auto-archive.

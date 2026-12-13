@@ -210,6 +210,14 @@ pub const ONE_LIVE_PAGE: Flag = flag(
     Unset::On,
     "apps/tandem-shell/src/settings.rs",
 );
+/// Hidden tabs on the most used sites freeze instead of unloading.
+pub const RESIDENT_APPS: Flag = flag(
+    "TANDEM_RESIDENT_APPS",
+    Kind::Product,
+    "Idle hidden tabs on the human's most used sites, by history frecency, freeze instead of unloading, one per site: `1` keeps up to 4 frozen, a number above 1 that many, up to 12. Memory pressure still unloads them. Needs CEF patch 0011.",
+    Unset::Means("Off, every idle tab unloads"),
+    "crates/tandem-ui-mac/src/mac/controller/resident.rs",
+);
 /// Unloaded tabs keep their browser and history, with CEF patch 0009.
 pub const DISCARD_KEEPS_HISTORY: Flag = flag(
     "TANDEM_DISCARD_KEEPS_HISTORY",
@@ -521,6 +529,7 @@ pub const ALL: &[Flag] = &[
     PICTURE_BOOK,
     PASSWORDS,
     ONE_LIVE_PAGE,
+    RESIDENT_APPS,
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
     GHOST_HISTORY,

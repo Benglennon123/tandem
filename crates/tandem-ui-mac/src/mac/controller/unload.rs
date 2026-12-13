@@ -7,7 +7,9 @@
 //!
 //! Under memory pressure, [`State::unload_largest_tabs`] unloads the hidden tabs
 //! whose pages hold the most memory first. With `TANDEM_ONE_LIVE_PAGE`, quiet
-//! hidden tabs unload soon, see [`crate::model::IdleTabs::due_soon`].
+//! hidden tabs unload soon, see [`crate::model::IdleTabs::due_soon`]. With
+//! `TANDEM_RESIDENT_APPS`, tabs on the most used sites freeze instead, see
+//! [`super::resident`].
 
 use std::collections::HashMap;
 
@@ -37,6 +39,9 @@ impl State {
             now,
         );
         soon.retain(|id| !due.contains(id));
+        // `TANDEM_RESIDENT_APPS`: tabs on the most used sites freeze instead.
+        let due = self.freeze_resident(due);
+        let soon = self.freeze_resident(soon);
         let unloaded = self.unload(due, UnloadReason::Idle, |tab| {
             tracing::info!(%tab, "idle tab unloaded");
         });
@@ -71,10 +76,14 @@ impl State {
         })
     }
 
-    /// Unloads `tab` now for `reason`, as if it were due. False if it cannot
-    /// unload, such as the tab on screen. The instant benchmark uses it.
+    /// Unloads `tab` now for `reason`, as if it were due, or freezes it as idle
+    /// unloading would. False if it cannot unload, such as the tab on screen. The
+    /// instant benchmark uses it.
     pub(super) fn unload_now(&mut self, tab: TabId, reason: UnloadReason) -> bool {
         let loaded = self.tab_views.contains(tab);
+        if loaded && reason == UnloadReason::Idle && self.freeze_resident(vec![tab]).is_empty() {
+            return true;
+        }
         loaded
             && self.unload(
                 vec![tab],
