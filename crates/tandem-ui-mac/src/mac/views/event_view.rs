@@ -1,6 +1,6 @@
 //! [`EventView`]: forwards pointer, scroll and resize events to a Rust closure.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
@@ -129,6 +129,8 @@ pub(crate) struct EventViewIvars {
     capture: bool,
     report_resize: bool,
     handler: RefCell<Option<Handler>>,
+    /// The view holds the keys, as the sidebar does after F6.
+    takes_keys: Cell<bool>,
 }
 
 define_class!(
@@ -144,6 +146,12 @@ define_class!(
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+
+        // Only while it holds the keys, so a click never takes them from the page.
+        #[unsafe(method(acceptsFirstResponder))]
+        fn accepts_first_responder(&self) -> bool {
+            self.ivars().takes_keys.get()
         }
 
         #[unsafe(method(acceptsFirstMouse:))]
@@ -287,6 +295,7 @@ impl EventView {
             capture,
             report_resize,
             handler: RefCell::new(None),
+            takes_keys: Cell::new(false),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
@@ -327,6 +336,17 @@ impl EventView {
             )
         };
         self.addTrackingArea(&area);
+    }
+
+    /// Lets the view hold the keys, or not. The caller makes it first responder.
+    pub(crate) fn set_takes_keys(&self, on: bool) {
+        self.ivars().takes_keys.set(on);
+    }
+
+    /// Hands `event` to the view's closure as if AppKit sent it. VoiceOver's
+    /// press arrives this way, so it runs the same code as a click.
+    pub(crate) fn send(&self, event: ViewEvent) -> bool {
+        self.emit(event)
     }
 
     fn emit(&self, event: ViewEvent) -> bool {

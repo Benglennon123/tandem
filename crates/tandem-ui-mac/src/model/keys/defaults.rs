@@ -4,8 +4,8 @@
 //! changes. These tables never change at run time.
 
 use super::{
-    Command, DELETE_KEY, DOWN_KEY, ESCAPE_KEY, F12_KEY, KeyBinding, MenuGroup, Modifiers, Shortcut,
-    TAB_KEY, UP_KEY, shortcut,
+    Command, DELETE_KEY, DOWN_KEY, ESCAPE_KEY, F6_KEY, F12_KEY, KeyBinding, MenuGroup, Modifiers,
+    Shortcut, TAB_KEY, UP_KEY, shortcut,
 };
 use crate::model::split::SplitCommand;
 
@@ -106,6 +106,9 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
             "Toggle web panel",
             G::View,
         ),
+        // F6 moves the keys between the page and the sidebar, as it moves focus
+        // between a browser's parts elsewhere. It types nothing.
+        shortcut(C::FocusSidebar, F6_KEY, M::NONE, "Focus sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::History),

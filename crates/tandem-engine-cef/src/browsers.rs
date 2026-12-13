@@ -32,6 +32,7 @@ pub(crate) fn set_running(running: bool) {
 
 /// Tracks a browser, so [`close_all_browsers`] reaches it.
 pub(crate) fn register_browser(browser: Browser) {
+    crate::screen_reader::arrived(&browser);
     BROWSERS.with(|b| b.borrow_mut().insert(browser.identifier(), browser));
 }
 

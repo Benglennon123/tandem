@@ -49,6 +49,8 @@ impl State {
         views
             .button
             .setToolTip(Some(&NSString::from_str(&update::tooltip(&version))));
+        let said = crate::model::access::shelf::update(&version);
+        crate::mac::access::apply(&views.button, &said, crate::mac::views::PressAt::Middle);
     }
 
     /// Lights the update button under the pointer.

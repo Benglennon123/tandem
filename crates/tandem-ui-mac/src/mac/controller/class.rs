@@ -210,6 +210,8 @@ impl ChromeController {
             site_icons: site_icons::SiteIconLink::new(&this),
             cover: cover::Cover::default(),
             panels,
+            focus: sidebar_focus::FocusKeys::new(&this),
+            announcer: crate::model::access::announce::Announcer::default(),
             ui,
         });
         this.with_state(|s| s.render(0.0));

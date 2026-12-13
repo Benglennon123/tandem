@@ -75,6 +75,11 @@ impl ClosedRow {
         self.host.setHidden(!shown);
         set_text(&self.count, &count.to_string());
         self.count.setHidden(count == 0);
+        crate::mac::access::apply(
+            &self.root,
+            &crate::model::access::sidebar::closed_row(count, open),
+            crate::mac::views::PressAt::Middle,
+        );
         // The list unfolds upward, so the chevron points up, then down to fold it.
         if self.open.replace(open) != open {
             let name = if open { "chevron.down" } else { "chevron.up" };

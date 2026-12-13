@@ -74,6 +74,30 @@ impl State {
         }
     }
 
+    /// Scrolls the active space's list so `item`'s row shows, as the keyboard
+    /// ring moves onto it. Rows above the list hold still and need nothing.
+    pub(super) fn reveal_row(&mut self, item: SidebarItem) {
+        if self.on_top() {
+            return;
+        }
+        let (width, height) = self.sidebar_size();
+        let space = self.browser.active_space();
+        let id = space.id();
+        let plain = layout::layout_space(space, self.browser.essentials(), width);
+        let bottom = self.list_bottom(width, height);
+        let max = plain.max_scroll(bottom);
+        let Some(n) = plain.items.iter().position(|(i, _)| *i == item) else {
+            return;
+        };
+        if n < plain.fixed {
+            return;
+        }
+        let r = plain.items[n].1;
+        self.list_scroll
+            .reveal(id, (r.y, r.max_y()), (plain.list_top, bottom), max);
+        self.render(0.0);
+    }
+
     /// The scroll bar and the hairline over the list, for the active space's
     /// `layout` with its list ending at `bottom`. Hidden while spaces slide.
     pub(super) fn apply_list_scroller(

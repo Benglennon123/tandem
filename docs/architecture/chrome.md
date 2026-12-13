@@ -84,6 +84,18 @@ Whether a click goes to the chrome or to a page is decided in `tandem-ui-mac::mo
 - `WindowScene` is the window's stack of layers in every mode: sidebar expanded, compact or peeking, split, Glance, command bar, find bar, pill, downloads, page dialogs, covers and HTML fullscreen. `target_at` gives `Chrome(part)` or `Page(tab)`.
 - Takeover and split focus ask the scene whether a click landed in a page. Debug builds compare it with AppKit's own hit test and log a warning if they disagree. A new overlay over the sheet goes in the scene too.
 
+## VoiceOver and the keyboard
+
+What VoiceOver says is plain data with tests in `tandem-ui-mac::model::access`: a role, a label and a state for every sidebar row, tile, space dot, toolbar button, shelf tool and agent panel button. `mac::access` puts it on the views.
+
+- The chrome draws its controls as `Surface`s, and one `EventView` per part takes every click. A surface that is one control answers VoiceOver's press with a click at its own spot, sent through that `EventView`. So VoiceOver, Full Keyboard Access and the sidebar keys run the code a mouse click runs.
+- A control hides its labels and icons from VoiceOver, so it reads as one thing. Spaces off screen are hidden whole.
+- `model::access::announce::Announcer` says when an agent tab starts to need the human, at once, and when it is done, politely. Nothing else.
+- F6 runs `Command::FocusSidebar`. `model::sidebar_focus` holds the ring and the keys. While the ring shows, the sidebar is first responder, and a click elsewhere ends it.
+- Increase Contrast swaps the quiet tokens for `Color::contrast_pair` in `mac::style`.
+- Web pages read through Chromium's own accessibility. CEF keeps it off until the app turns it on, so `tandem-engine-cef`'s `screen_reader` turns it on in every browser while VoiceOver or another assistive app asks for it.
+- `cargo run -p tandem-ui-mac --example chrome -- --snapshot <png> --accessibility` logs the tree VoiceOver would find, from inside the app.
+
 ## First-run welcome
 
 The first launch opens a welcome that fills the browser window. `model::welcome` holds its steps, its copy, its flow and motion, its layout and the Essentials it suggests. The view lives in `mac/settings/welcome/`. `mac::controller::cover` hosts it in the window.

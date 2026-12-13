@@ -1,18 +1,19 @@
 //! [`Surface`]: a layer-backed view drawn from brand tokens.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use objc2::rc::Retained;
-use objc2::runtime::NSObjectProtocol;
+use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{NSAppearanceCustomization, NSResponder, NSView};
 use objc2_core_foundation::CGSize;
 use objc2_core_graphics::CGPath;
-use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::kCACornerCurveContinuous;
 
 use super::hit_answer;
 use crate::mac::style::{is_dark, resolved, srgb};
+use crate::model::access::Access;
 use crate::model::pointer::HitRule;
 use crate::tokens::{Accent, Color, HAIRLINE, TILE_REST, shadow};
 
@@ -183,6 +184,15 @@ pub(crate) struct Outline {
     pub(crate) width: f64,
 }
 
+/// Where VoiceOver's press lands on a [`Surface`] that is one control.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum PressAt {
+    /// The middle.
+    Middle,
+    /// This far in from the right edge, half way down: a button at a row's end.
+    FromRight(f64),
+}
+
 /// Instance variables of [`Surface`].
 pub(crate) struct SurfaceIvars {
     fill: Cell<Fill>,
@@ -190,11 +200,19 @@ pub(crate) struct SurfaceIvars {
     shadow: Cell<bool>,
     outline: Cell<Option<Outline>>,
     passive: Cell<bool>,
+    /// Set while VoiceOver sees this surface as one control: where a press lands.
+    /// See `mac::access`.
+    press: Cell<Option<PressAt>>,
+    /// What VoiceOver was last told about this surface, so unchanged renders
+    /// skip AppKit.
+    access: RefCell<Option<Access>>,
+    /// VoiceOver sees nothing in this surface, as a space off screen.
+    quiet: Cell<bool>,
 }
 
 define_class!(
     // SAFETY: NSView may be subclassed. Every override below matches AppKit's
-    // signature, and the ivars are plain `Cell`s.
+    // signature, and the ivars are plain `Cell`s and `RefCell`s.
     #[unsafe(super(NSView, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "TandemSurface"]
@@ -243,6 +261,41 @@ define_class!(
         fn appearance_changed(&self) {
             self.setNeedsDisplay(true);
         }
+
+        // VoiceOver and Full Keyboard Access press a control through these. A
+        // surface that is one control answers with a click where the pointer would
+        // click, so the action runs the same code as the mouse.
+        #[unsafe(method(accessibilityPerformPress))]
+        fn ax_press(&self) -> bool {
+            self.ivars()
+                .press
+                .get()
+                .is_some_and(|at| crate::mac::access::click(self, self.press_point(at), false))
+        }
+
+        #[unsafe(method(accessibilityPerformShowMenu))]
+        fn ax_show_menu(&self) -> bool {
+            self.ivars().press.get().is_some() && crate::mac::access::click(self, self.middle(), true)
+        }
+
+        // One control reads as one thing: its labels and icons stay out of the tree.
+        #[unsafe(method(accessibilityChildren))]
+        fn ax_children(&self) -> *mut NSArray {
+            if self.ivars().press.get().is_some() || self.ivars().quiet.get() {
+                return Retained::autorelease_return(NSArray::new());
+            }
+            // SAFETY: calls NSView's own accessibilityChildren.
+            unsafe { msg_send![super(self), accessibilityChildren] }
+        }
+
+        #[unsafe(method(accessibilityHitTest:))]
+        fn ax_hit_test(&self, point: NSPoint) -> *mut AnyObject {
+            if self.ivars().press.get().is_some() {
+                return std::ptr::from_ref::<Self>(self).cast_mut().cast();
+            }
+            // SAFETY: calls NSView's own accessibilityHitTest: with the same argument.
+            unsafe { msg_send![super(self), accessibilityHitTest: point] }
+        }
     }
 
     unsafe impl NSObjectProtocol for Surface {}
@@ -257,6 +310,9 @@ impl Surface {
             shadow: Cell::new(false),
             outline: Cell::new(None),
             passive: Cell::new(false),
+            press: Cell::new(None),
+            access: RefCell::new(None),
+            quiet: Cell::new(false),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
@@ -308,6 +364,42 @@ impl Surface {
     /// surface that only paints over them.
     pub(crate) fn set_passive(&self, passive: bool) {
         self.ivars().passive.set(passive);
+    }
+
+    /// Makes the surface one control to VoiceOver, pressed at `at`, or a plain
+    /// view again with `None`. `mac::access` calls it.
+    pub(crate) fn set_press(&self, at: Option<PressAt>) {
+        self.ivars().press.set(at);
+    }
+
+    /// Hides the surface and everything in it from VoiceOver, or shows it again.
+    pub(crate) fn set_quiet(&self, quiet: bool) {
+        self.ivars().quiet.set(quiet);
+    }
+
+    /// Keeps `access` as what VoiceOver was told. True when it changed.
+    pub(crate) fn swap_access(&self, access: Option<&Access>) -> bool {
+        let mut held = self.ivars().access.borrow_mut();
+        if held.as_ref() == access {
+            return false;
+        }
+        *held = access.cloned();
+        true
+    }
+
+    /// The middle of the surface, in its own coordinates.
+    pub(crate) fn middle(&self) -> NSPoint {
+        self.press_point(PressAt::Middle)
+    }
+
+    /// Where `at` falls on the surface now, in its own coordinates.
+    pub(crate) fn press_point(&self, at: PressAt) -> NSPoint {
+        let size = self.bounds().size;
+        let y = size.height / 2.0;
+        match at {
+            PressAt::Middle => NSPoint::new(size.width / 2.0, y),
+            PressAt::FromRight(inset) => NSPoint::new((size.width - inset).max(0.0), y),
+        }
     }
 
     /// True when clicks and scrolls fall through to the views below.

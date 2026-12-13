@@ -109,6 +109,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         "Show or fold agent panel",
         Needs::AgentTab,
     ),
+    (Command::FocusSidebar, "Focus sidebar", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
     (Command::NextSpace, "Next space", Needs::Nothing),

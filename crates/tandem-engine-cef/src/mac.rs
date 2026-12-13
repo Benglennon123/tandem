@@ -15,7 +15,7 @@ use objc2::{
 use objc2_app_kit::{
     NSApp, NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSModalResponseAbort,
 };
-use objc2_foundation::NSPoint;
+use objc2_foundation::{NSPoint, NSString};
 
 /// Instance variables of [`TandemApplication`].
 #[derive(Default)]
@@ -59,6 +59,24 @@ define_class!(
                 return;
             }
             crate::browsers::close_all_browsers();
+        }
+
+        /// VoiceOver, and other assistive apps, ask for accessibility by setting an
+        /// attribute on the app. Chromium's page accessibility follows it.
+        #[unsafe(method(accessibilitySetValue:forAttribute:))]
+        fn accessibility_set_value(&self, value: Option<&AnyObject>, attribute: &NSString) {
+            let asking = crate::screen_reader::ASKING_ATTRIBUTES
+                .iter()
+                .any(|a| attribute.to_string() == *a);
+            if asking {
+                // SAFETY: assistive apps set these attributes to an NSNumber, which
+                // answers boolValue. A missing value reads as off.
+                let on: bool = value.is_some_and(|v| unsafe { msg_send![v, boolValue] });
+                crate::screen_reader::set(on);
+            }
+            // SAFETY: forwards to NSApplication's own setter with the same arguments.
+            let _: () =
+                unsafe { msg_send![super(self), accessibilitySetValue: value, forAttribute: attribute] };
         }
     }
 
