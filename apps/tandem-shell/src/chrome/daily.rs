@@ -2,7 +2,7 @@
 //!
 //! Sent with the first resource sample of each UTC day, so a feature in use
 //! shows up even on a day nobody clicked it. Counts and switches only. See
-//! `usage_daily` in docs/telemetry.md.
+//! `usage_daily` in docs/telemetry.md. The disk summary goes out with it.
 
 use tandem_settings::{ImportSettings, Settings};
 use tandem_telemetry::{Daily, Event};
@@ -31,6 +31,7 @@ pub(super) fn send_if_due(windows: &BrowserWindows) {
         default_browser: tandem_ui_mac::mac::is_default_browser(),
         ..daily
     }));
+    super::disk::send();
 }
 
 /// The parts of the summary that come from plain data.

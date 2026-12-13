@@ -11,8 +11,9 @@
 #      `target/debug/incremental`. That state is never shared between worktrees, so it is
 #      most of what each one costs, and losing it only makes the next build of the crates
 #      it changed a little slower.
-#   2. Dev state (scripts/dev/dev-env.sh) of checkouts that no longer exist, and tandem temp
-#      folders in /tmp older than two days.
+#   2. Dev state (scripts/dev/dev-env.sh) of checkouts that no longer exist, with the
+#      caches Chromium keeps for it under ~/Library/Caches/tandem/dev, debug symbols of
+#      an old CEF release, and tandem temp folders in /tmp older than two days.
 #   3. When the disk still has less than TANDEM_DISK_FREE_GB free (default 60), the
 #      `target/` of any worktree with no build or app running from it, least recently
 #      built first, until the disk is back above that line. Uncommitted changes don't
@@ -148,6 +149,32 @@ if [[ -d "$dev_root" ]]; then
     if [[ -n "$checkout" && ! -d "$checkout" ]]; then
       remove "$dir" "checkout removed"
     fi
+  done
+fi
+# Chromium keeps each dev profile's caches in the same place under ~/Library/Caches.
+# They go once their dev state is gone, or is going in this run.
+dev_caches="$HOME/Library/Caches/tandem/dev"
+if [[ -d "$dev_caches" ]]; then
+  for dir in "$dev_caches"/*/; do
+    dir="${dir%/}"
+    [[ -d "$dir" ]] || continue
+    state="$dev_root/$(basename "$dir")"
+    checkout="$(cat "$state/checkout" 2>/dev/null || true)"
+    if [[ ! -d "$state" ]]; then
+      remove "$dir" "dev state removed"
+    elif [[ -n "$checkout" && ! -d "$checkout" ]]; then
+      remove "$dir" "checkout removed"
+    fi
+  done
+fi
+# Debug symbols of a CEF release tandem no longer builds against.
+symbols="$HOME/Library/Caches/tandem/cef-symbols"
+cef="$(sed -n '/^name = "cef-dll-sys"$/{n;s/^version = ".*+\(.*\)"$/\1/p;}' "$here/Cargo.lock")"
+if [[ -d "$symbols" && -n "$cef" ]]; then
+  for dir in "$symbols"/*/; do
+    dir="${dir%/}"
+    [[ -d "$dir" ]] || continue
+    [[ "$(basename "$dir")" == "cef_binary_$cef+"* ]] || remove "$dir" "symbols for an old CEF"
   done
 fi
 while IFS= read -r dir; do

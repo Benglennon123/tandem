@@ -48,7 +48,7 @@ pub use perf::{
     HANG_PLACES, LOAD_PHASES, LastTool, Launch, LoadPhases, LoadSummary, LoadTimes, MemoryMb,
     PagesServed, Reloads, Resources, Responsiveness, SERVED_SOURCES, SampleReason,
 };
-pub use usage::{BROWSERS, Daily, SCRIPT_ERRORS, Script, script_error};
+pub use usage::{BROWSERS, Daily, Disk, SCRIPT_ERRORS, Script, script_error};
 pub use wire::Record;
 
 use sender::Msg;
