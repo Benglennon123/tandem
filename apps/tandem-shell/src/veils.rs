@@ -123,6 +123,7 @@ pub(crate) fn navigating(tab: TabId, url: &str) {
         if matches!(current, Some((true, Cover::Seen { .. }))) {
             reveal(tab);
         }
+        crate::chrome::served::uncovered(tab);
         return;
     };
     show_seen(tab, url, &image, &view, current.map(|(_, cover)| cover));

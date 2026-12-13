@@ -57,6 +57,16 @@ pub(crate) fn covered(tab: TabId) {
     with(|s| s.covered(tab));
 }
 
+/// A navigation in `tab` replaced a covered one without a cover of its own.
+pub(crate) fn uncovered(tab: TabId) {
+    with(|s| s.uncovered(tab));
+}
+
+/// `tab` stopped loading.
+pub(super) fn stopped(tab: TabId) {
+    with(|s| s.stopped(tab));
+}
+
 /// `tab` came on screen.
 pub(super) fn shown(tab: TabId) {
     let hit = with(|s| s.shown(tab, Instant::now()));
@@ -86,7 +96,7 @@ pub(super) fn failed(tab: TabId) {
     with(|s| s.failed(tab));
 }
 
-/// `tab` closed or gave its page back.
+/// `tab` closed, gave its page back, or an agent took it.
 pub(super) fn closed(tab: TabId) {
     with(|s| s.closed(tab));
 }

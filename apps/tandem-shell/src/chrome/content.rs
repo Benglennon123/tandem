@@ -263,6 +263,7 @@ fn events_for(tab: TabId) -> PageEvents {
                         super::report::loading_changed(tab, loading);
                         if !loading {
                             super::reloads::loaded(tab);
+                            super::served::stopped(tab);
                         }
                     }
                     chrome.set_tab_nav(

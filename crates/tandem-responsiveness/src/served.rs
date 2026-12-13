@@ -219,6 +219,14 @@ impl<K: Copy + Eq + Hash> Serving<K> {
         }
     }
 
+    /// A navigation in `tab` replaced a covered one without a cover of its own.
+    /// The page that comes counts by its own report.
+    pub fn uncovered(&mut self, tab: K) {
+        if let Some(state) = self.tabs.get_mut(&tab) {
+            state.covered = false;
+        }
+    }
+
     /// `tab` came on screen at `at`. A page loaded ahead and committed counts now,
     /// at no wait. One not yet committed counts when it commits.
     pub fn shown(&mut self, tab: K, at: Instant) -> Option<Hit> {
@@ -258,6 +266,19 @@ impl<K: Copy + Eq + Hash> Serving<K> {
         }
         state.committed = true;
         None
+    }
+
+    /// `tab` stopped loading. A page loaded ahead that the human opened and that
+    /// never committed was stopped or replaced: it served nothing, and the next
+    /// document counts by its own report.
+    pub fn stopped(&mut self, tab: K) {
+        if self
+            .tabs
+            .get(&tab)
+            .is_some_and(|s| s.ahead.is_some() && s.waiting.is_some())
+        {
+            self.tabs.remove(&tab);
+        }
     }
 
     /// A back or forward step in `tab` ended. A cached one counts now, with its
@@ -427,6 +448,31 @@ mod tests {
         s.covered(3);
         let hit = s.report(3, &load(LoadKind::Prerender, 0, 0, 16));
         assert_eq!(hit.map(|h| h.served), Some(Served::Prerender));
+    }
+
+    #[test]
+    fn a_replaced_cover_leaves_the_next_page_its_own_source() {
+        let mut s = Serving::default();
+        s.covered(3);
+        s.uncovered(3);
+        let hit = s.report(3, &load(LoadKind::Navigate, 10, 40, 700));
+        assert_eq!(hit.map(|h| h.served), Some(Served::Cold));
+        assert_eq!(hit.and_then(|h| h.wait), Some(ms(700)));
+    }
+
+    #[test]
+    fn an_opened_page_stopped_before_commit_serves_nothing() {
+        let t0 = Instant::now();
+        let mut s = Serving::default();
+        s.ahead(1, Served::AheadCommandbar);
+        // Loading ahead and not yet opened: a stop keeps it.
+        s.stopped(1);
+        assert_eq!(s.shown(1, t0), None);
+        s.stopped(1);
+        // The next document is not the one loaded ahead.
+        assert_eq!(s.committed(1, t0 + ms(3000)), None);
+        let hit = s.report(1, &load(LoadKind::Navigate, 10, 40, 700));
+        assert_eq!(hit.map(|h| h.served), Some(Served::Cold));
     }
 
     #[test]
