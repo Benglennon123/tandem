@@ -39,6 +39,8 @@ pub(super) fn ready_line(source: Source, passwords: bool) -> &'static str {
     match (source, passwords) {
         (Source::Arc, false) => "Spaces, pinned tabs, favorites and history.",
         (Source::Arc, true) => "Spaces, pinned tabs, favorites, history and passwords.",
+        (Source::Zen, false) => "Spaces, pinned tabs, Essentials, bookmarks and history.",
+        (Source::Zen, true) => "Spaces, pinned tabs, Essentials, bookmarks, history and passwords.",
         (_, false) => "Bookmarks and history.",
         (_, true) => "Bookmarks, history and passwords.",
     }
