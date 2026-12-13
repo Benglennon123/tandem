@@ -133,8 +133,9 @@ pub(crate) fn wait_shown(
 pub(crate) fn settle(page: &mut Page) {
     let deadline = Instant::now() + LOAD_WAIT;
     while Instant::now() < deadline {
+        // A page still moving in takes no clicks, and a person waits for it.
         let done = page
-            .evaluate("document.readyState === 'complete'")
+            .evaluate("document.readyState === 'complete' && !document.activeViewTransition")
             .is_ok_and(|v| v.as_bool() == Some(true));
         if done {
             break;

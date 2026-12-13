@@ -95,6 +95,10 @@ wrap_render_process_handler! {
                 extra_info.as_deref(),
             );
             crate::media::renderer::on_browser_created(browser.as_deref(), extra_info.as_deref());
+            crate::page_transitions::renderer::on_browser_created(
+                browser.as_deref(),
+                extra_info.as_deref(),
+            );
             crate::devtools_host::renderer::on_browser_created(
                 browser.as_deref(),
                 extra_info.as_deref(),
@@ -109,6 +113,7 @@ wrap_render_process_handler! {
             crate::link_ahead::renderer::on_browser_destroyed(browser.as_deref());
             crate::nearby_sign_in::renderer::on_browser_destroyed(browser.as_deref());
             crate::media::renderer::on_browser_destroyed(browser.as_deref());
+            crate::page_transitions::renderer::on_browser_destroyed(browser.as_deref());
         }
 
         fn on_context_released(
@@ -196,6 +201,11 @@ wrap_render_process_handler! {
                 context.as_deref(),
             );
             crate::media::renderer::on_context_created(
+                browser.as_deref(),
+                frame.as_deref(),
+                context.as_deref(),
+            );
+            crate::page_transitions::renderer::on_context_created(
                 browser.as_deref(),
                 frame.as_deref(),
                 context.as_deref(),

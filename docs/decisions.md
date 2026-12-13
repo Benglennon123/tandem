@@ -28,6 +28,7 @@ These are settled. Don't propose undoing one unless the human asks. The reasonin
 - Ad and tracker blocking is built in.
 - Extensions come from the Chrome Web Store and run in Alloy tabs.
 - Load ahead is on for everyone: links, hover prerender and the command bar.
+- Pages move into the next one with View Transitions in the human's tabs. The site's own rules win, and agents' tabs never move.
 
 ## Build and release
 
