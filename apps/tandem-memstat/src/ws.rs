@@ -61,6 +61,32 @@ impl Socket {
         Ok(())
     }
 
+    /// The next text message, or `None` if none starts within `wait`. Only the
+    /// wait for its first byte is bounded, so a message is never cut short.
+    pub fn receive_within(&mut self, wait: Duration) -> anyhow::Result<Option<String>> {
+        if self.reader.buffer().is_empty() {
+            // Both halves share one socket, so the timeout covers the reader.
+            self.writer
+                .set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
+            let filled = self.reader.fill_buf().map(|b| !b.is_empty());
+            self.writer.set_read_timeout(Some(REPLY_WAIT))?;
+            match filled {
+                Ok(true) => {}
+                Ok(false) => bail!("the browser closed the socket"),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    return Ok(None);
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        self.receive().map(Some)
+    }
+
     /// The next text message, answering pings on the way.
     pub fn receive(&mut self) -> anyhow::Result<String> {
         let mut message = Vec::new();

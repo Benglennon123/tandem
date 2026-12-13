@@ -3420,7 +3420,10 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "base64",
+ "bytes",
  "clap",
+ "h2",
+ "http",
  "rustls",
  "serde",
  "serde_json",
@@ -3431,6 +3434,8 @@ dependencies = [
  "tandem-responsiveness",
  "tandem-workspace-hack",
  "tempfile",
+ "tokio",
+ "tokio-rustls",
  "tracing",
  "tracing-subscriber",
 ]
@@ -3737,6 +3742,8 @@ dependencies = [
  "sync_wrapper",
  "tinystr",
  "tokio",
+ "tokio-rustls",
+ "tokio-util",
  "tower",
  "tracing",
  "tracing-core",

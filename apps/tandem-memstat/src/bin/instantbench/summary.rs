@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use crate::record::{Ahead, Nav, Run, Served, Source};
-use crate::{app, walk};
+use crate::{app, open, walk};
 
 /// Navigations of one source, summed up.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -139,6 +139,9 @@ pub(crate) struct LabelSummary {
     /// The app phase's clicks, if it ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) app: Option<app::Tally>,
+    /// The open benchmark's visits, if it ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) open: Option<open::Tally>,
 }
 
 /// Labels in the order they first ran.
@@ -179,6 +182,7 @@ pub(crate) fn summarize(runs: &[Run]) -> Vec<LabelSummary> {
                     .fold(Ahead::default(), |sum, r| sum.plus(r.ahead)),
                 walk: walk::tally(mine.iter().copied()),
                 app: app::tally(mine.iter().flat_map(|r| &r.app)),
+                open: open::tally(mine.iter().flat_map(|r| &r.open)),
                 label,
             }
         })
@@ -441,6 +445,18 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
             }
         }
     }
+    if summaries.iter().any(|s| s.open.is_some()) {
+        let _ = writeln!(
+            out,
+            "
+opening web apps, in ms from the input: cold, back in the live tab, return in a fresh renderer"
+        );
+        for s in summaries {
+            if let Some(t) = &s.open {
+                out.push_str(&open::render(&s.label, t));
+            }
+        }
+    }
     out
 }
 
@@ -532,6 +548,7 @@ mod tests {
             },
             ahead: crate::record::Ahead::default(),
             app: Vec::new(),
+            open: Vec::new(),
         }
     }
 

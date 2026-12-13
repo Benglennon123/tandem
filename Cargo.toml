@@ -87,6 +87,11 @@ rmcp = { version = "3.11.0", default-features = false, features = ["server", "ma
 # The instant benchmark's replay answers TLS itself, with ring as reqwest uses.
 rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "system-proxy", "gzip", "brotli", "deflate", "zstd"] }
+# The replay speaks HTTP/2 as live sites do: h2 on tokio.
+h2 = "0.4.21"
+http = "1.6.0"
+bytes = "1.12.2"
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 # V8 for code mode, through tandem-v8.
 v8 = "158.0.0"
 
