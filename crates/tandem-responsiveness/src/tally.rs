@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::histogram::Histogram;
 use crate::kind::{Action, Input, Shown};
 use crate::load::{LoadTally, PageLoad};
+use crate::served::{Served, ServedTally};
 use crate::stack::{Frame, Place};
 use crate::{INSTANT, SLOW_INPUT, inp};
 
@@ -43,6 +44,9 @@ pub struct Tally {
     /// Page loads and where their time went, by registrable domain.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub loads: BTreeMap<String, LoadTally>,
+    /// Pages the human waited on, by how they were served. Never a site.
+    #[serde(default, skip_serializing_if = "ServedTally::is_empty")]
+    pub served: ServedTally,
 }
 
 /// One kind of input event.
@@ -191,6 +195,7 @@ impl Tally {
             && self.hangs.lengths.is_empty()
             && self.pages.is_empty()
             && self.loads.is_empty()
+            && self.served.is_empty()
     }
 
     /// Counts one input event.
@@ -254,6 +259,12 @@ impl Tally {
         self.loads.entry(site.to_owned()).or_default().record(load);
     }
 
+    /// Counts one page the human waited on, served by `served`, with the wait if
+    /// known.
+    pub fn served(&mut self, served: Served, wait: Option<Duration>) {
+        self.served.record(served, wait);
+    }
+
     /// Interactions timed to a frame, chrome actions and page interactions, and how
     /// many of them took under [`INSTANT`].
     #[must_use]
@@ -308,6 +319,7 @@ impl Tally {
         for (site, v) in &other.loads {
             self.loads.entry(site.clone()).or_default().merge(v);
         }
+        self.served.merge(&other.served);
     }
 }
 
@@ -421,6 +433,8 @@ mod tests {
         t.input(Input::Click, ms(1), ms(2));
         t.page("bbc.co.uk", &PageView::default());
         t.load("bbc.co.uk", &PageLoad::default());
+        t.served(Served::AheadHover, Some(ms(0)));
+        t.served(Served::Frame, None);
         let back: Tally = serde_json::from_str(&serde_json::to_string(&t)?)?;
         assert_eq!(back, t);
         Ok(())

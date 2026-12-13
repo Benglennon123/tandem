@@ -236,6 +236,27 @@ WHERE {RELEASE} AND timestamp > now() - INTERVAL 60 DAY
 GROUP BY day ORDER BY day
 """,
     ),
+    (
+        "5. Performance as felt: pages served",
+        "How the pages people waited on were served, per week: loaded ahead, prerendered, "
+        "prefetched, from a cache, under a frame, or over the network.",
+        f"""
+SELECT toStartOfWeek(timestamp) AS week,
+       sum(toInt(properties.pages)) AS pages,
+       sum(toInt(properties.ahead_commandbar)) AS ahead_commandbar,
+       sum(toInt(properties.ahead_hover)) AS ahead_hover,
+       sum(toInt(properties.prerender)) AS prerender,
+       sum(toInt(properties.prefetch)) AS prefetch,
+       sum(toInt(properties.bfcache)) AS bfcache,
+       sum(toInt(properties.frame)) AS frame,
+       sum(toInt(properties.http_cache)) AS http_cache,
+       sum(toInt(properties.warm)) AS warm,
+       sum(toInt(properties.cold)) AS cold
+FROM events
+WHERE {RELEASE} AND event = 'pages_served' AND timestamp > now() - INTERVAL 90 DAY
+GROUP BY week ORDER BY week
+""",
+    ),
 ]
 
 

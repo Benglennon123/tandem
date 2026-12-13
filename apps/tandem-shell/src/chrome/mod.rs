@@ -18,6 +18,7 @@ mod pressure;
 mod relief;
 mod reloads;
 mod report;
+pub(crate) mod served;
 mod set_aside;
 pub(crate) mod sign_in;
 
@@ -433,6 +434,8 @@ pub(crate) fn take_human_tab(
     if !windows.with_tab(tab, |chrome| chrome.take_for_agent(tab, agent))? {
         return None;
     }
+    // An agent's page is not the human's wait: forget anything loaded ahead.
+    served::closed(tab);
     let browser = PAGES.with(|p| {
         let pages = p.borrow();
         pages.as_ref()?.borrow().get(&tab).map(|page| page.handle())

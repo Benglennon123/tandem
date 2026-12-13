@@ -55,6 +55,7 @@
     const load = {
       kind: shown > 0 ? 'prerender' : (kinds.includes(nav.type) ? nav.type : 'navigate'),
       cached: nav.deliveryType === 'cache' || (nav.transferSize === 0 && nav.decodedBodySize > 0),
+      prefetched: nav.deliveryType === 'navigational-prefetch',
       phases: {
         start: nav.fetchStart > 0 ? Math.round(nav.fetchStart - nav.startTime) : undefined,
         dns: span(nav.domainLookupStart, nav.domainLookupEnd),

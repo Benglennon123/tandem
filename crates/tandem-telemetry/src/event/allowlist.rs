@@ -149,8 +149,8 @@ mod tests {
     use super::super::{Actor, Event};
     use super::*;
     use crate::perf::{
-        LastTool, Launch, LoadPhases, LoadSummary, MemoryMb, Reloads, Resources, Responsiveness,
-        SampleReason,
+        LastTool, Launch, LoadPhases, LoadSummary, MemoryMb, PagesServed, Reloads, Resources,
+        Responsiveness, SampleReason,
     };
     use crate::usage::{Daily, Script};
 
@@ -276,6 +276,7 @@ mod tests {
             }),
             Event::TabReloads(Reloads::default()),
             Event::LoadPhases(LoadPhases::default()),
+            Event::PagesServed(PagesServed::default()),
             Event::PageLoadFailed { code: -105 },
             Event::PageCrashed { status: 2 },
             Event::PageUnresponsive {
