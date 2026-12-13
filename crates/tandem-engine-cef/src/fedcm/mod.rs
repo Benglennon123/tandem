@@ -12,7 +12,7 @@
 //! every FedCM request fails at once and the site falls back to its own sign-in, so an
 //! agent never signs in through it.
 //!
-//! The whole feature is off unless `TANDEM_FEDCM` is set and the CEF framework lists
+//! The whole feature is off if `TANDEM_FEDCM` is set to off or the CEF framework lacks
 //! patch 0016, since turning FedCM on in a CEF without it brings the crash back.
 
 mod copy;
@@ -85,8 +85,8 @@ mod tests {
     use tandem_core::flags::{FEDCM, Unset};
 
     #[test]
-    fn the_flag_leaves_fedcm_off_unless_set() {
-        assert_eq!(FEDCM.unset, Unset::Off);
+    fn the_flag_leaves_fedcm_on_unless_set() {
+        assert_eq!(FEDCM.unset, Unset::On);
     }
 
     #[test]
