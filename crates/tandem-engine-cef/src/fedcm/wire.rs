@@ -16,8 +16,8 @@ const POPUP_SHOWN: &str = "Tandem.fedcmPopupShown";
 /// `method` comes before `params`, and nothing a site chose comes before either.
 const EVENT_START: &[u8] = br#"{"method":"Tandem.fedcm"#;
 
-/// The longest event read. Account names come from the identity provider.
-const MAX_EVENT: usize = 64 * 1024;
+/// The longest event read. Account names and pictures come from the identity provider.
+const MAX_EVENT: usize = 1024 * 1024;
 
 fn call(id: i32, method: &str, params: Value) -> Vec<u8> {
     json!({ "id": id, "method": method, "params": params })
@@ -65,6 +65,12 @@ pub(super) struct Account {
     pub email: String,
     /// The identity provider's name, such as `accounts.google.com`.
     pub idp: String,
+    /// The first name, for "Continue as". May be empty.
+    #[serde(rename = "givenName", default)]
+    pub given_name: String,
+    /// The profile picture, as base64 PNG. Empty for none.
+    #[serde(default)]
+    pub picture: String,
 }
 
 /// One identity provider in a request.
@@ -75,6 +81,9 @@ pub(super) struct Idp {
     /// It lets the human sign in to another account from the chooser.
     #[serde(rename = "addAccount")]
     pub add_account: bool,
+    /// Its icon, as base64 PNG. Empty for none.
+    #[serde(default)]
+    pub icon: String,
 }
 
 /// A site asks the human to choose an account.
@@ -202,7 +211,7 @@ mod tests {
 
     #[test]
     fn reads_an_account_chooser_as_chromium_writes_it() {
-        let message = br#"{"method":"Tandem.fedcmAccounts","params":{"accounts":[{"email":"a@example.com","idp":"idp.example","name":"A B"}],"active":false,"disclosure":true,"idps":[{"addAccount":true,"name":"idp.example"}],"request":2,"rp":"rp.example"}}"#;
+        let message = br#"{"method":"Tandem.fedcmAccounts","params":{"accounts":[{"email":"a@example.com","givenName":"A","idp":"idp.example","name":"A B","picture":"iVBO"}],"active":false,"disclosure":true,"idps":[{"addAccount":true,"icon":"","name":"idp.example"}],"request":2,"rp":"rp.example"}}"#;
         assert_eq!(
             read(message),
             Some(Event::Accounts(Accounts {
@@ -214,10 +223,13 @@ mod tests {
                     name: "A B".into(),
                     email: "a@example.com".into(),
                     idp: "idp.example".into(),
+                    given_name: "A".into(),
+                    picture: "iVBO".into(),
                 }],
                 idps: vec![Idp {
                     name: "idp.example".into(),
                     add_account: true,
+                    icon: String::new(),
                 }],
             }))
         );

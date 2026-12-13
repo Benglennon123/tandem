@@ -129,7 +129,6 @@ fn tell(tab: TabId) {
         title: copy.title,
         message: copy.message,
         fields: Vec::new(),
-        rows: Vec::new(),
         accept: copy.accept.to_owned(),
         decline: copy.decline.map(str::to_owned),
         also: None,

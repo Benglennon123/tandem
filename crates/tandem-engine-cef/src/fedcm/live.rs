@@ -185,11 +185,18 @@ fn ask(browser: &Browser, request: i32, active: bool, choices: Choices) {
     withdraw(request);
     let Choices {
         copy,
+        icon,
         rows,
+        note,
         answers,
         accept,
     } = choices;
-    let kind = PromptKind::SignIn { active, rows };
+    let kind = PromptKind::SignIn {
+        active,
+        icon,
+        rows,
+        note,
+    };
     let answering = browser.clone();
     let on_choice = Box::new(move |chosen: Option<Chosen>| {
         PROMPTS.with(|p| p.borrow_mut().remove(&request));

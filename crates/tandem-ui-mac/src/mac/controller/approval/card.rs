@@ -60,7 +60,6 @@ impl Fallback {
             title: copy.title,
             message: copy.message,
             fields: Vec::new(),
-            rows: Vec::new(),
             accept: copy.accept.to_owned(),
             decline: Some(copy.decline.to_owned()),
             also: copy.also.map(str::to_owned),

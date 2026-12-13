@@ -244,7 +244,7 @@ diff --git a/cef/libcef/browser/devtools/tandem_fedcm.cc b/cef/libcef/browser/de
 new file mode 100644
 --- /dev/null
 +++ b/cef/libcef/browser/devtools/tandem_fedcm.cc
-@@ -0,0 +1,521 @@
+@@ -0,0 +1,539 @@
 +// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
 +// license that can be found in the LICENSE file.
 +
@@ -256,11 +256,13 @@ new file mode 100644
 +#include <utility>
 +#include <vector>
 +
++#include "base/base64.h"
 +#include "base/functional/bind.h"
 +#include "base/functional/callback.h"
 +#include "base/json/json_reader.h"
 +#include "base/json/json_writer.h"
 +#include "base/memory/raw_ptr.h"
++#include "base/memory/ref_counted_memory.h"
 +#include "base/no_destructor.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "base/values.h"
@@ -272,6 +274,7 @@ new file mode 100644
 +#include "content/public/browser/web_contents.h"
 +#include "content/public/browser/web_contents_observer.h"
 +#include "content/public/browser/web_contents_user_data.h"
++#include "ui/gfx/image/image.h"
 +
 +namespace {
 +
@@ -323,6 +326,18 @@ new file mode 100644
 +    message.Set("error", std::move(error));
 +  }
 +  return Json(message);
++}
++
++// |image| as base64 PNG, or empty when there is none.
++std::string Png(const gfx::Image& image) {
++  if (image.IsEmpty()) {
++    return std::string();
++  }
++  scoped_refptr<base::RefCountedMemory> png = image.As1xPNGBytes();
++  if (!png || png->size() == 0) {
++    return std::string();
++  }
++  return base::Base64Encode(base::span(*png));
 +}
 +
 +content::IdentityRequestAccount::LoginState LoginStateOf(
@@ -439,6 +454,8 @@ new file mode 100644
 +                           ? account->email
 +                           : account->display_identifier);
 +      row.Set("idp", account->identity_provider->idp_for_display);
++      row.Set("givenName", account->given_name);
++      row.Set("picture", Png(account->decoded_picture));
 +      rows.Append(std::move(row));
 +    }
 +    base::ListValue idps;
@@ -447,6 +464,7 @@ new file mode 100644
 +          {idp->idp_metadata.config_url, idp->idp_metadata.idp_login_url});
 +      base::DictValue entry;
 +      entry.Set("name", idp->idp_for_display);
++      entry.Set("icon", Png(idp->idp_metadata.brand_decoded_icon));
 +      entry.Set("addAccount", idp->idp_metadata.supports_add_account &&
 +                                  idp->idp_metadata.idp_login_url.is_valid());
 +      idps.Append(std::move(entry));

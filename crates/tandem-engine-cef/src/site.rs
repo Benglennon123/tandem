@@ -178,6 +178,10 @@ pub struct Row {
     pub name: String,
     /// The line under it, such as the account's email. May be empty.
     pub detail: String,
+    /// A picture beside it, such as the account's profile picture, as image bytes.
+    pub picture: Option<std::sync::Arc<[u8]>>,
+    /// A way to more choices, such as "Use another account", rather than a choice.
+    pub more: bool,
 }
 
 /// What the human sees for a prompt.

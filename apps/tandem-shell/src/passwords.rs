@@ -81,7 +81,6 @@ pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
             letter: copy.letter,
         }),
         fields: Vec::new(),
-        rows: Vec::new(),
         accept: copy.accept.to_owned(),
         decline: Some(copy.decline.to_owned()),
         also: copy.never.map(str::to_owned),

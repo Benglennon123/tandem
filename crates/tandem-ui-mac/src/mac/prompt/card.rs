@@ -11,7 +11,7 @@ use objc2_foundation::{NSData, NSPoint, NSRect, NSSize, NSString};
 use super::super::style::{center_text, color, font, label, text_width};
 use super::super::views::{Fill, Outline, Surface};
 use super::{
-    Button, CONTROL_HEIGHT, Choice, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptRow,
+    Button, CONTROL_HEIGHT, Choice, Look, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField,
     PromptSite, PromptSpec, PromptView,
 };
 use crate::tokens::passwords::{ICON, TILE};
@@ -120,47 +120,6 @@ pub(crate) fn site_tile(mtm: MainThreadMarker, site: &PromptSite) -> Retained<Su
         tile.addSubview(&letter);
     }
     tile
-}
-
-/// A row to choose, as wide as the card's text: its name over its detail. Returns it
-/// with its height.
-fn row_view(mtm: MainThreadMarker, row: &PromptRow, width: f64) -> (Retained<NSView>, f64) {
-    let pad = space::S12;
-    let name_style = TypeStyle {
-        weight: Weight::Medium,
-        ..text::BODY
-    };
-    let mut height = space::S8 + name_style.line + space::S8;
-    if !row.detail.is_empty() {
-        height += text::SMALL.line;
-    }
-    let view = NSView::initWithFrame(
-        NSView::alloc(mtm),
-        NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height)),
-    );
-    view.setWantsLayer(true);
-    if let Some(layer) = view.layer() {
-        layer.setCornerRadius(radius::CONTROL);
-    }
-    // A plain view is not flipped, so lay out down from its top edge.
-    let mut top = height - space::S8;
-    let name = label(mtm, &row.name, name_style, Face::Ui, Color::Ink);
-    top -= name_style.line;
-    name.setFrame(NSRect::new(
-        NSPoint::new(pad, top),
-        NSSize::new(width - 2.0 * pad, name_style.line),
-    ));
-    view.addSubview(&name);
-    if !row.detail.is_empty() {
-        let detail = label(mtm, &row.detail, text::SMALL, Face::Ui, Color::Ink2);
-        top -= text::SMALL.line;
-        detail.setFrame(NSRect::new(
-            NSPoint::new(pad, top),
-            NSSize::new(width - 2.0 * pad, text::SMALL.line),
-        ));
-        view.addSubview(&detail);
-    }
-    (view, height)
 }
 
 /// Builds the card and returns it with its height.
@@ -290,19 +249,6 @@ pub(super) fn build_card(
         y += CONTROL_HEIGHT;
     }
 
-    // Each row is an answer. Choosing one is your action, so rows stay in ink.
-    for (i, row) in spec.rows.iter().enumerate() {
-        y += if i == 0 { space::S16 } else { space::S8 };
-        let (view_row, h) = row_view(mtm, row, inner);
-        view_row.setFrameOrigin(NSPoint::new(pad, y));
-        card.addSubview(&view_row);
-        view.ivars().buttons.borrow_mut().push(Button {
-            view: view_row,
-            choice: Choice::Row(i),
-        });
-        y += h;
-    }
-
     y += space::S24;
     let button_style = TypeStyle {
         weight: Weight::Medium,
@@ -343,9 +289,15 @@ pub(super) fn build_card(
         center_text(&name);
         button.addSubview(&name);
         card.addSubview(&button);
+        let look = if choice.accepted() {
+            Look::Ink
+        } else {
+            Look::Wash
+        };
         view.ivars().buttons.borrow_mut().push(Button {
             view: button,
             choice,
+            look,
         });
         if !apart {
             right -= w + space::S8;

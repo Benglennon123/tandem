@@ -65,8 +65,12 @@ pub enum PromptKind {
         /// The human pressed the site's sign-in button. Otherwise the site asked on its
         /// own, as the page loaded.
         active: bool,
-        /// The accounts to choose from, in order.
+        /// The identity provider's icon, as image bytes.
+        icon: Option<std::sync::Arc<[u8]>>,
+        /// The accounts to choose from, in order. Empty for a notice.
         rows: Vec<Row>,
+        /// A quiet line under them, such as what the site will get. May be empty.
+        note: String,
     },
 }
 

@@ -73,7 +73,7 @@ pub use self::page_veil::{PageVeil, appears_dark};
 pub use self::picture::Picture;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{
-    Choice, OnAnswer, PromptField, PromptRow, PromptSite, PromptSpec, TabPrompt,
+    Choice, ChooserSpec, OnAnswer, PromptField, PromptRow, PromptSite, PromptSpec, TabPrompt,
 };
 pub use self::quit::hide_for_quit;
 pub use self::settings::{
