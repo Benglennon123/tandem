@@ -3,7 +3,7 @@
 //! Sparkle tells its delegate once an update is staged, and hands over a block that
 //! installs it now and relaunches. tandem keeps the block, marks the version ready in
 //! [`crate::model::update`], and tells the app, which shows it in every window. The
-//! human chooses when to restart. Until then the update still installs on quit.
+//! human chooses when to restart, and confirms it first. Until then the update still installs on quit.
 
 use std::cell::RefCell;
 use std::ptr::NonNull;
@@ -67,25 +67,35 @@ pub fn on_update_ready(hook: impl Fn(&str) + 'static) {
     ON_READY.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
 }
 
-/// Restarts tandem into the staged update, if there is one. It runs on the next turn
-/// of the run loop, so a click or a menu item can call it from inside its handler.
+/// Asks first, then restarts tandem into the staged update, if there is one. It
+/// runs on the next turn of the run loop, so a click or a menu item can call it from
+/// inside its handler.
 pub fn restart_to_update() {
     if INSTALL.with(|i| i.borrow().is_none()) {
         tracing::warn!("no update is ready to install");
         return;
     }
     let block = RcBlock::new(|_timer: NonNull<NSTimer>| {
-        let install = INSTALL.with(|i| i.borrow().clone());
-        if let Some(install) = install {
-            tracing::info!(version = ?update::ready(), "restarting to update");
-            install.call(());
-        }
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let version = update::ready().unwrap_or_else(|| "a new version".to_owned());
+        super::confirm::confirm_restart(mtm, &version, install_now);
     });
     // SAFETY: a one-shot timer on the main run loop, which this runs on.
     let timer =
         unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
     // SAFETY: a valid timer and the run loop's own constant.
     unsafe { NSRunLoop::currentRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes) };
+}
+
+/// Runs Sparkle's block, which installs the staged update and relaunches.
+fn install_now() {
+    let install = INSTALL.with(|i| i.borrow().clone());
+    if let Some(install) = install {
+        tracing::info!(version = ?update::ready(), "restarting to update");
+        install.call(());
+    }
 }
 
 /// Keeps the install block, marks `version` ready and tells the app.
