@@ -35,8 +35,14 @@ pub(crate) fn ask_login(
 }
 
 /// Opens `url` in its app, at once for a clicked mail or phone link, otherwise once
-/// the human says yes.
+/// the human says yes. A link no app on this Mac opens is dropped without asking,
+/// as Chrome does, so Okta's check for Okta Verify stays quiet when it is not
+/// installed instead of ending in macOS's "no application" dialog.
 pub(crate) fn ask_open_app(browser: &Browser, url: &str, scheme: &str, user_gesture: bool) {
+    if !has_app(url) {
+        tracing::info!(scheme, "app link dropped. no app opens it");
+        return;
+    }
     if requests::opens_without_asking(scheme, user_gesture) {
         open_in_app(url);
         return;
@@ -61,6 +67,15 @@ pub(crate) fn ask_open_app(browser: &Browser, url: &str, scheme: &str, user_gest
             owner: None,
         },
     );
+}
+
+/// True when macOS has an app for the URL's scheme.
+fn has_app(url: &str) -> bool {
+    NSURL::URLWithString(&NSString::from_str(url)).is_some_and(|link| {
+        NSWorkspace::sharedWorkspace()
+            .URLForApplicationToOpenURL(&link)
+            .is_some()
+    })
 }
 
 /// Hands a URL to the app macOS has for its scheme.

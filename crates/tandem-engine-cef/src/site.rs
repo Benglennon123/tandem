@@ -31,6 +31,12 @@ pub(crate) mod request {
     pub(crate) const MICROPHONE: u32 = 1 << 12;
     /// Notifications.
     pub(crate) const NOTIFICATIONS: u32 = 1 << 15;
+    /// Local network access, the older single bit for local and loopback.
+    pub(crate) const LOCAL_NETWORK_ACCESS: u32 = 1 << 25;
+    /// Devices on the local network.
+    pub(crate) const LOCAL_NETWORK: u32 = 1 << 26;
+    /// Apps on this device, through loopback addresses.
+    pub(crate) const LOOPBACK_NETWORK: u32 = 1 << 27;
 }
 
 /// Splits media access bits into permissions, each with the bits it grants.
@@ -64,6 +70,9 @@ pub(crate) fn prompt_permissions(bits: u32) -> (Vec<SitePermission>, u32) {
         (request::GEOLOCATION, SitePermission::Location),
         (request::NOTIFICATIONS, SitePermission::Notifications),
         (request::CLIPBOARD, SitePermission::Clipboard),
+        (request::LOCAL_NETWORK_ACCESS, SitePermission::LocalNetwork),
+        (request::LOCAL_NETWORK, SitePermission::LocalNetwork),
+        (request::LOOPBACK_NETWORK, SitePermission::LocalNetwork),
     ];
     let mut rest = bits;
     let mut out = Vec::new();
@@ -74,6 +83,7 @@ pub(crate) fn prompt_permissions(bits: u32) -> (Vec<SitePermission>, u32) {
         }
     }
     out.sort();
+    out.dedup();
     (out, rest)
 }
 
@@ -103,6 +113,7 @@ fn wants(permissions: &[SitePermission]) -> String {
             SitePermission::Camera | SitePermission::Microphone => continue,
             SitePermission::ScreenShare => "share your screen",
             SitePermission::Location => "know your location",
+            SitePermission::LocalNetwork => "connect to apps and devices on your local network",
             SitePermission::Notifications => "show notifications",
             SitePermission::Clipboard => "see what you copy",
             SitePermission::AgentScripts => "run an agent's scripts",
@@ -286,6 +297,21 @@ mod tests {
         let (perms, rest) = prompt_permissions(request::CLIPBOARD | 1 << 13);
         assert_eq!(perms, [Clipboard]);
         assert_eq!(rest, 1 << 13);
+    }
+
+    #[test]
+    fn local_and_loopback_bits_ask_once() {
+        // Okta FastPass probes Okta Verify on loopback ports.
+        let (perms, rest) = prompt_permissions(request::LOOPBACK_NETWORK);
+        assert_eq!(perms, [LocalNetwork]);
+        assert_eq!(rest, 0);
+        let bits =
+            request::LOCAL_NETWORK_ACCESS | request::LOCAL_NETWORK | request::LOOPBACK_NETWORK;
+        assert_eq!(prompt_permissions(bits), (vec![LocalNetwork], 0));
+        assert_eq!(
+            permission_title("okta.okta.com", &[LocalNetwork]),
+            "okta.okta.com wants to connect to apps and devices on your local network"
+        );
     }
 
     #[test]

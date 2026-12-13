@@ -37,6 +37,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 ## Prompts
 
 7. **Location.** Go to `https://browserleaks.com/geo`. Correct: a prompt asks for your location. Allow. The page shows a position near you. Reload. It does not ask again.
+7a. **Local network.** Go to `https://okta.okta.com` and start a sign-in. Correct: a prompt over the tab says "okta.okta.com wants to connect to apps and devices on your local network", with Allow and Don't allow. Press Don't allow: the sign-in carries on without Okta Verify, and a reload does not ask again.
 8. **Notifications.** Go to `https://www.bennish.net/web-notifications.html`, ask for permission and send one. Correct: a prompt asks first. After you allow, a macOS notification appears.
 9. **Cookie banner.** Go to `https://www.lemonde.fr`. Correct: the consent banner draws over the page and its buttons work. After you accept, it stays gone on reload.
 
