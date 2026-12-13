@@ -153,7 +153,7 @@ The full API is in [`crates/tandem-mcp/src/code/api.d.ts`](crates/tandem-mcp/src
 - **Broker:** a Rust core that owns tabs, locks, handoffs and the log.
 - **Agents:** MCP, with a code mode that runs agent-written JavaScript in a sandboxed V8 isolate.
 
-Everything stays on my Mac. Agents connect over a local socket, not the network. Read more in [architecture](docs/architecture.md) and the [settled decisions](docs/decisions.md).
+Everything stays on my Mac. Agents connect over a local socket, not the network. Read more in [architecture](docs/architecture.md).
 
 <details>
 <summary><b>Repo layout</b></summary>
@@ -170,7 +170,7 @@ Everything stays on my Mac. Agents connect over a local socket, not the network.
 | [`crates/`](crates) | The rest: core types, sessions, history, import, ad blocking, passkeys, settings and more |
 | [`bench/`](bench) | The agent benchmark and site compatibility suite |
 | [`site/`](site) | [tandem-browser.com](https://tandem-browser.com), in Astro |
-| [`docs/`](docs) | Architecture, brand, settled decisions and guides |
+| [`docs/`](docs) | Architecture, brand and guides |
 
 The full map is in [AGENTS.md](AGENTS.md#layout).
 

@@ -1,6 +1,6 @@
 ---
 // How tandem works, part by part, for the reader who wants to know before trusting it.
-// Each part is in docs/architecture.md, docs/decisions.md, docs/telemetry.md or
+// Each part is in docs/architecture.md, docs/telemetry.md or
 // scripts/release/cef-patches.
 // Each part links to its explainer under docs/architecture/.
 import { repo } from '../lib/links';
@@ -108,9 +108,8 @@ const code = (text: string) => text.split('`').map((part, i) => ({ part, code: i
   <div class="wrap part">
     <h2>Read the design</h2>
     <div class="body">
-      <p>Start with the architecture. The settled decisions sit beside it, one line each.</p>
+      <p>Start with the architecture.</p>
       <p><a href={`${repo}/blob/main/docs/architecture.md`}>The architecture</a></p>
-      <p><a href={`${repo}/blob/main/docs/decisions.md`}>The settled decisions</a></p>
     </div>
   </div>
 </section>

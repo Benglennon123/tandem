@@ -2,7 +2,7 @@
 
 tandem is one browser shared by a human and their agents. Every tab runs in Chromium through CEF, patched where CEF falls short. A native AppKit window sits around the pages. One broker owns every agent's tab and checks every action. Agents reach it over MCP on a local socket, never the network.
 
-This page is the map. Each part links to an explainer with the detail. The settled decisions are in [`decisions.md`](decisions.md).
+This page is the map. Each part links to an explainer with the detail.
 
 ## The big picture
 
@@ -66,7 +66,7 @@ The app's main thread runs AppKit and Chromium's browser process together. The b
 | Agent path | `tandem-mcp` the tools, `tandem-codemode` the V8 sandbox, `tandem-v8` the one V8 platform, `tandem-broker` tab state and policy, `tandem-recipes` replayed scripts |
 | Engine | `tandem-engine` the traits, `tandem-engine-cef` Chromium through CEF, `tandem-adblock` ad and tracker rules |
 | Chrome | `tandem-ui-mac`, with `model` as plain data and `mac` as AppKit, `tandem-passkeys`, `tandem-access` macOS permissions |
-| Profile | `tandem-session` site permissions, `tandem-settings`, `tandem-history`, `tandem-site-rules`, `tandem-tailors`, `tandem-extensions`, `tandem-favicons`, `tandem-import`, `tandem-durable` crash-safe writes, `tandem-account` |
+| Profile | `tandem-session` site permissions, `tandem-settings`, `tandem-history`, `tandem-site-rules`, `tandem-tailors`, `tandem-extensions`, `tandem-favicons`, `tandem-picture-book`, `tandem-import`, `tandem-durable` crash-safe writes, `tandem-account` |
 | Measuring | `tandem-telemetry`, `tandem-memory`, `tandem-energy`, `tandem-responsiveness` |
 | Apps | `apps/tandem-shell` the browser, `apps/tandem-mcp-stdio` the bridge and `setup`, `apps/tandem-memstat` the benchmarks, `bench/runner` the agent benchmark |
 
