@@ -32,11 +32,17 @@ pub(crate) enum Source {
     WalkBack,
     /// A forward step in the history walk.
     WalkForward,
+    /// The open benchmark's first visit to a page, to its largest paint.
+    OpenCold,
+    /// Back to it in its live tab.
+    OpenBack,
+    /// Typed again in a fresh renderer, the disk caches warm.
+    OpenReturn,
 }
 
 impl Source {
     /// Every source, in the order the table lists them.
-    pub(crate) const ALL: [Source; 12] = [
+    pub(crate) const ALL: [Source; 15] = [
         Source::Link,
         Source::Back,
         Source::Forward,
@@ -49,6 +55,9 @@ impl Source {
         Source::BackAfterReturn,
         Source::WalkBack,
         Source::WalkForward,
+        Source::OpenCold,
+        Source::OpenBack,
+        Source::OpenReturn,
     ];
 
     /// The sources of one page's link, back and forward.
@@ -69,6 +78,9 @@ impl Source {
             Source::BackAfterReturn => "back after return",
             Source::WalkBack => "walk back",
             Source::WalkForward => "walk forward",
+            Source::OpenCold => "open cold",
+            Source::OpenBack => "open back",
+            Source::OpenReturn => "open return",
         }
     }
 }
@@ -207,6 +219,9 @@ pub(crate) struct Run {
     /// Clicks of the app phase, which stay in their document. See `app.rs`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) app: Vec<crate::app::AppNav>,
+    /// Visits of the open benchmark. See `open/`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) open: Vec<crate::open::Visit>,
 }
 
 /// Pages loaded ahead in a run: prefetched or prerendered before an input.

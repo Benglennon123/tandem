@@ -1,0 +1,25 @@
+# The open benchmark's pages, for `just instant-bench --open`: public pages of
+# web apps, one address a line, opened signed out. Chosen for apps people open
+# every day, heavy and light, none that tandem was tuned on, and none behind a
+# sign-in or a bot check. News sites full of ads are left out, since tandem
+# blocks ads as it ships and Chrome does not. See docs/performance.md.
+https://www.youtube.com/
+https://www.youtube.com/watch?v=jNQXAC9IVRw
+https://github.com/rust-lang/rust
+https://github.com/rust-lang/rust/issues
+https://www.reddit.com/r/programming/
+https://open.spotify.com/
+https://www.figma.com/community
+https://www.notion.com/templates
+https://linear.app/
+https://www.google.com/maps
+https://www.airbnb.com/
+https://www.amazon.com/
+https://stackoverflow.com/questions
+https://discord.com/login
+https://app.slack.com/
+https://web.whatsapp.com/
+https://bsky.app/
+https://en.wikipedia.org/wiki/Web_browser
+https://www.twitch.tv/directory
+https://excalidraw.com/

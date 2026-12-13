@@ -276,6 +276,58 @@ The recipe holds `~/Library/Caches/tandem-instant-bench.lock` while it measures,
 
 Fairness: same sites, same order, same pace, same DevTools input and the same probe in both browsers. Both get `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`, and the occluded window switch the other benchmarks give. Chrome's window shows on screen like tandem's, since an off screen window may draw differently. tandem keeps its ad blocking on, as it ships. Each record says whether the page was `visible` when read. Sites with bot checks or consent overlays over their links, and sites whose links change pages without a new document, are left out, since no first paint follows.
 
+#### Opening web apps
+
+`just instant-bench --open` measures how long web apps take to open, and where that wait goes. It is the yardstick for keeping frequent apps resident or frozen, and for a bigger back/forward cache. It takes the instant benchmark's background launch, measurement lock, `--browser`, `--rounds`, `--ab`, `--live` and `--site`. A run of the 20 pages takes about 4 minutes, hidden, so agents may run it. The code is `open/` in `apps/tandem-memstat/src/bin/instantbench`.
+
+The pages are in `apps/tandem-memstat/bench/open-sites.txt`: public pages of apps people open every day, heavy and light, opened signed out. Each gets three visits in one tab, from a blank page:
+
+- `cold`: the first visit, with nothing of the site in the profile.
+- `back`: back to it in its live tab. The back/forward cache serves it when it can. This is the baseline for keeping apps resident.
+- `return`: the address opened again, in a fresh renderer with only the disk caches warm. A typed navigation never comes from the back/forward cache.
+
+Each visit is timed from the input to the largest contentful paint, the headline, and to settled: the load ending or the last long task, whichever came last, once the page has had 2 seconds with no long task. A restore from the back/forward cache counts to its first frame. A redirect in the page, such as airbnb.com to airbnb.co.uk, follows to the final document but counts from the first navigation. The probe is `open/probe.js`. A back visit the cache missed keeps Chromium's reasons.
+
+```sh
+just instant-bench --open                                        # tandem, 20 pages
+just instant-bench --open --browser tandem --browser chrome --rounds 3 --trace
+just instant-bench --open --ab "" "FLAG=1" --rounds 3            # B minus A per round
+just instant-bench --open --record                               # record the pages again
+```
+
+##### The replay keeps the server's time
+
+Most of an app's return wait is servers, so a replay that waits a fixed round trip for every request would erase it. `--open --record` visits each page twice in Chrome, its HTTP cache off, and keeps every response a page, frame or worker fetched, service workers too. For each it keeps the time to first byte, the round trip and the server's time together, the pieces a streamed body arrived in and when, and each host's handshake. A document's body is read as it streams in, since Chromium keeps none for a document a script navigated away from, as YouTube's does when it reloads itself. A response whose body is gone, such as a speculative prefetch's, is not kept, so it never replaces the page's own. POST bodies are keyed by a hash, so different GraphQL queries to one address get their own answers. The recording lives in `~/Library/Caches/tandem-instant-bench/open-archive`, apart from the link phase's.
+
+The replay then answers each request after its recorded time to first byte, and sends its body in the recorded pieces at the recorded times. It speaks HTTP/2, as the live sites do, so requests are not queued six to a host. It answers CORS preflights itself, after one round trip, allowing what was asked. Before each site's cold visit it closes every connection, so that visit opens its own. The back and return visits keep them, as they do on the live sites. Requests count as misses only when a page sent them, by their `Sec-Fetch-Mode` header, since the browser's own services, such as Chrome's update checks, go through the replay too.
+
+How closely the replay matches the live sites, checked on December 13 2026 with Chrome, 2 rounds of each, on the 18 pages that loaded in both. The median page's largest paint, replayed over live:
+
+| Visit | Live, median page | Replay, median page | Per page ratio, median | Within 25% of live |
+| --- | --- | --- | --- | --- |
+| cold | 1,715 ms | 1,453 ms | 0.92 | 9 of 18 |
+| back | 43 ms | 10 ms | 0.92 | 12 of 18 |
+| return | 658 ms | 460 ms | 0.99 | 10 of 18 |
+
+Live is noisy: its own two rounds put only 8 of 18 cold visits within 25% of each other, and 14 of 18 returns. The replay agrees with live about as well as live agrees with itself, and with itself far better: 17 of 18 cold and return visits within 25% round to round, the median page moving 1%. Pages that still differ most: Amazon cold (0.18x, its live first visit is slower than the recording's), YouTube and Stack Overflow cold (about 0.5x), and the back visits of Stack Overflow, Twitch and Excalidraw, which the live back/forward cache missed and the replayed one kept. About 7% of page requests are not in the recording, mostly analytics and tokens made fresh each load.
+
+Two timings are kept per request, since the recording visits each page twice. A cold visit gets the first visit's, as a new visitor with no cookies is answered, often far slower: GitHub's document took 873 ms to its first byte live on a first visit and 18 ms on a return. Back and return visits get the second visit's.
+
+##### Where the wait went
+
+`--trace` adds a traced pass after the rounds, one run per browser labelled `traced`. Each cold and return visit is traced, and its wait from the first navigation to the largest paint is split so that every millisecond lands in one part:
+
+- The main thread's busy time, by its innermost known event: `boot JS` running, `compile` (parsing, compiling and reading the code cache, from `disabled-by-default-v8.compile`), `style`, `layout and paint`, `GC`, and the `rest`.
+- Its idle time, by what the page was waiting for. Until the document's last byte that is the document, in four phases from Navigation Timing, since its request starts in the browser process before the renderer exists: `redirect` (with the browser's own start), `connect`, `server` and `body`. After it, a `data call` (fetch or XHR) in flight, then a `script`, then `other network`, and with nothing in flight, the `rest`.
+
+Requests come from the trace's own resource events, since Resource Timing stops at 250 entries. Tracing inflates the CPU parts, so traced runs are not headline numbers. The trace pass also checks that each return visit loaded in a fresh renderer. The results file holds the parts as data, and the output prints only hosts, never an address.
+
+##### Fairness
+
+The same pages, order, pace and probe in both browsers, with the switches the instant benchmark gives, including the occluded window one, without which a hidden window gets no paint timing. Both get the same consent cookies for YouTube and Google. tandem keeps its ad blocking on, as it ships, so news sites full of ads are left out of the list, and no page was chosen because tandem was tuned on it. The pages are signed out, so this undercounts the server wait of a real app, whose signed-in pages run more data calls before they show anything. A recording also cannot answer a request it never saw, such as one with a fresh token in its path, and the output says how many requests missed.
+
+RESULTS_BASELINE
+
 ### Agent calls
 
 Each DevTools call an agent's page makes logs `devtools call answered` at debug under `tandem_engine_cef::embed::devtools`, with `method` and `elapsed_us` from sending the call to its reply. To see where an agent's time goes:

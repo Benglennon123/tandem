@@ -14,6 +14,9 @@
 //! loaded and unloaded, through tandem's instant driver or Chrome's DevTools.
 //! See `tabs.rs`.
 //!
+//! `--open` measures how long web apps take to open instead, and where the
+//! wait goes. See `open/`.
+//!
 //! `--ab "FLAG=0" "FLAG=1" --rounds 3` runs two tandem variants in turn
 //! and prints B minus A per round. More variants run as C, D and on, each
 //! compared with A. Callers hold the measurement lock, which
@@ -22,6 +25,7 @@
 mod app;
 mod drive;
 mod hands;
+mod open;
 mod pointer;
 mod record;
 mod replay;
@@ -72,9 +76,10 @@ struct Args {
     /// Rounds. Each runs every browser, or A and B, once, in a rotating order.
     #[arg(long, visible_alias = "runs", default_value_t = 1)]
     rounds: usize,
-    /// Visit the first N sites of `bench/instant-sites.txt`.
-    #[arg(long, default_value_t = 6)]
-    sites: usize,
+    /// Visit the first N sites of `bench/instant-sites.txt`, 6 by default, or
+    /// with `--open` of `bench/open-sites.txt`, all by default.
+    #[arg(long)]
+    sites: Option<usize>,
     /// Keep every browser's log in `target/instantbench/logs`, not only a failed
     /// run's.
     #[arg(long)]
@@ -85,6 +90,13 @@ struct Args {
     /// Load the live sites instead of the recording.
     #[arg(long)]
     live: bool,
+    /// The open benchmark instead of the phases: how long each page of
+    /// `bench/open-sites.txt` takes to open cold, back in its live tab and on
+    /// a return in a fresh renderer, replayed with each response's recorded
+    /// server time. With `--trace`, an extra traced pass breaks the wait
+    /// down. See `open/`.
+    #[arg(long)]
+    open: bool,
     /// Record the live sites again, then exit.
     #[arg(long)]
     record: bool,
@@ -126,10 +138,12 @@ struct Args {
     #[arg(long)]
     out: Option<PathBuf>,
     /// Writes a Chromium trace of each link click into this folder, one file per
-    /// click, for `scripts/dev/activation-breakdown.py`. Tracing costs time, so
-    /// a traced run's numbers are not results. See `trace.rs`.
-    #[arg(long)]
-    trace: Option<PathBuf>,
+    /// click, for `scripts/dev/activation-breakdown.py`. With `--open`, takes
+    /// no folder and adds a traced pass after the rounds, one run per browser
+    /// labelled `traced`, which breaks each visit's wait down. Tracing costs
+    /// time, so a traced run's numbers are not results. See `trace.rs`.
+    #[arg(long, num_args = 0..=1)]
+    trace: Option<Option<PathBuf>>,
 }
 
 /// Everything a benchmark run wrote.
@@ -138,6 +152,8 @@ struct Output<'a> {
     started: u64,
     machine: Machine,
     mode: &'static str,
+    /// `open` for the open benchmark, else `navigations`.
+    bench: &'static str,
     pointer: &'a str,
     rtt_ms: Option<u64>,
     sites: Vec<&'a str>,
@@ -158,9 +174,20 @@ fn main() -> anyhow::Result<()> {
     let mut all =
         sites::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/instant-sites.txt"))?;
     if args.site.is_empty() {
-        all.truncate(args.sites);
+        all.truncate(args.sites.unwrap_or(6));
     } else {
         all.retain(|s| args.site.iter().any(|f| s.start.contains(f.as_str())));
+    }
+    let mut pages = Vec::new();
+    if args.open {
+        pages = open::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/open-sites.txt"))?;
+        if args.site.is_empty() {
+            pages.truncate(args.sites.unwrap_or(usize::MAX));
+        } else {
+            pages.retain(|p| args.site.iter().any(|f| p.contains(f.as_str())));
+        }
+        all.clear();
+        anyhow::ensure!(!pages.is_empty(), "no sites to open");
     }
     let want_app = args.phases.iter().any(|p| p == "app");
     let mut apps = if want_app {
@@ -174,35 +201,64 @@ fn main() -> anyhow::Result<()> {
     if want_app && !args.live && !args.record {
         bail!("the app phase needs --live: a recording cannot answer an app's API calls");
     }
-    if all.is_empty() && apps.is_empty() {
+    if all.is_empty() && apps.is_empty() && pages.is_empty() {
         bail!("no sites to visit");
     }
-    let archive = replay::archive_dir();
+    let archive = if args.open {
+        replay::open_archive_dir()
+    } else {
+        replay::archive_dir()
+    };
     if args.record {
         let chrome = Browser::resolve("chrome", &args.app)?;
+        if args.open {
+            return replay::record::record_open(&chrome, &pages, &archive, &open::CONSENT);
+        }
         return replay::record::record(&chrome, &all, &archive);
     }
+    let rtt = std::time::Duration::from_millis(args.rtt_ms);
     let replay_switches = if args.live {
         Vec::new()
     } else {
-        let server = replay::serve(&archive, args.rtt_ms)?;
+        let pace = if args.open {
+            replay::Pace::Recorded { rtt }
+        } else {
+            replay::Pace::Fixed { rtt }
+        };
+        let server = replay::serve(&archive, pace)?;
         server.switches()
     };
     let log_dir = Path::new(REPO).join("target/instantbench/logs");
+    let click_traces = match &args.trace {
+        Some(Some(dir)) => Some(dir.clone()),
+        Some(None) if !args.open => {
+            Some(Path::new(REPO).join(format!("target/instantbench/traces/{started}")))
+        }
+        _ => None,
+    };
+    let opened = args.open.then_some(open::Plan {
+        pages: &pages,
+        trace: false,
+    });
     let plan = run::Plan {
         sites: &all,
         replay_switches,
         log_dir: &log_dir,
         keep_logs: args.keep_logs,
-        tabs: args.phases.iter().any(|p| p == "tabs"),
+        tabs: !args.open && args.phases.iter().any(|p| p == "tabs"),
         tab_sites: args.tab_sites,
         back_after_return: args.back_after_return,
-        links: args.phases.iter().any(|p| p == "links"),
-        walk: args.phases.iter().any(|p| p == "walk"),
+        links: !args.open && args.phases.iter().any(|p| p == "links"),
+        walk: !args.open && args.phases.iter().any(|p| p == "walk"),
         apps: &apps,
         seed_history: args.seed_history.as_deref(),
         human: (args.pointer == "human").then_some(args.seed),
-        trace: args.trace.as_deref(),
+        trace: if args.open {
+            None
+        } else {
+            click_traces.as_deref()
+        },
+        open: opened,
     };
     // Each entry: label, browser.
     let mut entries: Vec<(String, Browser)> = Vec::new();
@@ -251,6 +307,25 @@ fn main() -> anyhow::Result<()> {
             }
         }
     }
+    if args.open && args.trace.is_some() {
+        let traced = run::Plan {
+            open: Some(open::Plan {
+                pages: &pages,
+                trace: true,
+            }),
+            ..plan
+        };
+        for (label, browser) in &entries {
+            let label = format!("{label} traced");
+            tracing::info!(label, "traced run starting");
+            match run::run(browser, &label, 1, &traced) {
+                Ok(run) => runs.push(run),
+                Err(error) => {
+                    tracing::error!(label, error = %format!("{error:#}"), "run failed");
+                }
+            }
+        }
+    }
     if !args.live && replay::misses() > 0 {
         tracing::info!(
             requests = replay::misses(),
@@ -282,9 +357,14 @@ fn main() -> anyhow::Result<()> {
         started,
         machine: host::machine(),
         mode: if args.live { "live" } else { "replay" },
+        bench: if args.open { "open" } else { "navigations" },
         pointer: &args.pointer,
         rtt_ms: (!args.live).then_some(args.rtt_ms),
-        sites: all.iter().map(|s| s.start.as_str()).collect(),
+        sites: if args.open {
+            pages.iter().map(String::as_str).collect()
+        } else {
+            all.iter().map(|s| s.start.as_str()).collect()
+        },
         summary: summaries,
         diffs,
         runs: &runs,

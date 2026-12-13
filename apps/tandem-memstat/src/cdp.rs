@@ -26,6 +26,19 @@ pub struct Target {
     pub socket: String,
 }
 
+/// The browser's own DevTools socket, for commands to the whole browser.
+pub fn browser(port: u16) -> anyhow::Result<Socket> {
+    let version: Value = serde_json::from_str(&get(port, "/json/version")?)?;
+    let url = version["webSocketDebuggerUrl"]
+        .as_str()
+        .context("no browser socket")?;
+    let path = url
+        .split_once(&format!(":{port}"))
+        .map(|(_, p)| p.to_owned())
+        .context("odd browser socket")?;
+    Socket::connect(port, &path)
+}
+
 /// Every tab the browser lists.
 pub fn pages(port: u16) -> anyhow::Result<Vec<Target>> {
     let all: Vec<Target> =

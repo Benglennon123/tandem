@@ -17,7 +17,7 @@ use crate::hands::{Chrome, Hands, Tandem};
 use crate::pointer::{Point, Rng};
 use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
-use crate::{app, drive, replay, tabs, timing, walk};
+use crate::{app, drive, open, replay, tabs, timing, walk};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -60,6 +60,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) human: Option<u64>,
     /// Where to write a trace of each link click, if anywhere. See `trace.rs`.
     pub(crate) trace: Option<&'a std::path::Path>,
+    /// The open benchmark, which then runs alone. See `open/`.
+    pub(crate) open: Option<open::Plan<'a>>,
 }
 
 /// Where one run writes its link clicks' traces.
@@ -89,6 +91,7 @@ pub(crate) fn run(
     // With only the app phase, the run starts on its first site.
     let only_app = !plan.tabs && !plan.links && !plan.walk;
     let first = match plan.apps.first() {
+        _ if plan.open.is_some() => open::BETWEEN.to_owned(),
         Some(a) if only_app || plan.sites.is_empty() => a.start.clone(),
         _ => plan.sites.first().context("no sites")?.start.clone(),
     };
@@ -148,7 +151,7 @@ pub(crate) fn run(
         let _ = std::fs::create_dir_all(plan.log_dir);
         let _ = std::fs::copy(&log, plan.log_dir.join(format!("{label}-{round}.log")));
     }
-    let (navs, launch_ms, ahead, app) = result?;
+    let (navs, launch_ms, ahead, app, open) = result?;
     let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
     let end_mb = end.as_ref().map_or(0.0, |r| mb(r.total()));
     let end_by_role_mb = end
@@ -177,6 +180,7 @@ pub(crate) fn run(
         },
         ahead,
         app,
+        open,
     })
 }
 
@@ -269,12 +273,18 @@ pub(crate) fn stop(started: &Started) {
 
 /// Waits for the browser's first web page and connects to it.
 pub(crate) fn first_page(port: u16) -> anyhow::Result<Page> {
+    first_page_where(port, |url| url.starts_with("http"))
+}
+
+/// Waits for the browser's first page whose address `accept` takes, and
+/// connects to it.
+fn first_page_where(port: u16, accept: impl Fn(&str) -> bool) -> anyhow::Result<Page> {
     let deadline = Instant::now() + FIRST_TAB_WAIT;
     let target = loop {
         let found = cdp::pages(port).ok().and_then(|pages| {
             pages
                 .into_iter()
-                .find(|t| t.url.starts_with("http") && !t.socket.is_empty())
+                .find(|t| accept(&t.url) && !t.socket.is_empty())
         });
         if let Some(target) = found {
             break target;
@@ -304,8 +314,15 @@ fn spawn_sampler(
 }
 
 /// What a visit found: the navigations, the first page's paint from launch,
-/// what was loaded ahead in the first tab, and the app phase's clicks.
-type Visited = (Vec<Nav>, Option<f64>, Ahead, Vec<app::AppNav>);
+/// what was loaded ahead in the first tab, the app phase's clicks and the open
+/// benchmark's visits.
+type Visited = (
+    Vec<Nav>,
+    Option<f64>,
+    Ahead,
+    Vec<app::AppNav>,
+    Vec<open::Visit>,
+);
 
 /// Waits for the browser's first web page, then runs the tab phase on the
 /// sites after the first, then visits every site in the first tab.
@@ -319,6 +336,12 @@ fn visit(
     round: usize,
     traces: Option<&Traces>,
 ) -> anyhow::Result<Visited> {
+    if let Some(open) = &plan.open {
+        let mut page = first_page_where(port, |url| url == open::BETWEEN)?;
+        let (mut navs, mut visits) = (Vec::new(), Vec::new());
+        open::run(&mut page, port, open, &mut navs, &mut visits)?;
+        return Ok((navs, None, Ahead::default(), Vec::new(), visits));
+    }
     let sites = plan.sites;
     let mut page = first_page(port)?;
     let first_id = cdp::pages(port)?
@@ -360,7 +383,7 @@ fn visit(
     if !plan.apps.is_empty() {
         app::run(&mut page, plan.apps, &mut app_navs);
     }
-    Ok((navs, launch_ms, ahead, app_navs))
+    Ok((navs, launch_ms, ahead, app_navs, Vec::new()))
 }
 
 /// The link phase: on each site, a link, back and forward, then the link again.
@@ -444,9 +467,11 @@ fn visit_site(
     let mut clicked = None;
     for source in Source::PAGE {
         let tracer = match (source, traces) {
-            (Source::Link, Some(t)) => crate::trace::Tracer::start(t.port)
-                .inspect_err(|error| tracing::warn!(%error, "no trace"))
-                .ok(),
+            (Source::Link, Some(t)) => {
+                crate::trace::Tracer::start(t.port, crate::trace::CLICK_CATEGORIES)
+                    .inspect_err(|error| tracing::warn!(%error, "no trace"))
+                    .ok()
+            }
             _ => None,
         };
         let act = match source {

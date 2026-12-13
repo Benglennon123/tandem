@@ -3,19 +3,24 @@
 //! Browsers reach the replay as their HTTP proxy. For an `https` site they ask
 //! it to connect, and it answers the TLS itself with a key both browsers are
 //! told to trust by its hash, `--ignore-certificate-errors-spki-list`, as
-//! Chromium's own Web Page Replay does. Every request waits one fixed round
-//! trip, and each new connection two more for the TCP and TLS handshakes, so
-//! network noise never swamps a difference of a few ms. A request the recording
-//! lacks gets a 404.
-
+//! Chromium's own Web Page Replay does. A request the recording lacks gets a
+//! 404.
+//!
+//! It paces answers one of two ways, see [`Pace`]. The link and tab phases
+//! use a fixed round trip, so network noise never swamps a difference of a few
+//! ms. The open benchmark keeps each response's recorded server time and the
+//! pieces a streamed body arrived in, since a server's own time is most of
+//! what an app's return visit waits for, and speaks HTTP/2 as live sites do.
+mod answer;
 pub(crate) mod archive;
+pub(crate) mod capture;
 pub(crate) mod record;
+mod serve;
 
-use std::io::{BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -30,6 +35,20 @@ pub(crate) const DEFAULT_RTT_MS: u64 = 50;
 /// Requests the recording lacked, for the log.
 static MISSES: AtomicUsize = AtomicUsize::new(0);
 
+/// Whether a site's first visit is running, which answers with the first
+/// timing the recording kept. See [`archive::Entry::first`].
+static FIRST_VISIT: AtomicBool = AtomicBool::new(false);
+
+/// Says whether the visits from now on are a site's first.
+pub(crate) fn set_first_visit(first: bool) {
+    FIRST_VISIT.store(first, Ordering::Relaxed);
+}
+
+/// Whether a site's first visit is running.
+fn first_visit() -> bool {
+    FIRST_VISIT.load(Ordering::Relaxed)
+}
+
 /// Every request so far, until taken.
 static REQUESTS: Mutex<Vec<Request>> = Mutex::new(Vec::new());
 
@@ -40,6 +59,11 @@ pub(crate) struct Request {
     pub(crate) url: String,
     /// Whether it was a prefetch: `Sec-Purpose: prefetch`.
     pub(crate) prefetch: bool,
+    /// Whether the recording lacked it.
+    pub(crate) missed: bool,
+    /// Whether a page sent it, rather than the browser's own services, by
+    /// its `Sec-Fetch-Mode` header.
+    pub(crate) page: bool,
 }
 
 /// The requests since the last call.
@@ -61,6 +85,12 @@ pub(crate) fn archive_dir() -> PathBuf {
     cache_dir().join("archive")
 }
 
+/// The open benchmark's recording, apart from the link phase's, as it keeps
+/// each response's timing.
+pub(crate) fn open_archive_dir() -> PathBuf {
+    cache_dir().join("open-archive")
+}
+
 /// A running replay.
 pub(crate) struct Server {
     port: u16,
@@ -77,16 +107,45 @@ impl Server {
     }
 }
 
-/// Requests the recording lacked so far.
+/// Page requests the recording lacked so far.
 pub(crate) fn misses() -> usize {
     MISSES.load(Ordering::Relaxed)
 }
 
-/// Starts replaying the recording in `dir`, adding `rtt_ms` to each request,
-/// until the process exits.
-pub(crate) fn serve(dir: &Path, rtt_ms: u64) -> anyhow::Result<Server> {
-    let archive = Arc::new(Archive::read(dir)?);
-    let bodies = Arc::new(dir.join("bodies"));
+/// How the replay paces its answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pace {
+    /// Every request waits one round trip, and each new connection two more,
+    /// for the TCP and TLS handshakes. HTTP/1.1 only.
+    Fixed {
+        /// The round trip.
+        rtt: Duration,
+    },
+    /// Each response waits its recorded time to first byte, the live round
+    /// trip and the server's time, and its body goes out in the pieces and at
+    /// the times it arrived. A site's first visit gets the timing of the first
+    /// time the recording saw each request, later visits the last. A host's handshakes take its recorded time.
+    /// HTTP/2, or HTTP/1.1 for a browser that asks. A response recorded
+    /// without timing waits `rtt`, a handshake without two.
+    Recorded {
+        /// The round trip for what the recording did not time.
+        rtt: Duration,
+    },
+}
+
+impl Pace {
+    /// The round trip for what the recording did not time.
+    pub(crate) fn rtt(self) -> Duration {
+        match self {
+            Pace::Fixed { rtt } | Pace::Recorded { rtt } => rtt,
+        }
+    }
+}
+
+/// Starts replaying the recording in `dir`, paced by `pace`, until the
+/// process exits.
+pub(crate) fn serve(dir: &Path, pace: Pace) -> anyhow::Result<Server> {
+    let archive = Archive::read(dir)?;
     let (cert, key, spki) = certificate(&cache_dir().join("cert"))?;
     // rustls 0.23.48 deprecates ring for lacking post-quantum key exchange.
     // This server replays recorded pages to the bench on 127.0.0.1 only, so
@@ -100,170 +159,45 @@ pub(crate) fn serve(dir: &Path, rtt_ms: u64) -> anyhow::Result<Server> {
             vec![CertificateDer::from(cert)],
             PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key)),
         )?;
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    let config = Arc::new(config);
+    config.alpn_protocols = match pace {
+        Pace::Fixed { .. } => vec![b"http/1.1".to_vec()],
+        Pace::Recorded { .. } => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
+    };
     let listener = TcpListener::bind("127.0.0.1:0").context("binding the replay")?;
     let port = listener.local_addr()?.port();
-    let rtt = Duration::from_millis(rtt_ms);
-    tracing::info!(port, responses = archive.len(), rtt_ms, "replaying");
-    std::thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            let (archive, bodies, config) = (
-                Arc::clone(&archive),
-                Arc::clone(&bodies),
-                Arc::clone(&config),
-            );
-            std::thread::spawn(move || {
-                let replay = Replay {
-                    archive: &archive,
-                    bodies: &bodies,
-                    rtt,
-                };
-                if let Err(error) = replay.connection(stream, config) {
-                    tracing::trace!(%error, "replay connection ended");
-                }
-            });
-        }
-    });
+    tracing::info!(port, responses = archive.len(), ?pace, "replaying");
+    serve::spawn(
+        listener,
+        serve::Shared {
+            archive,
+            bodies: dir.join("bodies"),
+            tls: Arc::new(config),
+            pace,
+        },
+    )?;
     Ok(Server { port, spki })
 }
 
-/// One connection's view of the replay.
-struct Replay<'a> {
-    archive: &'a Archive,
-    bodies: &'a Path,
-    rtt: Duration,
+/// Closes every connection browsers hold open to the replay, so the next
+/// page opens its own, as one does a while after the last visit.
+pub(crate) fn drop_connections() {
+    serve::drop_connections();
 }
 
-impl Replay<'_> {
-    /// Serves one proxy connection: a tunnel to an `https` site, or plain
-    /// requests by full address.
-    fn connection(
-        &self,
-        stream: TcpStream,
-        config: Arc<rustls::ServerConfig>,
-    ) -> anyhow::Result<()> {
-        stream.set_nodelay(true)?;
-        let mut reader = BufReader::new(stream.try_clone()?);
-        let Some(head) = read_head(&mut reader)? else {
-            return Ok(());
-        };
-        let (method, target) = request_line(&head)?;
-        if method == "CONNECT" {
-            let host = target
-                .rsplit_once(':')
-                .map_or(target, |(h, _)| h)
-                .to_owned();
-            // The TCP handshake with the site.
-            std::thread::sleep(self.rtt);
-            let mut stream = stream;
-            stream.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
-            // The TLS handshake.
-            std::thread::sleep(self.rtt);
-            let tls = rustls::StreamOwned::new(rustls::ServerConnection::new(config)?, stream);
-            let mut tls = BufReader::new(tls);
-            while let Some(head) = read_head(&mut tls)? {
-                self.answer(&head, &mut tls, Some(&host))?;
-            }
-            return Ok(());
-        }
-        // Plain http, by full address, on a connection of its own.
-        std::thread::sleep(self.rtt);
-        let mut head = Some(head);
-        while let Some(h) = head {
-            self.answer(&h, &mut reader, None)?;
-            head = read_head(&mut reader)?;
-        }
-        Ok(())
+/// Notes one request a browser sent, for [`take_requests`] and [`misses`].
+fn note(url: &str, purpose: Option<&str>, dest: Option<&str>, missed: bool, page: bool) {
+    tracing::trace!(url, purpose, "request");
+    if let Ok(mut log) = REQUESTS.lock() {
+        log.push(Request {
+            url: url.to_owned(),
+            prefetch: loads_ahead(purpose, dest),
+            missed,
+            page,
+        });
     }
-
-    /// Answers one request from the recording, after a round trip.
-    fn answer<S: Read + Write>(
-        &self,
-        head: &str,
-        stream: &mut BufReader<S>,
-        https_host: Option<&str>,
-    ) -> anyhow::Result<()> {
-        let (method, target) = request_line(head)?;
-        // Skip a request body.
-        let length = header(head, "content-length")
-            .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(0);
-        std::io::copy(&mut stream.by_ref().take(length), &mut std::io::sink())?;
-        let url = match https_host {
-            Some(host) => format!("https://{host}{target}"),
-            None => target.to_owned(),
-        };
-        let purpose = header(head, "sec-purpose");
-        tracing::trace!(url, purpose, "request");
-        if let Ok(mut log) = REQUESTS.lock() {
-            log.push(Request {
-                url: url.clone(),
-                prefetch: loads_ahead(purpose, header(head, "sec-fetch-dest")),
-            });
-        }
-        std::thread::sleep(self.rtt);
-        let found = self
-            .archive
-            .find(&url)
-            .filter(|_| method == "GET" || method == "HEAD");
-        let mut response = Vec::new();
-        match found {
-            Some(entry) => {
-                let body = match &entry.body {
-                    Some(file) => std::fs::read(self.bodies.join(file)).unwrap_or_default(),
-                    None => Vec::new(),
-                };
-                write!(response, "HTTP/1.1 {} OK\r\n", entry.status)?;
-                for (name, value) in &entry.headers {
-                    for line in value.lines() {
-                        write!(response, "{name}: {line}\r\n")?;
-                    }
-                }
-                write!(response, "Content-Length: {}\r\n\r\n", body.len())?;
-                if method != "HEAD" {
-                    response.extend_from_slice(&body);
-                }
-            }
-            None => {
-                let missed = MISSES.fetch_add(1, Ordering::Relaxed) + 1;
-                tracing::debug!(url, missed, "not in the recording");
-                if https_host.is_none() && method == "GET" {
-                    // A site's http address sends it to https, as live sites do.
-                    let to = url.replacen("http://", "https://", 1);
-                    write!(
-                        response,
-                        "HTTP/1.1 301 Moved\r\nLocation: {to}\r\nContent-Length: 0\r\n\r\n"
-                    )?;
-                } else {
-                    response
-                        .extend_from_slice(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
-                }
-            }
-        }
-        let stream = stream.get_mut();
-        stream.write_all(&response)?;
-        stream.flush()?;
-        Ok(())
-    }
-}
-
-/// Reads a request's head, up to its blank line. `None` at the end of the
-/// connection.
-fn read_head<R: std::io::BufRead>(reader: &mut R) -> anyhow::Result<Option<String>> {
-    let mut head = String::new();
-    loop {
-        let mut line = String::new();
-        if reader.read_line(&mut line)? == 0 {
-            return Ok(None);
-        }
-        if line == "\r\n" || line == "\n" {
-            if head.is_empty() {
-                continue;
-            }
-            return Ok(Some(head));
-        }
-        head.push_str(&line);
+    if missed && page {
+        let count = MISSES.fetch_add(1, Ordering::Relaxed) + 1;
+        tracing::debug!(url, missed = count, "not in the recording");
     }
 }
 
@@ -276,7 +210,6 @@ fn request_line(head: &str) -> anyhow::Result<(&str, &str)> {
     }
 }
 
-/// A header's value in a request head.
 /// Whether a request loads a page ahead: a prefetch, or the document of a
 /// prerender. A prerendered page's own subresources say `prefetch;prerender`
 /// too, but they are part of that one page.
@@ -287,6 +220,7 @@ fn loads_ahead(purpose: Option<&str>, dest: Option<&str>) -> bool {
     purpose.contains("prefetch") && (!purpose.contains("prerender") || dest == Some("document"))
 }
 
+/// A header's value in a request head.
 fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
     head.lines().skip(1).find_map(|line| {
         let (key, value) = line.split_once(':')?;
@@ -339,43 +273,10 @@ mod tests {
 
     #[test]
     fn heads_give_their_request_line_and_headers() -> anyhow::Result<()> {
-        let mut input =
-            "\r\nGET /a?b HTTP/1.1\r\nHost: x.org\r\nContent-Length: 3\r\n\r\nabc".as_bytes();
-        let head = read_head(&mut input)?.context("no head")?;
-        assert_eq!(request_line(&head)?, ("GET", "/a?b"));
-        assert_eq!(header(&head, "content-length"), Some("3"));
-        assert_eq!(header(&head, "host"), Some("x.org"));
-        assert!(read_head(&mut "".as_bytes())?.is_none());
-        Ok(())
-    }
-
-    #[test]
-    fn replays_a_recorded_response_with_its_round_trip() -> anyhow::Result<()> {
-        let dir = tempfile::tempdir()?;
-        std::fs::create_dir_all(dir.path().join("bodies"))?;
-        std::fs::write(dir.path().join("bodies/0"), "hello")?;
-        let archive = Archive::new(vec![archive::Entry {
-            url: "http://a.org/x".into(),
-            status: 200,
-            headers: vec![("content-type".into(), "text/plain".into())],
-            body: Some("0".into()),
-        }]);
-        let replay = Replay {
-            archive: &archive,
-            bodies: &dir.path().join("bodies"),
-            rtt: Duration::from_millis(5),
-        };
-        let mut stream = BufReader::new(std::io::Cursor::new(Vec::new()));
-        let started = std::time::Instant::now();
-        replay.answer("GET http://a.org/x?t=1 HTTP/1.1\r\n", &mut stream, None)?;
-        assert!(started.elapsed() >= Duration::from_millis(5));
-        let text = String::from_utf8(stream.into_inner().into_inner())?;
-        assert!(text.starts_with("HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\n"));
-        assert!(text.ends_with("Content-Length: 5\r\n\r\nhello"));
-        let mut stream = BufReader::new(std::io::Cursor::new(Vec::new()));
-        replay.answer("GET http://b.org/ HTTP/1.1\r\n", &mut stream, None)?;
-        let text = String::from_utf8(stream.into_inner().into_inner())?;
-        assert!(text.contains("Location: https://b.org/"));
+        let head = "GET /a?b HTTP/1.1\r\nHost: x.org\r\nContent-Length: 3\r\n";
+        assert_eq!(request_line(head)?, ("GET", "/a?b"));
+        assert_eq!(header(head, "content-length"), Some("3"));
+        assert_eq!(header(head, "host"), Some("x.org"));
         Ok(())
     }
 }
