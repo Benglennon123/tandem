@@ -5,7 +5,7 @@
 //! named profile gets a [`ProfileContext`] of its own, kept on disk in
 //! `space-<session>` beside it, so its logins survive a relaunch and never mix
 //! with another profile's. [`crate::profile_dirs`] owns those folders, and
-//! [`crate::runtime::run_browser`] records the root. See ADR 0018.
+//! [`crate::runtime::run_browser`] records the root.
 //!
 //! Chromium keeps no history in a named profile. tandem keeps its own, and clearing
 //! that does not reach Chromium's.

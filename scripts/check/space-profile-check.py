@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that every space keeps its own sign-ins across a quit. See ADR 0018.
+"""Checks that every space keeps its own sign-ins across a quit.
 
     scripts/check/space-profile-check.py [--app PATH] [--before PATH] [--keep]
 

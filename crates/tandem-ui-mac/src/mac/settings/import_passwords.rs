@@ -1,4 +1,4 @@
-//! The saved passwords part of a browser's import. See ADR 0073.
+//! The saved passwords part of a browser's import.
 //!
 //! It runs after the browser's bookmarks and history, on its own thread: it decrypts
 //! the saved passwords and hands them to the app's hook, which adds them to tandem's

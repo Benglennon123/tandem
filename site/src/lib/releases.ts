@@ -1,4 +1,4 @@
-// Where each release file lives on GitHub Releases. See ADR 0023.
+// Where each release file lives on GitHub Releases.
 //
 // `RELEASES_URL` is this repo's releases page,
 // https://github.com/Benglennon123/tandem/releases. Every release is its own tag,

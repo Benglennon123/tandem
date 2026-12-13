@@ -1,5 +1,5 @@
 //! Frames for the human's replay, as plain data: what to capture after a step, and
-//! where to mark the node it acted on. See ADR 0034.
+//! where to mark the node it acted on.
 //!
 //! A frame is the viewport, as JPEG, at most [`FRAME_WIDTH`] pixels wide. It is
 //! never handed to an agent.

@@ -1,4 +1,4 @@
-//! Passkeys through the macOS system manager. See ADR 0011.
+//! Passkeys through the macOS system manager.
 //!
 //! The engine forwards each page's WebAuthn request here. We refuse it unless the page
 //! is the focused one in front of the key window and the human drives it (see

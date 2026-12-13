@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails unless a release can keep Chromium's key in the Keychain. Without the keychain
 # access group, or the provisioning profile that grants it, the app runs on Chromium's
-# mock keychain, or macOS refuses to launch it. See "The store's key" in ADR 0073.
+# mock keychain, or macOS refuses to launch it.
 #
 # Usage: scripts/release/check-keychain-signing.sh <profile | app>
 #   profile  the provisioning profile, checked before a build: a Developer ID profile
@@ -16,7 +16,6 @@ target="${1:?usage: scripts/release/check-keychain-signing.sh <profile | app>}"
 
 fail() {
   echo "$1" >&2
-  echo "See \"The store's key\" in docs/adr/0073-import-and-fill-saved-passwords.md." >&2
   exit 1
 }
 

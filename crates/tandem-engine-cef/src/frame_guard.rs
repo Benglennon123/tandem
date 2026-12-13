@@ -1,5 +1,4 @@
 //! Which pages must never have their frame captured, read without CEF. See
-//! `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
 //! A page whose main document says `Cache-Control: no-store` asked not to be
 //! kept, as Safari keeps such pages out of its back and forward cache. A page

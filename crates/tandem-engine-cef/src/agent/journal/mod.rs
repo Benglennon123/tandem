@@ -1,6 +1,6 @@
 //! An agent page's journal: its console messages and finished requests, kept in
 //! bounded buffers from the first time an agent drives the page, and read back as
-//! `tandem.logs` asks. See ADR 0058.
+//! `tandem.logs` asks.
 //!
 //! Console messages come from CEF's display handler, which sees every frame's
 //! console without the DevTools `Runtime` domain. Turning `Runtime` on would let a
@@ -8,7 +8,7 @@
 //! already turn on to tell when a page settles.
 //!
 //! While the human has the tab, and until it is cleared for the agent again, nothing
-//! is kept but where the page is. See ADR 0073.
+//! is kept but where the page is.
 //!
 //! Every entry takes the next number in one sequence, so "since the last load" and
 //! "since the last read" are both a number to start after. Pure, so its tests run in

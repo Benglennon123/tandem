@@ -1,4 +1,4 @@
-// Links loaded ahead in the human's tabs. See ADR 0062 and 0064. Runs in each main frame
+// Links loaded ahead in the human's tabs. Runs in each main frame
 // before the page's scripts, only on pages that allow it. When the button goes
 // down on a link, or the pointer rests on it where the network is slow, and the
 // link is safe to load ahead, Chromium is asked to prefetch it with one
@@ -29,7 +29,7 @@
   const FILES = new Set(__FILES__);
   const OPT_OUT = __OPT_OUT__;
   // How long the pointer rests on a link before it prerenders, in ms. A press
-  // prerenders too. Tuned on the instant bench, see ADR 0064.
+  // prerenders too. Tuned on the instant bench.
   const PRERENDER_MS = 120;
   // A prerender the pointer left drops back to a prefetch after this long, in
   // ms, unless the pointer comes back, as after an overshoot.

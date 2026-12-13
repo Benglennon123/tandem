@@ -15,7 +15,7 @@ Today a browser keeps pages alive to make them fast, and pays in memory. This ro
 Two new things make it work:
 
 1. **Pointer intent.** Browsers load ahead on hover or press. tandem reads where the pointer is heading, a few hundred ms earlier, from its speed and direction, and the same for the back button and the start of a swipe.
-2. **Pictures on disk.** The human agreed on 2026-12-08 that seen frames may be kept on disk. This replaces ADR 0061's memory-only rule for seen frames. A new ADR records it.
+2. **Pictures on disk.** The human agreed on 2026-12-08 that seen frames may be kept on disk. This replaces the memory-only rule last frame had for seen frames. 
 
 ## Targets
 

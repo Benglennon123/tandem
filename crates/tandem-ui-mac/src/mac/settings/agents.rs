@@ -1,5 +1,5 @@
 //! The agents section: how much agent work the sidebar shows, whether agent tabs
-//! keep a replay (ADR 0034), and whether tandem keeps what agents did (ADR 0050).
+//! keep a replay, and whether tandem keeps what agents did.
 
 use std::rc::Rc;
 

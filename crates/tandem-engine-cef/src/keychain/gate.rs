@@ -1,6 +1,6 @@
 //! Decides whether Chromium may start, from what looking its key up found.
 //!
-//! Pure, so every case has a test. The rules, from ADR 0073:
+//! Pure, so every case has a test. The rules:
 //!
 //! | Lookup | Profile used the real key before | Chromium |
 //! | --- | --- | --- |

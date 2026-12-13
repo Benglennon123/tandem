@@ -14,7 +14,7 @@
 # TANDEM_TELEMETRY_KEY is the PostHog project key a release sends usage and crash
 # reports with. Without it the build sends nothing. See docs/telemetry.md.
 # TANDEM_WORKOS_CLIENT_ID is the WorkOS client the account signs in with. Without it
-# the build uses the staging client. See docs/adr/0063.
+# the build uses the staging client.
 set -euo pipefail
 
 profile=release
@@ -53,7 +53,7 @@ app_dir="$out_dir/dmg-app"
 app="$(TANDEM_VERSION="$version" scripts/release/bundle-shell-macos.sh \
   ${bundle_args[@]+"${bundle_args[@]}"} "$app_dir")"
 
-# With a Developer ID, sign for notarization. See ADR 0023. Without one, seal the
+# With a Developer ID, sign for notarization. Without one, seal the
 # whole bundle with an ad hoc signature. A copied app with a broken seal reads as
 # damaged; a sealed one only asks to be allowed once.
 if [[ -n "${TANDEM_SIGN_IDENTITY:-}" && "${TANDEM_RELEASE_SIGN:-}" == 1 ]]; then

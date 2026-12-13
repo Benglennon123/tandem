@@ -1,4 +1,4 @@
-//! Pages loading ahead, before the human opened them. See ADR 0054.
+//! Pages loading ahead, before the human opened them.
 //!
 //! The chrome loads the command bar's top match in a hidden page. Until the
 //! human opens it, nothing of it may reach them or act for them, as with

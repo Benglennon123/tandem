@@ -28,12 +28,12 @@ pub struct AgentTab {
     /// The agent took this tab from the human. It keeps its place, and goes back to
     /// the human when the agent lets go, instead of closing.
     pub taken: bool,
-    /// What was done in the tab so far. See ADR 0033.
+    /// What was done in the tab so far.
     pub trail: Trail,
-    /// A frame after each step, for the replay. See ADR 0034.
+    /// A frame after each step, for the replay.
     pub replay: Replay,
     /// The agent finished or disconnected. The tab is the human's now, still open,
-    /// with its trail and replay. See ADR 0040.
+    /// with its trail and replay.
     pub done: bool,
     /// What the agent says it is doing, in one line. `None` until it says.
     pub task: Option<String>,

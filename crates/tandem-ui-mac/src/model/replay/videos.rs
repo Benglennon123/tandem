@@ -2,7 +2,7 @@
 //!
 //! A video is made from a tab's frames at one [`super::Replay::version`]. New frames
 //! make it stale. It is deleted when its tab closes or goes back to the human, and
-//! when a fresher one replaces it. See ADR 0034.
+//! when a fresher one replaces it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

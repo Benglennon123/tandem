@@ -118,7 +118,7 @@ impl TandemServer {
                 .set_proven(agent, trace.proven(args.code, names));
         }
         // A held action waits for the human here, so the agent hears the answer in
-        // this call instead of ending its turn. See ADR 0065.
+        // this call instead of ending its turn.
         let mut extra = Map::new();
         super::approval::wait(self.broker(), agent, &context, &mut extra).await;
         extra.extend(site_rule_fields(self.broker(), agent));

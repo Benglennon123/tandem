@@ -263,7 +263,7 @@ pub struct ImportRecord {
     pub bookmarks: usize,
     /// History entries brought in.
     pub history: usize,
-    /// Saved passwords brought in. `None` until they were. See ADR 0073.
+    /// Saved passwords brought in. `None` until they were.
     pub passwords: Option<usize>,
 }
 

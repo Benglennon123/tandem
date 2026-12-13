@@ -7,7 +7,6 @@
 //! pictures go. [`Store`] is the folder in the profile that holds the pictures
 //! and the index. The app keeps the index in memory on its main thread and does
 //! the file work on a thread of its own. See
-//! `docs/adr/0072-seen-frames-are-kept-on-disk.md`.
 
 pub mod index;
 pub mod store;

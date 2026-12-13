@@ -66,7 +66,7 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// `ClearUndecryptablePasswords` deletes every saved login Chromium's key does not
 /// open when it reads the store, passwords on or off. So one launch of a build on the
 /// mock keychain would wipe the logins of a signed build's profile.
-/// `SkipUndecryptablePasswords` below leaves them and reads the rest. See ADR 0073.
+/// `SkipUndecryptablePasswords` below leaves them and reads the rest.
 pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "MacAppCodeSignClone",
     "UserMediaElement",
@@ -90,7 +90,6 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
 /// `getDisplayMedia` show macOS's own screen sharing picker, with every display
 /// and window in it, rather than capturing the whole main display. Both need
 /// tandem's CEF patch 0006. Without it they change nothing. See
-/// docs/adr/0067-screen-sharing-through-the-macos-picker.md.
 ///
 /// `SkipUndecryptablePasswords` lets the logins the key opens be read and filled when
 /// the store also holds some it does not. Without it, one such login fails them all.

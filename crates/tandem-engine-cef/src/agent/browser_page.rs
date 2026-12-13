@@ -2,7 +2,7 @@
 //! which can show other tabs' data. `navigate` refuses them before they reach the
 //! engine, and the broker never hands over a tab on one. This is the last check, for
 //! a tab that reaches one anyway: back or forward through its history, or the human
-//! going there before giving the tab back. See ADR 0066.
+//! going there before giving the tab back.
 
 use tandem_core::nav::is_browser_page;
 use tandem_engine::EngineError;

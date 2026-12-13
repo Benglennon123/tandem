@@ -13,7 +13,7 @@
 //!
 //! Each page with an observer keeps a [`Journal`] of its console messages and
 //! requests, fed from its `Network` events here and from CEF's console callback
-//! through [`console`]. It goes with the observer. See ADR 0058.
+//! through [`console`]. It goes with the observer.
 //!
 //! Messages are parsed on a thread of their own, in the order they came, so a large
 //! reply never holds up the UI thread. Only this crate sees protocol JSON. The wire

@@ -2,7 +2,7 @@
 //! before it, in the same task, and a second call reads what the watcher saw:
 //! clicks, fields changed, forms sent, scrolling, a new URL and other changes to
 //! the page. The answer adds what it read, by shape alone. Values never leave the
-//! page. See ADR 0041.
+//! page.
 
 use serde::Deserialize;
 use serde_json::{Map, Value};

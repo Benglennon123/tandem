@@ -1,4 +1,4 @@
-//! An agent's scripts do not stay on a page where the human signs in. See ADR 0073.
+//! An agent's scripts do not stay on a page where the human signs in.
 //!
 //! A script an agent ran goes on running in the page's document. When the human gains
 //! the tab, by a request, a takeover or the agent letting go, the engine loads a sign-in

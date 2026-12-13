@@ -1,5 +1,5 @@
 //! When each picture of the replay shows: each step holds, then cross-fades into
-//! the next. With Reduce Motion, steps cut. See ADR 0034.
+//! the next. With Reduce Motion, steps cut.
 
 use crate::tokens::replay;
 

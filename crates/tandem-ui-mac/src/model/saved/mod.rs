@@ -5,16 +5,16 @@
 //! builds them again. Both are pure; `crate::store` reads and writes the file.
 //!
 //! Agent tabs are not saved. The agent that owned them is gone after a relaunch,
-//! so there is nothing to hand them back to. See ADR 0007.
+//! so there is nothing to hand them back to.
 //!
-//! Private windows are never saved, see [`saves_window`] and ADR 0010. Splits
+//! Private windows are never saved, see [`saves_window`] and Splits
 //! are not saved either: their tabs come back as plain tabs. Closed tabs are
 //! saved, with wall-clock times, unless they are kept only until you quit. See
 //! [`closed`].
 //!
 //! Default's Essentials sit at the top level and each named profile keeps its
 //! own grid in its profile entry. Folders belong
-//! to a space's Pinned section or tab list. See ADR 0013 and ADR 0045.
+//! to a space's Pinned section or tab list.
 
 pub mod closed;
 
@@ -195,7 +195,7 @@ pub struct SavedSession {
 }
 
 /// True when a window of this kind is saved to the session file. A private
-/// window leaves nothing on disk, so it never is. See ADR 0010.
+/// window leaves nothing on disk, so it never is.
 #[must_use]
 pub fn saves_window(kind: WindowKind) -> bool {
     !kind.is_private()

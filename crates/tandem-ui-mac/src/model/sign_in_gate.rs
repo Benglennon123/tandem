@@ -5,7 +5,7 @@
 //! Bluetooth ask go around Chromium. So the browser process checks here, from what
 //! it knows itself, never from what the page says. [`decide`] allows a request only
 //! from the page in front of the key window, in the active app, with the human
-//! driving and the asking frame the same origin as the page. See ADR 0011.
+//! driving and the asking frame the same origin as the page.
 
 use url::Url;
 

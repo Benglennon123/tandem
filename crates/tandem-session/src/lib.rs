@@ -1,7 +1,7 @@
 //! Per-profile site state that tandem keeps itself, outside the engine.
 //!
 //! Chromium keeps cookies and storage in the profile's request context, and agent tabs
-//! share it with the human's. See ADR 0026. What is left for tandem to keep is
+//! share it with the human's. What is left for tandem to keep is
 //! [`SitePermissions`]: which sites the human let use the camera, microphone, location
 //! and the like, in `<profile>/permissions.json`.
 

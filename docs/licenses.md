@@ -38,7 +38,7 @@ When a new crate fails the check, don't add its license to `accepted`. Ask the h
 
 ## Chromium's credits page
 
-Type `chrome://credits` in the address bar to see Chromium's credits page. Agents cannot open it, as with every `chrome://` page ([ADR 0066](adr/0066-the-human-opens-chrome-pages.md)). `about:credits` is blocked by Chromium and shows a blank page. The bundled `chromium.html` is the same page.
+Type `chrome://credits` in the address bar to see Chromium's credits page. Agents cannot open it, as with every `chrome://` page. `about:credits` is blocked by Chromium and shows a blank page. The bundled `chromium.html` is the same page.
 
 ## Source for each release
 
@@ -100,7 +100,7 @@ How Spotify's desktop app handles this was not checked.
 
 ### H.264 and AAC
 
-Decided 2026-12-05: tandem ships no patented decoder of its own. It plays H.264 and AAC by handing them to macOS, through VideoToolbox and AudioToolbox, as Firefox and Safari do on a Mac. Apple licenses those decoders for macOS. See ADR 0062.
+Decided 2026-12-05: tandem ships no patented decoder of its own. It plays H.264 and AAC by handing them to macOS, through VideoToolbox and AudioToolbox, as Firefox and Safari do on a Mac. Apple licenses those decoders for macOS.
 
 Releases ship our CEF build (`docs/cef-codecs.md`), with Chromium's FFmpeg branding. Its decoder list, `libavcodec/codec_list.c` in the config above, is FLAC, MP3, Vorbis, Opus and PCM. MP3's patents have expired. FLAC, Vorbis and Opus are royalty free. Video is VP8 and VP9 through libvpx and AV1 through dav1d, not FFmpeg. H.264 goes to VideoToolbox and AAC to AudioToolbox. The build has no OpenH264. `sources.sh` checks the decoder list on every release, and refuses a framework that is not this build.
 

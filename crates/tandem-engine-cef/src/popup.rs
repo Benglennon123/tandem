@@ -11,7 +11,6 @@
 //! click, still opens as a tab in the chrome through [`PageEvent::OpenTab`]. A
 //! Shift-clicked link asks for a new window. It opens in a Glance through
 //! [`PageEvent::Glance`].
-//! See ADR 0006.
 
 use std::cell::RefCell;
 
@@ -98,7 +97,7 @@ pub(crate) fn on_before_popup(
 }
 
 /// True for a link the human Shift-clicked, which Chromium asks to open in a new
-/// window. tandem previews it in a Glance over the page instead. See ADR 0016.
+/// window. tandem previews it in a Glance over the page instead.
 pub(crate) fn wants_glance(disposition: WindowOpenDisposition, user_gesture: i32) -> bool {
     disposition == WindowOpenDisposition::NEW_WINDOW && user_gesture != 0
 }

@@ -1,5 +1,5 @@
 //! Loads a page again when a tab changes hands and the document may hold what must not
-//! cross: a password for an agent, or an agent's script for the human. See ADR 0073.
+//! cross: a password for an agent, or an agent's script for the human.
 //!
 //! Emptying a field does not reach a copy the page's own script made, and an agent's
 //! script runs on until its document goes. A new document has neither. It is asked for

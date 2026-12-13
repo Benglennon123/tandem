@@ -1,9 +1,7 @@
 ---
 // How tandem works, part by part, for the reader who wants to know before trusting it.
-// Each part is in docs/architecture.md or an ADR: 0026 Chromium only, 0005 one app hosts
-// the MCP server, 0031 code mode, 0027 actions and snapshots, 0028 taking tabs,
-// 0048 ad blocking, 0055 profile files that survive any exit, docs/telemetry.md,
-// 0054, 0062, 0064 and 0070 loading ahead, 0061 last frame, scripts/release/cef-patches.
+// Each part is in docs/architecture.md, docs/decisions.md, docs/telemetry.md or
+// scripts/release/cef-patches.
 // Each part links to its explainer under docs/architecture/.
 import { repo } from '../lib/links';
 
@@ -110,9 +108,9 @@ const code = (text: string) => text.split('`').map((part, i) => ({ part, code: i
   <div class="wrap part">
     <h2>Read the design</h2>
     <div class="body">
-      <p>Every significant decision has a short record in the repo: what we chose, why, and what it costs. Start with the architecture.</p>
+      <p>Start with the architecture. The settled decisions sit beside it, one line each.</p>
       <p><a href={`${repo}/blob/main/docs/architecture.md`}>The architecture</a></p>
-      <p><a href={`${repo}/tree/main/docs/adr`}>The decision records</a></p>
+      <p><a href={`${repo}/blob/main/docs/decisions.md`}>The settled decisions</a></p>
     </div>
   </div>
 </section>

@@ -28,7 +28,7 @@ pub(crate) fn noted(tab: TabId, place: Option<Place>) {
 
 /// The tab's page is loading again. Hands over its place.
 ///
-/// A tab loading ahead on hover may unload again unopened (ADR 0070), so the
+/// A tab loading ahead on hover may unload again unopened, so the
 /// place stays. Hiding the tab reads it again.
 pub(crate) fn take(tab: TabId) -> Option<Place> {
     let place = PLACES.with(|p| p.borrow().get(&tab).cloned());

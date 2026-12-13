@@ -1,4 +1,4 @@
-//! Passkeys through the macOS system manager, CEF side. See ADR 0011.
+//! Passkeys through the macOS system manager, CEF side.
 //!
 //! CEF has no WebAuthn hook, so a renderer shim forwards each `publicKey` request
 //! here as a process message. This module adds what only the browser process knows:

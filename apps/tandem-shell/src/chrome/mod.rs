@@ -7,7 +7,7 @@
 //! All windows share one map of Chromium browsers, keyed by tab, so a tab dragged to
 //! another window keeps its page. Private windows create their browsers in one shared
 //! in-memory request context. It ends when the last private
-//! window closes. See ADR 0010.
+//! window closes.
 
 pub(crate) mod bench_day;
 mod content;

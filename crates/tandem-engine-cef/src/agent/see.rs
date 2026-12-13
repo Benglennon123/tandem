@@ -1,5 +1,5 @@
 //! What an agent's page does past the accessibility tree: answer dialogs, click a
-//! point and take screenshots. See ADR 0027.
+//! point and take screenshots.
 
 use std::future::Future;
 use std::time::{Duration, Instant};
@@ -195,7 +195,7 @@ impl AgentPage {
     }
 
     /// Captures the viewport for the human's replay, marked where the last action
-    /// happened if its node is still in view. See ADR 0034.
+    /// happened if its node is still in view.
     pub(super) async fn replay_frame(&mut self) -> Result<Frame, EngineError> {
         let started = Instant::now();
         self.blocked().await?;

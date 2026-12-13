@@ -72,12 +72,12 @@ The human's tabs never get a DevTools session. A session changes how Chromium tr
 
 The patches live in `scripts/release/cef-patches/`, each with a note at its top on what it changes and why. `just build-cef-codecs` builds CEF from source with them, for dev builds and releases alike. A build on the official CEF download still runs, without what the patches add. How to build, iterate on a patch and upgrade CEF is in [CEF with H.264 and AAC](../cef-codecs.md).
 
-| Patch | What it opens up | Record |
-| --- | --- | --- |
-| `0001` to `0004` | H.264 and AAC decoded by macOS, through VideoToolbox and AudioToolbox, with no FFmpeg decoder shipped. Twitch, X, Reddit and plain `.mp4` play | [codecs](../cef-codecs.md#the-patches) |
-| `0005` | Prerendering in Alloy browsers. CEF refuses it everywhere, since its frame tracking took a prerendered page for the tab's main frame. The patch keeps that page out of the tab's frame and callbacks until it shows, and adds the `cef-speculation` message | [ADR 0064](../adr/0064-prerender-links-on-hover.md) |
-| `0006` | `getDisplayMedia` opens the macOS screen picker, not the whole main display | [ADR 0067](../adr/0067-screen-sharing-through-the-macos-picker.md) |
-| `0007` | `Tandem.captureSurface`, a DevTools method the controller answers itself without attaching. It copies the page's surface as Chrome does for tab thumbnails. Capturing frames went from +80 MB to +8 MB on the instant bench | [ADR 0061](../adr/0061-last-frame-on-for-everyone.md) |
+| Patch | What it opens up |
+| --- | --- |
+| `0001` to `0004` | H.264 and AAC decoded by macOS, through VideoToolbox and AudioToolbox, with no FFmpeg decoder shipped. Twitch, X, Reddit and plain `.mp4` play |
+| `0005` | Prerendering in Alloy browsers. CEF refuses it everywhere, since its frame tracking took a prerendered page for the tab's main frame. The patch keeps that page out of the tab's frame and callbacks until it shows, and adds the `cef-speculation` message |
+| `0006` | `getDisplayMedia` opens the macOS screen picker, not the whole main display |
+| `0007` | `Tandem.captureSurface`, a DevTools method the controller answers itself without attaching. It copies the page's surface as Chrome does for tab thumbnails. Capturing frames went from +80 MB to +8 MB on the instant bench |
 
 The rules for a patch:
 

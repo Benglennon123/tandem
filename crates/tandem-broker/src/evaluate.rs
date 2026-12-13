@@ -1,6 +1,6 @@
 //! Page JavaScript an agent runs in its tab.
 //!
-//! The human allows it per site the first time, see [`crate::guard`] and ADR 0037.
+//! The human allows it per site the first time, see [`crate::guard`].
 
 use std::time::Instant;
 

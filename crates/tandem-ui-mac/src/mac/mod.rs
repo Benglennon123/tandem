@@ -4,7 +4,7 @@
 //! [`Browser`] model, and shows each tab's page through a [`ContentSource`].
 //!
 //! This crate does not create `NSApplication`. The app does, so the CEF shell
-//! can install its own `NSApplication` subclass first (see ADR 0002).
+//! can install its own `NSApplication` subclass first.
 
 // AppKit is an Objective-C API. objc2 marks class definitions, message sends and
 // some framework calls `unsafe`, so this module, and only this module, allows it.
@@ -427,7 +427,7 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.agent_step(tab, step));
     }
 
-    /// Adds a picture of an agent's tab after a step to its replay. See ADR 0034.
+    /// Adds a picture of an agent's tab after a step to its replay.
     pub fn agent_frame(&self, tab: TabId, frame: tandem_core::trail::Frame) {
         self.controller.with_state(|s| s.agent_frame(tab, frame));
     }

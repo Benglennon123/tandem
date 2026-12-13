@@ -1,4 +1,4 @@
-//! Prerendering links. See ADR 0064.
+//! Prerendering links.
 //!
 //! Link ahead's script prerenders a link once the pointer has rested on it for
 //! 120 ms, or on press, as well as prefetching it. Chromium refuses that in

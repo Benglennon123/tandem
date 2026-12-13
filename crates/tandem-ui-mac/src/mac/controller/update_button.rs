@@ -2,7 +2,7 @@
 //! downloaded and waits to install. An arrow up in a circle, in ink like every tool,
 //! never the accent: the update is yours. A click restarts tandem into it. Until
 //! then it installs when tandem quits. What it says comes from
-//! [`crate::model::update`]. See ADR 0069.
+//! [`crate::model::update`].
 
 use std::cell::RefCell;
 

@@ -1,5 +1,4 @@
-// Checks links prerendered on hover in a background tandem run. See ADR 0064
-// and, for a page that routes its own links, ADR 0071.
+// Checks links prerendered on hover in a background tandem run.
 //
 //   just prerender-check            # after just bundle-shell
 //   node scripts/check/prerender-check.mjs <tandem-shell.app>

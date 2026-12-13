@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Signs a release bundle with a Developer ID and the hardened runtime, ready for
-# notarization. See ADR 0023. Each process role gets only the runtime exceptions it
-# needs. See ADR 0053.
+# notarization. Each process role gets only the runtime exceptions it
+# needs.
 #
 # Signs inside out, as codesign requires: Sparkle's helpers, the frameworks, the CEF
 # helpers, tandem-mcp, then the app. Every piece gets a secure timestamp.
@@ -12,7 +12,7 @@
 # bundle ID, is embedded and gives the app its keychain access group, so Chromium's
 # key for cookies and saved passwords sits in the Keychain. Without it the app runs
 # on Chromium's mock keychain. release-macos.sh refuses a real release without it.
-# Saved passwords are a separate switch, TANDEM_PASSWORDS. See ADR 0073.
+# Saved passwords are a separate switch, TANDEM_PASSWORDS.
 # TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement, and needs the profile.
 set -euo pipefail
 
@@ -31,7 +31,7 @@ sign() {
 # JavaScript in V8 in this process. It loads only our own signed code, so library
 # validation stays on. The passkey key is managed: without Apple's grant and the
 # profile, macOS refuses to launch an app that claims it, so it comes out unless
-# TANDEM_PASSKEYS_ENTITLED=1. See ADR 0011.
+# TANDEM_PASSKEYS_ENTITLED=1.
 app_entitlements="$work/app.entitlements"
 cp "$bundle/tandem-shell.entitlements" "$app_entitlements"
 /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.allow-jit bool true" "$app_entitlements"
@@ -88,7 +88,7 @@ for lib in "$cef/Libraries/"*.dylib; do
   [[ -e "$lib" ]] && sign "$lib"
 done
 sign "$cef"
-# Starts each helper's sandbox. See ADR 0075.
+# Starts each helper's sandbox.
 sign "$frameworks/libtandem_sandbox.dylib"
 
 # CEF looks for these names. Its GPU process runs in the plain helper, and the Widevine

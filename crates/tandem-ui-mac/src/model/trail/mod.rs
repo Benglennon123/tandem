@@ -1,5 +1,5 @@
 //! The trail of an agent tab: what was done in it so far, in order, worded for the
-//! human. Reading back only, never running again. See ADR 0033.
+//! human. Reading back only, never running again.
 //!
 //! The broker sends the agent's steps on the page. The chrome adds what it sees
 //! itself: the tab opening, a take, and changes of control.

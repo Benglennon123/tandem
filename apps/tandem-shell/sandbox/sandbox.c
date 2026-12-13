@@ -4,8 +4,8 @@
 // then runs their initializers in link order, so the constructor below applies the
 // sandbox before an initializer in the framework, in AppKit or in any other library
 // but libSystem. Chrome does the same with its libaperitif. That lets the helper link
-// the framework at launch, which saves 12.5 MB in every process (ADR 0042), and still
-// be sandboxed (ADR 0075).
+// the framework at launch, which saves 12.5 MB in every process, and still
+// be sandboxed.
 //
 // Whatever runs here runs with the human's full rights, and whatever it opens stays
 // open to a page that takes over the process. So: plain C, no dependency but

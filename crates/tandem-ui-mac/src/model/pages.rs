@@ -95,7 +95,7 @@ impl<V> PageViews<V> {
     }
 
     /// Closes a tab as the human does and lets go of its page view. A pinned tab
-    /// stays in the sidebar but unloads, so its view goes too. See ADR 0012.
+    /// stays in the sidebar but unloads, so its view goes too.
     pub fn close(
         &mut self,
         browser: &mut Browser,

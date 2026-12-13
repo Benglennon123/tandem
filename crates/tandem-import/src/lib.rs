@@ -24,8 +24,8 @@
 //! Saved passwords are imported only when the human asks, with [`read_passwords`]. It
 //! decrypts them in memory for tandem's password store and writes nothing. A Chromium
 //! browser's need its key from the login Keychain, which shows the macOS prompt. Zen's
-//! and Firefox's need only the profile's own files. See ADR 0073. [`saved_logins`]
-//! only counts them, for the guided move of ADR 0019.
+//! and Firefox's need only the profile's own files. [`saved_logins`]
+//! only counts them, for the guided move of
 
 mod arc;
 mod chrome;

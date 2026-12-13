@@ -7,10 +7,10 @@
 //! does the agent disconnecting. A taken tab is never closed by the agent.
 //!
 //! [`Broker::agent_gone`] lets go of every tab an agent held, the ones it opened too.
-//! None of them closes. See ADR 0040.
+//! None of them closes.
 //!
 //! A tab on one of the browser's own pages, such as `chrome://webrtc-internals`, is
-//! never listed or taken. See ADR 0066.
+//! never listed or taken.
 
 use std::sync::Arc;
 
@@ -64,7 +64,7 @@ impl Broker {
             // Register the tab first, so a prompt the page raises at once finds it.
             let mut entry = TabEntry::new(agent);
             entry.taken = true;
-            // The human may have filled a password here. See ADR 0050.
+            // The human may have filled a password here.
             entry.scrub = 1;
             entry.hold.human_took();
             state.tabs.insert(tab, entry);
@@ -123,7 +123,7 @@ impl Broker {
     /// The agent disconnected or finished. It lets go of every tab it held, and none
     /// of them closes: tabs it took go back to the human, and tabs it opened stay
     /// open as the human's, so they can see what it left. The chrome keeps their
-    /// trail and replay. A popup it drove closes with it. See ADR 0040.
+    /// trail and replay. A popup it drove closes with it.
     pub fn agent_gone(&self, agent: AgentId) {
         // Said first, so the agents page reads the tabs let go as its leaving.
         self.agent_left(agent);

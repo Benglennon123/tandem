@@ -3,7 +3,7 @@
 //! Each Mac keeps two copies of the key with the same value. Its own item, kept to this
 //! Mac, is the one Chromium reads first. A synchronizable copy goes through iCloud
 //! Keychain to the human's other Macs, so a new Mac has the key before its first
-//! launch. Pure, so every case has a test. See ADR 0073, "The key in iCloud Keychain".
+//! launch. Pure, so every case has a test.
 //!
 //! | This Mac's | iCloud's | Step |
 //! | --- | --- | --- |

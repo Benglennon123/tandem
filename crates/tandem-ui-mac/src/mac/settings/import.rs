@@ -164,7 +164,7 @@ pub(super) struct ImportSection {
     rows: Vec<Row>,
     /// Turns imported folders into Pinned folders.
     sidebar: Retained<NSButton>,
-    /// Brings saved passwords too. Hidden in a build that keeps none. See ADR 0073.
+    /// Brings saved passwords too. Hidden in a build that keeps none.
     with_passwords: Retained<NSButton>,
     /// Shown when there is no browser to import from.
     none: Retained<NSTextField>,

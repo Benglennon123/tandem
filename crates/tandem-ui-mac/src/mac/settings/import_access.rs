@@ -33,7 +33,7 @@ pub(super) enum Reads {
     BookmarksAndHistory,
     /// Bookmarks, history and saved passwords.
     Everything,
-    /// Saved passwords. See ADR 0073.
+    /// Saved passwords.
     Passwords,
 }
 

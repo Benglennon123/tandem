@@ -36,7 +36,7 @@ Finer steps log at debug too, each with its own length as `elapsed_us`. `launch 
 | --- | --- |
 | `launch main` | From process start to `main`: the kernel and macOS checking and loading the executable. |
 | `cef load framework` | Loading the Chromium framework. |
-| `chromium key lookup` | Looking Chromium's key up, on a thread of its own. Only in a build with the real key. See ADR 0073. |
+| `chromium key lookup` | Looking Chromium's key up, on a thread of its own. Only in a build with the real key. |
 | `chromium may start` | What the main thread waits for that lookup, and for the human if the key is out of reach. |
 | `cef app init` | Creating `NSApplication`, which connects to the window server. |
 | `cef execute process` | Chromium deciding this is the browser process. |
@@ -216,7 +216,7 @@ Every page Return opens from the command bar logs one `what=command open` line a
 
 - `commit_us`: from Return to the page committing. 0 when a page loaded ahead had committed already.
 - `loaded_us`: from Return to the page loading.
-- `ahead`: the page was loaded ahead. See [ADR 0054](adr/0054-load-ahead-from-the-command-bar.md).
+- `ahead`: the page was loaded ahead.
 
 `scripts/dev/ahead-test.sh` times these on live sites with each `TANDEM_LOAD_AHEAD` mode, in background runs, with nobody at the Mac. It types into the bar through the typing probe, `TANDEM_TYPE_SCRIPT`, which drives the bar's model and simulates no key. Build first with `just bundle-shell --release`. Each run shows its window in front, without focus, for about a minute.
 
@@ -229,7 +229,7 @@ scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on
 
 `tandem_ui_mac::model::predict` decides which pages are worth loading ahead, from history alone. `just predict-replay <history.sqlite>` replays a history file through its predictors in seconds, with no browser, and prints hit rate, wasted loads and memory for each. It opens the file read-only and prints only counts and rates, never a URL. `--from 0.75 --to 0.875` counts only that part of the visits, to tune on one part and check on a later part. The findings are in [the instant experiments](research/instant-experiments.md). It also prints the model's heap for that history, counted by an allocator.
 
-`just instant-bench --seed-history <history.sqlite>` starts each tandem run's fresh profile with a copy of that history, so the predictor and ADR 0054's rule have something to go on. The copy stays in the run's temp profile, and only its visit count is logged.
+`just instant-bench --seed-history <history.sqlite>` starts each tandem run's fresh profile with a copy of that history, so the predictor and the command bar's rule have something to go on. The copy stays in the run's temp profile, and only its visit count is logged.
 
 ### Instant navigations
 
@@ -258,7 +258,7 @@ just instant-bench --pointer human --ab "" "FLAG=1" "FLAG=2"  # B and C minus A
 
 The benchmark follows the tab's pages through its tab target, as Puppeteer does, since Chromium refuses to prerender in a page with its own DevTools session. When the page it follows detaches before a prerendered page takes its place, it attaches the tab again and follows the shown page. Before, it lost the page, and the click counted as missed though the tab showed it. The replay counts what each click costs the site: every request from the start of the pointer's way to the end of back and forward, and of those the prefetches, by their `Sec-Purpose: prefetch` header. A prerendered page's own subresources say `prefetch;prerender` too, and only its document counts. A prefetch of anything but the clicked link, or a second one of it, is wasted. It prints these per click. A prefetch that Chromium cancels before it is sent costs the site nothing and is not counted.
 
-`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). Before that press the pointer rests on the row for 216 ms, the way and rest a link click gets. Both browsers wait it, and tandem hears the hover, so it loads the tab ahead (ADR 0070). A tab that loaded again under the resting pointer counts from its live page, served `ahead`. The log line `unloaded return phases` gives each reload's start, request, first byte and first paint, from the press. The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
+`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). Before that press the pointer rests on the row for 216 ms, the way and rest a link click gets. Both browsers wait it, and tandem hears the hover, so it loads the tab ahead. A tab that loaded again under the resting pointer counts from its live page, served `ahead`. The log line `unloaded return phases` gives each reload's start, request, first byte and first paint, from the press. The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
 
 `--phases walk` runs the history walk, which the default phases leave out. In one tab it opens each site's start page and clicks its link, without timing them, then goes back one step at a time to the first page (`walk back`) and forward again to the last (`walk forward`). Each step is timed as back and forward are. One step, as the link phase takes, rarely misses the back/forward cache. Deeper steps show where a small cache runs out. A step the cache did not serve keeps Chromium's reasons, from the DevTools event `Page.backForwardCacheNotUsed`, which every Chromium browser sends. The summary gives each browser's hit rate, back steps by depth, and the reasons counted. Six sites make 22 steps, about 20 s a run. A step tandem covers with the entry's picture (`TANDEM_GHOST_HISTORY`) counts from the chrome's frame that showed it, keeps the live page's paint as `live_ms`, and is counted under `ghosts`. `--ab` takes `TANDEM_CHROMIUM_SWITCHES=...` too, added to the switches each run sets, such as `--enable-features=BackForwardCacheSize:cache_size/4`.
 
@@ -268,7 +268,7 @@ The benchmark follows the tab's pages through its tab target, as Puppeteer does,
 just instant-bench --phases app --live --browser tandem --browser chrome --rounds 3
 ```
 
-A tab covered with its last frame (ADR 0062) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
+A tab covered with its last frame counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
 
 It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak and the CPU time of the whole process tree, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. Prerenders are counted apart: started, from those reports, and shown, from the link clicks served `ahead`. The rest were wasted. The CPU time leaves out processes that exited before the end, such as a cancelled prerender's renderer. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, in a rotating order each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Give it up to eight sets, labelled A to H, and each is compared with A. Compare variants this way, in one session, never against a number from earlier.
 
@@ -803,7 +803,7 @@ Measured December 2026 with `scripts/dev/ahead-test.sh` on a release bundle, CEF
 - With the guard rails, the same 8 sites were all still served ahead: none refused a request with `Sec-Purpose`. A local page that called `alert()` only when loaded ahead was refused and dropped, and Return loaded it fresh with no dialog.
 - At rest it costs nothing. `just mem-quick` with `TANDEM_LOAD_AHEAD=1` read 1152 MB for 6 tabs against 1219 to 1285 MB for the baseline, within its noise, since nothing is typed.
 
-Searches the engine suggested load ahead too (ADR 0077). On 8 live Google searches, 2 runs, 15 of 16 opens used the page loaded ahead: commit fell from 76 to 181 ms to 0 ms, while loaded stayed within noise, since Google's later requests run after Return. About one page per search loaded at a word end and was dropped at the next key.
+Searches the engine suggested load ahead too. On 8 live Google searches, 2 runs, 15 of 16 opens used the page loaded ahead: commit fell from 76 to 181 ms to 0 ms, while loaded stayed within noise, since Google's later requests run after Return. About one page per search loaded at a word end and was dropped at the next key.
 
 ### Launch findings
 
@@ -836,7 +836,7 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 
 - The time before `main` alternated between about 11 ms and 420 ms. It was macOS checking the executable again, after a cache miss in `syspolicyd`.
 - Chromium's `MacAppCodeSignClone` caused the miss. At each launch it hard links the main executable into `$TMPDIR/../X/com.tandem.shell.code_sign_clone/`, and removes the link on a clean quit. One run left the executable with 11 links. Any change to the link count changes the file's metadata, and the next exec pays the check. Reproduced without a window: adding or removing one hard link made the next exec take 428 to 434 ms before `main`, every time.
-- The clone exists so an update that swaps the bundle while the browser runs cannot break it. Sparkle installs only after tandem quits, so the clone is now off. See [ADR 0024](adr/0024-launch-without-system-extras.md). Off, the link count stayed put and every warm run spent about 11 ms before `main`.
+- The clone exists so an update that swaps the bundle while the browser runs cannot break it. Sparkle installs only after tandem quits, so the clone is now off. Off, the link count stayed put and every warm run spent about 11 ms before `main`.
 
 #### CEF start-up
 
@@ -847,7 +847,7 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 
 #### Before the first frame
 
-- AppKit's window restoration ran in `finishLaunching`, before the first frame, every launch. tandem's windows have no restoration class, so it rebuilt nothing. After a run that did not quit cleanly it showed a modal "reopen windows?" alert, which held the launch until answered. It is now off. See [ADR 0024](adr/0024-launch-without-system-extras.md).
+- AppKit's window restoration ran in `finishLaunching`, before the first frame, every launch. tandem's windows have no restoration class, so it rebuilt nothing. After a run that did not quit cleanly it showed a modal "reopen windows?" alert, which held the launch until answered. It is now off.
 - With restoration gone, Chromium's first tasks ran before the run loop's first idle pass, which is when AppKit draws. The window showed later: 318 to 370 ms. The ready hook now draws the window and flushes it to the window server before the run loop starts (`BrowserChrome::draw_now`, `startup first draw`, about 19 ms). That brought it to 250 to 287 ms.
 - The menu bar is installed after that draw.
 - Every other startup step is small: cookies, agents, the memory logger, prompts, passkeys, the session file, history and settings are each under 2 ms. Imports, the session writer and the history writer already run on threads of their own. Nothing was worth deferring.
@@ -875,7 +875,7 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 
 ### Clicks inside apps
 
-Measured 2026-12-08 with `--phases app --live`, release bundles, 3 rounds each, home broadband. GitHub: 5 clicks on rust-lang/rust (Issues, Pull requests, Code, two folders). YouTube: a video from a channel, then three related videos. tandem before ADR 0071, then after, then Chrome in the same session as after.
+Measured 2026-12-08 with `--phases app --live`, release bundles, 3 rounds each, home broadband. GitHub: 5 clicks on rust-lang/rust (Issues, Pull requests, Code, two folders). YouTube: a video from a channel, then three related videos. tandem before routed-link pages stopped loading ahead, then after, then Chrome in the same session as after.
 
 | | Settled p50 | Settled p95 | Address p50 | First change p50 | Click response p50 | Blocking per click |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -885,7 +885,7 @@ Measured 2026-12-08 with `--phases app --live`, release bundles, 3 rounds each, 
 
 - At the median, tandem matches Chrome on these clicks, inside the page. The page's own work, the network and the site's code set the time, not the browser.
 - The p95 gap is tandem's first clicks on GitHub in a run, with the address changing after 0.8 to 1.2 s: cold fetches of GitHub's code for that view. One live round per browser is noisy there. Run more rounds before reading the tail.
-- Before ADR 0071, each GitHub click prefetched the link's document, which the click never used. After, only the first click of the session does. No prerender started on either site in the bench, before or after, so the prerender cost ADR 0071 names is not shown here.
+- Before that change, each GitHub click prefetched the link's document, which the click never used. After, only the first click of the session does. No prerender started on either site in the bench, before or after, so the prerender cost it avoids is not shown here.
 - The probe runs in the page. It cannot see time spent before the input reaches the page or after the frame leaves it: tandem's window, its event routing and its compositing. That is the next place to measure if clicks still feel slower than Chrome.
 
 ### Tab switching
@@ -903,7 +903,7 @@ Measured 2026-12-08 with `--phases app --live`, release bundles, 3 rounds each, 
 ### Tab creation
 
 - Browsers were created with `create_browser_sync`, so the first show of a tab, or of one unloaded after 30 minutes idle, waited for Chromium to make the browser inside the render.
-- Now `EmbeddedBrowser::create_in` calls `browser_host_create_browser` and returns at once. The browser arrives in `on_after_created`, a few milliseconds later, outside the frame. Commands sent before then queue on the page and run on arrival, in order. See [ADR 0014](adr/0014-browsers-arrive-after-their-tab.md).
+- Now `EmbeddedBrowser::create_in` calls `browser_host_create_browser` and returns at once. The browser arrives in `on_after_created`, a few milliseconds later, outside the frame. Commands sent before then queue on the page and run on arrival, in order.
 - Measured on a release bundle, `tab switch` for a tab shown for the first time, opened by a `target=_blank` link over DevTools, six tabs each:
 
 | | Median | Range |
@@ -956,7 +956,7 @@ What the numbers show:
 
 Until December 2026 every tandem process held about 12.5 MB that the same process in Chrome did not. A renderer on `about:blank` took 28.1 MB in tandem and 14.0 MB in Chrome. Memory-infra dumps of the same pages counted the same allocators in both, within 1.5 MB, so the extra sat outside Chromium's own accounting.
 
-`vmmap` found it: the CEF framework's `__DATA_CONST`, 12.4 MB dirty in each tandem process and 0 in Chrome's. These are pointers fixed up for the address the framework loads at. macOS can apply them in the kernel as each page comes in, which keeps the pages clean and shared, but dyld only does it while loading a process. tandem opened the framework with `dlopen` from `main`, so dyld applied the fixups itself. Chrome's browser and its renderer helpers link the framework at launch. The app and helper now do too. See [ADR 0042](adr/0042-link-the-cef-framework-at-launch.md).
+`vmmap` found it: the CEF framework's `__DATA_CONST`, 12.4 MB dirty in each tandem process and 0 in Chrome's. These are pointers fixed up for the address the framework loads at. macOS can apply them in the kernel as each page comes in, which keeps the pages clean and shared, but dyld only does it while loading a process. tandem opened the framework with `dlopen` from `main`, so dyld applied the fixups itself. Chrome's browser and its renderer helpers link the framework at launch. The app and helper now do too.
 
 To check it in a running tandem, `vmmap <pid> | grep '__DATA_CONST.*Chromium Embedded'` should show 0K dirty. The bundle script refuses a helper that does not link the framework, after one more build, since `build.rs` misses a framework cef-dll-sys downloads in the same build.
 
@@ -1169,7 +1169,7 @@ Chromium throttles a hidden page's timers and stops it painting, so a browser's 
 - Hidden tab throttling: tandem passes no switch that changes it, so it gets Chromium's defaults, including intensive throttling after 5 minutes hidden.
 #### The request path, December 2026
 
-Built-in blocking (ADR 0048) puts tandem's code on every subresource request: CEF asks each tab's request handler on the browser's IO thread, and the handler asks the filter. Agent tabs also turn on DevTools `Network` events, to tell when a page settles. Measured on December 4 2026 on a release bundle, background launches on fresh profiles, with a build that could leave the handler out.
+Built-in blocking puts tandem's code on every subresource request: CEF asks each tab's request handler on the browser's IO thread, and the handler asks the filter. Agent tabs also turn on DevTools `Network` events, to tell when a page settles. Measured on December 4 2026 on a release bundle, background launches on fresh profiles, with a build that could leave the handler out.
 
 The variants:
 
@@ -1256,7 +1256,7 @@ Verdict:
 Chromium's subresource filter (`components/subresource_filter`) matches requests in the renderer against an indexed ruleset that every renderer maps from one file. It would take tandem's call off the IO thread. But CEF's proxy hop stays, since CEF installs it for every browser, and what it would save is the 2 ms per page measured above. It also costs:
 
 - A patch to CEF's Alloy runtime, which does not create the subresource filter's throttle manager or renderer agent, plus our own activation in place of Safe Browsing's.
-- Another Chromium patch. Releases ship our own CEF build since ADR 0062, so the build is there, but every patch is rebased on each cef-rs bump.
+- Another Chromium patch. Releases ship our own CEF build, so the build is there, but every patch is rebased on each cef-rs bump.
 - Rules the indexed format cannot hold: no regular expressions, and less of EasyList's options than adblock-rust reads. Hiding rules would still come from tandem.
 
 At 2 ms per page it is not worth it. Measure again if lists grow a lot, or if `slow frame` lines start to follow loads.

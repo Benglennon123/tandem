@@ -1,4 +1,4 @@
-//! The stop before an agent does what cannot be undone. See ADR 0037.
+//! The stop before an agent does what cannot be undone.
 //!
 //! - **Commits.** An action [`commit::commit`] judges final, such as clicking "Send",
 //!   is held, not run. A click at a point is judged by the control the engine finds

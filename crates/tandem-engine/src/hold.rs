@@ -1,5 +1,5 @@
 //! Whether the human has an agent's tab, shared by the broker, which decides, and the
-//! page, which must know at once. See ADR 0073, decision 6.
+//! page, which must know at once.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

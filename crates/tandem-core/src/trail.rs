@@ -2,8 +2,8 @@
 //!
 //! The broker makes a [`Step`] for each action that worked and the chrome words
 //! it. Nothing here holds a ref, and typed text only where the broker was sure
-//! the field was not secret. See ADR 0033. A [`Frame`] is a picture of the tab
-//! after a step, for the replay. See ADR 0034.
+//! the field was not secret. A [`Frame`] is a picture of the tab
+//! after a step, for the replay.
 
 use crate::action::ScrollTo;
 
@@ -144,9 +144,9 @@ pub enum Step {
         /// The whole page, not just what is in view.
         full_page: bool,
     },
-    /// Ran a script in the page. Says what the broker saw it do. See ADR 0041.
+    /// Ran a script in the page. Says what the broker saw it do.
     Ran(ScriptDid),
-    /// Saved a rule for the site, which every agent there is told. See ADR 0051.
+    /// Saved a rule for the site, which every agent there is told.
     AddedRule {
         /// The site, such as `bank.example`.
         site: String,
@@ -160,7 +160,7 @@ pub enum Step {
         /// The rule.
         text: String,
     },
-    /// Tried a tailor on its own tab. See ADR 0052.
+    /// Tried a tailor on its own tab.
     TriedTailor,
     /// Handed a tailor to the human for review.
     ProposedTailor {
@@ -248,7 +248,7 @@ pub struct Mark {
 }
 
 /// A picture of an agent's tab after a step, for the human's replay. It never
-/// leaves the Mac and no agent can read it. See ADR 0034.
+/// leaves the Mac and no agent can read it.
 #[derive(Clone, PartialEq)]
 pub struct Frame {
     /// The viewport as JPEG.

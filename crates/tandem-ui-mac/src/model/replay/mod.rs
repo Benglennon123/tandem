@@ -1,5 +1,5 @@
 //! The replay of an agent tab: a frame after each step, captioned with its trail
-//! line, played back as a short video. Reading back only. See ADR 0034.
+//! line, played back as a short video. Reading back only.
 //!
 //! Frames live here, in memory, on the agent tab. They go when the tab closes, when
 //! a taken tab goes back to the human, when the setting is turned off, and when

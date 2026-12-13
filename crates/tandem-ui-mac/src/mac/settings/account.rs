@@ -1,6 +1,6 @@
 //! The Account pane: who is signed in to tandem, and a button to sign in or out.
 //! The app owns the account. This pane only reads [`crate::model::account`] and
-//! hands the button to the app. See ADR 0063.
+//! hands the button to the app.
 
 use std::rc::{Rc, Weak};
 

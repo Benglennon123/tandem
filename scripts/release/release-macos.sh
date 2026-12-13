@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a release: a signed, notarized disk image for first installs, an update
-# archive, deltas from earlier versions, and a signed appcast. See ADR 0023.
+# archive, deltas from earlier versions, and a signed appcast.
 #
 # It stops before anything leaves this Mac. The last lines print the command that
 # publishes it, scripts/release/publish-macos.sh.
@@ -26,11 +26,11 @@
 #                           nothing. See docs/telemetry.md.
 #   TANDEM_WORKOS_CLIENT_ID the production WorkOS client the tandem account signs in
 #                           with. A real release refuses to build without it, or with
-#                           the staging client. See docs/adr/0063.
+#                           the staging client.
 #   TANDEM_PROVISIONING_PROFILE  the Developer ID provisioning profile for tandem's
 #                           bundle ID. A real release refuses to build without it, since
 #                           the app would encrypt cookies with a constant in Chromium's
-#                           public source. Optional with --try. See docs/adr/0073.
+#                           public source. Optional with --try.
 #   docs/release-notes/<version>.md  the release notes, committed and no longer a
 #                           draft. A real release refuses to build without them. Draft
 #                           them with `just release-notes <version>`. See
@@ -67,7 +67,7 @@ fi
 notes="docs/release-notes/$version.md"
 
 # A build on the test key would keep the human's cookies under an item no release
-# reads. Only a --try, for password-key-check.py --icloud, may. See docs/adr/0073.
+# reads. Only a --try, for password-key-check.py --icloud, may.
 if [[ -n "${TANDEM_KEY_TEST:-}" && "$try" == 0 ]]; then
   echo "TANDEM_KEY_TEST is set. Only a --try build may use the test key." >&2
   exit 1
@@ -76,13 +76,13 @@ fi
 # Only a real release counts as one in telemetry. --try and --unsigned builds say dev.
 if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
   : "${TANDEM_TELEMETRY_KEY:?set TANDEM_TELEMETRY_KEY to the PostHog project key. See docs/telemetry.md.}"
-  : "${TANDEM_WORKOS_CLIENT_ID:?set TANDEM_WORKOS_CLIENT_ID to the production WorkOS client. See docs/adr/0063-a-tandem-account-through-workos.md.}"
+  : "${TANDEM_WORKOS_CLIENT_ID:?set TANDEM_WORKOS_CLIENT_ID to the production WorkOS client.}"
   staging_client="$(sed -n 's/^pub const STAGING_CLIENT_ID: &str = "\(.*\)";$/\1/p' crates/tandem-account/src/config.rs)"
   if [[ -z "$staging_client" || "$TANDEM_WORKOS_CLIENT_ID" == "$staging_client" ]]; then
     echo "TANDEM_WORKOS_CLIENT_ID is the staging client. A release signs in with production." >&2
     exit 1
   fi
-  : "${TANDEM_PROVISIONING_PROFILE:?set TANDEM_PROVISIONING_PROFILE to the Developer ID provisioning profile. Without it the app encrypts cookies with a constant in the public Chromium source. See docs/adr/0073-import-and-fill-saved-passwords.md.}"
+  : "${TANDEM_PROVISIONING_PROFILE:?set TANDEM_PROVISIONING_PROFILE to the Developer ID provisioning profile. Without it the app encrypts cookies with a constant in the public Chromium source.}"
   # The notes go into the appcast, so Sparkle's update window shows them, and onto the
   # GitHub release. An --unsigned try borrows them only if they exist.
   if [[ ! -s "$notes" ]]; then
@@ -125,7 +125,7 @@ if [[ "$try" == 1 && ! -s apps/tandem-shell/sparkle-public-key ]]; then
 fi
 # Releases ship our CEF build, which plays H.264 and AAC through macOS's VideoToolbox
 # and AudioToolbox and has no FFmpeg H.264 or AAC decoder and no OpenH264. See
-# docs/adr/0060-h264-and-aac-through-macos.md. Refuse any other build, such as the
+# Refuse any other build, such as the
 # official download or an older build of ours with FFmpeg's decoders.
 cef_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
 cef_version="$(awk '/^name = "cef-dll-sys"$/ { getline; sub(/.*\+/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
@@ -143,13 +143,13 @@ dmg="$(CEF_PATH="$cef_root" TANDEM_VERSION="$version" TANDEM_UPDATES="$updates" 
 app="$out/dmg-app/tandem-shell.app"
 
 # The signed app itself must hold the keychain access group and the profile, or it runs
-# on Chromium's mock keychain. Only a --try without a profile may. See ADR 0073.
+# on Chromium's mock keychain. Only a --try without a profile may.
 if [[ "$unsigned" == 0 ]] && [[ "$try" == 0 || -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
   scripts/release/check-keychain-signing.sh "$app"
 fi
 
 # Every process that handles web content must be sandboxed, as signed and running. It
-# launches the app hidden on a temp profile for about 15 seconds. See ADR 0075.
+# launches the app hidden on a temp profile for about 15 seconds.
 scripts/check/sandbox-check.py --app "$app" >&2
 
 if [[ "$unsigned" == 0 ]]; then

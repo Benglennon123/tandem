@@ -139,7 +139,7 @@ pub fn run_browser(
     let mut app = TandemApp::new(Arc::new(Mutex::new(Some(ready))));
     let settings = Settings {
         // Chromium sends each helper its sandbox policy. The helper's first library
-        // applies it before any other code runs, or ends the process. See ADR 0075.
+        // applies it before any other code runs, or ends the process.
         no_sandbox: 0,
         log_severity: LogSeverity::WARNING,
         root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
@@ -271,7 +271,7 @@ pub fn quit_elapsed_ms() -> Option<u64> {
 static EXTENSION_DIRS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
 /// Loads the unpacked extensions in `dirs` when the browser starts. Call once,
-/// before [`run_browser`]. A later call does nothing. See ADR 0047.
+/// before [`run_browser`]. A later call does nothing.
 pub fn load_extensions(dirs: Vec<PathBuf>) {
     let dirs = dirs
         .iter()
@@ -308,7 +308,7 @@ fn append_browser_switches(command_line: &mut CommandLine) {
             })
         })
         .collect();
-    // Lets tandem's CEF prerender links in the human's tabs. See ADR 0064.
+    // Lets tandem's CEF prerender links in the human's tabs.
     // Lets a site's tabs share a renderer, a few at a time. Before the switches
     // from the environment, so a cap given there wins. See `share_renderers`.
     let mut extra = crate::share_renderers::switches(tandem_core::flags::SHARE_RENDERERS.is_on());

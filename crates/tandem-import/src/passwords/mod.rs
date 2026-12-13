@@ -1,5 +1,5 @@
 //! Saved passwords read from another browser and decrypted, for the import into
-//! tandem's own Chromium password store. See ADR 0073.
+//! tandem's own Chromium password store.
 //!
 //! Chrome, Arc and Brave keep Chromium's `Login Data`, encrypted with a key in the
 //! login keychain, so reading it shows the macOS prompt. Firefox and Zen keep

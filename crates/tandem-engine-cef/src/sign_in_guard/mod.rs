@@ -4,7 +4,6 @@
 //! the human takes the tab would lose work, so most are left alone, and this watches
 //! them. When a sign-in field takes focus while the human has the tab, input to it is
 //! ignored at once and the page loads again. Nothing typed reaches the old document.
-//! See ADR 0073, decision 6.
 //!
 //! - The renderer (`renderer`) keeps which documents an agent scripted, by their V8
 //!   context, so one that comes back from the back/forward cache still counts. It hears

@@ -5,7 +5,7 @@
 //! them, and those tabs always sit together, where the folder's first tab is.
 //! [`tidy`] restores that after any change. One level only: a folder holds tabs,
 //! never folders. A folder lives while it holds a tab, so moving its last tab
-//! out removes it. See ADR 0013 and ADR 0045.
+//! out removes it.
 
 use tandem_core::TabId;
 

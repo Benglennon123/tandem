@@ -6,8 +6,7 @@
 //! grid's profile. Essentials behave like pinned tabs: each remembers its page,
 //! closing one unloads it, and the return marker shows when it has wandered
 //! off. Any space of its profile may show one: it becomes that space's active
-//! tab without leaving the grid. Agent tabs never become Essentials. See ADR
-//! 0013 and ADR 0018.
+//! tab without leaving the grid. Agent tabs never become Essentials.
 
 use tandem_core::{SessionId, TabId};
 

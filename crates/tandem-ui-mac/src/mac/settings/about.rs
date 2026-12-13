@@ -1,6 +1,6 @@
 //! The About section: the version with a check now button, automatic updates,
 //! and the open source licenses the app ships with. Once an update is ready, the
-//! version row names it and the button restarts into it. See ADR 0069.
+//! version row names it and the button restarts into it.
 
 use std::rc::Rc;
 

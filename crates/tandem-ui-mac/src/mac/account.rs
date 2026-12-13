@@ -1,4 +1,4 @@
-//! Hands the account commands to the app, which owns the account. See ADR 0063.
+//! Hands the account commands to the app, which owns the account.
 
 use std::sync::OnceLock;
 

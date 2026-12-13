@@ -61,7 +61,7 @@ objc2-core-graphics = { workspace = true, features = [
     "CGDataProvider", "CGDirectDisplay", "CGDisplayConfiguration", "CGImage", "libc",
 ] }
 objc2-image-io = { workspace = true, features = ["objc2-core-graphics", "CGImageSource"] }
-# The replay: an MP4 written with AVFoundation, and played in a card. See ADR 0034.
+# The replay: an MP4 written with AVFoundation, and played in a card.
 objc2-av-foundation = { workspace = true, features = [
     "block2", "objc2-core-media", "objc2-core-video", "objc2-quartz-core",
     "AVAnimation", "AVAsset", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVPlayer",
@@ -71,7 +71,7 @@ objc2-core-video = { workspace = true, features = [
     "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn",
 ] }
 objc2-core-media = { workspace = true, features = ["CMTime"] }
-# Touch ID before a saved password shows. See ADR 0076.
+# Touch ID before a saved password shows.
 objc2-local-authentication = { workspace = true, features = ["LAContext", "block2"] }
 
 [dev-dependencies]

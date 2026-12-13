@@ -5,7 +5,7 @@
 //! ([`RecipeStore`]), finding a target again by role, name and surrounding text
 //! ([`locate()`]), the checks a save must pass ([`lint`]) and what a run may do
 //! ([`Trace`]). It is plain data: no async, no engine, no V8. `tandem-mcp` runs the
-//! scripts. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
+//! scripts.
 
 pub mod lint;
 pub mod locate;

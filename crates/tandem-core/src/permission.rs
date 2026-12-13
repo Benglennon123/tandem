@@ -19,11 +19,11 @@ pub enum SitePermission {
     /// Reading the clipboard.
     Clipboard,
     /// Running an agent's JavaScript in the site's pages. Asked by tandem, never by
-    /// the site. See ADR 0037.
+    /// the site.
     AgentScripts,
     /// Showing ads and trackers. Never asked: the human sets it from the tab menu
     /// or the command bar. `Allow` turns blocking off for the site, `Deny` turns it
-    /// on whatever the global switch says. See ADR 0048.
+    /// on whatever the global switch says.
     Ads,
 }
 

@@ -6,15 +6,15 @@ The native macOS window around the pages: sidebar, command bar, windows, split v
 
 `tandem-ui-mac::model::browser` holds a window's spaces and tabs as plain data, one file per job: `arrange`, `closing`, `essentials`, `folders`, `pinned`, `recent` and `page`. Section rules live on `Section`: which one holds agent tabs, which keeps its tabs on close, which holds folders, which can be cleared, which belongs to the window rather than a space. A new section answers the same questions.
 
-- Essentials are a grid of tiles above every space, up to 8, one grid per profile. Only the human adds them: an import makes Pinned folders, never Essentials. Every space shows the grid of its profile, and an Essential loads in that profile. They keep their page and unload on close like pinned tabs. Showing one makes it the space's active tab without leaving the grid or the space. Agent tabs never join. See [ADR 0013](../adr/0013-essentials-and-folders.md).
-- Folders are named, collapsible groups in a space's Pinned section or tab list, one level deep. Each section's list stays the one order of its tabs. A folder names some of them, and `model::folder::tidy` keeps its tabs together after every change. A folder goes away with its last tab. A folded folder still shows its active tab. A folder takes its section's rules: pinned tabs unload on close, tab list tabs close. Tabs in a folder are never archived or bulk closed. See [ADR 0045](../adr/0045-folders-in-the-tab-list.md).
+- Essentials are a grid of tiles above every space, up to 8, one grid per profile. Only the human adds them: an import makes Pinned folders, never Essentials. Every space shows the grid of its profile, and an Essential loads in that profile. They keep their page and unload on close like pinned tabs. Showing one makes it the space's active tab without leaving the grid or the space. Agent tabs never join.
+- Folders are named, collapsible groups in a space's Pinned section or tab list, one level deep. Each section's list stays the one order of its tabs. A folder names some of them, and `model::folder::tidy` keeps its tabs together after every change. A folder goes away with its last tab. A folded folder still shows its active tab. A folder takes its section's rules: pinned tabs unload on close, tab list tabs close. Tabs in a folder are never archived or bulk closed.
 - Ctrl+Tab and Ctrl+Shift+Tab walk the space's tabs in most recently used order. Each space keeps its own order, and an Essential shown in a space joins that space's order. A cycle steps through a snapshot and only reorders when Control comes up, which the app-local event monitor reports.
 - Cmd+1..9 and Cmd+Opt+Down and Up go in sidebar order, `Browser::sidebar_order`: Essentials first, left to right, then pinned, tabs and agents. Cmd+9 is the last of them.
 - Dragging a row shows an ink insertion line and moves the tab on release. `SpaceLayout::drop_target` picks the nearest gap a tab may land in: agent tabs only in the agent group, yours only outside it. Dropping between Pinned and Tabs pins or unpins. Dropping on a folder header or between its tabs puts the tab in the folder. Over the Essentials grid it picks the slot under the pointer and the line stands upright. With no Essentials yet, the space name takes the drop. Dropping on a space dot moves the tab to that space. Dropping outside the window moves it to another window.
 - A tile drags both ways: within the grid it reorders, among the rows it leaves the grid. A folder header drags its folder between top level entries of Pinned and the tab list, pinning or unpinning its tabs as it crosses, `SpaceLayout::folder_drop_target`. A press on a folder header that never moves folds it.
 - The Essentials tiles live in one view above the space pages, so they hold still while spaces slide. Each space's layout reserves the same room for them.
 - "Clear" on the Tabs header closes every unpinned tab of yours in the space. Agent tabs stay. Bulk closes, from Clear or the tab menu, go on the closed stack as one batch, so one "Reopen closed tab" brings them all back.
-- Pinned tabs remember their pinned page. Closing one unloads it in place. See [ADR 0012](../adr/0012-pinned-tabs-keep-their-page-and-unload-on-close.md).
+- Pinned tabs remember their pinned page. Closing one unloads it in place.
 - Pinned tabs and Essentials are start points. A link the human clicks in one, to another page, opens in a new tab, so the start page stays put. Typed URLs, history, redirects and form posts stay in the tab, so a login can finish where it started. A link back to the pinned page loads in place. `Tab::opens_link_in_new_tab` decides the URL, `tandem-engine-cef`'s `start_page` decides which navigations count, and the request handler cancels the load and raises `PageEvent::OpenTab`.
 - The tab menu, from a right click or Control click, comes from `model::tab_menu`, and so does the folder menu. A middle click closes a row. Cmd+Shift+D duplicates. Renaming a folder asks with a native sheet.
 - Closing your tab shows the next of your tabs, never an agent's unless nothing else is left.
@@ -31,22 +31,22 @@ The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::Comman
 - Actions: typing a command name, such as "pin tab" or "new private window", offers it with its shortcut. Choosing it runs the same `Command` as the menu item. Actions rank below a strong tab or page match, and lead over a search only when the input starts the name.
 - Rows keep together by kind under group headers. `model::command::rows` gives each row its `RowKind`, the headers and where rows and headers sit, so the pointer finds a row with `ListLayout::row_at`. When a completed host leads, what was typed waits with the searches. Once something is typed, the first row is the top hit, with no header. Command Return runs a row's second action, `rows::alternate`, through `CommandBar::choose_alternate`. A key monitor in `mac::controller::command::keys` watches Command only while the bar is open.
 - ⇧⌘C copies the active tab's URL and says "Link copied" for a moment.
-- Loading ahead, on by default and off with `TANDEM_LOAD_AHEAD=0`: the top match's site is warmed through `ContentSource::warm`, and a page the human opens often loads in one hidden page that Return moves into the new tab. The policy is `model::ahead`, the clock and the hidden page `mac::controller::ahead`, the warming `tandem_engine_cef::preconnect`, and what a hidden page may not do `tandem_engine_cef::ahead`. See [ADR 0054](../adr/0054-load-ahead-from-the-command-bar.md).
+- Loading ahead, on by default and off with `TANDEM_LOAD_AHEAD=0`: the top match's site is warmed through `ContentSource::warm`, and a page the human opens often loads in one hidden page that Return moves into the new tab. The policy is `model::ahead`, the clock and the hidden page `mac::controller::ahead`, the warming `tandem_engine_cef::preconnect`, and what a hidden page may not do `tandem_engine_cef::ahead`.
 
 `mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
 
 ## Windows
 
-The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` owns them. See [ADR 0010](../adr/0010-windows-and-private-windows.md).
+The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` owns them.
 
 - Each window has its own spaces and tabs. A new normal window copies the space names of the last one, empty.
 - Drag a tab onto another window to move it there without a reload. Drop it on the desktop to give it its own window.
 - Agent tabs open in the most recently focused normal window.
 - Private windows share one in-memory CEF request context and one private `tandem-session` session. Neither touches disk, and both end when the last private window closes. Private tabs never reach the broker.
-- Each space belongs to a profile. Default uses the global CEF context. A named profile has its own on-disk context and `tandem-session` session, keyed by one `SessionId`. See [ADR 0018](../adr/0018-space-profiles.md).
+- Each space belongs to a profile. Default uses the global CEF context. A named profile has its own on-disk context and `tandem-session` session, keyed by one `SessionId`.
 - The session file saves every normal window. A window closed while others stay open leaves it. See [what is never lost](data.md#what-is-never-lost).
-- A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > General can open these links as tabs instead. See [ADR 0044](../adr/0044-links-from-other-apps-open-in-a-quick-window.md).
-- AppKit's own window restoration is off. The app delegate tells AppKit not to save or restore window state, since the session file already restores tandem's windows. See [ADR 0024](../adr/0024-launch-without-system-extras.md).
+- A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > General can open these links as tabs instead.
+- AppKit's own window restoration is off. The app delegate tells AppKit not to save or restore window state, since the session file already restores tandem's windows.
 
 ## Split view
 
@@ -66,7 +66,7 @@ Two tabs of one space share the page sheet side by side, yours and yours or your
 
 A human tab off screen for 10 minutes gives its Chromium browser back. Its row keeps the title, favicon and URL, and selecting it loads the URL again. See [performance](../performance.md).
 
-A tab's browser is made asynchronously. The tab gets its page view at once and the browser arrives a moment later. Commands sent in between wait and run on arrival. See [ADR 0014](../adr/0014-browsers-arrive-after-their-tab.md).
+A tab's browser is made asynchronously. The tab gets its page view at once and the browser arrives a moment later. Commands sent in between wait and run on arrival.
 
 - `model::unload::IdleTabs` remembers when each loaded tab left the screen and picks the ones due. It never picks the active tab, agent tabs, tabs playing sound or tabs with a download running.
 - The shell checks every window once a minute, then checks that live browsers do not outnumber page views. `model::pages::PageViews` owns every page view a window holds. See [live counts](../performance.md#live-counts).
@@ -97,7 +97,7 @@ The first launch opens a welcome that fills the browser window. `model::welcome`
 
 ## Settings
 
-Settings show on the page sheet, where a web page would be, with the sidebar beside them. See [ADR 0020](../adr/0020-settings-open-in-the-page.md). `model::settings_page` holds the panes, their copy and the layout. The view is `mac/settings/page.rs`, and `mac::controller::cover` hosts it.
+Settings show on the page sheet, where a web page would be, with the sidebar beside them. `model::settings_page` holds the panes, their copy and the layout. The view is `mac/settings/page.rs`, and `mac::controller::cover` hosts it.
 
 - The gear at the left of the sidebar's tool shelf, Cmd+Comma, the app menu's "Settings…" and "Settings" in the command bar open them in the window the human used last, private or not. With no window open, a normal window opens for them.
 - A list of panes runs down the left: Appearance, Search, Tabs, Default browser, Import. The pane you pick shows on the right, under its title and one quiet line, and scrolls when the sheet is short. The arrow keys walk the list.
@@ -109,7 +109,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 
 ## Web panels
 
-A web panel is a small page beside the human's page, such as a chat or music, kept loaded while hidden. See [ADR 0049](../adr/0049-web-panels.md).
+A web panel is a small page beside the human's page, such as a chat or music, kept loaded while hidden.
 
 - Panels are a prototype, on only with `TANDEM_WEB_PANELS=1` at launch. The shell sets `PanelSettings::enabled` from it, and never saves it. Off, the window shows no icons or panel menu items, and holds no panel page.
 - The list lives in `settings.json` under `panels` (`tandem_settings::PanelSettings`). Every normal window shows it. A window that changes it sends `WindowRequest::PanelsChanged`, and the coordinator gives the others the new list and the shell saves it.

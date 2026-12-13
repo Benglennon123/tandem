@@ -4,7 +4,7 @@
 //! step can say "clicked History" rather than "clicked e12". It keeps no steps
 //! itself. Each one goes to the [`TrailHook`], as control changes go to the
 //! [`crate::ControlHook`]. Only actions that worked make a step. Typed text only
-//! shows for a field the agent saw that holds no secret. See ADR 0033.
+//! shows for a field the agent saw that holds no secret.
 
 mod refs;
 pub(crate) mod script;

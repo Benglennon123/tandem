@@ -1,5 +1,5 @@
 // Routes WebAuthn `publicKey` requests to the browser process, which runs them through
-// the macOS passkey sheet. Runs once per frame, before page scripts. See ADR 0011.
+// the macOS passkey sheet. Runs once per frame, before page scripts.
 (() => {
   const native = globalThis.__tandemPasskeys;
   delete globalThis.__tandemPasskeys;

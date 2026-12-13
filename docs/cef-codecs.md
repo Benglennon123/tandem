@@ -1,6 +1,6 @@
 # CEF with H.264 and AAC
 
-The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/release/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on, decoded by macOS. tandem ships no H.264 or AAC decoder of its own: VideoToolbox decodes H.264 and AudioToolbox decodes AAC, as in Safari and Firefox. See ADR 0030 and ADR 0062.
+The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/release/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on, decoded by macOS. tandem ships no H.264 or AAC decoder of its own: VideoToolbox decodes H.264 and AudioToolbox decodes AAC, as in Safari and Firefox.
 
 Dev builds and releases both use our build. The justfile sets `CEF_PATH` to `~/.local/share/cef-codecs`, where the script installs it, and `release-macos.sh` builds from the same place.
 
@@ -68,13 +68,13 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0002` | Decodes every AAC profile through AudioToolbox, in the GPU process. HE-AAC and HE-AAC v2 at full rate. Strips ADTS headers first |
 | `0003` | Lets FFmpeg demux AAC in MP4 that it cannot decode, for a plain `<video src>` |
 | `0004` | Lets VideoToolbox use Apple's software H.264 decoder for what the hardware rejects, such as video under 64 pixels |
-| `0005` | Lets the human's tabs prerender links, behind `--enable-cef-prerender`, which tandem always passes. Keeps a prerendered page out of the tab's main frame and its handlers until it is shown. See [ADR 0064](adr/0064-prerender-links-on-hover.md) |
-| `0006` | Shows macOS's screen sharing picker for `getDisplayMedia`, behind `UseSCContentSharingPicker`, rather than capturing the whole main display. `SCContentSharingPickerAnySource` lets it offer windows too. tandem turns both on. See [ADR 0067](adr/0067-screen-sharing-through-the-macos-picker.md) |
+| `0005` | Lets the human's tabs prerender links, behind `--enable-cef-prerender`, which tandem always passes. Keeps a prerendered page out of the tab's main frame and its handlers until it is shown. |
+| `0006` | Shows macOS's screen sharing picker for `getDisplayMedia`, behind `UseSCContentSharingPicker`, rather than capturing the whole main display. `SCContentSharingPickerAnySource` lets it offer windows too. tandem turns both on. |
 | `0007` | Answers `Tandem.captureSurface` in CEF's DevTools controller with a copy of the page's surface, so last and seen frames open no DevTools session in the page's renderer. See `docs/research/instant-experiments.md` |
 | `0009` | Answers `Tandem.discard` in CEF's DevTools controller: discards a hidden page as Chrome's tab discarding does, keeping its browser and back and forward history. Needs the `WebContentsDiscard` feature, which tandem turns on only with `TANDEM_DISCARD_KEEPS_HISTORY`. See `docs/research/instant-everything/discard-keeps-history.md` |
-| `0012` | Hands the password manager's save offer to tandem, answers `Tandem.setPasswords`, `Tandem.answerPasswordSave` and `Tandem.addLogins`, and keeps the password manager off in tabs tandem did not turn on. Turning a tab off takes back the logins and filled values its pages hold. Turns off the leak check and auto sign-in. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md) |
-| `0013` | Keeps Chromium's Safe Storage secret, the key for cookies and saved passwords, in the data protection keychain, where only tandem's keychain access group reads it. Built on CEF 158.0.7, not yet run in a signed build. See [ADR 0073](adr/0073-import-and-fill-saved-passwords.md) |
-| `0014` | Answers the passwords page: `Tandem.listPasswords`, `Tandem.revealPasswords`, `Tandem.removePasswords`, `Tandem.restorePasswords` and `Tandem.unblockPasswords`, only on a hidden page of tandem's own. Keeps a tab an agent holds from reading a clipboard marked as a password. See [ADR 0076](adr/0076-a-passwords-page.md) |
+| `0012` | Hands the password manager's save offer to tandem, answers `Tandem.setPasswords`, `Tandem.answerPasswordSave` and `Tandem.addLogins`, and keeps the password manager off in tabs tandem did not turn on. Turning a tab off takes back the logins and filled values its pages hold. Turns off the leak check and auto sign-in. |
+| `0013` | Keeps Chromium's Safe Storage secret, the key for cookies and saved passwords, in the data protection keychain, where only tandem's keychain access group reads it. Built on CEF 158.0.7, not yet run in a signed build. |
+| `0014` | Answers the passwords page: `Tandem.listPasswords`, `Tandem.revealPasswords`, `Tandem.removePasswords`, `Tandem.restorePasswords` and `Tandem.unblockPasswords`, only on a hidden page of tandem's own. Keeps a tab an agent holds from reading a clipboard marked as a password. |
 
 The sync and gen phases apply them, and skip one already applied. A later patch can edit lines an earlier one added, as `0009` does on `0007`, so the script finds the applied ones on copies of the files, taking them off from the last down. The tree and its file times stay as they are. A patch that applies neither way stops the build there, before hours of compiling.
 
@@ -178,7 +178,7 @@ If that sync dies partway, `automate-git.py` sees the new tag already checked ou
 
 ## Licensing
 
-H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Our build ships no H.264 or AAC decoder either. It hands both to macOS, which is licensed for them, as Firefox and Safari do on a Mac. See ADR 0062 and [Licenses](licenses.md), under H.264 and AAC.
+H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Our build ships no H.264 or AAC decoder either. It hands both to macOS, which is licensed for them, as Firefox and Safari do on a Mac. and [Licenses](licenses.md), under H.264 and AAC.
 
 `release-macos.sh` refuses a CEF without this build's marker, `tandem-codecs.txt`, naming `ffmpeg_branding=Chromium` and `media_use_openh264=false`. `sources.sh` refuses it too, and still refuses an FFmpeg config that decodes H.264, HEVC or AAC.
 

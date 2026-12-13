@@ -1,7 +1,7 @@
 //! Notices when a human tab starts a sign-in that may reach a phone or a security
 //! key nearby, so the app can ask macOS for Bluetooth first.
 //!
-//! Chromium runs WebAuthn itself when the passkey bridge is off (see ADR 0011). A
+//! Chromium runs WebAuthn itself when the passkey bridge is off. A
 //! phone (the QR code flow, called hybrid) and many security keys talk over
 //! Bluetooth, and macOS shows its Bluetooth prompt only when an app asks. Chromium
 //! does not ask, and CEF has no WebAuthn hook, so without this the page waits on

@@ -17,7 +17,7 @@ export default defineConfig({
       POSTHOG_HOST: envField.string({ context: 'server', access: 'public', default: 'https://eu.i.posthog.com' }),
       // The GitHub releases page that holds every release, such as
       // https://github.com/<owner>/<repo>/releases. /appcast.xml, /updates/<file> and
-      // /download redirect there. See ADR 0023.
+      // /download redirect there.
       RELEASES_URL: envField.string({ context: 'server', access: 'public', optional: true }),
     },
   },

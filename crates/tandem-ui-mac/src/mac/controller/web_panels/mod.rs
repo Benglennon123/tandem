@@ -1,5 +1,5 @@
 //! Web panels: small web pages docked beside the page, which stay loaded while
-//! the human browses. The model is [`crate::model::web_panel`]. See ADR 0049.
+//! the human browses. The model is [`crate::model::web_panel`].
 //!
 //! - `views`: the panel's card and grip, and the bar of icons that opens panels.
 //! - `input`: the pointer on the header, the grip and the bar.

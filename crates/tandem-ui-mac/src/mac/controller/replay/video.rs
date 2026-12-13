@@ -3,7 +3,7 @@
 //! The pictures' captions are drawn here, on the main thread. The rest of the video
 //! is written on a thread of its own, and the result comes back through a
 //! [`crate::mac::main_queue`] ticket. A video made of frames that are stale by
-//! then, or of a tab that is gone, is deleted at once. See ADR 0034.
+//! then, or of a tab that is gone, is deleted at once.
 
 use std::path::PathBuf;
 

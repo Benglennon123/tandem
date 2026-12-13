@@ -6,7 +6,7 @@
 //! an open socket with TLS done in the pool a navigation draws from. The request
 //! reads no body and follows no redirect. It says it is a prefetch, with
 //! `Sec-Purpose: prefetch`, so the server can tell it from a visit. At most one
-//! is in flight: a newer one replaces it. See ADR 0054.
+//! is in flight: a newer one replaces it.
 
 use std::cell::RefCell;
 

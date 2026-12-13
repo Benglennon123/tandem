@@ -1,5 +1,4 @@
 //! The tandem account in the app. On only with `TANDEM_ACCOUNT=1` for now. See
-//! `docs/adr/0063-a-tandem-account-through-workos.md`.
 //!
 //! The account lives behind one lock. Network calls run on their own threads, and the
 //! chrome hears the outcome on the main thread. The sign-in page opens in a tab of its

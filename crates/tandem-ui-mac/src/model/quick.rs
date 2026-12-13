@@ -7,7 +7,7 @@
 //!
 //! A quick window belongs to the normal window that was used last when it opened.
 //! It loads in the profile of that window's active space then, and moves to that
-//! same space, so the page never has to load again in another profile. See ADR 0018.
+//! same space, so the page never has to load again in another profile.
 
 use tandem_core::{SessionId, TabId};
 

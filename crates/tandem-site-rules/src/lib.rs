@@ -1,9 +1,9 @@
 //! Site rules for agents: one line of plain text the human keeps for a site, which
-//! every agent working there is told. See ADR 0051.
+//! every agent working there is told.
 //!
 //! [`SiteRuleStore`] owns `<profile>/site-rules.sqlite`. [`SitePattern`] reads a rule's
 //! site, an exact host or `*.host` for it and every subdomain, and matches URLs to it.
-//! Rules are guidance. Nothing here stops an agent. ADR 0037's approvals do that.
+//! Rules are guidance. Nothing here stops an agent. The broker's approvals do that.
 
 mod pattern;
 mod store;

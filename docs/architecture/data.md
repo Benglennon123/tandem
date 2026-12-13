@@ -4,11 +4,11 @@ What tandem keeps in the profile, how it survives a crash, and how quitting save
 
 ## Session state
 
-Chromium keeps cookies and storage in the profile's request context. Agent tabs load in it too, so they share the human's logins. A named profile has its own on-disk context, and private windows share one in memory. See [ADR 0026](../adr/0026-chromium-only.md).
+Chromium keeps cookies and storage in the profile's request context. Agent tabs load in it too, so they share the human's logins. A named profile has its own on-disk context, and private windows share one in memory.
 
 `tandem-session` keeps what Chromium does not: `SitePermissions`, the sites the human let use the camera, microphone, location and the like, and the sites where the human turned ad blocking off or on.
 
-`tandem-site-rules` keeps the human's site rules for agents: plain text, told to every agent on the site. They guide agents and stop nothing. See [ADR 0051](../adr/0051-site-rules-for-agents.md).
+`tandem-site-rules` keeps the human's site rules for agents: plain text, told to every agent on the site. They guide agents and stop nothing.
 
 ## Browser session
 
@@ -18,14 +18,14 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - Restore is a pure function, `SavedSession::restore`, and `SavedSession::restore_or_first_run` picks the launch state. `tests/session_round_trip.rs` checks capture, save, load, migrate and restore over hundreds of generated browsers.
 - `store::SessionStore` writes it on a background thread. Each window saves through its own `store::WindowSession`, and the writer puts them in one file. A change is written after 300 ms without changes, or at most 1 s after it was made. The shell flushes it as quitting starts and once the run loop ends.
 - Each write goes through `tandem_durable::write`, and loading through `tandem_durable::read`. See [what is never lost](#what-is-never-lost).
-- Private windows are never saved, see `model::saved::saves_window` and [ADR 0010](../adr/0010-windows-and-private-windows.md). Splits are not saved.
+- Private windows are never saved, see `model::saved::saves_window`. Splits are not saved.
 - Closed tabs are saved, archived ones and agents' included, so the Closed list survives a relaunch (`model::saved::closed`, version 6). Each keeps its page, space by index, section, place, folder by name, who closed it, and when, in seconds since 1970, so ages and "Keep closed tabs" go by the wall clock. An agent's closed tab comes back among your tabs, still marked as the agent's close. With "Until you quit" the controller leaves them out of the file (`SavedSession::without_closed`), so quitting clears them. Until the settings arrive at launch it keeps them, so an early save never drops them.
 - On launch only the active tab loads. Other tabs load the first time they are shown.
-- Agent tabs are not saved. See [ADR 0007](../adr/0007-session-restore-drops-agent-tabs.md).
+- Agent tabs are not saved.
 
 ## What is never lost
 
-A crash, a forced quit, a kill or power loss never loses the human's stuff. See [ADR 0055](../adr/0055-the-humans-stuff-survives-any-exit.md).
+A crash, a forced quit, a kill or power loss never loses the human's stuff.
 
 - `tandem-durable` writes the session, settings, site permissions and tailors. The bytes go to a temp file synced with `F_FULLFSYNC`. The old file is hard linked as `<name>.bak`. The temp file is renamed over the old one, and the folder is synced. At every moment the file holds the old contents or the new, whole.
 - Reading tries the file, then its backup. A file that cannot be read or parsed moves to `<name>.bad`, or `.bad.2` and on, and is never overwritten. Only when both are bad does tandem start that file fresh.
@@ -43,18 +43,18 @@ What can still be lost: up to 1 s of session changes in a crash, the last change
 
 ## History
 
-`tandem-history` keeps every committed top-level navigation of a visible tab in `<profile>/history.sqlite`. See [ADR 0009](../adr/0009-pinned-tabs-are-the-bookmarks.md).
+`tandem-history` keeps every committed top-level navigation of a visible tab in `<profile>/history.sqlite`.
 
 - `model::history::HistoryLink` records a visit when a tab's page reports a new URL, and the title when it arrives. Only `http`, `https` and `file` pages are kept.
 - Writes go through `HistoryWriter`, one thread every window shares, so the main thread never waits on SQLite. Clearing waits for queued writes first.
 - Each page row holds the URL, title, human and agent visit counts, and the last visit and visitor. Each visit row holds its time and visitor.
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
-- `agent_tasks` and `agent_lines` keep agent history for the agents page, one task per connection, for 30 days. See [ADR 0050](../adr/0050-agents-page.md).
+- `agent_tasks` and `agent_lines` keep agent history for the agents page, one task per connection, for 30 days.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
 - Before an import reads another browser's data, the human picks that browser's folder in an open panel. Recent macOS blocks reading another app's data otherwise, and the pick grants access to everything inside, with no Full Disk Access. The panel opens on the browser's folder in `Application Support` and says why macOS asks. Full Disk Access stays as the fallback if macOS still blocks it.
 - Chrome, Arc and Brave are read as Chromium: `Bookmarks` and a copy of `History` from every profile. Arc's `StorableSidebar.json` adds its spaces, pinned tabs, folders and favorites. Zen and Firefox are read from a copy of each profile's `places.sqlite`.
-- Imports from other browsers merge into history once, as the human's visits. Their bookmarks are command bar results only, with no visits. The `imports` table remembers what was merged, even after a clear. See [ADR 0015](../adr/0015-imports-land-in-history.md).
+- Imports from other browsers merge into history once, as the human's visits. Their bookmarks are command bar results only, with no visits. The `imports` table remembers what was merged, even after a clear.
 - Unless the human turns it off, an import also fills the window they use. Folders inside the bookmarks bar or toolbar, and other top-level folders such as Arc spaces, become Pinned folders. Loose pages in a favorites root become Essentials. The plan is `model::import_setup`, applied by `model::browser::imported`. Repeats are skipped, so importing twice adds nothing.
 
 ## Quitting

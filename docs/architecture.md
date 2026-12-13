@@ -2,7 +2,7 @@
 
 tandem is one browser shared by a human and their agents. Every tab runs in Chromium through CEF, patched where CEF falls short. A native AppKit window sits around the pages. One broker owns every agent's tab and checks every action. Agents reach it over MCP on a local socket, never the network.
 
-This page is the map. Each part links to an explainer with the detail, and every significant decision has a record in [`adr/`](adr/).
+This page is the map. Each part links to an explainer with the detail. The settled decisions are in [`decisions.md`](decisions.md).
 
 ## The big picture
 
@@ -55,7 +55,7 @@ flowchart LR
     M --- N
 ```
 
-The app's main thread runs AppKit and Chromium's browser process together. The broker and MCP server run on one background thread. Chromium starts its own helpers as Chrome does. See [ADR 0005](adr/0005-one-app-hosts-the-mcp-server.md).
+The app's main thread runs AppKit and Chromium's browser process together. The broker and MCP server run on one background thread. Chromium starts its own helpers as Chrome does.
 
 ## Crates
 

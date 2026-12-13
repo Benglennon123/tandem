@@ -1,5 +1,4 @@
-//! Approvals: an agent asks before it does what cannot be undone. See ADR 0037
-//! and ADR 0059.
+//! Approvals: an agent asks before it does what cannot be undone.
 //!
 //! While the agent panel is open, the ask sits in its steps, under the line that
 //! says what the agent wants to do (`ask`). While the panel is folded or not

@@ -7,7 +7,7 @@
 //!
 //! Only loose human tabs in the Tabs section are archived. Never archived: the
 //! active tab, pinned tabs, Essentials, tabs in a folder, agent tabs, tabs
-//! playing sound and tabs with a download in progress. See ADR 0045.
+//! playing sound and tabs with a download in progress.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};

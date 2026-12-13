@@ -1,5 +1,5 @@
 // Checks that nothing the human types or is filled reaches an agent when a tab changes
-// hands, in real Chromium. See ADR 0073, decision 6.
+// hands, in real Chromium.
 //
 //   just handover-check            # after just bundle-shell
 //   node scripts/check/handover-check.mjs <tandem-shell.app> [--keep]

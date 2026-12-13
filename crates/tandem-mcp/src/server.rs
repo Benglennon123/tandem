@@ -1,6 +1,6 @@
 //! The MCP server for one agent connection: [`TandemServer`], its instructions and its
 //! telemetry. Agents drive tandem through `execute` in [`crate::code`], plus
-//! [`crate::screenshot`]. See ADR 0031.
+//! [`crate::screenshot`].
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -189,7 +189,7 @@ impl ServerHandler for TandemServer {
     }
 }
 
-/// The calls the agents page shows as runs: one script each. See ADR 0050.
+/// The calls the agents page shows as runs: one script each.
 const RUNS: [&str; 2] = ["execute", "run_recipe"];
 
 /// The kind a tool that answered with an error result gets, such as `execute`

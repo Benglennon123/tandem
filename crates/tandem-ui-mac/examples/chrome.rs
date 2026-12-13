@@ -187,7 +187,7 @@ fn main() -> anyhow::Result<()> {
         ),
         _ => {}
     }
-    // A new version downloaded and waiting, as the updater marks it. See ADR 0069.
+    // A new version downloaded and waiting, as the updater marks it.
     let update_ready = args.iter().any(|a| a == "--update-ready");
     if update_ready {
         tandem_ui_mac::model::update::set_ready("0.2.0");

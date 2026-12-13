@@ -1,5 +1,5 @@
 // Runs just before an agent's script, in the same task, to watch what it does.
-// It keeps no field values once the script ends, and sends none back. See ADR 0041.
+// It keeps no field values once the script ends, and sends none back.
 (() => {
   const K = Symbol.for('tandem.watch');
   if (window[K]) window[K].stop();

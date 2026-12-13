@@ -6,7 +6,7 @@ use url::Url;
 /// Schemes accepted as typed, without adding `https://`.
 ///
 /// `chrome` opens the browser's own pages, such as `chrome://webrtc-internals`. Only
-/// the human reaches them. Agents never load, take or read one. See ADR 0066.
+/// the human reaches them. Agents never load, take or read one.
 const SCHEMES: &[&str] = &[
     "http",
     "https",

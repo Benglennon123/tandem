@@ -13,7 +13,7 @@
 #
 # It stops if Chromium's FFmpeg config for this Mac is not LGPL, if a release build
 # would ship FFmpeg's H.264 or AAC decoders, or if CEF_DIR is not our build that
-# decodes them through macOS (docs/adr/0060-h264-and-aac-through-macos.md).
+# decodes them through macOS.
 #
 # Usage: scripts/release/sources.sh OUT_DIR CEF_DIR
 #   CEF_DIR  the CEF distribution the app was built with, holding include/cef_version.h

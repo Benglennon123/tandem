@@ -1,4 +1,4 @@
-//! The privacy section: ad and tracker blocking (ADR 0048), the usage and crash
+//! The privacy section: ad and tracker blocking, the usage and crash
 //! report switches, and a way to see exactly what was sent. The Privacy pane
 //! stacks it with the site permissions. What tandem keeps of agents' work is in
 //! the Agents pane.

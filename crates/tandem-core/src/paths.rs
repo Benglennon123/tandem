@@ -85,7 +85,7 @@ pub fn default_agent_downloads_dir() -> PathBuf {
 /// The temp folder for the replay videos of the profile at `profile`, under
 /// `$TMPDIR`, which is per user and never backed up. Named by a hash of the profile's
 /// path, so two tandems on two profiles never share it, and one tandem finds its own
-/// again after a crash to empty it. See ADR 0034.
+/// again after a crash to empty it.
 #[must_use]
 pub fn replay_dir(profile: &Path) -> PathBuf {
     // FNV-1a: the same on every run and every build, unlike the std hasher.

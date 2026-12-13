@@ -1,5 +1,5 @@
 //! What an agent tab does at an HTTP login or a bad certificate: it fails fast with a
-//! one-line error, never a prompt the agent cannot see. See ADR 0027.
+//! one-line error, never a prompt the agent cannot see.
 //!
 //! - An HTTP login (basic or digest auth) goes unanswered, so the load fails. The error
 //!   says to put the user and password in the URL, which Chromium sends when the site

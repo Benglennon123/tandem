@@ -372,14 +372,14 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
-/// Glance, a link previewed in a card over the page. See ADR 0017.
+/// Glance, a link previewed in a card over the page.
 pub mod glance {
     /// Opacity of the `paper` scrim behind the card. Lighter than a prompt's,
     /// so the page that opened it stays in view.
     pub const SCRIM_OPACITY: f64 = 0.45;
 }
 
-/// A tab's last frame, shown while its page loads again. See ADR 0062.
+/// A tab's last frame, shown while its page loads again.
 pub mod last_frame {
     /// Opacity of the picture over `sheet` once the live page is late.
     pub const DIM_OPACITY: f64 = 0.8;
@@ -403,7 +403,7 @@ pub mod quick {
     pub const CASCADE: f64 = 24.0;
 }
 
-/// The trail: the agent's steps in its panel. See ADR 0033.
+/// The trail: the agent's steps in its panel.
 pub mod trail {
     /// Height of one step.
     pub const ROW: f64 = 30.0;
@@ -431,13 +431,13 @@ pub mod agent_panel {
     pub const ACTION: f64 = 36.0;
 }
 
-/// The agents page: every agent in one place. See ADR 0050.
+/// The agents page: every agent in one place.
 pub mod agents_page;
 
-/// The passwords page in Settings. See ADR 0076.
+/// The passwords page in Settings.
 pub mod passwords;
 
-/// Web panels: small web pages docked beside the page. See ADR 0049.
+/// Web panels: small web pages docked beside the page.
 pub mod web_panel {
     /// The header over the top of a panel's page while the pointer is there:
     /// back, forward, reload, the site, and its dock and close buttons.
@@ -458,7 +458,7 @@ pub mod web_panel {
     pub const FAVICON: f64 = 18.0;
 }
 
-/// The replay: a short video of an agent's steps, one frame each. See ADR 0034.
+/// The replay: a short video of an agent's steps, one frame each.
 pub mod replay {
     /// How long each step shows, in seconds.
     pub const HOLD: f64 = 0.8;

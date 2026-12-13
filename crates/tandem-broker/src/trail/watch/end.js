@@ -1,5 +1,5 @@
 // Runs after an agent's script, and says what it did: names and counts, never a
-// field's value. See ADR 0041.
+// field's value.
 (() => {
   const w = window[Symbol.for('tandem.watch')];
   if (!w) return { gone: true, href: location.href };

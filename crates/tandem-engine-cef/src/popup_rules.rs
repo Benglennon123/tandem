@@ -1,7 +1,7 @@
 //! Plain rules for script popups: where their window goes and what its title bar says.
 //!
 //! No CEF or AppKit here, so the rules are tested in every build. [`crate::popup`]
-//! applies them to real windows. See ADR 0006.
+//! applies them to real windows.
 
 // Only the macOS `cef` build calls these. The tests cover them everywhere.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]

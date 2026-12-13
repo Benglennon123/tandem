@@ -5,7 +5,7 @@
 //! card near the top of the tab's page, and the answer goes back to Chromium. The
 //! card never shows a password, does not block the page and does not take focus.
 //! Chromium offers once the sign-in's next page loads, so a load leaves the card
-//! alone. A newer offer replaces it. See ADR 0073. Main thread only.
+//! alone. A newer offer replaces it. Main thread only.
 //!
 //! [`PageEvent::PasswordSaveOffered`]: tandem_engine_cef::embed::PageEvent::PasswordSaveOffered
 

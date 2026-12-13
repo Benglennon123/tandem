@@ -2,7 +2,7 @@
 //!
 //! Both show a macOS sheet or prompt over the human's work. A page may start one
 //! only when it is the focused page in front of the key window and the human drives
-//! it. The decision is [`sign_in_gate::decide`], plain data with tests. See ADR 0011.
+//! it. The decision is [`sign_in_gate::decide`], plain data with tests.
 
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;

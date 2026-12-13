@@ -4,7 +4,7 @@ How an agent connects, runs a script, acts on a page and reads it back. Start wi
 
 ## One app
 
-We ship one app. See [ADR 0005](../adr/0005-one-app-hosts-the-mcp-server.md).
+We ship one app.
 
 | In `tandem-shell.app/Contents/MacOS/` | What runs there |
 | --- | --- |
@@ -36,7 +36,7 @@ sequenceDiagram
 
 ## Code mode
 
-Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or a loop over rows in one call. It is the only way in. The one other tool, `screenshot`, exists because a script cannot show the model an image. See [ADR 0031](../adr/0031-code-mode-is-the-only-way-in.md).
+Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or a loop over rows in one call. It is the only way in. The one other tool, `screenshot`, exists because a script cannot show the model an image.
 
 ```mermaid
 sequenceDiagram
@@ -70,11 +70,11 @@ The human allows it per site the first time: once, always or never, with always 
 
 ### Console and requests
 
-`tandem.logs(tab, { all?, since?, match?, limit? })` returns the tab's console messages and finished requests as short lines, by default only errors and failures since the main frame's last load. `since: "last"` gives only what is new since the previous call. The engine keeps a bounded journal per page from the first time an agent drives it (`agent/journal` in the engine): console messages from CEF's display handler, without the DevTools `Runtime` domain, and requests from the `Network` events agent pages already turn on. Headers, cookies and bodies are never read. A human's tab keeps nothing. See [ADR 0058](../adr/0058-agents-read-a-tabs-console-and-requests.md).
+`tandem.logs(tab, { all?, since?, match?, limit? })` returns the tab's console messages and finished requests as short lines, by default only errors and failures since the main frame's last load. `since: "last"` gives only what is new since the previous call. The engine keeps a bounded journal per page from the first time an agent drives it (`agent/journal` in the engine): console messages from CEF's display handler, without the DevTools `Runtime` domain, and requests from the `Network` events agent pages already turn on. Headers, cookies and bodies are never read. A human's tab keeps nothing.
 
 ### Approvals
 
-An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the chrome asks in the agent panel's steps, or in a card over the page while the panel is folded (`tandem-ui-mac/src/mac/controller/approval/`). See [ADR 0059](../adr/0059-approvals-ask-in-the-agent-panel.md). Allowed, the broker runs the held action itself. `evaluate` asks once per site the same way. `TANDEM_APPROVALS=0` turns it off for test runs. See [ADR 0037](../adr/0037-agents-ask-before-what-cannot-be-undone.md).
+An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the chrome asks in the agent panel's steps, or in a card over the page while the panel is folded (`tandem-ui-mac/src/mac/controller/approval/`). Allowed, the broker runs the held action itself. `evaluate` asks once per site the same way. `TANDEM_APPROVALS=0` turns it off for test runs.
 
 The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 
@@ -82,7 +82,7 @@ The app always has the tool. `cargo test --workspace` builds `tandem-mcp` withou
 
 ### Recipes
 
-A recipe is an `execute` script that worked, kept per site with named inputs, run again with `run_recipe` for one tool call and no model. See [ADR 0029](../adr/0029-recipes-replay-a-task-without-the-model.md). A prototype, on only with `TANDEM_RECIPES=1`.
+A recipe is an `execute` script that worked, kept per site with named inputs, run again with `run_recipe` for one tool call and no model. A prototype, on only with `TANDEM_RECIPES=1`.
 
 1. Each code mode run goes through `code/run.rs`. A `tandem_recipes::Trace` sees every call: the names behind the refs it read, each target `locate` found, and whether it typed into a field that looks secret.
 2. A run that returned without an error is the agent's proven run, kept by the broker per agent. `save_recipe` stores it in `<profile>/recipes/` with its site, its first page's path, its input names and its targets. Never input values. It refuses ref literals, tab IDs, secret inputs and runs that typed into a secret field.
@@ -96,11 +96,11 @@ A recipe is an `execute` script that worked, kept per site with named inputs, ru
 3. The broker logs the action and calls `Page::act`. Every action returns the same `ActionResult`: `{engine, url, title, new_tabs, downloads, snapshot}`.
 4. An engine error goes back to the agent as is. `Unsupported` means CEF cannot do it yet. `StaleRef`, `Obscured` and `Timeout` say what to do next.
 
-See [ADR 0027](../adr/0027-agent-actions-and-snapshots-on-chromium.md).
+
 
 ### Agent tabs in the chrome
 
-An agent's `tandem.openTab()` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader, then a settle with a 50 ms quiet window, as below, since an app fetches or draws its content after `load`. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `waitFor` polls the snapshot every 100 ms. The page's requests in flight are tracked from `Network` events for its life (`agent/inflight/`), so a `waitFor` that times out says whether the page has settled, with no request in flight for a second or more, or is still loading. A request in flight over 5 s is taken for a long poll and stops counting. Nothing takes focus. `closeTab` closes its tab through `EngineBackend::close_page`. Dropping the page, as when the agent disconnects, leaves the tab open and hands it to the human. See [ADR 0040](../adr/0040-agent-tabs-stay-open-when-the-agent-is-done.md).
+An agent's `tandem.openTab()` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader, then a settle with a 50 ms quiet window, as below, since an app fetches or draws its content after `load`. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `waitFor` polls the snapshot every 100 ms. The page's requests in flight are tracked from `Network` events for its life (`agent/inflight/`), so a `waitFor` that times out says whether the page has settled, with no request in flight for a second or more, or is still loading. A request in flight over 5 s is taken for a long poll and stops counting. Nothing takes focus. `closeTab` closes its tab through `EngineBackend::close_page`. Dropping the page, as when the agent disconnects, leaves the tab open and hands it to the human.
 
 A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `listTabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
 

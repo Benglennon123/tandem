@@ -1,6 +1,6 @@
 //! A tab's console messages and requests, for an agent that checks what broke. The
 //! engine keeps them. Only the tab's owner reads them, an agent tab or one it took,
-//! never a private window's. See ADR 0058.
+//! never a private window's.
 
 use tandem_core::trail::Step;
 use tandem_core::{AgentId, DevLog, DevLogQuery, LogEntry, TabId};

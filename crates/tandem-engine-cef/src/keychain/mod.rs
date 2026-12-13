@@ -6,7 +6,7 @@
 //! build, such as a dev build, cannot have such an item, so it runs Chromium on its mock
 //! keychain: the secret is then a constant in Chromium's source, and what it encrypts
 //! is not secret. Whether passwords are on is a separate switch,
-//! [`crate::passwords::enabled`]. See ADR 0073.
+//! [`crate::passwords::enabled`].
 //!
 //! Chromium deletes the cookies it cannot decrypt, so it must not start while its key is
 //! out of reach, or make a new key while the old one's data is still there. [`check`]

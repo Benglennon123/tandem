@@ -41,7 +41,7 @@ pub(crate) fn external_scheme(url: &str) -> Option<String> {
 }
 
 /// tandem's own scheme. A page going to a `tandem://` URL goes to the app, never to
-/// another app, as the account sign-in redirect does. See ADR 0063.
+/// another app, as the account sign-in redirect does.
 pub(crate) const APP_SCHEME: &str = "tandem";
 
 /// True when a link to another app may open without asking: a quiet scheme, from

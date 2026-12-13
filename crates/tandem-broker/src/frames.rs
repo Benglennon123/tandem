@@ -3,7 +3,7 @@
 //! The broker decides when a frame is taken and hands it to the [`FrameHook`]. It
 //! keeps none, and nothing an agent can call returns one. The frame is taken after the
 //! action's result went back to the agent, while the broker still holds the page, so
-//! the agent never waits for it and frames arrive in step order. See ADR 0034.
+//! the agent never waits for it and frames arrive in step order.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -1,5 +1,5 @@
 //! Replays of agent tabs: a frame after each step, posted to the chrome, and the
-//! temp folder their videos go in, emptied at launch and at quit. See ADR 0034.
+//! temp folder their videos go in, emptied at launch and at quit.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};

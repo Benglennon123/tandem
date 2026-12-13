@@ -30,7 +30,7 @@ pub struct AppHooks {
     pub open_urls: Box<dyn Fn(Vec<String>)>,
     /// Show settings over the window used last.
     pub show_settings: Box<dyn Fn()>,
-    /// Show the agents page over the window used last. See ADR 0050.
+    /// Show the agents page over the window used last.
     pub show_agents: Box<dyn Fn()>,
 }
 

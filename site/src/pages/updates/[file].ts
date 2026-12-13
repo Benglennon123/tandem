@@ -1,4 +1,4 @@
-// GET /updates/<file>: an update archive or delta the appcast names. See docs/adr/0023.
+// GET /updates/<file>: an update archive or delta the appcast names.
 // Redirects to the release that holds the file, on GitHub Releases. See src/lib/releases.ts.
 import type { APIRoute } from 'astro';
 import { RELEASES_URL } from 'astro:env/server';

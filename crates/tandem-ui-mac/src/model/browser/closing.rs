@@ -3,7 +3,7 @@
 //! Closed tabs go on a stack in batches. One close is a batch of one. "Clear",
 //! "Close other tabs" and "Close tabs below" close a batch of many, so one
 //! "Reopen closed tab" brings them all back where they were. Those three close
-//! loose tabs only: a folder in the tab list is kept, as ADR 0045 says.
+//! loose tabs only: a folder in the tab list is kept.
 
 use std::time::SystemTime;
 
@@ -305,7 +305,7 @@ impl Browser {
         let mut tab = closed.tab;
         if let Some(agent) = tab.agent.as_mut().filter(|a| !a.done) {
             // The agent's session no longer knows this tab, so it comes back done:
-            // the human's, with its trail and replay. See ADR 0040.
+            // the human's, with its trail and replay.
             agent.done = true;
             agent.control = tandem_core::Control::Human;
         }

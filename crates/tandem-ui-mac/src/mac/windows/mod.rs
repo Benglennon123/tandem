@@ -3,7 +3,6 @@
 //! [`BrowserWindows`] owns every [`BrowserChrome`], remembers which window the human
 //! used last, and routes what crosses windows: new windows, tabs dragged from one
 //! window to another, and agent tabs. Each window keeps its own model and views.
-//! See ADR 0010.
 //!
 //! Window controllers never call in here while their state is borrowed. They queue a
 //! [`WindowRequest`] and flush it afterwards. This module in turn never holds its own

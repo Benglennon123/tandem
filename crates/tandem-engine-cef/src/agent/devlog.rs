@@ -1,5 +1,5 @@
 //! Reading an agent page's journal of console messages and requests. See
-//! [`super::journal`] and ADR 0058.
+//! [`super::journal`].
 
 use tandem_core::{DevLog, DevLogQuery};
 use tandem_engine::EngineError;

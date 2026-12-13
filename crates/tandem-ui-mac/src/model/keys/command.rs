@@ -74,18 +74,18 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
-    /// Show the tailors on the active page, with their switches. See ADR 0052.
+    /// Show the tailors on the active page, with their switches.
     TailorsMenu,
     /// Reload the page without tailors.
     ReloadWithoutTailors,
-    /// Sign in to the tandem account. See ADR 0063.
+    /// Sign in to the tandem account.
     SignIn,
     /// Sign out of the tandem account.
     SignOut,
     /// Open settings on the Account pane, from the account button on the shelf.
     ShowAccount,
     /// Add the extension on the active Chrome Web Store page to tandem. It loads
-    /// after a restart. See ADR 0047.
+    /// after a restart.
     AddExtension,
     /// Open the command bar on browsing history.
     ShowHistory,
@@ -107,7 +107,7 @@ pub enum Command {
     CopyMarkdownUrl,
     /// Open settings over the window. The app delegate shows them.
     OpenSettings,
-    /// Open the agents page over the window. The app delegate shows it. See ADR 0050.
+    /// Open the agents page over the window. The app delegate shows it.
     OpenAgents,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),

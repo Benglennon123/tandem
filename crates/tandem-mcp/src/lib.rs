@@ -7,7 +7,7 @@
 //! Agents drive tandem with one tool, `execute`, which runs their JavaScript against the
 //! `tandem` API. See [`code`]. The only other tool is `screenshot`, in [`screenshot`],
 //! because a script cannot show the model an image. With recipes on there are also
-//! `list_recipes`, `run_recipe` and `save_recipe`. See ADR 0031.
+//! `list_recipes`, `run_recipe` and `save_recipe`.
 //!
 //! `execute` and the recipe tools need V8, so they are built only with the `code-mode`
 //! feature. The app always turns it on. Without it the crate still builds and tests the

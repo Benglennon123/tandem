@@ -1,5 +1,5 @@
 //! Holds a run's result until the human answers what it asked them to approve, so the
-//! agent gets the answer in the same call and carries on. See ADR 0065.
+//! agent gets the answer in the same call and carries on.
 
 use std::time::Duration;
 

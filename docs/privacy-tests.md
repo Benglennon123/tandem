@@ -1,6 +1,6 @@
 # Privacy tests
 
-How tandem's built-in ad and tracker blocking (ADR 0048) and its privacy do on the public test pages people use, next to other browsers. The site compatibility suite ([site-compat.md](site-compat.md)) checks that blocking breaks nothing. This page checks what it blocks.
+How tandem's built-in ad and tracker blocking and its privacy do on the public test pages people use, next to other browsers. The site compatibility suite ([site-compat.md](site-compat.md)) checks that blocking breaks nothing. This page checks what it blocks.
 
 ## Run it
 
@@ -20,7 +20,7 @@ The runner is `bench/sites/privacy.mjs`. Run one browser at a time. Two browsers
 
 - Same pages, same order, same waits, same clicks. One probe function runs in the page in both browsers: in tandem through `tandem.evaluate` over MCP `execute`, in Chrome through DevTools `Runtime.evaluate`. tandem's snapshot is kept beside it.
 - Both launch hidden and never take focus. tandem launches as `scripts/dev/launch-test.sh` does: `open -g -j`, `TANDEM_LAUNCH_BACKGROUND=1`, a temp profile, socket and CEF cache. Chrome launches as the site suite's baseline does: `open -g -j`, a temp profile, its window off screen, no extensions. Both quit with SIGTERM.
-- tandem waits 5 seconds after its socket opens, so the first page is not let through before the blocker has loaded. ADR 0048 lets requests through until then.
+- tandem waits 5 seconds after its socket opens, so the first page is not let through before the blocker has loaded. Requests go through until then.
 - Cover Your Tracks is started by pressing its "Test your browser" button with the same in-page click in both.
 - WebRTC gathers ICE candidates, which can make macOS ask for Local Network access. It runs only with `--webrtc on`, on a Mac where the app already has that access.
 
@@ -60,12 +60,12 @@ Read the scores with care:
 
 | Gap | Where it shows | Kind | Proposal |
 |---|---|---|---|
-| Generic hiding by class and id | turtlecute's two cosmetic tests, bait divs with classes such as `.adsbox`, `.textads` and `.banner_ads`. Likely also adblock-tester's one failed check, the gif banner's block visibility: its image is blocked but its box stays | Missing feature | Build the second step ADR 0048 names: collect a page's classes and ids in the render process, ask `adblock`'s `hidden_class_id_selectors`, and add what it returns to the hiding stylesheet. Brave and uBlock Origin do this. Measure style recalculation on a long page before shipping |
+| Generic hiding by class and id | turtlecute's two cosmetic tests, bait divs with classes such as `.adsbox`, `.textads` and `.banner_ads`. Likely also adblock-tester's one failed check, the gif banner's block visibility: its image is blocked but its box stays | Missing feature | Build the second step: collect a page's classes and ids in the render process, ask `adblock`'s `hidden_class_id_selectors`, and add what it returns to the hiding stylesheet. Brave and uBlock Origin do this. Measure style recalculation on a long page before shipping |
 | Phone, app and smart TV telemetry hosts | 43 of turtlecute's 126 hosts: Xiaomi, Oppo, Realme, Huawei, Yandex Metrica, Unity Ads, Apple's app analytics, Yahoo's ad hosts, TikTok's ad API | List coverage | These are DNS blocklist targets, not what EasyList and EasyPrivacy aim at. uBlock Origin's defaults add Peter Lowe's list and uBlock filters, Brave adds its own. Adding a list is a license and false positive decision for the human. Peter Lowe's terms and uBlock filters' GPL-3.0 both need checking first |
 | Bait scripts on the test site | turtlecute's `ads.js` and `pagead.js`, first party scripts on its own domain | List coverage, by design | EasyList does not list them. Nothing to do: a real site's script with those names is not an ad |
 | Fingerprint | Nearly unique on Cover Your Tracks and unique on browserleaks, in tandem and in Chrome alike. Same canvas signature, same 356 fonts | Missing feature, by design for now | tandem does what Chrome does. Fingerprint protection, as in Brave's farbling or Firefox's resist fingerprinting, is a separate decision. tandem's client hints name only Chromium, with no Google Chrome brand, and its `navigator.languages` is shorter than Chrome's. That sets it apart from Chrome in a fingerprint, as [site-compat.md](site-compat.md) notes |
 | Global Privacy Control | `navigator.globalPrivacyControl` is unset, and no `Sec-GPC` header is sent, as in Chrome | Missing feature | Brave and Firefox send GPC by default. It is one header and one property, but it changes what tandem tells every site, so it is the human's call |
-| Scriptlets | Not on these pages, but sites that rebuild ads or block blockers need them | Missing feature, by design | ADR 0048 leaves them out until a scriptlet source with a usable license is chosen |
+| Scriptlets | Not on these pages, but sites that rebuild ads or block blockers need them | Missing feature, by design | Left out until a scriptlet source with a usable license is chosen |
 | WebRTC | browserleaks: "No Leak". Host candidates are mDNS names, no local IP. The public IP shows through STUN | Same as Chrome | Chromium's default policy. Hiding the public IP needs a policy switch that breaks some calls. Leave as Chrome does |
 
 No small gap had a clear fix in code, so this work fixes none. The two biggest, generic hiding and more lists, are proposals above.

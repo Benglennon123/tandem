@@ -13,7 +13,7 @@
 # proprietary_codecs=true but FFmpeg's Chromium config and no OpenH264, so H.264 and
 # AAC decode only through VideoToolbox and AudioToolbox. The patches in cef-patches/
 # make that work. It installs the result where cef-dll-sys can use it.
-# See docs/cef-codecs.md and docs/adr/0060-h264-and-aac-through-macos.md.
+# See docs/cef-codecs.md.
 #
 # Phases, each safe to re-run:
 #   sync     depot_tools, Chromium and CEF at the pinned commit, CEF's patches and ours
