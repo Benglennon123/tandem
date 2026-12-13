@@ -53,6 +53,62 @@ async (expect, opts) => {
     out.wall = 'a blank page titled ' + document.title;
   }
 
+  // Text saying this browser is not supported, or asking to update or switch it.
+  const said = clip(document.title + ' ' + (document.body && document.body.innerText || '').slice(0, 20000), 20000);
+  const unsupported = /(browser|version)[^.!?\n]{0,40}\b(is not|isn't|is no longer|not|no longer) (supported|compatible)|unsupported browser|not supported (on|in|by) (this|your) browser|(update|upgrade) your browser|outdated browser|(switch to|use|try) (a |another )?(supported|different|newer|modern|compatible) browser|download (google )?chrome/i;
+  const sayMatch = said.match(unsupported);
+  if (sayMatch) {
+    const at = sayMatch.index;
+    out.unsupported = clip(said.slice(Math.max(0, at - 40), at + sayMatch[0].length + 40), 160);
+  }
+
+  // Web APIs sites test for before they offer a feature. Only the missing ones are
+  // listed, and the report names those Chrome has.
+  const has = {
+    RTCPeerConnection: 'RTCPeerConnection' in window,
+    getUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    getDisplayMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia),
+    requestMediaKeySystemAccess: 'requestMediaKeySystemAccess' in navigator,
+    MediaSource: 'MediaSource' in window,
+    serviceWorker: 'serviceWorker' in navigator,
+    PushManager: 'PushManager' in window,
+    Notification: 'Notification' in window,
+    PublicKeyCredential: 'PublicKeyCredential' in window,
+    IdentityCredential: 'IdentityCredential' in window,
+    PaymentRequest: 'PaymentRequest' in window,
+    WebAssembly: 'WebAssembly' in window,
+    webgl2: (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })(),
+    gpu: 'gpu' in navigator,
+    showOpenFilePicker: 'showOpenFilePicker' in window,
+    VideoEncoder: 'VideoEncoder' in window,
+    AudioWorkletNode: 'AudioWorkletNode' in window,
+    WebTransport: 'WebTransport' in window,
+    BroadcastChannel: 'BroadcastChannel' in window,
+    bluetooth: 'bluetooth' in navigator,
+    usb: 'usb' in navigator,
+    hid: 'hid' in navigator,
+    serial: 'serial' in navigator,
+    share: 'share' in navigator,
+    clipboardWrite: !!(navigator.clipboard && navigator.clipboard.write),
+    requestStorageAccess: 'requestStorageAccess' in document,
+    wakeLock: 'wakeLock' in navigator,
+    userAgentData: 'userAgentData' in navigator,
+    documentPictureInPicture: 'documentPictureInPicture' in window,
+    pictureInPictureEnabled: !!document.pictureInPictureEnabled,
+    remotePlayback: 'remote' in HTMLMediaElement.prototype,
+    presentation: 'presentation' in navigator,
+    speechRecognition: 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window,
+    speechSynthesis: 'speechSynthesis' in window,
+    setAppBadge: 'setAppBadge' in navigator,
+    getScreenDetails: 'getScreenDetails' in window,
+  };
+  out.apis_missing = Object.keys(has).filter((k) => !has[k]);
+  // The client hint brands, which some sites check before they say a browser is
+  // unsupported.
+  if (navigator.userAgentData) {
+    out.brands = navigator.userAgentData.brands.map((b) => b.brand + ' ' + b.version).join(', ');
+  }
+
   // A cookie or consent dialog. Noted only: the suite never answers one.
   const consent = all('#onetrust-banner-sdk, [id^=sp_message_container], .fc-consent-root, form[action*="consent."], #CybotCookiebotDialog, [aria-label*=cookie i][role=dialog], [class*=cookie-banner], #didomi-host, .qc-cmp2-container, #usercentrics-root') || [];
   out.consent = consent.some(visible);

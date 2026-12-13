@@ -17,7 +17,7 @@ just site-compat --baseline          # report only what changed since the newest
 just site-compat --only bbc --baseline bench/baselines/sites/2026-12-04.json
 ```
 
-Three more suites sit beside it, each described below: `just site-features` for web platform features on local pages, `just site-journeys` for a few steps on 15 key sites, and `just site-wide` for a shallow pass over about 360 top sites.
+Four more suites sit beside it, each described below: `just site-features` for web platform features on local pages, `just site-journeys` for a few steps on 15 key sites, `just site-everyday` for about 60 sites people who are not developers use, and `just site-wide` for a shallow pass over about 360 top sites.
 
 ## How it is quick
 
@@ -47,6 +47,10 @@ For each site, tandem opens an agent tab over MCP `execute`, loads the page, wai
 - what tandem's hiding stylesheet hid: it takes the stylesheet off for a moment, measures what it matched, checks the expected selectors again, and puts it back
 - for video sites, whether a muted `<video>` plays. For DRM sites, whether Widevine is offered
 - spinners still showing, and whether a consent dialog shows
+- text saying the browser is unsupported or out of date, or telling you to switch or download Chrome
+- which web APIs from a list of about 35 the browser lacks, such as WebRTC, FedCM, WebGPU, Web Bluetooth and the Badging API, and the client hint brands it sends
+
+Permissions a page asks for are recorded and never granted. In tandem the engine logs each permission prompt it shows (`prompt shown`), and each request it turns down without asking because it has no prompt for it (`permission request denied`), and the suite reads both from the log. No one answers the prompt. Chrome gets a recorder, run before the page's own script, that notes each ask (camera, microphone, screen, location, notifications, clipboard, MIDI, storage access) and refuses it at once. So Chrome never shows a prompt, and no device grant can reach macOS. tandem's page then waits where Chrome's hears no, which never favours tandem. A prompt in an agent tab hands the tab to the human, so a site that asks on load can't be read in tandem. Zoom's web client does this.
 
 The app's log adds what the page cannot see. The suite runs tandem with `RUST_LOG=info,tandem::console=debug,tandem::adblock=trace`, so the engine logs each console error and each blocked request. Both are off by default. It also logs a renderer that ended and a page that stopped responding.
 
@@ -87,6 +91,14 @@ Nothing in it asks for a person, so nothing shows on the screen. It never asks f
 `just site-journeys` takes a few steps on 15 key sites, logged out, in tandem and in Chrome: open a search's results and then a result, open a news article and scroll, play a video, pan a map with the keyboard, open a product from a search, open a repository's issues, a question, a guide and a story. The list is `bench/sites/journeys.toml`. Each step is a `click`, `scroll`, `press`, `expect` or `play`, run in the page by `bench/sites/journey.js`, the same code in both browsers. A step marked `navigates` must change the page's address. The journey stops at the first step that fails, and `expect` is checked on the page it ends on. A journey never signs in, submits a form or adds to a cart. Searches open by their results address. It takes about a minute.
 
 YouTube's player stops a video a script starts, in Chrome too, so its journey checks only that the player and title show. Vimeo's plays one.
+
+## Everyday sites
+
+`just site-everyday` runs the main suite's checks on `bench/sites/everyday.toml`: 61 sites people who are not developers use, which the main list does not have. They cover video meetings, office and design tools, streaming and music, shopping and checkout, banks, school and work sign-in, government, maps, airlines and booking. tandem runs with blocking on, beside Chrome. It takes about 3 minutes. Run it before a release, with `just site-compat --mode on --mode chrome` for the main list, which has the rest of the everyday sites: mail, Docs, Teams, WhatsApp, Netflix, Spotify, Amazon, Chase and PayPal.
+
+Its expectations are loose on purpose: something to click or type in, or a sign-in form. It looks for what the browser gets wrong more than for each site's content: "unsupported browser" text, a permission asked for or refused, a web API tandem lacks, and DRM.
+
+The results are below, under Results.
 
 ## The wide pass
 
@@ -137,7 +149,7 @@ The same in both: the user agent format, `navigator.platform`, `vendor`, plugins
 
 Still different, each needing a decision:
 
-- **Brands and version.** tandem's client hints name `Chromium` 156 and a GREASE brand. Chrome's name `Google Chrome` 158 too. tandem must not claim to be Google Chrome. CEF 156 is two major versions behind Chrome, and bot checks distrust old versions. Updating CEF closes the version gap. Adding a `tandem` brand, as Brave and Edge add theirs, is a choice to make.
+- **Brands.** tandem's client hints name `Chromium` 158 and a GREASE brand. Chrome's name `Google Chrome` 158 too. tandem must not claim to be Google Chrome. Since CEF 158 the versions match. On 2026-12-13 no site of 122 said tandem was unsupported, so the missing Chrome brand costs nothing seen yet. Adding a `tandem` brand, as Brave and Edge add theirs, is a choice to make.
 - **Where `Accept-Language` sits.** Chrome sends it last, after `Accept-Encoding`. tandem sends it after `Accept`, before the `Sec-Fetch` headers, on every request, because CEF adds it in its own request layer. Some bot checks read header order. Only a CEF patch moves it.
 - **Window size.** A human tab's `outerWidth` and `outerHeight` equal its inner size, since the page fills tandem's window, as in a full screen window. Chrome's outer height includes its toolbar. A tell for checks that look for headless browsers, and not one tandem can change without lying about its window.
 - **Replaced functions.** The media watcher's replacements read as native code, but without their names, as `function () { [native code] }`. Making them exact means replacing `Function.prototype.toString`, which checks also look for.
@@ -225,6 +237,7 @@ The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure 
 - `verdict.rs`: works, degraded or broken.
 - `diff.rs`: blocking on against off.
 - `report.rs`: the JSON and the summary.
+- `signals.rs`: what sites ask of the browser, tandem against Chrome: unsupported text, permissions and missing APIs.
 - `runs.rs`: repeats, the verdict most runs got, and flaky sites.
 - `regress.rs`: a run against a kept baseline.
 - `local.rs`: the fixture server for local feature pages.
@@ -238,7 +251,31 @@ To add a site, add it to `sites.toml` with selectors that show logged out, run `
 
 ## Results
 
-Kept runs live in `bench/baselines/sites/`: `2026-12-04.md` and `2026-12-05.md` for the main list, and `2026-12-05-features.md`, `-journeys.md` and `-wide.md` for the other suites. The wide pass's JSON is kept gzipped. Judge a kept run again with `--from`, or compare a new run with it with `--baseline FILE`.
+Kept runs live in `bench/baselines/sites/`: `2026-12-04.md` and `2026-12-05.md` for the main list, `2026-12-05-features.md`, `-journeys.md` and `-wide.md` for the other suites, and `2026-12-13-everyday.md` for the everyday sites. The wide pass's JSON is kept gzipped. Judge a kept run again with `--from`, or compare a new run with it with `--baseline FILE`.
+
+### 2026-12-13, everyday sites
+
+The everyday list and the main list, in tandem with blocking on and in Chrome, one run each, then the sites that differed again with blocking off and two runs. 122 sites in all. PostHog had almost nothing to add: in 90 days, two `page_load_failed` timeouts and one refused connection, and no `missing_feature`.
+
+| Category | Sites | What fails in tandem | Chrome | Likely cause |
+|---|---|---|---|---|
+| Video streaming | Netflix, Disney+, Prime Video, Max, Hulu, Apple TV, BBC iPlayer | Pages load, but no Widevine key system. Apple TV drew a blank page | Offers Widevine. Apple TV works | Widevine is kept out for now (`widevine.rs`). Apple TV: EasyPrivacy blocked the config it loads before it starts. Fixed |
+| Music | Spotify, Apple Music, Deezer, YouTube Music, SoundCloud | No Widevine on Spotify, Apple Music and Deezer | Offers Widevine | Widevine kept out |
+| Video meetings | Google Meet, Zoom, Zoom web client, Teams, Webex | The Zoom web client asks for notifications as it loads. The prompt hands the agent tab to the human, so it can't be read. Teams for work and Webex show nothing logged out | Zoom works, its ask refused. Teams and Webex the same | A prompt pauses the agent. Teams and Webex: the site's |
+| Office and design | Google Docs, Sheets, Microsoft 365, Notion, Figma, Canva | Nothing | Works | |
+| School and work sign-in | Google, Microsoft (2), Apple, Okta, Clever, Canvas, Google Classroom | Okta checks for the Okta Verify app on this Mac, and tandem refuses that local network access without asking | Same verdict. The probe can't see a local network prompt | tandem has no prompt for local network access |
+| Banking | Chase, Bank of America, Wells Fargo, Citi, Capital One, American Express, Barclays, HSBC UK, PayPal, Wise, Stripe | Nothing | Works | |
+| Shopping and checkout | Amazon and cart, Walmart and cart, Target and cart, Best Buy, Costco, AliExpress, Tesco, IKEA, eBay, Etsy, Apple bag, Allbirds cart | Nothing. eBay's and Etsy's selectors fail in both | Works | |
+| Government | GOV.UK and its sign-in, NHS, USA.gov, IRS, Login.gov, SSA | Nothing | Works | |
+| Maps | Google Maps, Apple Maps, Bing Maps, OpenStreetMap, Waze, Google Earth | Nothing | Works | |
+| Airlines and booking | United, Delta, American, Ryanair, British Airways, Booking.com, Airbnb, Expedia, Google Flights | Nothing tandem-only for sure. American drew nothing in both browsers on one run and in tandem only on the next. Booking.com is flaky in both | Same, flaky | The site's, until a third run says otherwise |
+| Every page | All | No `IdentityCredential`, the FedCM API behind "Sign in with Google" prompts | Has it | Missing in tandem's CEF build. Cause not yet known |
+
+No site said tandem was unsupported or out of date, and none did in Chrome. tandem sends the same user agent as Chrome 158. Its client hints name Chromium 158 without Google Chrome, and no site minded.
+
+Widevine and VMP: tandem keeps the CDM out, so every DRM site gets no key system: Netflix, Spotify, Disney+, Prime Video, Max, Hulu, Apple TV, Apple Music and Deezer. With `TANDEM_WIDEVINE=1`, Spotify's and Netflix's licence servers refuse every request with 403, because tandem has no VMP signature (see [media.md](media.md)). Disney+, Prime Video, Max and Hulu ask for a licence only once you are signed in and playing, so a logged-out run can't confirm them. They likely fail the same way, since they are known to check VMP too.
+
+Chrome failed some main list sites that tandem passed: Outlook, Teams, Amazon, PayPal and Instagram. Those are Chrome visits caught by bot checks or slow loads, and don't count for or against tandem.
 
 ### 2026-12-06, Vimeo plays again
 

@@ -17,6 +17,7 @@ pub mod observe;
 pub mod regress;
 pub mod report;
 pub mod runs;
+pub mod signals;
 pub mod tailor;
 pub mod tandem;
 pub mod verdict;

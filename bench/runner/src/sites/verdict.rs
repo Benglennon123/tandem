@@ -101,6 +101,9 @@ pub fn assess(site: &Site, obs: &Observation) -> Assessment {
         (None, true) => broken.push("the feature check did not run".to_owned()),
         _ => {}
     }
+    if let Some(said) = &probe.unsupported {
+        degraded.push(format!("says the browser is unsupported: \"{said}\""));
+    }
     if site.shallow {
         if broken.is_empty() && probe.text_chars == 0 && probe.visuals == 0 && probe.frames == 0 {
             broken.push("a blank page".to_owned());
@@ -387,6 +390,15 @@ pub(crate) mod tests {
             assess(&site(Some(Media::Video)), &obs).verdict,
             Verdict::Works
         );
+    }
+
+    #[test]
+    fn unsupported_browser_text_is_degraded() {
+        let mut obs = seen([true, true]);
+        probe(&mut obs).unsupported = Some("This browser is not supported".to_owned());
+        let a = assess(&site(None), &obs);
+        assert_eq!(a.verdict, Verdict::Degraded);
+        assert!(a.reasons[0].contains("unsupported"), "{:?}", a.reasons);
     }
 
     #[test]

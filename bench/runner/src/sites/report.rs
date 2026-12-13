@@ -248,6 +248,7 @@ pub fn markdown(results: &Results) -> String {
     out.push('\n');
 
     out.push_str(&worse_than_chrome(results));
+    out.push_str(&super::signals::section(results));
 
     for (verdict, heading) in [(Verdict::Broken, "Broken"), (Verdict::Degraded, "Degraded")] {
         let rows: Vec<&SiteResult> = results

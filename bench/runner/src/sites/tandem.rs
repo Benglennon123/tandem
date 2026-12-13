@@ -169,6 +169,7 @@ pub async fn visit(
         obs.blocked = facts.blocked;
         obs.crashed = facts.crashed;
         obs.hung = facts.hung;
+        obs.asks = facts.asks;
         tracing::info!(
             site = %site.name,
             mode = mode.label(),

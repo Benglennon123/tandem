@@ -23,3 +23,8 @@
 @@||px-cdn.net^
 @@||px-cloud.net^
 @@/perimeterx/px.
+!
+! Apple's web apps. tv.apple.com fetches its config from xp.apple.com/config/.../report/
+! before it starts, and draws nothing while EasyPrivacy blocks it. The reports
+! themselves, xp.apple.com/report/, stay blocked.
+@@||xp.apple.com/config/*/report/$xhr
