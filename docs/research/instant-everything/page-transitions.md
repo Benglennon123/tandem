@@ -66,6 +66,16 @@ Click around inside one site: MDN, Wikipedia, docs.rs, the Rust book, a news sit
 - Back to a page the back/forward cache let go: ghost history's picture covers the step. Any double motion?
 - With Reduce Motion on, only a short fade.
 
+## Round 2: smoother
+
+The human, after trying it: better, but could be smoother. Three causes in the first motion:
+
+- The old page faded out in 120 ms while the new one faded in over 240 ms, so halfway both were half see-through and the page dipped.
+- Chromium blends the two captures with `plus-lighter`, which brightens the middle of a cross-fade.
+- The two pages ran different durations and curves, so they did not move as one.
+
+Now it is a push. The old page stays solid, with `mix-blend-mode: normal`, and drifts 12 px the other way. The new page slides 32 px over it and is opaque by 60% of the way. Both share 320 ms and `ease-out`. Reduce Motion is unchanged.
+
 ## Open questions
 
 - Keep the header still. A shared `view-transition-name` on a site's header would hold it in place, but tandem cannot know a site's header in general.

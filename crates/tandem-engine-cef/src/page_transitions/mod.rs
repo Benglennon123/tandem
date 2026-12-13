@@ -4,8 +4,9 @@
 //! each main frame of an `http` or `https` page, before the page's scripts run.
 //! It adopts `transitions.css`, which turns on cross-document View Transitions
 //! for the page's own origin. Chromium then keeps the old page on screen until
-//! the new one can render, and the two move together: forward slides the new
-//! page in from the right, back from the left, over the brand's `layout`
+//! the new one can render, and the two move together as a push: the new page
+//! slides over the old one, from the right forward and the left back, while
+//! the old one stays solid and drifts a little, over the brand's `layout`
 //! motion. With Reduce Motion it is a short fade. A page that names its own
 //! transition types keeps its own. A hidden page skips it, and none lasts
 //! past `LIMIT_MS`, since a transition whose frames stop leaves an overlay

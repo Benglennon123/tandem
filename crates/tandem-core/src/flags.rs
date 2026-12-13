@@ -253,7 +253,7 @@ pub const GHOST_HISTORY: Flag = flag(
 pub const PAGE_TRANSITIONS: Flag = flag(
     "TANDEM_PAGE_TRANSITIONS",
     Kind::Product,
-    "Going to another page of the same site, the old page stays until the new one can show, and the new one slides in over `layout` motion, from the right going forward and the left going back. A short fade with Reduce Motion.",
+    "Going to another page of the same site, the old page stays until the new one can show, and the new one slides over it as a push, from the right going forward and the left going back. A short fade with Reduce Motion.",
     Unset::Off,
     "crates/tandem-engine-cef/src/page_transitions/mod.rs",
     None,
