@@ -60,6 +60,7 @@ wrap_jsdialog_handler! {
                 NewPrompt {
                     copy: dialog.copy(&host),
                     kind: PromptKind::Dialog(dialog),
+                    note: None,
                     browser: browser.clone(),
                     callback: Callback::Dialog(callback.clone()),
                     cef_prompt: None,
@@ -98,6 +99,7 @@ wrap_jsdialog_handler! {
                 NewPrompt {
                     copy: dialog.copy(&site::display_host(&url)),
                     kind: PromptKind::Dialog(dialog),
+                    note: None,
                     browser: browser.clone(),
                     callback: Callback::Dialog(callback.clone()),
                     cef_prompt: None,
@@ -178,6 +180,7 @@ wrap_permission_handler! {
                 &installed,
                 NewPrompt {
                     copy: site::permission_copy(&site::display_host(&url), &ask),
+                    note: Some(site::permission_note(&site::display_host(&url), &ask)),
                     kind: PromptKind::Permission(ask.clone()),
                     browser: browser.clone(),
                     callback: Callback::Media {
@@ -246,6 +249,7 @@ wrap_permission_handler! {
                 &installed,
                 NewPrompt {
                     copy: site::permission_copy(&site::display_host(&url), &ask),
+                    note: Some(site::permission_note(&site::display_host(&url), &ask)),
                     kind: PromptKind::Permission(ask.clone()),
                     browser: browser.clone(),
                     callback: Callback::Permission {

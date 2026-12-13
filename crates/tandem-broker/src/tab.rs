@@ -44,7 +44,8 @@ pub(crate) struct TabEntry {
     pub(crate) dialog: Option<OpenDialog>,
     /// What waits for the human's approval, while the tab is `AwaitingApproval`.
     pub(crate) held: Option<crate::guard::Held>,
-    /// What the human chose about the last approval, for the agent's next result.
+    /// What the human chose about the last approval, or what the page asked the
+    /// human for, for the agent's next result.
     pub(crate) outcome: Option<String>,
     /// How many times the agent gained control since the page was last cleared. Above
     /// zero the page may hold a password the human filled, and its password fields are

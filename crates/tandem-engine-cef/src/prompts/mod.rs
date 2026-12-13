@@ -9,8 +9,10 @@
 //! - Permission decisions are remembered per origin in [`SitePermissions`]. A saved
 //!   answer is reused without asking, except that a saved allow never applies to a
 //!   page an agent drives: the human decides each time.
-//! - When the page belongs to an agent, the prompt names the agent, and the agent is
-//!   paused through its [`PageOwner`] until the human answers.
+//! - When the page belongs to an agent, the prompt names the agent. A prompt the page
+//!   waits on, such as a dialog, pauses the agent through its [`PageOwner`] until the
+//!   human answers. A permission prompt leaves the tab with the agent, which is told
+//!   in a note. Only the human can allow it.
 //! - With no host installed, dialogs are suppressed and permissions denied, so a page
 //!   never hangs.
 //!
@@ -347,6 +349,8 @@ struct NewPrompt {
     browser: Browser,
     kind: PromptKind,
     copy: Copy,
+    /// What the agent is told when the page does not wait, in place of a pause.
+    note: Option<String>,
     callback: Callback,
     cef_prompt: Option<u64>,
     owner: Option<PageOwner>,
@@ -358,12 +362,23 @@ fn present(installed: &Installed, new: NewPrompt) {
         n.set(id + 1);
         id
     });
-    let attention = new.owner.as_ref().map(|o| o.attention.clone());
-    if let Some(attention) = &attention {
-        attention(Attention::Needed {
-            reason: new.copy.reason.clone(),
-        });
-    }
+    // Only a prompt the page waits on pauses the agent. Anything else the agent only
+    // hears about, and nothing follows when the human answers.
+    let attention = match (&new.owner, new.kind.blocks_page()) {
+        (Some(owner), true) => {
+            (owner.attention)(Attention::Needed {
+                reason: new.copy.reason.clone(),
+            });
+            Some(owner.attention.clone())
+        }
+        (Some(owner), false) => {
+            (owner.attention)(Attention::Asked {
+                note: new.note.clone().unwrap_or_else(|| new.copy.reason.clone()),
+            });
+            None
+        }
+        (None, _) => None,
+    };
     let browser = new.browser.identifier();
     PENDING.with(|p| {
         p.borrow_mut().insert(

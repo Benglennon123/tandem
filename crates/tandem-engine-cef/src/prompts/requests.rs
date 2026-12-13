@@ -24,6 +24,7 @@ pub(crate) fn ask_login(
         NewPrompt {
             copy: requests::login_copy(host, realm, is_proxy),
             kind: PromptKind::Login,
+            note: None,
             browser: browser.clone(),
             callback: Callback::Login(callback.clone()),
             cef_prompt: None,
@@ -53,6 +54,7 @@ pub(crate) fn ask_open_app(browser: &Browser, url: &str, scheme: &str, user_gest
         NewPrompt {
             copy: requests::open_app_copy(&site::display_host(&page), scheme),
             kind: PromptKind::OpenApp(url.to_owned()),
+            note: None,
             browser: browser.clone(),
             callback: Callback::OpenApp(url.to_owned()),
             cef_prompt: None,

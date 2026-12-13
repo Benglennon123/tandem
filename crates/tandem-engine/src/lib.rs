@@ -71,13 +71,21 @@ pub enum EngineError {
 /// A page's report that it needs the human, or no longer does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Attention {
-    /// The page shows a dialog or permission prompt only the human may answer.
+    /// The page waits on a prompt only the human may answer, such as a JavaScript
+    /// dialog. The agent pauses until [`Attention::Resolved`].
     Needed {
         /// One short line saying why, for the agent and the chrome.
         reason: String,
     },
     /// The human answered, or the prompt went away.
     Resolved,
+    /// The page asked the human for something it does not wait on, such as a site
+    /// permission. The agent keeps the tab and reads `note` in its next result. No
+    /// [`Attention::Resolved`] follows.
+    Asked {
+        /// One line for the agent.
+        note: String,
+    },
 }
 
 /// Receives [`Attention`] reports. Engines may call it from any thread.
