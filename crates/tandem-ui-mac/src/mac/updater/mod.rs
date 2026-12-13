@@ -10,6 +10,7 @@
 //! mid task is never cut off. Once an update is staged, [`ready`] says so in the
 //! chrome, and the human can restart into it.
 
+mod confirm;
 mod ready;
 mod warm;
 

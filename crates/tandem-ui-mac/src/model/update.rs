@@ -8,8 +8,10 @@ static READY: Mutex<Option<String>> = Mutex::new(None);
 
 /// The menu item that restarts tandem into the new version.
 pub const RESTART_MENU: &str = "Restart to update";
-/// The settings button that does the same.
+/// The settings button that does the same, and the confirm alert's restart button.
 pub const RESTART_BUTTON: &str = "Restart now";
+/// The confirm alert's button that keeps tandem open.
+pub const LATER_BUTTON: &str = "Later";
 
 /// Records that `version` has downloaded and installs when tandem quits.
 pub fn set_ready(version: &str) {
@@ -35,6 +37,16 @@ pub fn tooltip(version: &str) -> String {
 pub fn notice(version: &str) -> String {
     format!("tandem {version} is ready to install")
 }
+
+/// The confirm alert's title, before tandem restarts into `version`.
+#[must_use]
+pub fn confirm_title(version: &str) -> String {
+    format!("Restart to update to tandem {version}?")
+}
+
+/// The confirm alert's text: what a restart does to what is open.
+pub const CONFIRM_TEXT: &str = "tandem closes and opens again on the new version. \
+    Your windows and tabs come back. Agent tabs close, so any agent at work stops.";
 
 /// The version line in Settings, Updates: the version you have, and the one
 /// ready to install, if any.
@@ -64,6 +76,9 @@ mod tests {
             settings_line("0.1.0", Some("0.2.0")),
             RESTART_MENU.to_owned(),
             RESTART_BUTTON.to_owned(),
+            LATER_BUTTON.to_owned(),
+            confirm_title("0.2.0"),
+            CONFIRM_TEXT.to_owned(),
         ] {
             assert!(!line.contains('!'), "{line}");
             assert!(!line.contains("Tandem"), "{line}");

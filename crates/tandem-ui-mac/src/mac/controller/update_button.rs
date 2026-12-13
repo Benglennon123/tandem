@@ -1,6 +1,6 @@
 //! The restart to update button on the sidebar's tool shelf, once a new version has
 //! downloaded and waits to install. An arrow up in a circle, in ink like every tool,
-//! never the accent: the update is yours. A click restarts tandem into it. Until
+//! never the accent: the update is yours. A click asks, then restarts tandem into it. Until
 //! then it installs when tandem quits. What it says comes from
 //! [`crate::model::update`].
 
