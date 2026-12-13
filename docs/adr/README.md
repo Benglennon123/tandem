@@ -84,3 +84,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0077](0077-searches-the-engine-suggested-load-ahead.md) | Searches the engine suggested load ahead | Accepted |
 | [0078](0078-settings-as-cards-in-fewer-panes.md) | Settings as cards in fewer panes | Accepted |
 | [0080](0080-developer-tools-dock-in-the-tab.md) | Developer tools dock in the tab | Proposed |
+| [0081](0081-pages-move-into-the-next-one.md) | Pages move into the next one | Accepted |

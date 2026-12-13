@@ -1,6 +1,6 @@
 # Page transitions
 
-2026-12-12. Branch `t3/native-feeling-page-transitions`, local. Behind `TANDEM_PAGE_TRANSITIONS`, off.
+2026-12-12. Branch `t3/native-feeling-page-transitions`. Measured behind `TANDEM_PAGE_TRANSITIONS`, then turned on for everyone on 2026-12-13, with the flag removed. See ADR 0081.
 
 ## The idea
 
@@ -48,23 +48,11 @@ The bench times the new page's first paint, which a transition moves by about on
 
 ## Kept or not
 
-Not decided. By the round's rule, under 50 ms did not go up and memory went up, so it does not win on numbers. It is a feel change, and the human decides it. Branch stays local until then.
+Kept. By the round's rule, under 50 ms did not go up and memory went up, so it does not win on numbers. It is a feel change. The human tried it, asked for it smoother (round 2), and turned it on for everyone on 2026-12-13.
 
-## To try
+## What the human checked
 
-```sh
-just bundle-shell --release
-TANDEM_PAGE_TRANSITIONS=1 just shell
-```
-
-Click around inside one site: MDN, Wikipedia, docs.rs, the Rust book, a news site. Then go back and forward. Look for:
-
-- Does the page move in, from the right forward and from the left back, with no white frame?
-- Does it feel calmer, or slower? The move is 240 ms.
-- A quick click just after a page appears is lost. Is that noticeable?
-- Sites with fixed headers: the header slides with the page. Does that look wrong?
-- Back to a page the back/forward cache let go: ghost history's picture covers the step. Any double motion?
-- With Reduce Motion on, only a short fade.
+Clicking within a site, MDN first, and going back and forward. The first motion felt better than a cut but not smooth, which led to round 2.
 
 ## Round 2: smoother
 

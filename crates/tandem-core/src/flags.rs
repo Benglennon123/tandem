@@ -249,15 +249,6 @@ pub const GHOST_HISTORY: Flag = flag(
     "apps/tandem-shell/src/ghost_history.rs",
     None,
 );
-/// A page moves into the next one of its site, through View Transitions.
-pub const PAGE_TRANSITIONS: Flag = flag(
-    "TANDEM_PAGE_TRANSITIONS",
-    Kind::Product,
-    "Going to another page of the same site, the old page stays until the new one can show, and the new one slides over it as a push, from the right going forward and the left going back. A short fade with Reduce Motion.",
-    Unset::Off,
-    "crates/tandem-engine-cef/src/page_transitions/mod.rs",
-    None,
-);
 /// A site's tabs share a renderer, a few at a time, with CEF patch 0011.
 pub const SHARE_RENDERERS: Flag = flag(
     "TANDEM_SHARE_RENDERERS",
@@ -582,7 +573,6 @@ pub const ALL: &[Flag] = &[
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
     GHOST_HISTORY,
-    PAGE_TRANSITIONS,
     SHARE_RENDERERS,
     PASSKEYS,
     APPROVALS,
