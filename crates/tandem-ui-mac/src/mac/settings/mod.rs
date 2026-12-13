@@ -15,6 +15,7 @@
 mod about;
 mod account;
 mod agents;
+mod app_icon;
 mod appearance;
 mod default_browser;
 mod form;
@@ -167,11 +168,19 @@ pub(super) struct Cx {
     go_to: RefCell<Option<GoTo>>,
     /// Runs after an import finished and merged into history. Set by the welcome.
     imported: RefCell<Option<Box<dyn Fn()>>>,
+    /// The browser window the page covers, for site icons. `None` before one shows.
+    host: Option<CoverHost>,
 }
 
 impl Cx {
     /// A context for one page. `prefs` may be shared with another page.
-    fn new(mtm: MainThreadMarker, prefs: Rc<Prefs>, home: PathBuf, profile: PathBuf) -> Rc<Self> {
+    fn new(
+        mtm: MainThreadMarker,
+        prefs: Rc<Prefs>,
+        home: PathBuf,
+        profile: PathBuf,
+        host: Option<CoverHost>,
+    ) -> Rc<Self> {
         Rc::new(Self {
             mtm,
             prefs,
@@ -183,6 +192,7 @@ impl Cx {
             leave: RefCell::new(None),
             go_to: RefCell::new(None),
             imported: RefCell::new(None),
+            host,
         })
     }
 
@@ -190,6 +200,18 @@ impl Cx {
     /// Essentials while the human is still on the import step.
     fn set_imported(&self, f: impl Fn() + 'static) {
         *self.imported.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Asks for the icons of `pages` and calls `watcher` as each arrives.
+    fn request_site_icons(&self, pages: &[String], watcher: &super::IconWatcher) {
+        if let Some(host) = &self.host {
+            host.request_site_icons(pages, watcher);
+        }
+    }
+
+    /// The icon `url`'s site shows, once it has arrived.
+    fn site_icon(&self, url: &str) -> Option<std::sync::Arc<[u8]>> {
+        self.host.as_ref().and_then(|h| h.site_icon(url))
     }
 
     /// Tells the page an import finished and its history is merged.
@@ -456,7 +478,7 @@ impl SettingsUi {
             on_passwords: RefCell::new(None),
         });
         Self {
-            cx: Cx::new(mtm, prefs, home, profile),
+            cx: Cx::new(mtm, prefs, home, profile, None),
             page: RefCell::new(None),
             pane: std::cell::Cell::new(SettingsPane::default()),
             welcome: RefCell::new(None),
@@ -464,13 +486,14 @@ impl SettingsUi {
     }
 
     /// A fresh context on the shared settings, for one page.
-    fn page_cx(&self) -> Rc<Cx> {
+    fn page_cx(&self, host: &CoverHost) -> Rc<Cx> {
         let cx = &self.cx;
         Cx::new(
             cx.mtm,
             Rc::clone(&cx.prefs),
             cx.home.clone(),
             cx.profile.clone(),
+            Some(host.clone()),
         )
     }
 
@@ -492,7 +515,7 @@ impl SettingsUi {
             return;
         }
         self.close_pages();
-        let page = page::SettingsPage::new(self.page_cx(), host);
+        let page = page::SettingsPage::new(self.page_cx(&host), host);
         page.show(self.pane.get());
         *self.page.borrow_mut() = Some(page);
         tracing::info!("settings shown");
@@ -565,7 +588,7 @@ impl SettingsUi {
     }
 
     fn open_welcome(&self, host: CoverHost, resume: Option<tandem_settings::WelcomeResume>) {
-        let welcome = welcome::Welcome::new(self.page_cx(), host);
+        let welcome = welcome::Welcome::new(self.page_cx(&host), host);
         welcome.show(resume);
         *self.welcome.borrow_mut() = Some(welcome);
     }

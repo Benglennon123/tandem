@@ -110,6 +110,19 @@ impl Source {
         }
     }
 
+    /// The browser app's bundle identifier, which finds the app and its icon.
+    #[must_use]
+    pub fn bundle_id(self) -> &'static str {
+        match self {
+            Self::Safari => "com.apple.Safari",
+            Self::Chrome => "com.google.Chrome",
+            Self::Arc => "company.thebrowser.Browser",
+            Self::Brave => "com.brave.Browser",
+            Self::Zen => "app.zen-browser.zen",
+            Self::Firefox => "org.mozilla.firefox",
+        }
+    }
+
     /// Where the browser keeps its data, under the home folder `home`.
     #[must_use]
     pub fn data_dir(self, home: &Path) -> PathBuf {

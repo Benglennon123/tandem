@@ -595,11 +595,14 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `settings-search` | 28 pt | The height of the search field over the list |
 | `settings-body` | 496 pt | The width of a pane's body. The list, a 48 pt gap and the body sit centred on the sheet, 48 pt from its left edge at least. A narrow sheet tightens both to 24 pt |
 | `settings-gear` | `shelf-tool` | The gear, first on the sidebar's tool shelf. The toolbar's button size, so it reads as the way in |
+| `import-icon` | 32 pt | A browser's own app icon at the start of its import row, as Finder shows it |
+| `menu-icon` | 16 pt | A company's icon beside its name in a pop-up menu, such as each search engine's site icon |
 
 - The page sits on `sheet`, like any page. A native search field, "Search settings", heads the list. Typing keeps only the panes whose name or settings match and turns to the first. The pane's title sits level with the field, `heading` in `ink`. There is no line under it.
 - The list has three groups: General, Appearance, Tabs, Agents and Privacy with no header, then "Your things" and "tandem", each a `caption` header in `ink-3`. Rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
 - A pane's body is cards of settings, one row per setting. A card is `wash` with the 10 pt radius, its rows split by `rule` hairlines inset 16 pt. A row is 44 pt high at least: its name in `body` `ink` on the left, at most one short hint under it in `small` `ink-2`, and its control on the right. A short `caption` header in `ink-3` may head a card. A `small` `ink-2` line may follow one.
 - On and off is a native switch. A choice is a native pop-up menu, 160 pt wide at least. An action is a native button with a short verb, such as Show, Open or Allow. A state with no action is one `small` `ink-2` word, such as "Allowed". Picture tiles, as for the theme, run the card wide under their row's name.
+- When a row names another company, such as a browser to import from or a search engine, it shows that company's real icon: the app's own icon from macOS, or the site's icon. tandem never keeps a copy. A missing icon leaves the name alone, never a stand-in. Never the accent.
 - Hints say only what you need to decide. Longer explanations belong in the docs, not under a switch.
 - "Done" is a quiet button in `ink-2` at the foot of the list, its words on the list's words, `welcome-button` high. Escape does the same. Never the accent.
 - The sidebar's tool shelf starts with the gear, `settings-gear` in `ink-2` like the other tools, so the shelf reads as one family. It is first, on the favicon column, so it is found at a glance. The foot carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.

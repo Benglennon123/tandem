@@ -470,6 +470,14 @@ pub mod agents_page;
 /// The passwords page in Settings.
 pub mod passwords;
 
+/// Settings and the welcome.
+pub mod settings {
+    /// `import-icon`: a browser's app icon at the start of its import row.
+    pub const IMPORT_ICON: f64 = 32.0;
+    /// `menu-icon`: a company's icon beside its name in a pop-up menu.
+    pub const MENU_ICON: f64 = 16.0;
+}
+
 /// Web panels: small web pages docked beside the page.
 pub mod web_panel {
     /// The header over the top of a panel's page while the pointer is there:
