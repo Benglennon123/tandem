@@ -81,6 +81,7 @@ mod tests {
                     visit_count: 4,
                     last_visit_unix: 900,
                 }],
+                ..Imported::default()
             },
         }
     }

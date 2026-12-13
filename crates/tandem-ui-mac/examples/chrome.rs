@@ -534,6 +534,7 @@ fn main() -> anyhow::Result<()> {
                     page("https://developer.apple.com/documentation/appkit", "AppKit"),
                 ],
             }],
+            ..Default::default()
         });
         Ok(b)
     }

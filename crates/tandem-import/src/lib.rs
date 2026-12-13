@@ -14,7 +14,9 @@
 //!   pinned tabs and folders in `StorableSidebar.json` next to `User Data`.
 //! - Zen and Firefox keep `places.sqlite` in each profile folder under `Profiles`.
 //!   Zen also keeps its workspaces, pinned tabs, folders and Essentials in each
-//!   profile's session files, which become folders as Arc's spaces do.
+//!   profile's session files.
+//! - Arc's and Zen's sidebars also come back as an [`ImportedSidebar`], so tandem
+//!   can make the same spaces and Essentials.
 //!
 //! History databases are copied before they are read, so a running browser holding a
 //! lock is not a problem and its files are never written to.
@@ -36,6 +38,7 @@ mod logins;
 mod merge;
 mod passwords;
 mod safari;
+mod sidebar;
 mod sqlite;
 mod zen;
 
@@ -51,6 +54,7 @@ pub use passwords::{
     Keychain, PasswordImport, SafeStorage, SavedPassword, can_import_passwords,
     passwords_need_keychain, read_passwords,
 };
+pub use sidebar::{ImportedSidebar, ImportedSpace};
 
 /// Format version of the files in `<profile>/import/`.
 pub const VERSION: u32 = 1;
@@ -218,6 +222,10 @@ pub struct Imported {
     pub bookmarks: Vec<Bookmark>,
     /// History, newest first.
     pub history: Vec<HistoryEntry>,
+    /// The sidebar's spaces and tiles, from Arc and Zen. Its pages are in
+    /// `bookmarks` too.
+    #[serde(default, skip_serializing_if = "ImportedSidebar::is_empty")]
+    pub sidebar: ImportedSidebar,
 }
 
 /// The file written to `<profile>/import/<browser>.json`.
@@ -352,6 +360,7 @@ pub fn read(source: Source, home: &Path, scratch: &Path) -> Result<Imported, Imp
         Source::Zen | Source::Firefox => firefox::read(source, &dir, scratch)?,
     };
     data.bookmarks.retain(|b| is_web_url(&b.url));
+    data.sidebar.retain(is_web_url);
     data.history.retain(|h| is_web_url(&h.url));
     data.history = merge_history(data.history);
     Ok(data)

@@ -22,7 +22,9 @@ pub(crate) fn read(source: Source, dir: &Path, scratch: &Path) -> Result<Importe
         let db = profile.join("places.sqlite");
         let conn = open_copy(source, &db, scratch, &format!("places-{i}.sqlite"))?;
         if source == Source::Zen {
-            out.bookmarks.extend(zen::read_sidebar(profile, &conn));
+            let (sidebar, bookmarks) = zen::read_sidebar(profile, &conn);
+            out.bookmarks.extend(bookmarks);
+            out.sidebar.extend(sidebar);
         }
         out.bookmarks.extend(read_bookmarks(&conn, &db)?);
         out.history.extend(read_history(&conn, &db)?);

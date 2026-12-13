@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::Bookmark;
+use crate::{Bookmark, ImportedSidebar, ImportedSpace};
 
 /// Folder name used for Zen's Essentials.
 pub(super) const ESSENTIALS_FOLDER: &str = "Essentials";
@@ -67,50 +67,56 @@ impl Sidebar {
         self.spaces.is_empty() && self.pins.is_empty()
     }
 
-    /// The sidebar as bookmarks: Essentials first, then each workspace in order,
-    /// then pins whose workspace is unknown.
-    pub(super) fn bookmarks(&self) -> Vec<Bookmark> {
+    /// The sidebar as tandem imports it, and the pins whose workspace is unknown.
+    /// A pin's folder is its path inside its workspace.
+    pub(super) fn split(&self) -> (ImportedSidebar, Vec<Bookmark>) {
         let folders: HashMap<&str, &Folder> =
             self.folders.iter().map(|f| (f.id.as_str(), f)).collect();
         let known: HashSet<&str> = self.spaces.iter().map(|s| s.id.as_str()).collect();
-        let mut out = Vec::with_capacity(self.pins.len());
-        let essentials = self.pins.iter().filter(|p| p.essential);
-        push(&mut out, essentials, Some(ESSENTIALS_FOLDER), &folders);
-        for space in &self.spaces {
-            let pins = self
-                .pins
-                .iter()
-                .filter(|p| !p.essential && p.space.as_deref() == Some(space.id.as_str()));
-            push(&mut out, pins, Some(space.name.trim()), &folders);
-        }
+        let mark = |pin: &Pin| Bookmark {
+            title: pin.title.clone(),
+            url: pin.url.clone(),
+            folder: path(pin.folder.as_deref(), &folders),
+        };
+        let essentials = self
+            .pins
+            .iter()
+            .filter(|p| p.essential)
+            .map(|p| Bookmark {
+                folder: Vec::new(),
+                ..mark(p)
+            })
+            .collect();
+        let spaces = self
+            .spaces
+            .iter()
+            .map(|space| ImportedSpace {
+                name: space.name.trim().to_owned(),
+                pinned: self
+                    .pins
+                    .iter()
+                    .filter(|p| !p.essential && p.space.as_deref() == Some(space.id.as_str()))
+                    .map(mark)
+                    .collect(),
+            })
+            .collect();
         let lost = self
             .pins
             .iter()
-            .filter(|p| !p.essential && p.space.as_deref().is_none_or(|s| !known.contains(s)));
-        push(&mut out, lost, None, &folders);
-        out
-    }
-}
-
-/// Adds `pins` under `top`, each in its own folder path.
-fn push<'a>(
-    out: &mut Vec<Bookmark>,
-    pins: impl Iterator<Item = &'a Pin>,
-    top: Option<&str>,
-    folders: &HashMap<&str, &Folder>,
-) {
-    for pin in pins {
-        let mut folder: Vec<String> = top
-            .filter(|t| !t.is_empty())
-            .map(str::to_owned)
-            .into_iter()
+            .filter(|p| !p.essential && p.space.as_deref().is_none_or(|s| !known.contains(s)))
+            .map(mark)
             .collect();
-        folder.extend(path(pin.folder.as_deref(), folders));
-        out.push(Bookmark {
-            title: pin.title.clone(),
-            url: pin.url.clone(),
-            folder,
-        });
+        (ImportedSidebar { essentials, spaces }, lost)
+    }
+
+    /// The sidebar as bookmarks: Essentials in a folder named "Essentials", then
+    /// each workspace's pinned tabs under its name, then pins whose workspace is
+    /// unknown.
+    pub(super) fn bookmarks(&self) -> Vec<Bookmark> {
+        let (sidebar, lost) = self.split();
+        let mut out = sidebar.bookmarks(ESSENTIALS_FOLDER);
+        out.extend(lost);
+        out
     }
 }
 
@@ -204,6 +210,34 @@ mod tests {
                 ("https://n.test/", vec![]),
             ]
         );
+    }
+
+    #[test]
+    fn split_keeps_folders_inside_each_workspace() {
+        let sidebar = Sidebar {
+            spaces: vec![Space {
+                id: "s1".into(),
+                name: " Work ".into(),
+            }],
+            folders: vec![folder("f1", "Docs", None)],
+            pins: vec![
+                pin("https://e.test/", Some("s1"), Some("f1"), true),
+                pin("https://a.test/", Some("s1"), Some("f1"), false),
+                pin("https://d.test/", Some("gone"), None, false),
+            ],
+        };
+        let (imported, lost) = sidebar.split();
+        assert_eq!(imported.essentials[0].url, "https://e.test/");
+        assert!(
+            imported.essentials[0].folder.is_empty(),
+            "tiles hold no folders"
+        );
+        assert_eq!(imported.spaces[0].name, "Work");
+        assert_eq!(
+            folders_of(&imported.spaces[0].pinned),
+            [("https://a.test/", vec!["Docs"])]
+        );
+        assert_eq!(folders_of(&lost), [("https://d.test/", vec![])]);
     }
 
     #[test]

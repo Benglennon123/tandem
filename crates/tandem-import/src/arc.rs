@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::{Bookmark, ImportError, Imported, Source, chrome};
+use crate::{Bookmark, ImportError, Imported, ImportedSidebar, ImportedSpace, Source, chrome};
 
 /// Folder name used for Arc's top-bar favorites.
 const FAVORITES_FOLDER: &str = "Favorites";
@@ -32,7 +32,12 @@ pub(crate) fn read(dir: &Path, scratch: &Path) -> Result<Imported, ImportError> 
         // The sidebar is extra. If only `User Data` was picked, macOS may block it,
         // and the profiles still import.
         match read_sidebar(path) {
-            Ok(bookmarks) => out.bookmarks.extend(bookmarks),
+            Ok(found) => {
+                out.bookmarks
+                    .extend(found.sidebar.bookmarks(FAVORITES_FOLDER));
+                out.bookmarks.extend(found.loose);
+                out.sidebar = found.sidebar;
+            }
             Err(error) if !out.history.is_empty() || !out.bookmarks.is_empty() => {
                 tracing::warn!(%error, "Arc sidebar not read");
             }
@@ -46,8 +51,17 @@ pub(crate) fn read(dir: &Path, scratch: &Path) -> Result<Imported, ImportError> 
     Ok(out)
 }
 
-/// Parses Arc's `StorableSidebar.json` into bookmarks with space/folder hierarchy.
-pub(crate) fn read_sidebar(path: &Path) -> Result<Vec<Bookmark>, ImportError> {
+/// What Arc's sidebar file held.
+#[derive(Debug, Default)]
+struct ArcSidebar {
+    /// Favorites and each space's pinned tabs.
+    sidebar: ImportedSidebar,
+    /// Pinned items under no known space, with their folder path.
+    loose: Vec<Bookmark>,
+}
+
+/// Parses Arc's `StorableSidebar.json`.
+fn read_sidebar(path: &Path) -> Result<ArcSidebar, ImportError> {
     let bytes = fs::read(path).map_err(|e| Source::Arc.io_error(path, e))?;
     let root: Value = serde_json::from_slice(&bytes).map_err(|e| ImportError::Bookmarks {
         path: path.to_owned(),
@@ -75,44 +89,49 @@ enum ItemKind {
     Container,
 }
 
-fn parse_sidebar(root: &Value) -> Vec<Bookmark> {
+fn parse_sidebar(root: &Value) -> ArcSidebar {
     let containers = root
         .pointer("/sidebar/containers")
         .or_else(|| root.get("containers"))
         .and_then(Value::as_array);
-    let Some(containers) = containers else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for container in containers {
-        out.extend(parse_container(container));
+    let mut out = ArcSidebar::default();
+    for container in containers.into_iter().flatten() {
+        parse_container(container, &mut out);
     }
     out
 }
 
-fn parse_container(container: &Value) -> Vec<Bookmark> {
+fn parse_container(container: &Value, out: &mut ArcSidebar) {
     let items = parse_items(container.get("items"));
     if items.is_empty() {
-        return Vec::new();
+        return;
     }
     let spaces = parse_spaces(container.get("spaces"));
     let top_apps = parse_id_list(container.get("topAppsContainerIDs"));
-
-    let mut out = Vec::new();
     let mut visited = std::collections::HashSet::new();
 
     for top_id in &top_apps {
-        let mut path = vec![FAVORITES_FOLDER.to_owned()];
-        walk_item(top_id, &items, &mut path, &mut visited, &mut out);
+        let mut tiles = Vec::new();
+        walk_item(top_id, &items, &mut Vec::new(), &mut visited, &mut tiles);
+        // Favorites are tiles, which hold no folders.
+        out.sidebar
+            .essentials
+            .extend(tiles.into_iter().map(|t| Bookmark {
+                folder: Vec::new(),
+                ..t
+            }));
     }
 
-    for (space_name, pinned_id) in &spaces {
-        let mut path = if space_name.is_empty() {
-            Vec::new()
-        } else {
-            vec![space_name.clone()]
-        };
-        walk_item(pinned_id, &items, &mut path, &mut visited, &mut out);
+    for (name, pinned_id) in spaces {
+        let mut pinned = Vec::new();
+        walk_item(
+            &pinned_id,
+            &items,
+            &mut Vec::new(),
+            &mut visited,
+            &mut pinned,
+        );
+        out.sidebar.spaces.push(ImportedSpace { name, pinned });
     }
 
     // Any remaining root folders or tabs that were not linked under spaces/topApps.
@@ -127,11 +146,8 @@ fn parse_container(container: &Value) -> Vec<Bookmark> {
         .collect();
     leftover_ids.sort();
     for id in leftover_ids {
-        let mut path = Vec::new();
-        walk_item(id, &items, &mut path, &mut visited, &mut out);
+        walk_item(id, &items, &mut Vec::new(), &mut visited, &mut out.loose);
     }
-
-    out
 }
 
 fn walk_item(
@@ -387,6 +403,29 @@ mod tests {
                     url: "https://linear.app/".into(),
                     folder: vec!["Work".into()],
                 },
+            ]
+        );
+        let tiles: Vec<&str> = data
+            .sidebar
+            .essentials
+            .iter()
+            .map(|b| b.url.as_str())
+            .collect();
+        assert_eq!(tiles, ["https://github.com/"]);
+        assert!(data.sidebar.essentials[0].folder.is_empty());
+        assert_eq!(data.sidebar.spaces.len(), 1);
+        let work = &data.sidebar.spaces[0];
+        assert_eq!(work.name, "Work");
+        let pinned: Vec<(&str, &[String])> = work
+            .pinned
+            .iter()
+            .map(|b| (b.url.as_str(), b.folder.as_slice()))
+            .collect();
+        assert_eq!(
+            pinned,
+            [
+                ("https://docs.rs/", &["Rust".to_owned()][..]),
+                ("https://linear.app/", &[][..]),
             ]
         );
     }

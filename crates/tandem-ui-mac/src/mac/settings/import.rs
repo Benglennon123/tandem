@@ -400,7 +400,7 @@ impl ImportSection {
                     .prefs
                     .update(|s| set_record(&mut s.import, source, record));
                 if self.cx.prefs.get().import.add_to_sidebar {
-                    let setup = ImportSetup::from_bookmarks(&data.bookmarks);
+                    let setup = ImportSetup::from_import(&data);
                     let added = self.cx.prefs.add_import(&setup);
                     if let Some(row) = self.row(source) {
                         *row.added.borrow_mut() = added;
