@@ -171,6 +171,15 @@ impl Field {
     }
 }
 
+/// One row of a prompt, chosen as its answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Row {
+    /// The main line, such as an account's name.
+    pub name: String,
+    /// The line under it, such as the account's email. May be empty.
+    pub detail: String,
+}
+
 /// What the human sees for a prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copy {

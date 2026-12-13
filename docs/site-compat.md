@@ -269,7 +269,7 @@ The everyday list and the main list, in tandem with blocking on and in Chrome, o
 | Government | GOV.UK and its sign-in, NHS, USA.gov, IRS, Login.gov, SSA | Nothing | Works | |
 | Maps | Google Maps, Apple Maps, Bing Maps, OpenStreetMap, Waze, Google Earth | Nothing | Works | |
 | Airlines and booking | United, Delta, American, Ryanair, British Airways, Booking.com, Airbnb, Expedia, Google Flights | Nothing tandem-only for sure. American drew nothing in both browsers on one run and in tandem only on the next. Booking.com is flaky in both | Same, flaky | The site's, until a third run says otherwise |
-| Every page | All | No `IdentityCredential`, the FedCM API behind "Sign in with Google" prompts | Has it | Missing in tandem's CEF build. Cause not yet known |
+| Every page | All | No `IdentityCredential`, the FedCM API behind "Sign in with Google" prompts | Has it | Off on purpose: CEF 158 crashed when a page asked for FedCM. CEF patch 0016 and `TANDEM_FEDCM=1` turn it on, with tandem's own account chooser (#488) |
 
 No site said tandem was unsupported or out of date, and none did in Chrome. tandem sends the same user agent as Chrome 158. Its client hints name Chromium 158 without Google Chrome, and no site minded.
 

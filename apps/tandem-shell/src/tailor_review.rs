@@ -143,6 +143,7 @@ fn show(tab: TabId, browser: &LiveBrowser, tailor: &Tailor) {
         message: review.message,
         code: Some(review.code),
         fields: Vec::new(),
+        rows: Vec::new(),
         accept: tailors::APPROVE.to_owned(),
         decline: Some(tailors::DISCARD.to_owned()),
         also: Some(tailors::NOT_NOW.to_owned()),
@@ -180,7 +181,7 @@ fn answer(choice: Choice, id: &str, key: (String, String)) {
             }
             Err(error) => tracing::warn!(%error, "could not approve a tailor"),
         },
-        Choice::Decline => {
+        Choice::Decline | Choice::Row(_) => {
             if let Err(error) = store.discard(id) {
                 tracing::warn!(%error, "could not discard a tailor");
             }

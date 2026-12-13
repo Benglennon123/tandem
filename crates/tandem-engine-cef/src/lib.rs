@@ -89,6 +89,9 @@ pub mod passkeys;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod password_memory;
 pub mod passwords;
+// Only the macOS `cef` build turns it on. Its pure parts are tested everywhere.
+#[cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
+mod fedcm;
 pub mod pip;
 pub mod place;
 #[cfg(all(feature = "cef", target_os = "macos"))]

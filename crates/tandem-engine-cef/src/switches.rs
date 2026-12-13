@@ -57,12 +57,6 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// ends the app. Google Meet hit it on every camera grant. Without the elements,
 /// pages fall back to `getUserMedia` and the Geolocation API.
 ///
-/// `FedCm` turns off the browser's own "Sign in with Google" prompt. CEF 158 has
-/// no FedCM dialog in Alloy style, and the browser process reads a null pointer
-/// when a page asks for one. claude.ai's sign-in page did, with Google signed in,
-/// and tandem crashed on every launch that restored it. Without FedCM, Google's
-/// sign-in script falls back to its own iframe and popup.
-///
 /// `ClearUndecryptablePasswords` deletes every saved login Chromium's key does not
 /// open when it reads the store, passwords on or off. So one launch of a build on the
 /// mock keychain would wipe the logins of a signed build's profile.
@@ -82,7 +76,6 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "UserMediaElementLegacy",
     "GeolocationElement",
     "WebAppInstallation",
-    "FedCm",
     "ClearUndecryptablePasswords",
     "ContextualCueing",
     "GlicZeroStateSuggestions",
@@ -349,17 +342,6 @@ mod tests {
                 },
             ]
         );
-    }
-
-    #[test]
-    fn browser_turns_off_fedcm_which_crashes_alloy() {
-        let s = for_browser(Vec::new(), Vec::new());
-        let disabled = s
-            .iter()
-            .find(|s| s.name == "disable-features")
-            .and_then(|s| s.value.as_deref())
-            .unwrap_or_default();
-        assert!(disabled.split(',').any(|f| f == "FedCm"));
     }
 
     #[test]

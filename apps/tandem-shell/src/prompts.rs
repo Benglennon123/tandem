@@ -14,7 +14,7 @@ use tandem_access::Access;
 use tandem_core::SitePermission;
 use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
 use tandem_session::SitePermissions;
-use tandem_ui_mac::mac::{Choice, PromptField, PromptSpec, TabPrompt};
+use tandem_ui_mac::mac::{Choice, PromptField, PromptRow, PromptSpec, TabPrompt};
 
 use crate::notifications;
 
@@ -103,6 +103,16 @@ impl PromptHost for Host {
             return;
         };
         let asks_notifications = matches!(&kind, PromptKind::Permission(p) if p.contains(&SitePermission::Notifications));
+        let rows = match &kind {
+            PromptKind::SignIn { rows, .. } => rows
+                .iter()
+                .map(|row| PromptRow {
+                    name: row.name.clone(),
+                    detail: row.detail.clone(),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
         let spec = PromptSpec {
             site: None,
             code: None,
@@ -118,16 +128,21 @@ impl PromptHost for Host {
                     secret: f.secret,
                 })
                 .collect(),
+            rows,
             accept: copy.accept,
             decline: copy.decline,
             also: None,
             modal: kind.blocks_page(),
-            takes_focus: true,
+            takes_focus: kind.takes_focus(),
         };
         let on_answer = Box::new(move |choice: Choice, fields: Vec<String>| {
             let accepted = choice.accepted();
             let closed = OPEN.with(|open| open.borrow_mut().remove(&id));
             drop(closed);
+            if let Choice::Row(index) = choice {
+                reply.pick(index);
+                return;
+            }
             if accepted && asks_notifications {
                 notifications::request_authorization();
             }

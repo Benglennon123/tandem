@@ -111,6 +111,7 @@ fn show(tab: TabId, copy: &NoticeCopy, first: bool) {
         title: copy.title.clone(),
         message: copy.message.clone(),
         fields: Vec::new(),
+        rows: Vec::new(),
         accept: copy.accept.to_owned(),
         decline: copy.decline.map(str::to_owned),
         also: None,

@@ -330,6 +330,8 @@ fn append_browser_switches(command_line: &mut CommandLine) {
             value: None,
         });
     }
+    // FedCM stays off unless asked for and this CEF has patch 0016. See `fedcm`.
+    extra.extend(crate::fedcm::switches(crate::fedcm::enabled()));
     let switches = crate::switches::for_browser(present, extra);
     let extensions = EXTENSION_DIRS.get().map(Vec::as_slice).unwrap_or_default();
     for switch in crate::switches::with_extensions(switches, extensions) {

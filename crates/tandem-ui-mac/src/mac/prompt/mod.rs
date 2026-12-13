@@ -48,7 +48,10 @@ pub struct PromptSpec {
     pub code: Option<String>,
     /// Text fields, in order. Empty for none.
     pub fields: Vec<PromptField>,
-    /// The button that accepts.
+    /// Rows to choose from, such as accounts to sign in with. Choosing one answers.
+    /// Empty for none.
+    pub rows: Vec<PromptRow>,
+    /// The button that accepts. Empty for none, when the rows are the answers.
     pub accept: String,
     /// The button that declines, if there is a choice.
     pub decline: Option<String>,
@@ -81,6 +84,15 @@ pub struct PromptField {
     pub secret: bool,
 }
 
+/// One row to choose on a prompt.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PromptRow {
+    /// The main line, such as an account's name.
+    pub name: String,
+    /// The line under it, such as the account's email. May be empty.
+    pub detail: String,
+}
+
 /// Which button the human chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
@@ -90,6 +102,8 @@ pub enum Choice {
     Also,
     /// The decline button, or Escape.
     Decline,
+    /// The [`PromptSpec::rows`] row at this index.
+    Row(usize),
 }
 
 impl Choice {
@@ -129,6 +143,7 @@ struct Button {
 pub(crate) struct PromptIvars {
     modal: bool,
     has_decline: bool,
+    has_accept: bool,
     over: Retained<NSView>,
     card: RefCell<Option<Retained<Surface>>>,
     buttons: RefCell<Vec<Button>>,
@@ -211,7 +226,7 @@ define_class!(
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             match event.keyCode() {
-                KEY_RETURN | KEY_ENTER => self.answer(Choice::Accept),
+                KEY_RETURN | KEY_ENTER => self.submit_key(),
                 KEY_ESCAPE => self.escape(),
                 // SAFETY: passes other keys on to NSView's own keyDown:.
                 _ => unsafe { msg_send![super(self), keyDown: event] },
@@ -227,7 +242,7 @@ define_class!(
         /// Return from inside the text field.
         #[unsafe(method(submit:))]
         fn submit(&self, _sender: Option<&AnyObject>) {
-            self.answer(Choice::Accept);
+            self.submit_key();
         }
     }
 
@@ -250,8 +265,19 @@ impl PromptView {
         })
     }
 
+    /// Return accepts, if there is an accept button. A prompt whose rows are the
+    /// answers waits for a click on one.
+    fn submit_key(&self) {
+        if self.ivars().has_accept {
+            self.answer(Choice::Accept);
+        }
+    }
+
     fn escape(&self) {
         // An alert has nothing to decline. Escape closes it, as OK would.
+        if !self.ivars().has_decline && !self.ivars().has_accept {
+            return;
+        }
         self.answer(if self.ivars().has_decline {
             Choice::Decline
         } else {
@@ -347,6 +373,7 @@ impl TabPrompt {
         let this = PromptView::alloc(mtm).set_ivars(PromptIvars {
             modal: spec.modal,
             has_decline: spec.decline.is_some(),
+            has_accept: !spec.accept.is_empty(),
             over: over.retain(),
             card: RefCell::new(None),
             buttons: RefCell::new(Vec::new()),

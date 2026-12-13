@@ -60,6 +60,7 @@ impl Fallback {
             title: copy.title,
             message: copy.message,
             fields: Vec::new(),
+            rows: Vec::new(),
             accept: copy.accept.to_owned(),
             decline: Some(copy.decline.to_owned()),
             also: copy.also.map(str::to_owned),
@@ -74,7 +75,8 @@ impl Fallback {
             let choice = match choice {
                 CardChoice::Accept => Choice::Accept,
                 CardChoice::Also => Choice::Also,
-                CardChoice::Decline => Choice::Decline,
+                // An approval card has no rows.
+                CardChoice::Decline | CardChoice::Row(_) => Choice::Decline,
             };
             controller.with_state(|s| s.answer_approval(tab, choice));
             controller.flush_requests();

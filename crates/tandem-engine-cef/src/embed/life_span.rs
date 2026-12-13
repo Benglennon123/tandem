@@ -107,6 +107,8 @@ wrap_life_span_handler! {
                     // See `passwords`.
                     let owned = self.owner.lock().map(|o| o.is_some()).unwrap_or(true);
                     crate::passwords::arrived(&live, self.events.clone(), owned);
+                    // So does FedCM sign-in, with the same rule. See `fedcm`.
+                    crate::fedcm::arrived(&live, self.events.clone(), self.private, owned);
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {
@@ -140,6 +142,7 @@ wrap_life_span_handler! {
                 no_store::forget(browser.identifier());
                 devtools::forget(browser.identifier());
                 crate::passwords::forget(browser.identifier());
+                crate::fedcm::forget(browser.identifier());
                 crate::sign_in_guard::browser::forget(browser.identifier());
                 crate::live::closed(crate::live::Kind::Embedded);
                 browsers::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));

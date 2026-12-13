@@ -38,6 +38,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` |
 | `TANDEM_PICTURE_BOOK` | Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints. | On | `apps/tandem-shell/src/picture_book/mod.rs` |
 | `TANDEM_PASSWORDS` | Saved passwords fill in the human's tabs, a sign-in offers to save, Settings > Passwords lists them, and Settings > Import brings passwords from other browsers. On without it in a build signed with a keychain access group, where the store's key is real. Turns them on in any other build too, where the key is a constant, so use only made-up logins there. Needs CEF patches 0012 and 0014. | Off | `crates/tandem-engine-cef/src/passwords/mod.rs` |
+| `TANDEM_FEDCM` | Sites can use FedCM, the sign-in Chrome uses for "Sign in with Google". The account chooser shows over the tab, only in the human's tabs. Needs CEF patch 0016: a CEF without it keeps FedCM off, since it crashes there. | Off | `crates/tandem-engine-cef/src/fedcm/mod.rs` |
 | `TANDEM_ONE_LIVE_PAGE` | Quiet background tabs unload after 120 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input. | On | `apps/tandem-shell/src/settings.rs` |
 | `TANDEM_DISCARD_KEEPS_HISTORY` | An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009. | On | `crates/tandem-engine-cef/src/embed/discard.rs` |
 | `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. `0` turns it off. | On | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` |
@@ -147,7 +148,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 Set in code for every build, release included:
 
 - `--use-mock-keychain`, in `tandem-engine-cef/src/runtime.rs`, in every build not signed with a keychain access group. Dev builds are such builds. A release signed with `TANDEM_PROVISIONING_PROFILE` keeps Chromium's key in the data protection keychain instead.
-- `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation,FedCm`, in `switches.rs`.
+- `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation`, in `switches.rs`, with `FedCm` added unless `TANDEM_FEDCM` is on and the framework has patch 0016, in `fedcm/mod.rs`.
 - `--enable-features=BackForwardCacheSize:cache_size/2`, in `switches.rs`.
 - `--load-extension` with the helper and installed extensions.
 

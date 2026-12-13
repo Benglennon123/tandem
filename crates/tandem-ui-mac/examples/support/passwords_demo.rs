@@ -166,6 +166,7 @@ pub(super) fn save_card(
         }),
         code: None,
         fields: Vec::new(),
+        rows: Vec::new(),
         accept: copy.accept.to_owned(),
         decline: Some(copy.decline.to_owned()),
         also: copy.never.map(str::to_owned),

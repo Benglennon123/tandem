@@ -81,6 +81,7 @@ pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
             letter: copy.letter,
         }),
         fields: Vec::new(),
+        rows: Vec::new(),
         accept: copy.accept.to_owned(),
         decline: Some(copy.decline.to_owned()),
         also: copy.never.map(str::to_owned),
@@ -92,7 +93,7 @@ pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
         let answer = match choice {
             Choice::Accept => SaveAnswer::Save,
             Choice::Also => SaveAnswer::Never,
-            Choice::Decline => SaveAnswer::NotNow,
+            Choice::Decline | Choice::Row(_) => SaveAnswer::NotNow,
         };
         let browser = STATE.with(|s| {
             let mut s = s.borrow_mut();

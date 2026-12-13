@@ -32,13 +32,15 @@ use tandem_session::{SitePermissions, origin_of};
 
 mod handlers;
 mod requests;
+mod sign_in;
 
 pub(crate) use handlers::{dialog_handler, permission_handler};
 pub(crate) use requests::{ask_login, ask_open_app};
+pub(crate) use sign_in::{ask_sign_in, withdraw_one};
 
 use crate::notify::NOTIFY_MESSAGE;
 use crate::site;
-pub use crate::site::{Copy, Dialog, Field};
+pub use crate::site::{Copy, Dialog, Field, Row};
 
 /// Identifies one prompt for [`PromptHost::dismiss`].
 pub type PromptId = u64;
@@ -57,13 +59,43 @@ pub enum PromptKind {
     Login,
     /// The page wants another app to open this URL, such as a `zoommtg:` link.
     OpenApp(String),
+    /// A site asks the human to sign in with an account they hold elsewhere, through
+    /// FedCM. Each row is an answer. See `fedcm`.
+    SignIn {
+        /// The human pressed the site's sign-in button. Otherwise the site asked on its
+        /// own, as the page loaded.
+        active: bool,
+        /// The accounts to choose from, in order.
+        rows: Vec<Row>,
+    },
+}
+
+/// What the human chose on a prompt with rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Chosen {
+    /// The accept button.
+    Accept,
+    /// The decline button.
+    Decline,
+    /// The row at this index.
+    Row(usize),
 }
 
 impl PromptKind {
     /// True when the page waits for the answer, so the prompt covers it.
     #[must_use]
     pub fn blocks_page(&self) -> bool {
-        matches!(self, Self::Dialog(_) | Self::Login)
+        matches!(
+            self,
+            Self::Dialog(_) | Self::Login | Self::SignIn { active: true, .. }
+        )
+    }
+
+    /// True when the prompt takes keyboard focus. A sign-in the site asked for on its
+    /// own leaves focus with the page, so it never catches the human's typing.
+    #[must_use]
+    pub fn takes_focus(&self) -> bool {
+        !matches!(self, Self::SignIn { active: false, .. })
     }
 }
 
@@ -202,6 +234,8 @@ enum Callback {
     },
     Login(AuthCallback),
     OpenApp(String),
+    /// Hands the choice on. `None` means the human never answered.
+    Choose(Box<dyn FnOnce(Option<Chosen>)>),
 }
 
 impl Callback {
@@ -215,6 +249,9 @@ impl Callback {
                 .map_or("", String::as_str)
         };
         match self {
+            Self::Choose(on_choice) => {
+                on_choice(answer.map(|(ok, _)| if ok { Chosen::Accept } else { Chosen::Decline }))
+            }
             Self::Dialog(callback) => {
                 callback.cont(i32::from(accepted), Some(&CefString::from(field(0))));
             }
@@ -297,6 +334,15 @@ impl Reply {
     pub fn answer(self, accepted: bool, fields: &[String]) {
         complete(self.id, Some((accepted, fields)));
     }
+
+    /// Chooses the prompt's row at `index`. On a prompt without rows it accepts.
+    pub fn pick(self, index: usize) {
+        match take(self.id) {
+            Some(Callback::Choose(on_choice)) => on_choice(Some(Chosen::Row(index))),
+            Some(callback) => callback.finish(Some((true, &[]))),
+            None => {}
+        }
+    }
 }
 
 impl Drop for Reply {
@@ -352,7 +398,7 @@ struct NewPrompt {
     owner: Option<PageOwner>,
 }
 
-fn present(installed: &Installed, new: NewPrompt) {
+fn present(installed: &Installed, new: NewPrompt) -> PromptId {
     let id = NEXT_ID.with(|n| {
         let id = n.get();
         n.set(id + 1);
@@ -387,6 +433,7 @@ fn present(installed: &Installed, new: NewPrompt) {
         view: browser_view(&new.browser),
         reply: Reply { id },
     });
+    id
 }
 
 /// The `NSView` CEF draws the browser in.
