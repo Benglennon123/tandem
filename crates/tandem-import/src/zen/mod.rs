@@ -23,12 +23,15 @@ use std::time::SystemTime;
 
 use rusqlite::Connection;
 
-use crate::{Bookmark, ImportError, Source};
+use crate::{Bookmark, ImportError, ImportedSidebar, Source};
 use layout::Sidebar;
 
 /// Reads the sidebar of the Zen profile in `profile`. `places` is an open copy of
-/// its `places.sqlite`.
-pub(crate) fn read_sidebar(profile: &Path, places: &Connection) -> Vec<Bookmark> {
+/// its `places.sqlite`. Returns the sidebar and all of its pages as bookmarks.
+pub(crate) fn read_sidebar(
+    profile: &Path,
+    places: &Connection,
+) -> (ImportedSidebar, Vec<Bookmark>) {
     let mut sidebar = candidates(profile)
         .iter()
         .find_map(|path| read_session(path))
@@ -44,7 +47,7 @@ pub(crate) fn read_sidebar(profile: &Path, places: &Connection) -> Vec<Bookmark>
         pinned = bookmarks.len(),
         "read Zen sidebar"
     );
-    bookmarks
+    (sidebar.split().0, bookmarks)
 }
 
 /// Session files to try, in order.
@@ -134,10 +137,15 @@ mod tests {
             &dir.path().join("sessionstore.jsonlz4"),
             r#"{ "windows": [ { "spaces": [ { "uuid": "w1", "name": "Legacy" } ] } ] }"#,
         );
-        let bookmarks = read_sidebar(dir.path(), &places());
+        let (_, bookmarks) = read_sidebar(dir.path(), &places());
         assert_eq!(bookmarks.len(), 1);
         assert_eq!(bookmarks[0].url, "https://new.test/");
         assert_eq!(bookmarks[0].folder, ["Work"]);
+        let (sidebar, _) = read_sidebar(dir.path(), &places());
+        assert_eq!(sidebar.spaces.len(), 1);
+        assert_eq!(sidebar.spaces[0].name, "Work");
+        assert_eq!(sidebar.spaces[0].pinned[0].url, "https://new.test/");
+        assert!(sidebar.spaces[0].pinned[0].folder.is_empty());
     }
 
     #[test]
@@ -148,7 +156,7 @@ mod tests {
             &dir.path().join("sessionstore-backups/recovery.jsonlz4"),
             &format!(r#"{{ "windows": [ {{ "tabs": [{TAB}] }} ] }}"#),
         );
-        let bookmarks = read_sidebar(dir.path(), &places());
+        let (_, bookmarks) = read_sidebar(dir.path(), &places());
         assert_eq!(bookmarks[0].url, "https://new.test/");
         assert_eq!(bookmarks[0].folder, ["From places"], "names from Places");
     }
@@ -156,7 +164,7 @@ mod tests {
     #[test]
     fn without_session_files_places_is_read() {
         let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
-        let bookmarks = read_sidebar(dir.path(), &places());
+        let (_, bookmarks) = read_sidebar(dir.path(), &places());
         assert_eq!(bookmarks[0].url, "https://old.test/");
         assert_eq!(bookmarks[0].folder, ["From places"]);
     }

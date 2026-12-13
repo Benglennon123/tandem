@@ -1,14 +1,16 @@
-//! Turning another browser's bookmarks into Pinned folders.
+//! Turning another browser's sidebar and bookmarks into spaces, Essentials and
+//! Pinned folders.
 //!
-//! An import brings bookmarks with the folder path they sat in. Browsers wrap
+//! Arc and Zen bring their sidebar. Each of its spaces becomes a tandem space of
+//! the same name, with its pinned tabs and folders in Pinned. Arc's Favorites and
+//! Zen's Essentials become Essentials, so the human lands in the sidebar they left.
+//!
+//! Other bookmarks come with the folder path they sat in. Browsers wrap
 //! everything in a few root folders, such as the bookmarks bar or Firefox's toolbar,
 //! so a root is looked through: its own folders become Pinned folders, and its
-//! loose pages become one folder named after it. Any other top-level folder, such
-//! as an Arc space, a Zen workspace or Zen's Essentials, becomes one Pinned folder. The human then finds their sites in
-//! the sidebar, not only in the command bar.
-//!
-//! An import never fills the Essentials grid. The human picks Essentials
-//! themselves, in the welcome or from a tab's menu.
+//! loose pages become one folder named after it. Any other top-level folder
+//! becomes one Pinned folder. The human then finds their sites in the sidebar,
+//! not only in the command bar.
 //!
 //! This is plain data with no I/O. `model::browser::imported` puts the plan into a
 //! [`Browser`], and the settings import section builds it from what it read.
@@ -17,8 +19,10 @@
 
 use std::collections::HashSet;
 
-use tandem_import::Bookmark;
+use tandem_import::{Bookmark, Imported};
 
+/// Most spaces one import makes.
+pub const MAX_SPACES: usize = 12;
 /// Most Pinned folders one import makes, so a big browser never floods the sidebar.
 pub const MAX_FOLDERS: usize = 20;
 /// Most tabs one imported folder holds.
@@ -55,10 +59,25 @@ pub struct SetupFolder {
     pub pages: Vec<SetupPage>,
 }
 
-/// What an import adds to a window: Pinned folders.
+/// One space to make, or to add to when one of the same name exists.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupSpace {
+    /// The space's name, as the other browser showed it. May be empty.
+    pub name: String,
+    /// Pinned tabs outside any folder, in order.
+    pub pages: Vec<SetupPage>,
+    /// Folders for its Pinned section, in order.
+    pub folders: Vec<SetupFolder>,
+}
+
+/// What an import adds to a window.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImportSetup {
-    /// Folders for the Pinned section, in the browser's order.
+    /// Tiles for the Essentials grid, in order.
+    pub essentials: Vec<SetupPage>,
+    /// Spaces, in the browser's order.
+    pub spaces: Vec<SetupSpace>,
+    /// Folders for the Pinned section of the space showing, in the browser's order.
     pub folders: Vec<SetupFolder>,
 }
 
@@ -66,23 +85,83 @@ impl ImportSetup {
     /// True when there is nothing to add.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.folders.is_empty()
+        self.essentials.is_empty() && self.spaces.is_empty() && self.folders.is_empty()
     }
 
-    /// How many pinned tabs the plan holds.
+    /// How many pinned tabs the plan holds, Essentials left out.
     #[cfg(test)]
     #[must_use]
     pub fn pinned_count(&self) -> usize {
-        self.folders.iter().map(|f| f.pages.len()).sum()
+        let in_spaces: usize = self
+            .spaces
+            .iter()
+            .map(|s| s.pages.len() + s.folders.iter().map(|f| f.pages.len()).sum::<usize>())
+            .sum();
+        in_spaces + self.folders.iter().map(|f| f.pages.len()).sum::<usize>()
     }
 
-    /// Plans the folders for an import's bookmarks.
-    ///
-    /// Loose bookmarks outside any folder, local pages and repeats are left out.
+    /// Plans what an import adds: its sidebar first, then Pinned folders for
+    /// the bookmarks the sidebar does not hold.
     #[must_use]
-    pub fn from_bookmarks(bookmarks: &[Bookmark]) -> Self {
+    pub fn from_import(data: &Imported) -> Self {
         let mut setup = Self::default();
         let mut seen: HashSet<&str> = HashSet::new();
+        for tile in &data.sidebar.essentials {
+            if is_web_url(&tile.url) && seen.insert(tile.url.as_str()) {
+                setup.essentials.push(page(tile));
+            }
+        }
+        for space in &data.sidebar.spaces {
+            let at = match setup
+                .spaces
+                .iter()
+                .position(|s| same_name(&s.name, &space.name))
+            {
+                Some(at) => at,
+                None if setup.spaces.len() < MAX_SPACES => {
+                    setup.spaces.push(SetupSpace {
+                        name: space.name.trim().to_owned(),
+                        pages: Vec::new(),
+                        folders: Vec::new(),
+                    });
+                    setup.spaces.len() - 1
+                }
+                None => continue,
+            };
+            let target = &mut setup.spaces[at];
+            for pin in &space.pinned {
+                if !is_web_url(&pin.url) || !seen.insert(pin.url.as_str()) {
+                    continue;
+                }
+                match pin
+                    .folder
+                    .first()
+                    .map(|f| f.trim())
+                    .filter(|f| !f.is_empty())
+                {
+                    Some(name) => pin_into(&mut target.folders, name.to_owned(), page(pin)),
+                    None if target.pages.len() < MAX_FOLDER_TABS => target.pages.push(page(pin)),
+                    None => {}
+                }
+            }
+        }
+        setup.add_bookmarks(&data.bookmarks, &mut seen);
+        setup
+    }
+
+    /// Plans the folders for bookmarks alone.
+    #[cfg(test)]
+    #[must_use]
+    fn from_bookmarks(bookmarks: &[Bookmark]) -> Self {
+        let mut setup = Self::default();
+        setup.add_bookmarks(bookmarks, &mut HashSet::new());
+        setup
+    }
+
+    /// Adds Pinned folders for `bookmarks` not in `seen`.
+    ///
+    /// Loose bookmarks outside any folder, local pages and repeats are left out.
+    fn add_bookmarks<'a>(&mut self, bookmarks: &'a [Bookmark], seen: &mut HashSet<&'a str>) {
         for bookmark in bookmarks {
             if !is_web_url(&bookmark.url) {
                 continue;
@@ -93,33 +172,40 @@ impl ImportSetup {
             if !seen.insert(bookmark.url.as_str()) {
                 continue;
             }
-            let page = SetupPage {
-                url: bookmark.url.clone(),
-                title: bookmark.title.clone(),
-            };
-            setup.pin(folder, page);
+            pin_into(&mut self.folders, folder, page(bookmark));
         }
-        setup
     }
+}
 
-    /// Adds `page` to the folder named `name`, making it when there is room.
-    fn pin(&mut self, name: String, page: SetupPage) {
-        let at = match self.folders.iter().position(|f| f.name == name) {
-            Some(at) => at,
-            None if self.folders.len() < MAX_FOLDERS => {
-                self.folders.push(SetupFolder {
-                    name,
-                    pages: Vec::new(),
-                });
-                self.folders.len() - 1
-            }
-            None => return,
-        };
-        let folder = &mut self.folders[at];
-        if folder.pages.len() < MAX_FOLDER_TABS {
-            folder.pages.push(page);
+/// Adds `page` to the folder named `name` in `folders`, making it when there is room.
+fn pin_into(folders: &mut Vec<SetupFolder>, name: String, page: SetupPage) {
+    let at = match folders.iter().position(|f| f.name == name) {
+        Some(at) => at,
+        None if folders.len() < MAX_FOLDERS => {
+            folders.push(SetupFolder {
+                name,
+                pages: Vec::new(),
+            });
+            folders.len() - 1
         }
+        None => return,
+    };
+    let folder = &mut folders[at];
+    if folder.pages.len() < MAX_FOLDER_TABS {
+        folder.pages.push(page);
     }
+}
+
+fn page(bookmark: &Bookmark) -> SetupPage {
+    SetupPage {
+        url: bookmark.url.clone(),
+        title: bookmark.title.clone(),
+    }
+}
+
+/// True when two space names are the same, ignoring case and spaces around them.
+pub(crate) fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
 /// The Pinned folder a bookmark in `folder` goes to, or `None` to leave it in
@@ -140,6 +226,7 @@ fn is_web_url(url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tandem_import::{ImportedSidebar, ImportedSpace};
 
     fn bookmark(title: &str, url: &str, folder: &[&str]) -> Bookmark {
         Bookmark {
@@ -191,20 +278,98 @@ mod tests {
         assert_eq!(setup.folders[1].pages.len(), 2);
     }
 
+    fn space(name: &str, pinned: Vec<Bookmark>) -> ImportedSpace {
+        ImportedSpace {
+            name: name.into(),
+            pinned,
+        }
+    }
+
+    fn arc() -> Imported {
+        let sidebar = ImportedSidebar {
+            essentials: vec![
+                bookmark("Mail", "https://mail.test/", &[]),
+                bookmark("Settings", "arc://settings", &[]),
+            ],
+            spaces: vec![
+                space(
+                    "Work",
+                    vec![
+                        bookmark("Linear", "https://linear.app/", &[]),
+                        bookmark("Docs", "https://docs.rs/", &["Rust", "Deep"]),
+                    ],
+                ),
+                space(" work ", vec![bookmark("CI", "https://ci.test/", &[])]),
+                space(
+                    "Home",
+                    vec![bookmark("Mail again", "https://mail.test/", &[])],
+                ),
+            ],
+        };
+        Imported {
+            bookmarks: vec![
+                bookmark("Mail", "https://mail.test/", &["Favorites"]),
+                bookmark("Linear", "https://linear.app/", &["Work"]),
+                bookmark("Rust", "https://www.rust-lang.org/", &["Bookmarks bar"]),
+            ],
+            history: Vec::new(),
+            sidebar,
+        }
+    }
+
     #[test]
-    fn zen_essentials_and_workspaces_become_folders() {
-        let setup = ImportSetup::from_bookmarks(&[
-            bookmark("Mail", "https://mail.test/", &["Essentials"]),
-            bookmark("News", "https://news.test/", &["Work", "Reading"]),
-            bookmark("Rust", "https://www.rust-lang.org/", &["Bookmarks toolbar"]),
-            bookmark("Again", "https://news.test/", &["Bookmarks toolbar"]),
-        ]);
-        assert_eq!(names(&setup), ["Essentials", "Work", "Bookmarks toolbar"]);
-        assert_eq!(
-            setup.pinned_count(),
-            3,
-            "a pinned tab wins over its bookmark"
+    fn a_sidebar_becomes_spaces_and_essentials() {
+        let setup = ImportSetup::from_import(&arc());
+        let tiles: Vec<&str> = setup.essentials.iter().map(|p| p.url.as_str()).collect();
+        assert_eq!(tiles, ["https://mail.test/"], "web pages only");
+        let names: Vec<&str> = setup.spaces.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Work", "Home"], "same name, one space");
+        let work = &setup.spaces[0];
+        let loose: Vec<&str> = work.pages.iter().map(|p| p.url.as_str()).collect();
+        assert_eq!(loose, ["https://linear.app/", "https://ci.test/"]);
+        assert_eq!(work.folders.len(), 1);
+        assert_eq!(work.folders[0].name, "Rust", "nested folders flatten");
+        assert!(
+            setup.spaces[1].pages.is_empty(),
+            "a tile is not pinned twice"
         );
+    }
+
+    #[test]
+    fn bookmarks_the_sidebar_holds_are_not_pinned_again() {
+        let setup = ImportSetup::from_import(&arc());
+        assert_eq!(names(&setup), ["Bookmarks bar"]);
+        assert_eq!(setup.pinned_count(), 4);
+    }
+
+    #[test]
+    fn without_a_sidebar_bookmarks_become_folders() {
+        let data = Imported {
+            bookmarks: vec![bookmark(
+                "Rust",
+                "https://www.rust-lang.org/",
+                &["Bookmarks bar"],
+            )],
+            ..Imported::default()
+        };
+        let setup = ImportSetup::from_import(&data);
+        assert!(setup.spaces.is_empty() && setup.essentials.is_empty());
+        assert_eq!(names(&setup), ["Bookmarks bar"]);
+    }
+
+    #[test]
+    fn spaces_stop_at_the_cap() {
+        let spaces = (0..MAX_SPACES + 3)
+            .map(|i| space(&format!("S{i}"), Vec::new()))
+            .collect();
+        let data = Imported {
+            sidebar: ImportedSidebar {
+                essentials: Vec::new(),
+                spaces,
+            },
+            ..Imported::default()
+        };
+        assert_eq!(ImportSetup::from_import(&data).spaces.len(), MAX_SPACES);
     }
 
     #[test]
