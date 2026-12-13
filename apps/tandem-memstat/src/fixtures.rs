@@ -49,6 +49,16 @@ pub enum PageReport {
         /// Frames per second.
         fps: u32,
     },
+    /// One phase of the scroll probe's frames, for `tandem-scrollbench`.
+    Scroll {
+        /// The page's host.
+        host: String,
+        /// `idle`, `script`, `smooth` or `done`.
+        phase: String,
+        /// The frames as the probe sends them: hundredths of a millisecond since
+        /// the frame before, comma separated, negative where the page stood still.
+        frames: String,
+    },
 }
 
 /// Reports from pages since the last [`take_reports`].
@@ -62,12 +72,22 @@ pub fn take_reports() -> Vec<PageReport> {
         .unwrap_or_default()
 }
 
-/// The report in a `/__visible?state=..` or `/__frames?fps=..` request.
+/// The report in a `/__visible?state=..`, `/__frames?fps=..` or
+/// `/__scroll?phase=..&f=..` request.
 fn page_report(path: &str, host: &str) -> Option<PageReport> {
     let host = host.to_owned();
     if let Some(query) = path.strip_prefix("/__visible?") {
         let state = query_value(query, "state")?.to_owned();
         return Some(PageReport::Visibility { host, state });
+    }
+    if let Some(query) = path.strip_prefix("/__scroll?") {
+        let phase = query_value(query, "phase")?.to_owned();
+        let frames = query_value(query, "f").unwrap_or_default().to_owned();
+        return Some(PageReport::Scroll {
+            host,
+            phase,
+            frames,
+        });
     }
     let query = path.strip_prefix("/__frames?")?;
     let fps = query_value(query, "fps")?.parse().ok()?;
@@ -267,6 +287,14 @@ mod tests {
             })
         );
         assert_eq!(page_report("/__frames?fps=x", "b"), None);
+        assert_eq!(
+            page_report("/__scroll?phase=smooth&dpr=2&f=833,-834", "c"),
+            Some(PageReport::Scroll {
+                host: "c".into(),
+                phase: "smooth".into(),
+                frames: "833,-834".into()
+            })
+        );
         assert_eq!(page_report("/a.html?state=visible", "b"), None);
     }
 
@@ -282,7 +310,7 @@ mod tests {
     #[test]
     fn every_listed_fixture_page_exists() -> anyhow::Result<()> {
         let mut pages = Vec::new();
-        for list in ["pages.txt", "session.txt"] {
+        for list in ["pages.txt", "session.txt", "scroll.txt"] {
             pages.extend(crate::pages::read_pages(&dir().join(list))?);
         }
         assert!(pages.len() >= 66);

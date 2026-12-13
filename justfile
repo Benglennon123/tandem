@@ -266,6 +266,18 @@ predict-replay DB *ARGS:
 web-bench *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-webbench -- {{ARGS}}
 
+# How smoothly tandem scrolls next to other browsers, on a 120 Hz ProMotion display or
+# any other: four fixture pages, each timing its own frames idle, scrolling itself and in
+# the browser's own smooth scroll, the same script in every browser. Windows show without
+# focus for about a minute a run, so the human runs it with other browsers; agents may run
+# tandem alone. Build first with `just bundle-shell --release`. Pass --browser tandem
+# --browser chrome --browser zen, --runs 3, --front to focus each browser. Holds the
+# measurement lock. See docs/performance.md.
+[positional-arguments]
+scroll-bench *ARGS:
+    cargo build -q --release -p tandem-memstat --bin tandem-scrollbench
+    lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" target/release/tandem-scrollbench "$@"
+
 # The day benchmark: tandem and its variants replay a sped-up day of browsing in the
 # background, on local fixture pages, and it prints memory next to the reloads and
 # back steps it cost. Agents may run it. Takes --day-hours, --day-scale, --day-seed,

@@ -131,6 +131,13 @@ function scrollSmoothly() {
   requestAnimationFrame(frame);
 }
 
+// Adds the scroll probe, which takes over once loaded.
+function loadScrollProbe() {
+  const script = document.createElement('script');
+  script.src = '/scrollprobe.js';
+  document.head.appendChild(script);
+}
+
 // By default a page reads down: it scrolls a little at a time while on screen.
 // A page that scrolls inside an element sets `scrollTarget` to it.
 let scrollTarget = null;
@@ -139,6 +146,9 @@ addEventListener('load', () => {
   // Tells the benchmark how much of the window the browser leaves to pages.
   fetch(`/__viewport?w=${innerWidth}&h=${innerHeight}`).catch(() => {});
   reportVisibility();
+  // `probe=scroll` times the page's frames for `just scroll-bench` and leaves it
+  // otherwise still. See scrollprobe.js.
+  if (OPTIONS.get('probe') === 'scroll') return loadScrollProbe();
   if (OPTIONS.get('scroll') === 'smooth') return scrollSmoothly();
   if (ownUse || OPTIONS.get('still') === '1') return;
   whileVisible(() => (scrollTarget || document.scrollingElement).scrollBy(0, 160));

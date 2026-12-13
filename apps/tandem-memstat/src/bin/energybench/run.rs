@@ -367,7 +367,7 @@ fn median_fps(reports: &[PageReport]) -> Option<u32> {
         .iter()
         .filter_map(|r| match r {
             PageReport::Frames { fps, .. } => Some(*fps),
-            PageReport::Visibility { .. } => None,
+            PageReport::Visibility { .. } | PageReport::Scroll { .. } => None,
         })
         .collect();
     all.sort_unstable();
@@ -382,7 +382,9 @@ fn hosts(reports: &[PageReport], opened: bool) -> Vec<String> {
     let mut all: Vec<String> = reports
         .iter()
         .map(|r| match r {
-            PageReport::Visibility { host, .. } | PageReport::Frames { host, .. } => host.clone(),
+            PageReport::Visibility { host, .. }
+            | PageReport::Frames { host, .. }
+            | PageReport::Scroll { host, .. } => host.clone(),
         })
         .collect();
     all.sort();
