@@ -141,6 +141,8 @@ pub(crate) struct Frame {
     pub(crate) root: Option<String>,
     /// `backendDOMNodeId`s of its `draggable` elements.
     pub(crate) draggable: HashSet<i64>,
+    /// `backendDOMNodeId`s of the elements whose text a person cannot see.
+    pub(crate) hidden: HashSet<i64>,
 }
 
 impl Frame {
@@ -152,6 +154,7 @@ impl Frame {
             owner: raw.owner,
             owner_session: raw.owner_session,
             draggable: raw.draggable.into_iter().collect(),
+            hidden: raw.hidden.into_iter().collect(),
             ..Self::default()
         };
         for value in raw.nodes {

@@ -59,11 +59,20 @@ pub(crate) struct RawFrame {
     /// them, so without this a drag source has no ref.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) draggable: Vec<i64>,
+    /// `backendDOMNodeId`s of the elements whose text a person cannot see. A snapshot
+    /// keeps only the controls inside them, so a page cannot hide instructions for the
+    /// agent in its text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) hidden: Vec<i64>,
 }
 
 /// Lists the page's `draggable` elements, at most 200, for [`RawFrame::draggable`].
 pub(crate) const DRAGGABLE_EXPR: &str =
     "Array.from(document.querySelectorAll('[draggable=true]')).slice(0, 200)";
+
+/// Lists the elements whose text a person cannot see, for [`RawFrame::hidden`]. Runs in
+/// an isolated world, where the page cannot change what it sees.
+pub(crate) const HIDDEN_EXPR: &str = include_str!("hidden.js");
 
 /// The object IDs of an array's elements, from a `Runtime.getProperties` result.
 pub(crate) fn element_objects(reply: &Value) -> Vec<String> {

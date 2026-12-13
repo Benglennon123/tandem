@@ -22,13 +22,47 @@ use crate::targets::FrameTarget;
 /// Where raw trees are logged at trace level, to capture test fixtures.
 const RAW_TARGET: &str = "tandem::ax_raw";
 
+/// The isolated world the hidden-text check runs in.
+const HIDDEN_WORLD: &str = "tandem-hidden";
+
 /// The `draggable` elements of a session's root frame, by `backendDOMNodeId`. Empty
 /// if they cannot be read: a snapshot without them only lacks refs for drag sources.
 pub(super) async fn draggable(devtools: &DevTools) -> Vec<i64> {
     let list = json!({ "expression": snapshot::DRAGGABLE_EXPR, "returnByValue": false });
-    let Ok(reply) = devtools.call("Runtime.evaluate", list).await else {
+    elements(devtools, list).await
+}
+
+/// The elements of a frame whose text a person cannot see, by `backendDOMNodeId`.
+/// Empty if they cannot be read, and then the frame's text is shown whole.
+pub(super) async fn hidden(devtools: &DevTools, frame: &str) -> Vec<i64> {
+    let world = json!({ "frameId": frame, "worldName": HIDDEN_WORLD });
+    let context = match devtools.call("Page.createIsolatedWorld", world).await {
+        Ok(reply) => reply.get("executionContextId").and_then(Value::as_i64),
+        Err(error) => {
+            tracing::debug!(%error, "no world for the hidden-text check");
+            None
+        }
+    };
+    let Some(context) = context else {
         return Vec::new();
     };
+    let list = json!({
+        "expression": snapshot::HIDDEN_EXPR,
+        "contextId": context,
+        "returnByValue": false,
+    });
+    elements(devtools, list).await
+}
+
+/// The elements of the array a `Runtime.evaluate` of `evaluate` returns, by
+/// `backendDOMNodeId`. Empty if they cannot be read.
+async fn elements(devtools: &DevTools, evaluate: Value) -> Vec<i64> {
+    let Ok(reply) = devtools.call("Runtime.evaluate", evaluate).await else {
+        return Vec::new();
+    };
+    if let Some(error) = reply.pointer("/exceptionDetails/exception/description") {
+        tracing::debug!(%error, "element list failed");
+    }
     let Some(array) = reply.pointer("/result/objectId").and_then(Value::as_str) else {
         return Vec::new();
     };
@@ -116,6 +150,7 @@ async fn read_frames(
         } else {
             draggable(devtools).await
         };
+        let hidden = hidden(devtools, &id).await;
         raw.frames.push(RawFrame {
             id,
             owner,
@@ -123,6 +158,7 @@ async fn read_frames(
             owner_session,
             nodes,
             draggable,
+            hidden,
         });
     }
     Ok(())
