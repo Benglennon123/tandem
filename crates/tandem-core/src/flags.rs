@@ -207,7 +207,7 @@ pub const FEDCM: Flag = flag(
     "TANDEM_FEDCM",
     Kind::Product,
     "Sites can use FedCM, the sign-in Chrome uses for \"Sign in with Google\". The account chooser shows over the tab, only in the human's tabs. Needs CEF patch 0016: a CEF without it keeps FedCM off, since it crashes there.",
-    Unset::Off,
+    Unset::On,
     "crates/tandem-engine-cef/src/fedcm/mod.rs",
 );
 /// Unloads quiet background tabs after 2 minutes, keeping the one left last.
