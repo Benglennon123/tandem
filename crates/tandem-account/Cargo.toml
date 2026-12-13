@@ -1,6 +1,6 @@
 [package]
 name = "tandem-account"
-description = "The free, optional tandem account: WorkOS sign-in with PKCE, token refresh and the Keychain."
+description = "The optional tandem account: WorkOS sign-in with PKCE, token refresh and the Keychain."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

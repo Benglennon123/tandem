@@ -12,7 +12,7 @@ pub const REDIRECT_URI: &str = "tandem://auth/callback";
 /// The scheme of [`REDIRECT_URI`]. The engine hands pages going to it to the app.
 pub const CALLBACK_SCHEME: &str = "tandem";
 
-/// The WorkOS staging client, in the Silvercan team. Public, not a secret.
+/// The WorkOS staging client. Public, not a secret.
 pub const STAGING_CLIENT_ID: &str = "client_01M96A5K9TTCYQA5WJWVCD6SJ0";
 
 /// The WorkOS API host.
