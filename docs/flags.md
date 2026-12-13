@@ -100,6 +100,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | --- | --- | --- | --- |
 | `TANDEM_WORKOS_CLIENT_ID` | The WorkOS client ID the tandem account signs in with. Public, not a secret. | The staging client | `crates/tandem-account/src/config.rs` |
 | `TANDEM_KEY_TEST` | Names the Keychain item `tandem key test` instead of `tandem Safe Storage`, so a signed check never touches the human's key. Only a `--try` build takes it. | The real item | `crates/tandem-engine-cef/src/keychain/mod.rs` |
+| `TANDEM_FEEDBACK_SURVEY` | The ID of the PostHog survey that Send feedback answers. With `TANDEM_TELEMETRY_KEY` it lets a release build send feedback. | Feedback can't be sent from this build | `crates/tandem-telemetry/src/feedback.rs` |
 | `TANDEM_TELEMETRY_KEY` | The PostHog project key. Without it a release build sends nothing. Debug builds never send. | Sends nothing | `crates/tandem-telemetry/src/consent.rs` |
 | `TANDEM_TELEMETRY_CHANNEL` | `release` marks every event from a build made for people to use. `just release` sets it. | Events say `dev` | `crates/tandem-telemetry/src/consent.rs` |
 | `TANDEM_TELEMETRY_HOST` | The PostHog host. | The EU host | `crates/tandem-telemetry/src/consent.rs` |

@@ -11,7 +11,7 @@ use objc2_foundation::{NSMutableAttributedString, NSRange};
 use super::super::rows::{BADGE_RADIUS, ROW_BADGE, show_favicon};
 use super::super::*;
 use super::build::{CommandViews, ResultViews};
-use super::voice::announce;
+
 use crate::model::CommandItem;
 use crate::model::agents::status_line;
 use crate::model::appearance::Tone;
@@ -146,7 +146,7 @@ impl State {
         if let Some(spoken) = spoken
             && cv.announced != spoken
         {
-            announce(&cv.field, &spoken);
+            crate::mac::access::announce(&cv.field, &spoken, None);
             cv.announced = spoken;
         }
     }

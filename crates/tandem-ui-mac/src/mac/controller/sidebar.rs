@@ -238,10 +238,16 @@ impl State {
                 }
                 // Only a held drop outlines a row. Agent tabs speak through their
                 // status line and dot.
-                row.root.set_outline(held.then_some(Outline {
+                let hold = held.then_some(Outline {
                     color: Color::Ink,
                     width: HAIRLINE,
-                }));
+                });
+                let ring = if is_active_space {
+                    self.focus_outline(*item, hold)
+                } else {
+                    hold
+                };
+                row.root.set_outline(ring);
                 if let Some(tab) = item.tab().and_then(|t| self.browser.tab(t)) {
                     self.update_agent_dot(tab.agent.as_ref(), row, hovered);
                 }

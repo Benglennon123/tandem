@@ -15,7 +15,8 @@
 //! `sign-in-many`, the FedCM sign-in chooser with one account and with several, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `key-unreachable`, `key-lost` and `key-lost-passwords`, the alerts of a launch
-//! without its key, only with `--snapshot`,
+//! without its key, only with `--snapshot`, `feedback`, `feedback-sending`, `feedback-sent`,
+//! `feedback-failed` and `feedback-unavailable`, the Send feedback window, only with `--snapshot`,
 //! `downloads-list`, the same with the Downloads list open, `landing`, the window as the welcome leaves it after adding Essentials and a Pinned folder, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
@@ -25,7 +26,8 @@
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
 //! signed in, for its button on the tool shelf. `--needs-you` puts the needs-you
 //! dot on the agents button. `--update-ready` shows tandem 0.2.0 ready to install:
-//! its button on the tool shelf and its toast. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
+//! its button on the tool shelf and its toast. `--snapshot <path>` draws the window to a PNG and quits, and with
+//! `--accessibility` also logs what VoiceOver finds in it. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
@@ -34,6 +36,9 @@ mod agents_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/downloads_demo.rs"]
 mod downloads_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/feedback_demo.rs"]
+mod feedback_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/fonts.rs"]
 mod fonts;
@@ -118,6 +123,15 @@ fn main() -> anyhow::Result<()> {
         let alert = key_demo::alert(mtm, &app, &notice, dark);
         settle::settle(std::time::Duration::from_millis(200));
         return snapshot(&alert.window(), path);
+    }
+
+    if let (Some(phase), Some(path)) = (
+        demo.as_deref().and_then(feedback_demo::phase),
+        snapshot_path.as_deref(),
+    ) {
+        let form = feedback_demo::form(mtm, &app, phase, dark);
+        settle::settle(std::time::Duration::from_millis(200));
+        return snapshot(form.window(), path);
     }
 
     let icons = args
@@ -428,7 +442,51 @@ fn main() -> anyhow::Result<()> {
         }
         .context("could not encode the PNG")?;
         std::fs::write(path, data.to_vec()).context("could not write the snapshot")?;
+        if std::env::args().any(|a| a == "--accessibility") {
+            accessibility_tree(&view, 0);
+        }
         Ok(())
+    }
+
+    // Logs what VoiceOver would find in the window, read from inside the app, so
+    // labels can be checked without turning VoiceOver on: every element's role,
+    // label and value, indented by depth.
+    #[allow(unsafe_code)]
+    fn accessibility_tree(node: &objc2::runtime::AnyObject, depth: usize) {
+        use objc2::msg_send;
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+        use objc2_foundation::{NSArray, NSString};
+
+        // SAFETY: NSAccessibility getters every view and element answers.
+        let element: bool = unsafe { msg_send![node, isAccessibilityElement] };
+        let role: Option<Retained<NSString>> = unsafe { msg_send![node, accessibilityRole] };
+        let label: Option<Retained<NSString>> = unsafe { msg_send![node, accessibilityLabel] };
+        let value: Option<Retained<AnyObject>> = unsafe { msg_send![node, accessibilityValue] };
+        let mut depth = depth;
+        if element {
+            // SAFETY: every object answers description with a string.
+            let value = value
+                .map(|v| unsafe { msg_send![&*v, description] })
+                .map(|d: Retained<NSString>| d.to_string())
+                .unwrap_or_default();
+            tracing::info!(
+                target: "accessibility",
+                "{:indent$}{} \"{}\" {}",
+                "",
+                role.map(|r| r.to_string()).unwrap_or_default(),
+                label.map(|l| l.to_string()).unwrap_or_default(),
+                value,
+                indent = depth * 2
+            );
+            depth += 1;
+        }
+        // SAFETY: as above.
+        let children: Option<Retained<NSArray<AnyObject>>> =
+            unsafe { msg_send![node, accessibilityChildren] };
+        for child in children.iter().flat_map(|c| c.iter()) {
+            accessibility_tree(&child, depth);
+        }
     }
 
     // Thirty more tabs than the sidebar shows. `end` makes the last one active,

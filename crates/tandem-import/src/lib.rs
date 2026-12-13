@@ -13,6 +13,8 @@
 //!   data folders. Every profile is read and merged. Arc also keeps its sidebar spaces,
 //!   pinned tabs and folders in `StorableSidebar.json` next to `User Data`.
 //! - Zen and Firefox keep `places.sqlite` in each profile folder under `Profiles`.
+//!   Zen also keeps its workspaces, pinned tabs, folders and Essentials in each
+//!   profile's session files, which become folders as Arc's spaces do.
 //!
 //! History databases are copied before they are read, so a running browser holding a
 //! lock is not a problem and its files are never written to.
@@ -35,6 +37,7 @@ mod merge;
 mod passwords;
 mod safari;
 mod sqlite;
+mod zen;
 
 use std::collections::HashMap;
 use std::fs;
@@ -107,6 +110,19 @@ impl Source {
             Self::Brave => "brave",
             Self::Zen => "zen",
             Self::Firefox => "firefox",
+        }
+    }
+
+    /// The browser app's bundle identifier, which finds the app and its icon.
+    #[must_use]
+    pub fn bundle_id(self) -> &'static str {
+        match self {
+            Self::Safari => "com.apple.Safari",
+            Self::Chrome => "com.google.Chrome",
+            Self::Arc => "company.thebrowser.Browser",
+            Self::Brave => "com.brave.Browser",
+            Self::Zen => "app.zen-browser.zen",
+            Self::Firefox => "org.mozilla.firefox",
         }
     }
 
@@ -238,6 +254,14 @@ pub enum ImportError {
     /// A bookmarks file could not be parsed.
     #[error("could not read bookmarks in {path}: {reason}")]
     Bookmarks {
+        /// The file.
+        path: PathBuf,
+        /// Why.
+        reason: String,
+    },
+    /// A session file, such as Zen's `zen-sessions.jsonlz4`, could not be read.
+    #[error("could not read the session in {path}: {reason}")]
+    Session {
         /// The file.
         path: PathBuf,
         /// Why.

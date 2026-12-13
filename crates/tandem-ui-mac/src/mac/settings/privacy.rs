@@ -1,5 +1,5 @@
 //! The privacy section: ad and tracker blocking, the usage and crash
-//! report switches, and a way to see exactly what was sent. The Privacy pane
+//! report switches, a way to see exactly what was sent, and Send feedback. The Privacy pane
 //! stacks it with the site permissions. What tandem keeps of agents' work is in
 //! the Agents pane.
 
@@ -11,6 +11,7 @@ use objc2_foundation::{NSArray, NSString, NSURL};
 
 use super::form::{Form, set_on, switch};
 use super::{Cx, Section};
+use crate::model::feedback;
 
 /// Under the blocking switch.
 const BLOCKING_HINT: &str = "Turn it off for one site from its tab menu.";
@@ -79,6 +80,13 @@ impl PrivacySection {
             if !tandem_telemetry::build_sends() {
                 form.note(cx, LOCAL_ONLY);
             }
+            form.caption(cx, "Feedback");
+            let row = form.row(cx, feedback::TITLE);
+            row.set_hint(feedback::SETTINGS_HINT);
+            let mtm = cx.mtm;
+            row.control(&cx.button(feedback::SETTINGS_BUTTON, move || {
+                crate::mac::show_feedback(mtm);
+            }));
         } else {
             form.note(cx, WELCOME_HINT);
         }

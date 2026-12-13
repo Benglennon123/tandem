@@ -582,6 +582,13 @@ pub const ALL: &[Flag] = &[
         "crates/tandem-engine-cef/src/keychain/mod.rs",
     ),
     flag(
+        "TANDEM_FEEDBACK_SURVEY",
+        Kind::Build,
+        "The ID of the PostHog survey that Send feedback answers. With `TANDEM_TELEMETRY_KEY` it lets a release build send feedback.",
+        Unset::Means("Feedback can't be sent from this build"),
+        "crates/tandem-telemetry/src/feedback.rs",
+    ),
+    flag(
         "TANDEM_TELEMETRY_KEY",
         Kind::Build,
         "The PostHog project key. Without it a release build sends nothing. Debug builds never send.",

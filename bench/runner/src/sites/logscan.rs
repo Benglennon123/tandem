@@ -106,6 +106,7 @@ fn prompt_asks(line: &str) -> Vec<String> {
         .filter(|p| !p.is_empty())
         .map(|p| match p {
             "ScreenShare" => "screen".to_owned(),
+            "LocalNetwork" => "local network".to_owned(),
             other => other.to_lowercase(),
         })
         .collect()
@@ -257,11 +258,18 @@ mod tests {
 2026-12-13T10:00:01.000001Z  INFO tandem_engine_cef::prompts: prompt shown id=1 browser=7 kind=Permission([Camera, Microphone])
 2026-12-13T10:00:01.000002Z  INFO tandem_engine_cef::prompts: prompt shown id=2 browser=3 kind=Permission([Location])
 2026-12-13T10:00:01.000003Z  INFO tandem_engine_cef::prompts: prompt shown id=3 browser=7 kind=Permission([ScreenShare])
+2026-12-13T10:00:01.000004Z  INFO tandem_engine_cef::prompts: prompt shown id=4 browser=7 kind=Permission([LocalNetwork])
 2026-12-13T10:00:02.000001Z  INFO tandem_engine_cef::prompts::handlers: permission request denied requested_permissions=1048576
 "#;
         assert_eq!(
             scan(log).asks,
-            vec!["camera", "microphone", "screen", "storage access (refused)"]
+            vec![
+                "camera",
+                "microphone",
+                "screen",
+                "local network",
+                "storage access (refused)"
+            ]
         );
         assert_eq!(refused(1 << 17 | 1 << 31), vec!["pointer lock", "other"]);
     }

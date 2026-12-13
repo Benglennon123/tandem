@@ -124,7 +124,7 @@ Read more: [the chrome](architecture/chrome.md).
 
 ### Pages and what they ask for
 
-Popups, permission prompts, dialogs, failed loads, downloads, passkeys, ad blocking, extensions and tailors. A prompt in an agent's tab pauses the agent until the human answers.
+Popups, permission prompts, dialogs, failed loads, downloads, passkeys, ad blocking, extensions and tailors. A dialog in an agent's tab pauses the agent until the human answers. A permission prompt leaves the tab with the agent and tells it in the action's note. Only the human can allow it.
 
 Read more: [pages and what they ask for](architecture/pages.md).
 

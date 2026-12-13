@@ -24,6 +24,8 @@
 #   TANDEM_TELEMETRY_KEY    the PostHog project key. A real release refuses to build
 #                           without it, since a release that sends nothing tells us
 #                           nothing. See docs/telemetry.md.
+#   TANDEM_FEEDBACK_SURVEY  the PostHog survey Send feedback answers. Without it the
+#                           release builds, but its feedback form says it can't send.
 #   TANDEM_WORKOS_CLIENT_ID the production WorkOS client the tandem account signs in
 #                           with. A real release refuses to build without it, or with
 #                           the staging client.

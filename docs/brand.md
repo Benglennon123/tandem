@@ -120,6 +120,16 @@ A private window is told apart at a glance, by tone and by its own words, never 
 
 Never use the accent: agents never see private windows.
 
+### Increase Contrast
+
+With Increase Contrast on in System Settings, the quiet tokens step up, so secondary text and hairlines hold. Everything else keeps its value.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `ink-2` | `#4A463F` | `#D6D1C7` |
+| `ink-3` | `#5C574F` | `#ABA59A` |
+| `rule` | `#8F897D` | `#7A766E` |
+
 ### Website
 
 | Token | Light | Dark | Use |
@@ -457,6 +467,20 @@ When a site asks to sign in with an account you hold elsewhere, such as "Sign in
 - A site that asks as its page loads gets the card in the page's top right corner, and the page keeps working. One you asked by pressing its button gets it centred over a scrim.
 - Only the human's tabs show it. An agent's tab never does.
 
+## Feedback
+
+Help, "Send feedback" and the Privacy pane open a small window of its own, `prompt-width` wide on `paper`, with 24 pt padding and a see-through title bar that reads "Send feedback".
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `feedback-message` | 140 pt | The height of the message box |
+| `feedback-button` | 88 pt | The width of Cancel and Send |
+
+- One `body` `ink` line asks: "What's working, what isn't, what you'd like." Under it the message box is `wash` with the 10 pt radius. Then "Email, optional" in `small` `ink-2` over a native field.
+- One `small` `ink-2` note says what leaves the Mac. A status line under it is `ink-2`, or `danger` for a problem.
+- Buttons are yours, so they are ink. Send sits right, Cancel beside it. Command-Return sends, since Return makes a new line. Escape closes.
+- After sending, the status reads "Thanks. We read every message." and Cancel becomes Done. Never the accent: the message is yours.
+
 ## Command bar
 
 - A floating card on `sheet`, 14 radius, with the one shadow, or a `rule` hairline in dark mode. Behind it, the page gets the flat `prompt-scrim`, so the card stands clear of whatever the page shows. The sidebar stays as it is.
@@ -592,11 +616,14 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `settings-search` | 28 pt | The height of the search field over the list |
 | `settings-body` | 496 pt | The width of a pane's body. The list, a 48 pt gap and the body sit centred on the sheet, 48 pt from its left edge at least. A narrow sheet tightens both to 24 pt |
 | `settings-gear` | `shelf-tool` | The gear, first on the sidebar's tool shelf. The toolbar's button size, so it reads as the way in |
+| `import-icon` | 32 pt | A browser's own app icon at the start of its import row, as Finder shows it |
+| `menu-icon` | 16 pt | A company's icon beside its name in a pop-up menu, such as each search engine's site icon |
 
 - The page sits on `sheet`, like any page. A native search field, "Search settings", heads the list. Typing keeps only the panes whose name or settings match and turns to the first. The pane's title sits level with the field, `heading` in `ink`. There is no line under it.
 - The list has three groups: General, Appearance, Tabs, Agents and Privacy with no header, then "Your things" and "tandem", each a `caption` header in `ink-3`. Rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
 - A pane's body is cards of settings, one row per setting. A card is `wash` with the 10 pt radius, its rows split by `rule` hairlines inset 16 pt. A row is 44 pt high at least: its name in `body` `ink` on the left, at most one short hint under it in `small` `ink-2`, and its control on the right. A short `caption` header in `ink-3` may head a card. A `small` `ink-2` line may follow one.
 - On and off is a native switch. A choice is a native pop-up menu, 160 pt wide at least. An action is a native button with a short verb, such as Show, Open or Allow. A state with no action is one `small` `ink-2` word, such as "Allowed". Picture tiles, as for the theme, run the card wide under their row's name.
+- When a row names another company, such as a browser to import from or a search engine, it shows that company's real icon: the app's own icon from macOS, or the site's icon. tandem never keeps a copy. A missing icon leaves the name alone, never a stand-in. Never the accent.
 - Hints say only what you need to decide. Longer explanations belong in the docs, not under a switch.
 - "Done" is a quiet button in `ink-2` at the foot of the list, its words on the list's words, `welcome-button` high. Escape does the same. Never the accent.
 - The sidebar's tool shelf starts with the gear, `settings-gear` in `ink-2` like the other tools, so the shelf reads as one family. It is first, on the favicon column, so it is found at a glance. The foot carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
@@ -668,10 +695,27 @@ A tailor changes how one site looks or works, every visit: "The site you love, y
 - The page menu and Settings use switches and checks in ink. A waiting tailor says "waiting for your review" in `ink-2`, never a warning color.
 - With no tailors yet, Settings says so in one calm line and suggests asking an agent.
 
+## Keyboard and VoiceOver
+
+The chrome works without the mouse, and VoiceOver can say and press everything in it.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `focus-ring` | 2 pt `ink`, on the item's own radius, inside its edge | The sidebar item keyboard focus is on |
+
+- Keyboard focus is yours, so the ring is `ink`, never the accent. It shows only while the keys are in the sidebar, and wins over hover and the hold outline.
+- F6 moves the keys from the page to the sidebar, onto the active tab, and back. In the sidebar, Up and Down move the ring, Home and End jump to the ends, Return or Space opens, Delete closes a tab, Left and Right fold and unfold a folder, Control Return or Shift F10 opens the item's menu, and Escape goes back to the page.
+- Every control has a VoiceOver label: short, sentence case, naming the thing and never its role. "Close tab", not "Close tab button". VoiceOver says the role.
+- A tab says its title, then only what matters: pinned, loading, muted, playing sound, away from its pinned page.
+- An agent's tab says whose it is and how it is going, in the words of its status line: "Inbox, claude's tab, working", "claude's tab, needs you, confirm the payment", "claude's tab, done".
+- VoiceOver speaks up for an agent only when the human needs to know: when it needs you, and when it is done. Never for each step. Waiting on you is said at once, done is said politely after what VoiceOver is saying.
+- Web pages read through Chromium's own accessibility, turned on while VoiceOver runs.
+
 ## Checklist for new UI
 
 - Does the page still get the most space?
 - Is the accent used only for agent activity?
 - Can you reach it from the keyboard and the command bar?
+- Does VoiceOver say what it is in a few words, and can it press it?
 - Does it work in Paper and Ink, and with Reduce Motion on?
 - Is all copy in sentence case, plain and short?

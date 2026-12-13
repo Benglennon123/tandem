@@ -21,5 +21,5 @@ mod window;
 pub(crate) use self::click_panel::ClickPanel;
 pub(crate) use self::event_view::{EventView, Handler, Pointer, ScrollPhase, Source, ViewEvent};
 pub(crate) use self::hit::answer as hit_answer;
-pub(crate) use self::surface::{Fill, Outline, Surface};
+pub(crate) use self::surface::{Fill, Outline, PressAt, Surface};
 pub(crate) use self::window::BrowserWindow;

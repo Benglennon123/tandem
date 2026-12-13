@@ -26,7 +26,7 @@ pub(crate) type Calls = Arc<Mutex<Vec<String>>>;
 #[derive(Default, Clone)]
 pub(crate) struct Recorder {
     calls: Calls,
-    prompt_on_open: Option<String>,
+    prompt_on_open: Option<Attention>,
     owners: Arc<Mutex<Vec<PageOwner>>>,
     human: Arc<Mutex<Vec<HumanTab>>>,
     snapshot: Arc<Mutex<Snapshot>>,
@@ -42,7 +42,19 @@ impl Recorder {
     /// Pages report [`Attention::Needed`] with this reason as soon as they open.
     pub(crate) fn prompt_on_open(reason: &str) -> Self {
         Self {
-            prompt_on_open: Some(reason.to_owned()),
+            prompt_on_open: Some(Attention::Needed {
+                reason: reason.to_owned(),
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// Pages report [`Attention::Asked`] with this note as soon as they open.
+    pub(crate) fn ask_on_open(note: &str) -> Self {
+        Self {
+            prompt_on_open: Some(Attention::Asked {
+                note: note.to_owned(),
+            }),
             ..Self::default()
         }
     }
@@ -131,10 +143,8 @@ fn push(calls: &Calls, call: String) {
 impl EngineBackend for Recorder {
     async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
         push(&self.calls, format!("open {}", request.owner.agent));
-        if let Some(reason) = &self.prompt_on_open {
-            (request.owner.attention)(Attention::Needed {
-                reason: reason.clone(),
-            });
+        if let Some(attention) = &self.prompt_on_open {
+            (request.owner.attention)(attention.clone());
         }
         Ok(self.page(request.owner))
     }

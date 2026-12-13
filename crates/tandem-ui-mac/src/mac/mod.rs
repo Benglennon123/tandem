@@ -11,6 +11,7 @@
 // Each `unsafe` block says why it is sound.
 #![allow(unsafe_code)]
 
+mod access;
 mod account;
 mod app_delegate;
 mod choice_menu;
@@ -19,6 +20,7 @@ mod controller;
 mod cover_watch;
 mod cursor;
 mod devtools_dock;
+mod feedback;
 mod frame_watch;
 mod history_swipe;
 mod input_field;
@@ -66,6 +68,7 @@ pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
 pub use self::devtools_dock::DevToolsDock;
+pub use self::feedback::{FeedbackForm, show_feedback};
 pub use self::history_swipe::{SwipeWatch, watch_history_swipes};
 pub use self::key_alert::{ask_key_notice, key_alert};
 pub use self::menu::{apply_shortcuts, rebuild_menu_bar};

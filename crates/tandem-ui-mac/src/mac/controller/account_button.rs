@@ -58,6 +58,8 @@ impl State {
         views
             .button
             .setToolTip(Some(&NSString::from_str(&look.tip)));
+        let said = crate::model::access::shelf::account(account::email().as_deref());
+        crate::mac::access::apply(&views.button, &said, crate::mac::views::PressAt::Middle);
     }
 
     /// Lights the account button under the pointer.

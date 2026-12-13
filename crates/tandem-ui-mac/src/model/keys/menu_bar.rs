@@ -63,6 +63,8 @@ pub enum SystemAction {
     WholeScreen,
     /// Close the whole window.
     CloseWindow,
+    /// Open the Send feedback window. The app delegate answers it.
+    SendFeedback,
 }
 
 /// What a menu item does when chosen.
@@ -258,6 +260,7 @@ pub fn menu_bar() -> Vec<BarMenu> {
             C::OpenAgents,
             C::ToggleAgentPanel,
             C::TogglePanel,
+            C::FocusSidebar,
         ]),
         l.items(&[C::Reload, C::Stop]),
         l.items(&[C::ZoomIn, C::ZoomOut, C::ZoomReset]),
@@ -312,6 +315,15 @@ pub fn menu_bar() -> Vec<BarMenu> {
         BarMenu::new("Tab", l.finish(G::Tab, tab)),
         BarMenu::new("Spaces", l.finish(G::Spaces, spaces)),
         BarMenu::new("Window", l.finish(G::Window, window)),
+        BarMenu::new(
+            "Help",
+            vec![system(
+                S::SendFeedback,
+                crate::model::feedback::MENU,
+                "",
+                M::NONE,
+            )],
+        ),
     ]
 }
 
@@ -320,8 +332,8 @@ mod tests {
     use std::collections::HashMap;
 
     use super::super::{
-        DELETE_KEY, ESCAPE_KEY, F12_KEY, KeyBinding, Keymap, MACOS_SHORTCUTS, alternate_shortcuts,
-        set_active, shortcuts,
+        DELETE_KEY, ESCAPE_KEY, F6_KEY, F12_KEY, KeyBinding, Keymap, MACOS_SHORTCUTS,
+        alternate_shortcuts, set_active, shortcuts,
     };
     use super::*;
     use crate::model::split::SplitCommand;
@@ -589,13 +601,17 @@ mod tests {
     }
 
     /// A bare key would steal typing from the page. Escape is one exception, and
-    /// it only closes the find bar. F12 is the other: it types nothing, and opens
-    /// developer tools as in Chrome.
+    /// it only closes the find bar. F12 and F6 type nothing: F12 opens developer
+    /// tools as in Chrome, and F6 moves the keys into the sidebar.
     #[test]
-    fn only_escape_and_f12_go_without_a_modifier() {
+    fn only_escape_and_function_keys_go_without_a_modifier() {
         for item in keyed() {
             if item.modifiers == Modifiers::NONE && item.key == F12_KEY {
                 assert_eq!(item.action, MenuAction::Chrome(Command::DevTools));
+                continue;
+            }
+            if item.modifiers == Modifiers::NONE && item.key == F6_KEY {
+                assert_eq!(item.action, MenuAction::Chrome(Command::FocusSidebar));
                 continue;
             }
             if item.modifiers == Modifiers::NONE {
@@ -628,6 +644,7 @@ mod tests {
             S::FullScreen,
             S::WholeScreen,
             S::CloseWindow,
+            S::SendFeedback,
         ] {
             let n = all
                 .iter()

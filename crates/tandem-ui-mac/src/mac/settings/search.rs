@@ -1,7 +1,8 @@
 //! The search section: which engine the command bar searches with, a custom
-//! address for one, and live suggestions.
+//! address for one, and live suggestions. Each engine in the menu shows its
+//! site's icon once it has arrived.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use objc2::MainThreadOnly;
@@ -10,10 +11,12 @@ use objc2_app_kit::{NSPopUpButton, NSSwitch, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use tandem_settings::{SearchEngine, SettingsError, validate_template};
 
+use super::app_icon::site_image;
 use super::form::{Form, INNER_WIDTH, set_on, switch};
 use super::{Cx, Flipped, Section};
+use crate::mac::IconWatcher;
 use crate::mac::style::{color, font, set_text};
-use crate::tokens::{Color, Face, space, text};
+use crate::tokens::{Color, Face, settings, space, text};
 /// Height of the custom URL field.
 const FIELD_HEIGHT: f64 = 24.0;
 /// Placeholder in the custom URL field.
@@ -33,6 +36,13 @@ pub(super) struct SearchSection {
     suggest: Retained<NSSwitch>,
     /// True while the custom URL field shows.
     custom: Cell<bool>,
+    /// Redraws the engines' icons as they arrive, while the section lives.
+    watcher: RefCell<Option<IconWatcher>>,
+}
+
+/// The address whose site icon stands for `engine`.
+fn icon_url(engine: &SearchEngine) -> String {
+    engine.template().replace("%s", "")
 }
 
 impl SearchSection {
@@ -85,13 +95,42 @@ impl SearchSection {
             note,
             suggest,
             custom: Cell::new(false),
+            watcher: RefCell::new(None),
         });
+        let weak_icons = Rc::downgrade(&this);
+        let watcher: IconWatcher = Rc::new(move || {
+            if let Some(this) = weak_icons.upgrade() {
+                this.show_icons();
+            }
+        });
+        let urls: Vec<String> = SearchEngine::BUILT_IN.iter().map(icon_url).collect();
+        cx.request_site_icons(&urls, &watcher);
+        *this.watcher.borrow_mut() = Some(watcher);
+        this.show_icons();
 
         let weak = Rc::downgrade(&this);
         cx.on_action(&this.menu, with(&weak, Self::menu_changed));
         cx.on_action(&this.field, with(&weak, Self::template_entered));
         this.refresh();
         this
+    }
+
+    /// Puts each engine's site icon beside its name, once it has arrived. Runs
+    /// again when the appearance switches, so the icon suits it.
+    fn show_icons(&self) {
+        for (i, engine) in SearchEngine::BUILT_IN.iter().enumerate() {
+            let Some(item) = self
+                .menu
+                .itemAtIndex(isize::try_from(i).unwrap_or_default())
+            else {
+                continue;
+            };
+            let image = self
+                .cx
+                .site_icon(&icon_url(engine))
+                .and_then(|bytes| site_image(&bytes, settings::MENU_ICON));
+            item.setImage(image.as_deref());
+        }
     }
 
     fn engine(&self) -> SearchEngine {

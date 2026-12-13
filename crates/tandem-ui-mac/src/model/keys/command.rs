@@ -120,6 +120,8 @@ pub enum Command {
     TogglePanel,
     /// Open the active agent tab's panel, or fold it to its rail.
     ToggleAgentPanel,
+    /// Move the keys into the sidebar, onto the active tab, or back to the page.
+    FocusSidebar,
 }
 
 impl Command {
@@ -202,6 +204,7 @@ impl Command {
             Self::TogglePanel => 56,
             Self::OpenAgents => 57,
             Self::ToggleAgentPanel => 58,
+            Self::FocusSidebar => 59,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -260,6 +263,7 @@ impl Command {
             56 => Self::TogglePanel,
             57 => Self::OpenAgents,
             58 => Self::ToggleAgentPanel,
+            59 => Self::FocusSidebar,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -336,6 +340,7 @@ mod tests {
             Command::AddPanel,
             Command::TogglePanel,
             Command::ToggleAgentPanel,
+            Command::FocusSidebar,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
@@ -400,6 +405,7 @@ mod tests {
                 | Command::AddPanel
                 | Command::TogglePanel
                 | Command::ToggleAgentPanel
+                | Command::FocusSidebar
                 | Command::Split(
                     SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
                 ) => {}

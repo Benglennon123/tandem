@@ -4,7 +4,7 @@ tandem can tell us how it is used and how it fails, so we can make it better. Th
 
 ## The rules
 
-- Nothing personal leaves your Mac. No URL, page title, search, typed text, file path, cookie, password or page content is ever part of an event.
+- Nothing personal leaves your Mac. No URL, page title, search, typed text, file path, cookie, password or page content is ever part of an event. Feedback you write and send yourself is separate. See [Feedback](#feedback).
 - Two switches, both in Settings, Privacy: usage, and crash reports. Each applies at once.
 - `DO_NOT_TRACK=1` or `TANDEM_TELEMETRY=off` in the environment turns both off, whatever Settings say.
 - Turning both off forgets the install ID. Turning them back on starts as a new install, not linked to the old one.
@@ -150,6 +150,35 @@ A release build asks the site for `/appcast.xml` to learn whether a new version 
 
 Turning off "Update automatically" in Settings, Updates stops the daily check. Check for updates still asks when you choose it.
 
+## Feedback
+
+Help, "Send feedback" and Settings, Privacy, "Send feedback" open a small form: a message, an optional email and a Send button. It is not telemetry and follows its own rules.
+
+- Nothing is sent until you press Send. Then one event goes, and nothing is kept to retry.
+- It is sent even when the usage switch is off or `DO_NOT_TRACK` is set, because pressing Send is the choice to share it.
+- It carries only what you wrote, the email if you gave one, tandem's version and build, and the macOS version. Never the current URL, a title, a tab or anything from a page.
+- It never uses the install ID. Each message has its own random ID, so it cannot be joined to usage events. Like every event it asks for no person profile and no GeoIP lookup.
+- It is not written to `sent.jsonl`. You saw what you sent in the form.
+- The code is `crates/tandem-telemetry/src/feedback.rs`. A test, `the_payload_holds_only_allowed_fields`, fails if the event carries anything else.
+
+It goes to the same PostHog project as a response to the "In-app feedback" survey, an API survey with two open questions: "What would you like to tell us?" and "Email, if you'd like a reply". The event is PostHog's own `survey sent`:
+
+| Property | What it is |
+| --- | --- |
+| `$survey_id` | The survey's ID, from `TANDEM_FEEDBACK_SURVEY` at build time |
+| `$survey_submission_id` | A random UUID for this message. Also the event's `distinct_id` |
+| `$survey_completed` | Always `true` |
+| `$survey_questions` | The two questions' text |
+| `$survey_response` | The message |
+| `$survey_response_1` | The email. Left out when none was given |
+| `app_version`, `app_build` | tandem's version and build, from the app bundle |
+| `$os`, `$os_version` | `macOS` and its version |
+| `$lib` | `tandem` |
+
+A build can send feedback only with both `TANDEM_TELEMETRY_KEY` and `TANDEM_FEEDBACK_SURVEY`, and never as a debug build. Any other build says so in the form: "Feedback can't be sent from this build."
+
+To read it, open the survey in PostHog: Surveys, "In-app feedback". Each message is a row, with the email beside it when given.
+
 ## Dashboard
 
 The tandem usage dashboard in PostHog has one insight for each question above, each a HogQL query. They live in `scripts/telemetry/dashboard.py`, so a change to them is reviewed like code. Each counts `channel = release` only, so it shows the people trying tandem and not our own builds. Dev builds made with the key still send, as `channel = dev`. Swap the filter in a query to `dev`, or drop it, to see them.
@@ -187,5 +216,11 @@ TANDEM_TELEMETRY_KEY=phc_... TANDEM_VERSION=0.0.0 just dmg
 ```
 
 A debug build never sends, key or not.
+
+`TANDEM_FEEDBACK_SURVEY` is the ID of the "In-app feedback" survey. Without it the build can't send feedback:
+
+```sh
+TANDEM_TELEMETRY_KEY=phc_... TANDEM_FEEDBACK_SURVEY=0190... just release 1.2.3
+```
 
 `TANDEM_TELEMETRY_HOST` picks another PostHog host. It must be `https://`. The default is `https://eu.i.posthog.com`. The key is a PostHog project key: it can send events, not read them.

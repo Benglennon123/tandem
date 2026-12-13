@@ -117,6 +117,8 @@ pub mod renderer_sites;
 pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;
+#[cfg(feature = "cef")]
+mod screen_reader;
 pub(crate) mod scroll_timing;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod share_renderers;

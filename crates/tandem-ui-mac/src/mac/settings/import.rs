@@ -9,7 +9,8 @@
 //! When the human leaves the checkbox on, an import's bookmark folders also become
 //! Pinned folders, in the window they use. The plan is `model::import_setup`.
 //!
-//! Each browser on this Mac is one row with one button. In a build that keeps
+//! Each browser on this Mac is one row with one button, led by the browser's own
+//! app icon. In a build that keeps
 //! passwords a second checkbox brings those too, after the bookmarks and history.
 //! See `import_passwords`.
 
@@ -17,14 +18,17 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSButton, NSControlStateValueOff, NSControlStateValueOn, NSTextField, NSView, NSWorkspace,
+    NSButton, NSControlStateValueOff, NSControlStateValueOn, NSImageScaling, NSImageView,
+    NSTextField, NSView, NSWorkspace,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
 use tandem_import::{ImportError, Imported, Source};
 use tandem_settings::{ImportRecord, Settings};
 
+use super::app_icon::app_icon;
 use super::import_access::{self, Access, Reads};
 use super::import_passwords::{self, Passwords};
 use super::import_sources::{added_line, ready_line, record, set_record};
@@ -33,7 +37,7 @@ use crate::mac::main_queue;
 use crate::mac::style::{color, font, set_text};
 use crate::model::browser::ImportedCounts;
 use crate::model::import_setup::ImportSetup;
-use crate::tokens::{Color, Face, space, text};
+use crate::tokens::{Color, Face, settings, space, text};
 
 /// The Full Disk Access pane in System Settings.
 const FULL_DISK_ACCESS_URL: &str =
@@ -148,6 +152,8 @@ fn merge_into_history(profile: &std::path::Path) {
 
 struct Row {
     source: Source,
+    /// The browser's app icon. Hidden when the app is gone.
+    icon: Retained<NSImageView>,
     name: Retained<NSTextField>,
     status: Retained<NSTextField>,
     button: Retained<NSButton>,
@@ -186,8 +192,19 @@ impl ImportSection {
                         }
                     });
                     let present = source.is_present(&cx.home);
+                    let icon = NSImageView::initWithFrame(
+                        NSImageView::alloc(cx.mtm),
+                        NSRect::new(
+                            NSPoint::new(0.0, 0.0),
+                            NSSize::new(settings::IMPORT_ICON, settings::IMPORT_ICON),
+                        ),
+                    );
+                    icon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+                    let image = app_icon(source.bundle_id(), settings::IMPORT_ICON);
+                    icon.setImage(image.as_deref());
                     Row {
                         source,
+                        icon,
                         name: cx.label(source.name(), text::BODY, Color::Ink),
                         status: cx.paragraph("", text::SMALL, Color::Ink2),
                         button,
@@ -247,6 +264,7 @@ impl ImportSection {
         });
         this.view.addSubview(&this.none);
         for row in &this.rows {
+            this.view.addSubview(&row.icon);
             this.view.addSubview(&row.name);
             this.view.addSubview(&row.status);
             this.view.addSubview(&row.button);
@@ -431,6 +449,7 @@ impl ImportSection {
             let state = row.state.borrow();
             // Only browsers on this Mac, or imported from before, get a row.
             let shown = *state != State::Missing;
+            row.icon.setHidden(!shown || row.icon.image().is_none());
             row.name.setHidden(!shown);
             row.status.setHidden(!shown);
             row.button.setHidden(!shown);
@@ -455,13 +474,23 @@ impl ImportSection {
             blocked |= *state == State::Blocked;
 
             let button_width = place_right(&row.button, y + space::S4, CONTROL_HEIGHT);
-            let text_width = BODY_WIDTH - button_width - space::S16;
+            // Every row's words start in one column, icon or not.
+            let left = settings::IMPORT_ICON + space::S12;
+            let text_width = BODY_WIDTH - left - button_width - space::S16;
             row.name.setFrame(NSRect::new(
-                NSPoint::new(0.0, y),
+                NSPoint::new(left, y),
                 NSSize::new(text_width, text::BODY.line),
             ));
-            let status =
-                place_text(&row.status, 0.0, y + text::BODY.line, text_width).max(text::SMALL.line);
+            let status = place_text(&row.status, left, y + text::BODY.line, text_width)
+                .max(text::SMALL.line);
+            // The icon sits centred on the name and the line under it.
+            let icon_top = ((text::BODY.line + status - settings::IMPORT_ICON) / 2.0)
+                .max(0.0)
+                .round();
+            row.icon.setFrame(NSRect::new(
+                NSPoint::new(0.0, y + icon_top),
+                NSSize::new(settings::IMPORT_ICON, settings::IMPORT_ICON),
+            ));
             y += text::BODY.line + status + space::S12;
         }
         self.none.setHidden(any);

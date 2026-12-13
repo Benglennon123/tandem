@@ -4,7 +4,8 @@
 //! When tandem is the default browser, macOS sends links clicked elsewhere to
 //! `application:openURLs:`. HTML files opened from Finder arrive the same way as
 //! `file:` URLs. The Settings menu item sends `showSettings:` down the responder
-//! chain, which ends here, and so do Check for updates and Restart to update.
+//! chain, which ends here, and so do Check for updates, Restart to update and
+//! Send feedback.
 //!
 //! It also tells the hang watcher whether tandem is in front, as the app becomes
 //! active or not and its windows show or hide, so a hang says if it was felt.
@@ -75,6 +76,11 @@ define_class!(
         #[unsafe(method(checkForUpdates:))]
         fn check_for_updates(&self, _sender: Option<&AnyObject>) {
             super::updater::check_for_updates();
+        }
+
+        #[unsafe(method(sendFeedback:))]
+        fn send_feedback(&self, _sender: Option<&AnyObject>) {
+            super::feedback::show_feedback(self.mtm());
         }
 
         #[unsafe(method(restartToUpdate:))]

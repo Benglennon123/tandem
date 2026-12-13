@@ -20,6 +20,7 @@ pub(crate) fn ask_sign_in(
             browser: browser.clone(),
             kind,
             copy,
+            note: None,
             callback: Callback::Choose(on_choice),
             cef_prompt: None,
             // FedCM runs only in the human's tabs.

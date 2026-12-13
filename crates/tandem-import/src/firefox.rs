@@ -1,5 +1,6 @@
 //! Firefox and Zen: a `places.sqlite` database (`moz_places`, `moz_historyvisits`,
-//! `moz_bookmarks`) per profile under `Profiles`.
+//! `moz_bookmarks`) per profile under `Profiles`. A Zen profile's sidebar comes
+//! first, from `zen`.
 
 use std::collections::HashMap;
 use std::fs;
@@ -8,7 +9,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 use crate::sqlite::{history_error, open_copy};
-use crate::{Bookmark, HistoryEntry, ImportError, Imported, MAX_HISTORY, Source, chrome};
+use crate::{Bookmark, HistoryEntry, ImportError, Imported, MAX_HISTORY, Source, chrome, zen};
 
 /// Reads every Firefox or Zen profile under `dir` and merges them.
 pub(crate) fn read(source: Source, dir: &Path, scratch: &Path) -> Result<Imported, ImportError> {
@@ -20,6 +21,9 @@ pub(crate) fn read(source: Source, dir: &Path, scratch: &Path) -> Result<Importe
     for (i, profile) in profiles.iter().enumerate() {
         let db = profile.join("places.sqlite");
         let conn = open_copy(source, &db, scratch, &format!("places-{i}.sqlite"))?;
+        if source == Source::Zen {
+            out.bookmarks.extend(zen::read_sidebar(profile, &conn));
+        }
         out.bookmarks.extend(read_bookmarks(&conn, &db)?);
         out.history.extend(read_history(&conn, &db)?);
     }
@@ -273,5 +277,49 @@ mod tests {
             assert_eq!(data.history[1].url, "https://docs.rs/objc2");
             assert_eq!(data.history[1].visit_count, 2);
         }
+    }
+    #[test]
+    fn zen_sidebar_comes_before_bookmarks() {
+        let home = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let profile = Source::Zen
+            .data_dir(home.path())
+            .join("abc12345.Default (release)");
+        assert!(fs::create_dir_all(&profile).is_ok());
+        places_db(&profile.join("places.sqlite"));
+        let session = r#"{
+          "spaces": [ { "uuid": "w1", "name": "Work", "position": 1 } ],
+          "folders": [ { "id": "f1", "name": "Reading", "parentId": null } ],
+          "tabs": [
+            { "pinned": true, "zenEssential": true, "zenWorkspace": "w1",
+              "entries": [ { "url": "https://mail.test/", "title": "Mail" } ] },
+            { "pinned": true, "zenWorkspace": "w1", "groupId": "f1",
+              "entries": [ { "url": "https://news.test/", "title": "News" } ] },
+            { "pinned": true, "zenWorkspace": "w1",
+              "entries": [ { "url": "about:blank" } ] }
+          ]
+        }"#;
+        let written = fs::write(
+            profile.join("zen-sessions.jsonlz4"),
+            crate::zen::encode_mozlz4(session.as_bytes()),
+        );
+        assert!(written.is_ok());
+
+        let data = crate::read(Source::Zen, home.path(), &home.path().join("scratch"))
+            .unwrap_or_else(|e| panic!("{e}"));
+
+        let folders: Vec<_> = data
+            .bookmarks
+            .iter()
+            .map(|b| (b.url.as_str(), b.folder.join("/")))
+            .collect();
+        assert_eq!(
+            folders,
+            [
+                ("https://mail.test/", "Essentials".to_owned()),
+                ("https://news.test/", "Work/Reading".to_owned()),
+                ("https://www.rust-lang.org/", "Bookmarks toolbar".to_owned()),
+                ("https://docs.rs/objc2", "Bookmarks toolbar/Docs".to_owned()),
+            ]
+        );
     }
 }
