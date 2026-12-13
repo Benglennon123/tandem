@@ -14,7 +14,8 @@
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `key-unreachable`, `key-lost` and `key-lost-passwords`, the alerts of a launch
-//! without its key, only with `--snapshot`,
+//! without its key, only with `--snapshot`, `feedback`, `feedback-sending`, `feedback-sent`,
+//! `feedback-failed` and `feedback-unavailable`, the Send feedback window, only with `--snapshot`,
 //! `downloads-list`, the same with the Downloads list open, `landing`, the window as the welcome leaves it after adding Essentials and a Pinned folder, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
@@ -33,6 +34,9 @@ mod agents_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/downloads_demo.rs"]
 mod downloads_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/feedback_demo.rs"]
+mod feedback_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/fonts.rs"]
 mod fonts;
@@ -115,6 +119,15 @@ fn main() -> anyhow::Result<()> {
         let alert = key_demo::alert(mtm, &app, &notice, dark);
         settle::settle(std::time::Duration::from_millis(200));
         return snapshot(&alert.window(), path);
+    }
+
+    if let (Some(phase), Some(path)) = (
+        demo.as_deref().and_then(feedback_demo::phase),
+        snapshot_path.as_deref(),
+    ) {
+        let form = feedback_demo::form(mtm, &app, phase, dark);
+        settle::settle(std::time::Duration::from_millis(200));
+        return snapshot(form.window(), path);
     }
 
     let icons = args

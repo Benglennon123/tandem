@@ -11,6 +11,8 @@
 //!   [`build_sends`].
 //! - Every recorded event is also written to `<profile>/telemetry/sent.jsonl`.
 //!
+//! - [`feedback`] is separate: a message the human writes and sends on purpose.
+//!
 //! Call [`start`] once when the app launches, then [`record`] from anywhere.
 //! Before [`start`], and while the matching switch is off, [`record`] does
 //! nothing. Call [`shutdown`] on quit. `docs/telemetry.md` has the full picture.
@@ -20,6 +22,7 @@ mod crash;
 mod errors;
 mod event;
 mod exit;
+pub mod feedback;
 mod perf;
 mod scrub;
 mod sender;
@@ -235,6 +238,9 @@ pub enum TelemetryError {
     /// The sending thread did not start.
     #[error("starting the telemetry thread: {0}")]
     Thread(std::io::Error),
+    /// Feedback did not reach PostHog.
+    #[error("sending feedback: {0}")]
+    Send(reqwest::Error),
 }
 
 #[cfg(test)]

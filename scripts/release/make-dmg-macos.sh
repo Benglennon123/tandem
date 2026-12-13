@@ -13,6 +13,8 @@
 # TANDEM_VERSION sets the version in Info.plist and the image name. Use digits and dots.
 # TANDEM_TELEMETRY_KEY is the PostHog project key a release sends usage and crash
 # reports with. Without it the build sends nothing. See docs/telemetry.md.
+# TANDEM_FEEDBACK_SURVEY is the PostHog survey Send feedback answers. Without it the
+# feedback form says this build can't send.
 # TANDEM_WORKOS_CLIENT_ID is the WorkOS client the account signs in with. Without it
 # the build uses the staging client.
 set -euo pipefail
@@ -25,6 +27,9 @@ fi
 out_dir="${1:-target/bundle}"
 if [[ "$profile" == release && -z "${TANDEM_TELEMETRY_KEY:-}" ]]; then
   echo "TANDEM_TELEMETRY_KEY is not set. This build will send no usage or crash reports." >&2
+fi
+if [[ "$profile" == release && -z "${TANDEM_FEEDBACK_SURVEY:-}" ]]; then
+  echo "TANDEM_FEEDBACK_SURVEY is not set. This build can't send feedback." >&2
 fi
 if [[ "$profile" == release && -z "${TANDEM_WORKOS_CLIENT_ID:-}" ]]; then
   echo "TANDEM_WORKOS_CLIENT_ID is not set. The tandem account in this build signs in with the staging client." >&2

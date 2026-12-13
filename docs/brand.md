@@ -436,6 +436,20 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything.
 - Fade in with `fast`. Nothing moves.
 
+## Feedback
+
+Help, "Send feedback" and the Privacy pane open a small window of its own, `prompt-width` wide on `paper`, with 24 pt padding and a see-through title bar that reads "Send feedback".
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `feedback-message` | 140 pt | The height of the message box |
+| `feedback-button` | 88 pt | The width of Cancel and Send |
+
+- One `body` `ink` line asks: "What's working, what isn't, what you'd like." Under it the message box is `wash` with the 10 pt radius. Then "Email, optional" in `small` `ink-2` over a native field.
+- One `small` `ink-2` note says what leaves the Mac. A status line under it is `ink-2`, or `danger` for a problem.
+- Buttons are yours, so they are ink. Send sits right, Cancel beside it. Command-Return sends, since Return makes a new line. Escape closes.
+- After sending, the status reads "Thanks. We read every message." and Cancel becomes Done. Never the accent: the message is yours.
+
 ## Command bar
 
 - A floating card on `sheet`, 14 radius, with the one shadow, or a `rule` hairline in dark mode. Behind it, the page gets the flat `prompt-scrim`, so the card stands clear of whatever the page shows. The sidebar stays as it is.

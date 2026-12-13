@@ -251,6 +251,7 @@ fn menu_name(action: SystemAction) -> &'static str {
         SystemAction::FullScreen => "Enter full screen",
         SystemAction::WholeScreen => "Enter whole screen",
         SystemAction::CloseWindow => "Close window",
+        SystemAction::SendFeedback => "Send feedback",
     }
 }
 

@@ -372,6 +372,14 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// The Send feedback window.
+pub mod feedback {
+    /// Height of the message box.
+    pub const MESSAGE_HEIGHT: f64 = 140.0;
+    /// Width of Cancel and Send.
+    pub const BUTTON_WIDTH: f64 = 88.0;
+}
+
 /// Glance, a link previewed in a card over the page.
 pub mod glance {
     /// Opacity of the `paper` scrim behind the card. Lighter than a prompt's,
