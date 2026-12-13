@@ -75,6 +75,8 @@ psl = "2.1.263"
 # Import from other browsers. rusqlite links the SQLite that ships with macOS.
 plist = "1.10.4"
 rusqlite = "0.43.0"
+# Zen's session files are LZ4 blocks in Mozilla's framing. MIT. No frame format, safe code only.
+lz4_flex = { version = "0.14.2", default-features = false, features = ["std", "safe-encode", "safe-decode", "checked-decode"] }
 
 # Testing.
 tempfile = "3.27.0"

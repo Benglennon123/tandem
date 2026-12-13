@@ -1,6 +1,6 @@
 [package]
 name = "tandem-import"
-description = "One-time import of bookmarks and history from Safari and Chrome on this Mac."
+description = "One-time import of bookmarks, history and sidebar layouts from other browsers on this Mac."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +18,7 @@ pbkdf2.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 zeroize.workspace = true
+lz4_flex.workspace = true
 plist.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

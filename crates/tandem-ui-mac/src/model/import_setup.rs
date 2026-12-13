@@ -4,7 +4,7 @@
 //! everything in a few root folders, such as the bookmarks bar or Firefox's toolbar,
 //! so a root is looked through: its own folders become Pinned folders, and its
 //! loose pages become one folder named after it. Any other top-level folder, such
-//! as an Arc space, becomes one Pinned folder. The human then finds their sites in
+//! as an Arc space, a Zen workspace or Zen's Essentials, becomes one Pinned folder. The human then finds their sites in
 //! the sidebar, not only in the command bar.
 //!
 //! An import never fills the Essentials grid. The human picks Essentials
@@ -189,6 +189,22 @@ mod tests {
         ]);
         assert_eq!(names(&setup), ["Favorites", "Work", "Design"]);
         assert_eq!(setup.folders[1].pages.len(), 2);
+    }
+
+    #[test]
+    fn zen_essentials_and_workspaces_become_folders() {
+        let setup = ImportSetup::from_bookmarks(&[
+            bookmark("Mail", "https://mail.test/", &["Essentials"]),
+            bookmark("News", "https://news.test/", &["Work", "Reading"]),
+            bookmark("Rust", "https://www.rust-lang.org/", &["Bookmarks toolbar"]),
+            bookmark("Again", "https://news.test/", &["Bookmarks toolbar"]),
+        ]);
+        assert_eq!(names(&setup), ["Essentials", "Work", "Bookmarks toolbar"]);
+        assert_eq!(
+            setup.pinned_count(),
+            3,
+            "a pinned tab wins over its bookmark"
+        );
     }
 
     #[test]
