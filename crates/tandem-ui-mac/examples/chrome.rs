@@ -63,6 +63,7 @@ mod settings_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/settle.rs"]
 mod settle;
+#[cfg(target_os = "macos")]
 #[path = "support/sign_in_demo.rs"]
 mod sign_in_demo;
 #[cfg(target_os = "macos")]
