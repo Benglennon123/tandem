@@ -1,7 +1,8 @@
 //! The search field at the Closed list's top. Typing narrows the list as you
 //! type. Up and Down move the highlight through the matches, and Return reopens
-//! the highlighted tab, or the first one found. Escape clears the search, or
-//! closes the panel when it is already empty.
+//! the highlighted tab, or the first one found. ⌘⌫ removes the highlighted tab
+//! from the list. Escape clears the search, or closes the panel when it is
+//! already empty.
 //!
 //! The field sits beside the panel, not inside it, because the panel takes
 //! every click on itself.
@@ -62,6 +63,16 @@ define_class!(
 
         #[unsafe(method(control:textView:doCommandBySelector:))]
         fn do_command(&self, _control: &NSControl, _view: &NSTextView, selector: Sel) -> bool {
+            if selector == sel!(deleteToBeginningOfLine:) {
+                // ⌘⌫ removes the highlighted row. With none, the field deletes.
+                return self
+                    .ivars()
+                    .controller
+                    .load()
+                    .and_then(|c| c.with_state(State::forget_highlighted_closed))
+                    .unwrap_or(false)
+                    .into();
+            }
             let key = if selector == sel!(insertNewline:) {
                 Some(SearchKey::Open)
             } else if selector == sel!(moveUp:) {

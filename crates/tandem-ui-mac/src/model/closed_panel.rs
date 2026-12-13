@@ -7,10 +7,12 @@
 //! Each row is the tab's title, then a quiet line saying who closed it and where
 //! it was, and how long ago on the right. One row at a time is highlighted: the
 //! one under the pointer, or the one Up and Down moved to. The highlighted row
-//! shows its reopen button, and Return reopens it. While a search finds
-//! anything and nothing else is highlighted, the first match is.
-//! A click anywhere on a row reopens the tab in its own space. The panel stays
-//! open, so several tabs can come back in a row. The Closed row folds it away.
+//! shows its remove button in place of the age, and Return reopens it. While a
+//! search finds anything and nothing else is highlighted, the first match is.
+//! A click anywhere else on a row reopens the tab in its own space. The panel
+//! stays open, so several tabs can come back in a row. The remove button, or
+//! ⌘⌫ on the highlighted row, forgets the tab instead. The Closed row folds it
+//! away.
 //!
 //! This holds whether it is open, its scroll, and the geometry. The AppKit layer
 //! in `mac/controller/closed/` draws it.
@@ -25,9 +27,9 @@ use super::layout::{
 };
 use crate::tokens::space;
 
-/// Side of a row's reopen button.
+/// Side of a row's remove button.
 pub const CLOSED_ACTION: f64 = 20.0;
-/// Width kept at a row's right for the age, or the reopen button on hover.
+/// Width kept at a row's right for the age, or the remove button on hover.
 pub const CLOSED_AGE_WIDTH: f64 = 32.0;
 /// Height of the search field at the list's top.
 pub const CLOSED_SEARCH: f64 = 28.0;
@@ -162,7 +164,7 @@ impl ClosedPanel {
 pub enum ClosedLine {
     /// A group header, the name of the space the tabs below closed in.
     Group(String),
-    /// A closed tab. The rect of its reopen button, in list coordinates.
+    /// A closed tab. The rect of its remove button, in list coordinates.
     Row(TabId, Rect),
 }
 
@@ -171,16 +173,16 @@ pub enum ClosedLine {
 pub enum ClosedHit {
     /// A row, away from its button. A click reopens the tab.
     Row(TabId),
-    /// A row's reopen button.
-    Reopen(TabId),
+    /// A row's remove button. A click forgets the tab.
+    Remove(TabId),
 }
 
 impl ClosedHit {
-    /// The tab a click here reopens, if any.
+    /// The tab whose row this is, if any.
     #[must_use]
     pub fn tab(self) -> Option<TabId> {
         match self {
-            Self::Row(t) | Self::Reopen(t) => Some(t),
+            Self::Row(t) | Self::Remove(t) => Some(t),
         }
     }
 }
@@ -250,7 +252,7 @@ impl ClosedLayout {
         self.lines.iter().find_map(|(line, rect)| match line {
             ClosedLine::Row(tab, button) if rect.contains(lx, ly) => {
                 Some(if button.contains(lx, ly) {
-                    ClosedHit::Reopen(*tab)
+                    ClosedHit::Remove(*tab)
                 } else {
                     ClosedHit::Row(*tab)
                 })
@@ -531,7 +533,7 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_a_row_or_its_button_reopens_it() {
+    fn a_click_on_a_row_reopens_it_and_its_button_removes_it() {
         let (b, ids) = browser();
         let layout = closed_layout(&b.closed_entries(), 240.0, 600.0, 0.0);
         let (_, first) = &layout.lines[1];
@@ -543,7 +545,7 @@ mod tests {
         let (bx, by) = button.center();
         assert_eq!(
             layout.hit(bx, layout.list.y + by),
-            Some(ClosedHit::Reopen(ids[1]))
+            Some(ClosedHit::Remove(ids[1]))
         );
         assert_eq!(
             layout.hit(bx, layout.list.y + by).and_then(ClosedHit::tab),

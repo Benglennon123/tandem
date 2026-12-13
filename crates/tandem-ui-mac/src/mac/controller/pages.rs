@@ -36,6 +36,7 @@ impl State {
         let space_empty =
             self.browser.active_space().is_empty() && self.browser.essentials().is_empty();
         self.ui.empty.setHidden(active.is_some() || !space_empty);
+        self.show_private_note(active.is_none() && space_empty);
         let Some(tab) = active else { return };
         let mtm = self.mtm;
         let profile = self.browser.profile_of(tab.id);

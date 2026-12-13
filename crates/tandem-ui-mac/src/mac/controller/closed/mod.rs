@@ -1,6 +1,6 @@
 //! Closed tabs: the Closed row at the bottom of the tab list, the list it
 //! unfolds upward with its search, the list in the command bar,
-//! reopening one tab, forgetting tabs kept past their time, and noting who
+//! reopening or removing one tab, forgetting tabs kept past their time, and noting who
 //! closed each tab so all of them can say.
 //!
 //! [`crate::model::browser`] keeps the closed tabs and their order, and
@@ -46,7 +46,7 @@ pub(super) struct ClosedPanelViews {
     empty: Retained<NSTextField>,
     groups: Vec<Retained<NSTextField>>,
     rows: HashMap<TabId, RowViews>,
-    /// What the pointer is over, for the reopen button's own fill.
+    /// What the pointer is over, for the remove button's own fill.
     hover: Cell<Option<ClosedHit>>,
     /// Put the keys in the search once the field shows, as ⇧⌘Y asks.
     focus_next: Cell<bool>,
@@ -283,7 +283,7 @@ impl ClosedPanelViews {
         self.update_hover();
     }
 
-    /// Fills, and the reopen button in place of the age, on the highlighted row.
+    /// Fills, and the remove button in place of the age, on the highlighted row.
     fn update_hover(&self) {
         let hover = self.hover.get();
         let lit = self.highlighted();
@@ -297,7 +297,7 @@ impl ClosedPanelViews {
                 .setTextColor(Some(&color(if over { Color::Ink } else { Color::Ink2 })));
             row.button.setHidden(!over);
             row.button.set_fill(Fill::Tool {
-                hovered: hover == Some(ClosedHit::Reopen(*tab)),
+                hovered: hover == Some(ClosedHit::Remove(*tab)),
             });
             row.age.setHidden(over);
         }
@@ -388,8 +388,12 @@ impl State {
         let over = self.closed.hover.get().and_then(ClosedHit::tab);
         self.aim_closed_ahead(over);
         match pressed {
-            Some(ClosedHit::Row(tab) | ClosedHit::Reopen(tab)) => {
+            Some(ClosedHit::Row(tab)) => {
                 self.reopen_picked(tab);
+                self.render(ROWS_DURATION);
+            }
+            Some(ClosedHit::Remove(tab)) => {
+                self.forget_picked(tab);
                 self.render(ROWS_DURATION);
             }
             None => {}
@@ -422,6 +426,25 @@ impl State {
         if self.browser.reopen_one(tab).is_none() {
             tracing::info!(%tab, "closed tab no longer in the list");
         }
+    }
+
+    /// Removes one closed tab from the list, from the panel or the command bar.
+    /// It is gone for good: no reopen brings it back.
+    pub(super) fn forget_picked(&mut self, tab: TabId) {
+        if !self.browser.forget_closed(tab) {
+            tracing::info!(%tab, "closed tab no longer in the list");
+        }
+    }
+
+    /// ⌘⌫ in the panel's search: removes the highlighted row. False when no row
+    /// is highlighted, so the field deletes as usual.
+    pub(super) fn forget_highlighted_closed(&mut self) -> bool {
+        let Some(tab) = self.closed.highlighted() else {
+            return false;
+        };
+        self.forget_picked(tab);
+        self.render(ROWS_DURATION);
+        true
     }
 
     /// Notes that auto-archive closed these tabs.

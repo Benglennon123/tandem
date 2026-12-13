@@ -127,6 +127,12 @@ fn main() -> anyhow::Result<()> {
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
+    // A private window starts empty, with one space and no agents. Add
+    // `--demo` to draw one with the demo's tabs.
+    let private = args.iter().any(|a| a == "--private");
+    if private && demo.is_none() {
+        browser = tandem_ui_mac::model::Browser::new("Private");
+    }
     if demo.as_deref() == Some("landing") {
         browser = landing_browser()?;
     }
@@ -202,6 +208,10 @@ fn main() -> anyhow::Result<()> {
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.set_dark_mode(dark);
+    if private {
+        // After the forced mode: a private window is always dark.
+        chrome.style_as(tandem_ui_mac::model::WindowKind::Private);
+    }
     chrome.set_agents_need_you(needs_you);
     let side = args
         .iter()

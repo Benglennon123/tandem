@@ -26,10 +26,10 @@ const FAVICON_CENTER: f64 = SIDEBAR_PAD + space::S8 + 9.0;
 /// Where text starts in a row with no favicon, such as the Closed row.
 const TEXT_X: f64 = SIDEBAR_PAD + space::S8;
 /// Height of the tag slot after the downloads button. It says "Alpha", and a
-/// private window says "Private" there.
+/// private window shows its "Private" pill there.
 pub const BAR_TAG_HEIGHT: f64 = 20.0;
 /// Width of the tag slot.
-const BAR_TAG_WIDTH: f64 = 64.0;
+const BAR_TAG_WIDTH: f64 = 80.0;
 /// Room the tag needs to show.
 const BAR_TAG_MIN: f64 = 56.0;
 

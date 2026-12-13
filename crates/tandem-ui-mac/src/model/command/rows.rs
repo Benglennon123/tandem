@@ -234,7 +234,7 @@ pub fn key_hints(mode: CommandMode) -> &'static [(&'static str, &'static str)] {
             &[("↵", "open"), ("↑↓", "move"), ("esc", "close")]
         }
         CommandMode::History => &[("↵", "open"), ("⌘⌫", "remove"), ("esc", "close")],
-        CommandMode::Closed => &[("↵", "reopen"), ("↑↓", "move"), ("esc", "close")],
+        CommandMode::Closed => &[("↵", "reopen"), ("⌘⌫", "remove"), ("esc", "close")],
     }
 }
 

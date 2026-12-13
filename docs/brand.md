@@ -110,7 +110,15 @@ Status colors appear as a dot or a short label. Never as a filled background.
 | --- | --- | --- | --- |
 | `private-paper` | `#E6E1D6` | `#121110` | Window and sidebar background of a private window |
 
-A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the downloads button on the tool shelf. Everything that paints the sidebar's paper paints `private-paper` there, the unfolded Closed list included. Never use the accent: agents never see private windows.
+A private window is told apart at a glance, by tone and by its own words, never by color. It must look unlike a normal window in either appearance:
+
+- It is always dark, whatever the system or Settings say, so in light mode the whole window turns from paper to ink. Pages keep their own `color-scheme`.
+- It sits on `private-paper`, a shade deeper than dark `paper`, so it still stands apart from a normal window in dark mode. Everything that paints the sidebar's paper paints `private-paper` there, the unfolded Closed list and the Downloads card included.
+- The address bar's empty state says "Search privately", with `eye.slash` in place of the magnifying glass.
+- The tool shelf shows `eye.slash` and "Private" in `ink` on a `wash` pill, where "Alpha" sits in a normal window.
+- An empty private window says "Private window" in `display` serif, then "Nothing here is saved, and agents can't see it." in `body`, `ink-2`.
+
+Never use the accent: agents never see private windows.
 
 ### Website
 
@@ -278,7 +286,7 @@ The sidebar ends in two shelves, sorted by job. The space row says where you are
 - The Closed row ends the tab list, just above the space row.
 - Web panel icons fill the room after agents from the right, ending in their "+" just before the account button, or at the shelf's right end without it. When they run out of room they wrap into rows above, each ending at the same place, and the space row rises to make room. The tools stay level with the bottom row.
 - No hairline parts the foot from the list. The tone of the rows is enough.
-- After the agents button, a small "Alpha" tag says tandem is early and still getting better. `caption` in `ink-2` on a `wash` pill with the `control` radius, 8 pt either side of the word. Its tooltip says "tandem is early. It gets faster and better with every update." It is ink, never the accent. A private window shows "Private" there instead. It gives way when the shelf runs out of room.
+- After the agents button, a small "Alpha" tag says tandem is early and still getting better. `caption` in `ink-2` on a `wash` pill with the `control` radius, 8 pt either side of the word. Its tooltip says "tandem is early. It gets faster and better with every update." It is ink, never the accent. A private window shows its `eye.slash` "Private" pill there instead. It gives way when the shelf runs out of room.
 - The foot holds only places to go and tools: spaces, settings, downloads, agents, panels and the account. Tab actions stay with the tabs.
 
 ### Essentials
