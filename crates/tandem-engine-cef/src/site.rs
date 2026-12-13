@@ -244,6 +244,17 @@ pub(crate) fn permission_copy(host: &str, permissions: &[SitePermission]) -> Cop
     }
 }
 
+/// The note an agent reads when its page asks the human for `permissions`. The tab
+/// stays with the agent: the prompt waits for the human, who alone can allow it.
+#[must_use]
+pub(crate) fn permission_note(host: &str, permissions: &[SitePermission]) -> String {
+    format!(
+        "{}. The prompt waits for the human and the page keeps running. \
+         Call requestHuman if the task needs it",
+        permission_title(host, permissions)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,5 +339,14 @@ mod tests {
         ] {
             assert!(!format!("{copy:?}").contains('!'));
         }
+    }
+
+    #[test]
+    fn a_permission_note_names_the_ask_and_the_way_to_the_human() {
+        assert_eq!(
+            permission_note("app.zoom.us", &[Notifications]),
+            "app.zoom.us wants to show notifications. The prompt waits for the human \
+             and the page keeps running. Call requestHuman if the task needs it"
+        );
     }
 }

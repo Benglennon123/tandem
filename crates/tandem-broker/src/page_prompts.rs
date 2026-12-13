@@ -1,8 +1,9 @@
 //! Page prompts: a page an agent drives waits on the human.
 //!
-//! When a page opens a JavaScript dialog or a permission prompt, the engine reports
-//! [`Attention`] through the tab's [`tandem_engine::PageOwner`]. The tab moves to `AwaitingHuman`
-//! until the human answers, then goes back to the agent. Agent names live here too,
+//! When a page opens a JavaScript dialog, the engine reports [`Attention`] through the
+//! tab's [`tandem_engine::PageOwner`]. The tab moves to `AwaitingHuman` until the human
+//! answers, then goes back to the agent. A permission prompt the page does not wait
+//! on leaves the tab with the agent and only adds a note to its next result. Agent names live here too,
 //! so the prompt can say who is asking.
 
 use std::sync::{Mutex, PoisonError};
@@ -93,6 +94,13 @@ pub(crate) fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attent
                 tracing::info!(%tab, owner = %entry.owner, %reason, "page needs the human");
                 crate::control::notify(&state, tab);
             }
+        }
+        Attention::Asked { note } => {
+            tracing::info!(%tab, owner = %entry.owner, %note, "page asked the human");
+            entry.outcome = Some(match entry.outcome.take() {
+                Some(outcome) => format!("{outcome}. {note}"),
+                None => note,
+            });
         }
         Attention::Resolved => {
             entry.page_holds = entry.page_holds.saturating_sub(1);

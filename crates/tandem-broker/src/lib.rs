@@ -682,6 +682,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_page_asking_for_a_permission_leaves_the_tab_with_the_agent() {
+        let (b, _) = recording_broker(Recorder::ask_on_open("example.com asks to notify"));
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+
+        assert_eq!(b.all_tabs()[0].control, Control::Agent);
+        let result = b.act(agent, tab, Action::Back).await.unwrap();
+        assert_eq!(result.note.as_deref(), Some("example.com asks to notify"));
+        // The note is told once.
+        let result = b.act(agent, tab, Action::Back).await.unwrap();
+        assert_eq!(result.note, None);
+    }
+
+    #[tokio::test]
     async fn nested_prompts_resume_after_the_last() {
         let b = broker();
         let agent = AgentId::new();
