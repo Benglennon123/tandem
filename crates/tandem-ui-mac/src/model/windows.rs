@@ -2,7 +2,7 @@
 //!
 //! Every window has its own [`super::Browser`]: its own spaces and tabs. This list
 //! only tracks the windows themselves, so the AppKit layer can route new tabs and
-//! moves. See ADR 0010 for the window model.
+//! moves. for the window model.
 //!
 //! Two rules live here because they matter for privacy:
 //!

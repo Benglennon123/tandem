@@ -163,7 +163,7 @@ pub enum TabAction {
 }
 
 /// A rule an agent follows on a site, from per-site rules. None exist yet: this is
-/// the slot they fill. See ADR 0050.
+/// the slot they fill.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SiteRule {
     /// The site.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- The hardened runtime exceptions for `tandem-shell Helper.app` and `Helper (Plugin).app`,
-     added by scripts/release/sign-macos.sh. See docs/adr/0053.
+     added by scripts/release/sign-macos.sh.
      allow-jit: this helper runs the GPU process, with SwiftShader's JIT when Metal is
      not there, and utility processes such as the proxy resolver, which runs V8.
      disable-library-validation: the Widevine CDM runs here, in the CdmServiceBroker

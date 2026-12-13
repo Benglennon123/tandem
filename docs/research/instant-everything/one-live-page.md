@@ -32,7 +32,7 @@ That is the 20x per-tab saving the round hoped for, less than 50x because of the
 
 `TANDEM_ONE_LIVE_PAGE=1` (`model::unload::IdleTabs::due_soon`). A hidden tab unloads after 30 s off screen, checked every 5 s, in place of 10 minutes. These wait for the usual 10 minutes:
 
-- The tab left last, the likeliest next. Sidebar hover (ADR 0070) loads any other one ahead.
+- The tab left last, the likeliest next. Sidebar hover loads any other one ahead.
 - Pinned tabs and Essentials, which people keep as apps and expect live.
 - A tab playing sound, with a download, an agent's, the tab in picture in picture or the other half of a split, as before.
 - A tab in a call: camera, microphone or screen in use. The 10 minute rule had no such check, though sound usually covered it.
@@ -45,7 +45,7 @@ With `TANDEM_PICTURE_BOOK=1` too, a tab's last frame goes to the picture book on
 
 `just instant-bench --phases tabs --sites 5 --rounds 3 --ab "TANDEM_LOAD_AHEAD=0" "TANDEM_LOAD_AHEAD=0 TANDEM_PICTURE_BOOK=1" "TANDEM_LOAD_AHEAD=0 TANDEM_PICTURE_BOOK=1 TANDEM_ONE_LIVE_PAGE=1"`. Load ahead is off in every arm, since the tab phase hangs on it tonight.
 
-Unloaded return, live page, ms from the press, 12 returns an arm. Sidebar hover (ADR 0070) loads each one ahead.
+Unloaded return, live page, ms from the press, 12 returns an arm. Sidebar hover loads each one ahead.
 
 | | p50 | p75 | p95 | Timed | Memory end | Peak |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ The day saves far less than 20 tabs at once: most of its tabs already unload und
 
 ## The fixtures said `no-store`
 
-The fixture server sent `Cache-Control: no-store` on every page. tandem keeps no picture of a `no-store` page (ADR 0061), so on `just mem-tabs` and `just mem-day` no last frame was ever kept. My first runs showed no saving for that reason: every tab had no picture and stayed live. It also means [instant memory](../instant-memory.md) was wrong to say last frame is fully exercised on `just mem-tabs`, and ADR 0061's memory cost was never measured there.
+The fixture server sent `Cache-Control: no-store` on every page. tandem keeps no picture of a `no-store` page, so on `just mem-tabs` and `just mem-day` no last frame was ever kept. My first runs showed no saving for that reason: every tab had no picture and stayed live. It also means [instant memory](../instant-memory.md) was wrong to say last frame is fully exercised on `just mem-tabs`, and last frame's memory cost was never measured there.
 
 `tandem-membench --fixtures-cacheable` serves fixtures with `no-cache` instead, for every browser. The default stays `no-store`, so kept results still compare.
 

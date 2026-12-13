@@ -1,5 +1,5 @@
 //! Waiting for the human to answer what an agent's tabs hold, so the agent's call
-//! returns with the answer instead of ending its turn. See ADR 0065.
+//! returns with the answer instead of ending its turn.
 
 use std::time::Duration;
 

@@ -1,7 +1,6 @@
 //! A page's frame, kept as a small JPEG: when its tab leaves the screen, so the
 //! chrome can show it at once if the tab is unloaded and the human comes back,
 //! and once a page has loaded, so it can show while the page loads again later.
-//! See `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
 //! The page is first asked from inside its main frame whether it is at its top
 //! and holds a secret field, see [`super::frame_check`]. Pages that must never be

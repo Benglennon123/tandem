@@ -1,5 +1,5 @@
 //! The tandem account in the chrome, as plain data: whether it is on and who is signed
-//! in. The app sets it at launch and after each sign-in or sign-out. See ADR 0063.
+//! in. The app sets it at launch and after each sign-in or sign-out.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};

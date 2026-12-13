@@ -52,7 +52,7 @@ impl Section {
     }
 
     /// True when closing a tab here unloads it instead of removing it. These tabs
-    /// are the bookmarks, see ADR 0009, and remember the page they were pinned on.
+    /// are the bookmarks, and remember the page they were pinned on.
     #[must_use]
     pub fn keeps_tabs(self) -> bool {
         matches!(self, Self::Essentials | Self::Pinned)
@@ -65,7 +65,7 @@ impl Section {
     }
 
     /// True when the section can hold folders. Agent tabs never join one, and
-    /// Essentials are a grid, not a list. See ADR 0045.
+    /// Essentials are a grid, not a list.
     #[must_use]
     pub fn holds_folders(self) -> bool {
         matches!(self, Self::Pinned | Self::Tabs)

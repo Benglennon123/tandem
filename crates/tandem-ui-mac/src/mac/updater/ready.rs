@@ -1,4 +1,4 @@
-//! The update Sparkle has downloaded and staged to install on quit. See ADR 0069.
+//! The update Sparkle has downloaded and staged to install on quit.
 //!
 //! Sparkle tells its delegate once an update is staged, and hands over a block that
 //! installs it now and relaunches. tandem keeps the block, marks the version ready in

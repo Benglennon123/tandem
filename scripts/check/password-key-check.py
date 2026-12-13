@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the key behind saved passwords and cookies in a signed build. See ADR 0073.
+"""Checks the key behind saved passwords and cookies in a signed build.
 
     scripts/check/password-key-check.py --app SIGNED.app [--control DEV.app] [--import] [--message] [--keep]
     scripts/check/password-key-check.py --app TEST-KEY.app --icloud

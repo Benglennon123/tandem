@@ -221,7 +221,7 @@ fn runtime_exceptions(name: &str) -> BTreeSet<String> {
 
 #[test]
 fn helpers_get_only_the_runtime_exceptions_they_need() {
-    // ADR 0053: renderers JIT and load only our code. The plain helper also hosts the
+    // Renderers JIT and load only our code. The plain helper also hosts the
     // Google-signed Widevine CDM. No process needs unsigned executable memory.
     let jit = "com.apple.security.cs.allow-jit".to_string();
     let no_validation = "com.apple.security.cs.disable-library-validation".to_string();

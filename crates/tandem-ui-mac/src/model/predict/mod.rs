@@ -26,7 +26,7 @@ pub use predictors::{Blend, CommandBar, Share};
 pub const MB: u64 = 1024 * 1024;
 
 /// The memory a page loaded ahead is assumed to cost: one hidden renderer.
-/// ADR 0054 measured 58 MB more at peak with one page loading ahead.
+/// Loading ahead measured 58 MB more at peak with one page loading ahead.
 pub const PAGE_BYTES: u64 = 60 * MB;
 
 /// Everything a predictor may read at one moment.
@@ -101,7 +101,7 @@ pub struct Budget {
 }
 
 impl Budget {
-    /// One page at a time, as ADR 0054 allows, when the pick is likely.
+    /// One page at a time when the pick is likely.
     pub const ONE: Self = Self {
         pages: 1,
         bytes: PAGE_BYTES,
@@ -109,7 +109,7 @@ impl Budget {
     };
 
     /// While typing in the command bar: one page, from [`Blend`]'s typed share.
-    /// The replay picked 0.1: as many hits as ADR 0054's rule, a third fewer loads.
+    /// The replay picked 0.1: as many hits as the command bar's rule, a third fewer loads.
     pub const TYPED: Self = Self {
         pages: 1,
         bytes: PAGE_BYTES,

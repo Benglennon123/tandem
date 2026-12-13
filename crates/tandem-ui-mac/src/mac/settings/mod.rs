@@ -522,7 +522,7 @@ impl SettingsUi {
         *self.cx.prefs.on_import.borrow_mut() = Some(Box::new(hook));
     }
 
-    /// Sets how imported passwords reach tandem's password store. See ADR 0073.
+    /// Sets how imported passwords reach tandem's password store.
     pub fn set_passwords_hook(
         &self,
         hook: impl Fn(Vec<tandem_import::SavedPassword>) -> Option<(usize, usize)>

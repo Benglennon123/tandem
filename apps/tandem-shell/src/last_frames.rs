@@ -1,5 +1,5 @@
 //! Each hidden tab's last frame, so an unloaded tab shows it at once when the
-//! human comes back. See `docs/adr/0061-last-frame-on-for-everyone.md`.
+//! human comes back.
 //!
 //! When a tab leaves the screen its page is captured as a small JPEG, about 100
 //! KB, before Chromium is told it is hidden. The rules for what is kept and when
@@ -30,7 +30,7 @@ pub(crate) fn keep(tab: TabId, jpeg: Vec<u8>, url: &str) {
 }
 
 /// `tab`'s last frame, if it has one young enough to show. A tab loading ahead
-/// on hover may unload again unopened (ADR 0070), so the frame stays until the
+/// on hover may unload again unopened, so the frame stays until the
 /// tab shows live.
 pub(crate) fn take(tab: TabId) -> Option<Vec<u8>> {
     FRAMES.with(|f| f.borrow().peek(tab, Instant::now()))

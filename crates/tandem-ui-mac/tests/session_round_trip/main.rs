@@ -8,9 +8,9 @@
 //! human state, window by window, and check the rules that make it differ on
 //! purpose:
 //!
-//! - Agent tabs are not saved (ADR 0007). A space whose active tab was an agent
+//! - Agent tabs are not saved. A space whose active tab was an agent
 //!   tab comes back on its first tab.
-//! - Private windows are never saved (ADR 0010).
+//! - Private windows are never saved.
 //! - Splits are not saved, so split tabs come back as plain tabs.
 //! - Closed tabs are saved, archived ones and agents' too, and come back on the
 //!   closed list as yours.

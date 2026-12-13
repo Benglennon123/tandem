@@ -1,7 +1,7 @@
 //! WebAuthn passkeys through the macOS system password manager.
 //!
 //! This crate owns everything between a page's `navigator.credentials` call and
-//! Apple's AuthenticationServices browser API. See ADR 0011.
+//! Apple's AuthenticationServices browser API.
 //!
 //! - [`ceremony`] turns the page's WebAuthn options and the frame's URLs into a checked
 //!   [`Ceremony`]. The origin always comes from the browser, never from the page.

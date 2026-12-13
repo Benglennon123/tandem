@@ -55,7 +55,7 @@ fn apply_appearance(appearance: AppearanceSettings) {
 }
 
 /// Sends the web panels to every window open now and later. They show only
-/// with `TANDEM_WEB_PANELS=1`, while they are a prototype. See ADR 0049.
+/// with `TANDEM_WEB_PANELS=1`, while they are a prototype.
 fn apply_panels(panels: &PanelSettings) {
     let mut panels = panels.clone();
     panels.enabled = tandem_settings::panels_enabled_by_env();
@@ -79,8 +79,8 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_shortcuts(mtm, &store.get().shortcuts);
     crate::blocking::apply(store.get().blocking);
     crate::chrome::start_unloader();
-    // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
-    // Once an update is staged, every window, the menu and settings say so. ADR 0069.
+    // Release builds carry Sparkle. Dev builds log that updates are off.
+    // Once an update is staged, every window, the menu and settings say so.
     on_update_ready(move |version| {
         crate::chrome::each_window(|chrome: &BrowserChrome| chrome.update_ready(version));
         rebuild_menu_bar(mtm);

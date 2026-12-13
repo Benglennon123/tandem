@@ -1,6 +1,5 @@
 //! A tab's console messages and network requests, as an agent reads them through
 //! `tandem.logs`. The engine keeps them from the first time an agent drives the tab.
-//! See ADR 0058.
 //!
 //! What comes back is short lines, not objects, since every byte lands in the agent's
 //! context. By default only what went wrong: console errors and failed requests.

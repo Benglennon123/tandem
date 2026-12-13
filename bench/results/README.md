@@ -4,7 +4,7 @@ Is tandem cheaper per task than other browser tools? On this run, yes. Across 34
 
 That is one run per task, on Sonnet 5.5, on tasks the tandem team wrote. Read the limits below before you quote it.
 
-The run is [`20261130T213001Z`](../baselines/20261130T213001Z.md), recorded on 30 November 2026 at build `d3bf05b`. It is the first baseline of tandem with code mode as the only way in ([ADR 0031](../../docs/adr/0031-code-mode-is-the-only-way-in.md)). Runs kept before it measured tandem before code mode, so they were removed.
+The run is [`20261130T213001Z`](../baselines/20261130T213001Z.md), recorded on 30 November 2026 at build `d3bf05b`. It is the first baseline of tandem with code mode as the only way in. Runs kept before it measured tandem before code mode, so they were removed.
 
 Every chart here is made from a results file in `bench/baselines/` by `plot.py`. Run `uv run bench/results/plot.py` to make them again.
 

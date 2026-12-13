@@ -92,11 +92,11 @@ pub enum PageEvent {
     /// The human Shift-clicked a link. The chrome previews it in a Glance over the page.
     Glance(String),
     /// The main frame went to a `tandem://` URL, which the app handles itself, such
-    /// as the account sign-in redirect. The navigation was cancelled. See ADR 0063.
+    /// as the account sign-in redirect. The navigation was cancelled.
     AppLink(String),
     /// The human asked to search the web for this text, from the context menu.
     Search(String),
-    /// The human asked for this page's tailors, from the context menu. See ADR 0052.
+    /// The human asked for this page's tailors, from the context menu.
     TailorsMenu,
     /// A download from this page started, moved on or ended.
     Download(crate::download::DownloadReport),

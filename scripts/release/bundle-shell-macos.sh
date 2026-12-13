@@ -12,7 +12,7 @@
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
 #
-# TANDEM_UPDATES=1 makes a build that updates itself (ADR 0023). It embeds Sparkle and
+# TANDEM_UPDATES=1 makes a build that updates itself. It embeds Sparkle and
 # writes the feed and signing key into Info.plist. It needs TANDEM_SITE_URL and the
 # public key in apps/tandem-shell/sparkle-public-key, which `just update-keys` writes.
 #
@@ -75,8 +75,8 @@ cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
 target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
 bin_dir="$target_dir/$profile"
 
-# The app and helper must link the framework at launch (apps/tandem-shell/build.rs,
-# ADR 0042). If the framework was not under CEF_PATH when the build script ran, as when
+# The app and helper must link the framework at launch (apps/tandem-shell/build.rs).
+# If the framework was not under CEF_PATH when the build script ran, as when
 # cef-dll-sys downloads it in the same build, they fall back to dlopen and every
 # process holds 12.5 MB more. The build script reruns once the framework is there, so
 # build once more, then refuse to bundle a helper that still does not link it.
@@ -89,12 +89,12 @@ if ! links_framework; then
 fi
 if ! links_framework; then
   echo "the helper still loads the CEF framework with dlopen, which costs 12.5 MB in" >&2
-  echo "every process. Check that CEF_PATH holds the framework. See ADR 0042." >&2
+  echo "every process. Check that CEF_PATH holds the framework." >&2
   exit 1
 fi
 
 # The helper must load the library that starts the sandbox before every other one, or
-# their initializers run with the human's full rights (ADR 0075).
+# their initializers run with the human's full rights.
 sandbox_lib="libtandem_sandbox.dylib"
 first_library="$(otool -L "$bin_dir/tandem-shell-helper" | awk 'NR == 2 { print $1 }')"
 if [[ "$first_library" != "@executable_path/../../../$sandbox_lib" ]]; then
@@ -299,7 +299,7 @@ done
 rm -f "$helper_exe"
 
 # Signing for passkeys, opt in. Needs an identity, and a provisioning profile with the
-# Web Browser Public Key Credential capability Apple granted the team. See ADR 0011.
+# Web Browser Public Key Credential capability Apple granted the team.
 # Without these the bundle stays unsigned and passkeys stay off.
 if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
   : "${TANDEM_SIGN_IDENTITY:?set TANDEM_SIGN_IDENTITY to sign with the passkey entitlement}"

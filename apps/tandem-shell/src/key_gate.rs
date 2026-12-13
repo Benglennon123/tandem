@@ -1,6 +1,6 @@
 //! Holds the launch while Chromium's key is out of reach, and tells the human.
 //!
-//! The engine looks the key up and decides. This shows its answer. See ADR 0073.
+//! The engine looks the key up and decides. This shows its answer.
 
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSApplication;

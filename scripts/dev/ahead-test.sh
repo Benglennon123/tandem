@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Times pages opened from the command bar with and without loading ahead, on
-# live sites, without taking focus. See docs/performance.md and ADR 0054.
+# live sites, without taking focus. See docs/performance.md.
 #
 #   scripts/dev/ahead-test.sh [--app PATH] [--rounds N] [--modes "off lookup warm on"]
 #                             [--script FILE] [--env NAME=VALUE]... [--keep]

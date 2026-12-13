@@ -2,7 +2,6 @@
 //!
 //! [`Action`] is the one way to act on a page. A new kind of input is a new variant,
 //! never a new engine method. Every action returns the same [`ActionResult`]. See
-//! ADR 0027.
 
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -297,7 +296,7 @@ pub struct ActionResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialog: Option<OpenDialog>,
     /// Rules for the site the tab reached, the first time this agent
-    /// reaches it. See ADR 0051.
+    /// reaches it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_rules: Option<String>,
 }
@@ -346,7 +345,7 @@ pub enum LogEntry {
     Evaluate,
     /// The tab's console messages and requests. See [`crate::devlog`].
     DevLog,
-    /// A tailor the agent tried on its tab, or handed to the human. See ADR 0052.
+    /// A tailor the agent tried on its tab, or handed to the human.
     Tailor,
 }
 

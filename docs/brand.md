@@ -175,7 +175,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 | `ease-in` | 0.3, 0.0, 0.8, 0.15 | Leaving: the sidebar hiding or collapsing, the traffic lights with it |
 - The only looping animation is the working dot. It breathes slowly; it does not blink.
 - Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
-- Going to another page of the same site is a push. The new page slides in by 32 px over `layout` (320 ms) with `ease-out`, opaque by 60% of the way, from the right going forward and from the left going back. The old page stays solid and drifts 12 px the other way on the same curve. Never a cross-fade, so no frame shows both pages half see-through. With Reduce Motion both only fade, over `fast`. See ADR 0081.
+- Going to another page of the same site is a push. The new page slides in by 32 px over `layout` (320 ms) with `ease-out`, opaque by 60% of the way, from the right going forward and from the left going back. The old page stays solid and drifts 12 px the other way on the same curve. Never a cross-fade, so no frame shows both pages half see-through. With Reduce Motion both only fade, over `fast`.
 - Page fullscreen grows the page out of its sheet as the window grows to the screen, over `layout` (380 ms) with `ease-out`. Leaving shrinks it back over `layout` (240 ms) with `ease-in`. It never slides to a new Space. Inside a native fullscreen window, and with Reduce Motion, it dips out and back in over `fast` twice.
 
 ## Tabs in the sidebar
@@ -259,7 +259,7 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 - Closed tabs end the tab list, like a settled list: a "Closed" row in `body` medium `ink-2`, the count in `caption` `ink-3`, as a folder header's, and a `chevron.up` at its right, `wash` on hover, tooltip "Closed tabs  ⇧⌘Y". It shows only while a tab is closed. Pressing it unfolds the list upward from the row, on `paper`, under a `rule` hairline inset as the tab list's own. It slides up out of the row over `layout` (240 ms) with `ease-out`, and the tabs above give it room in the same motion. Folding slides it back down into the row with `ease-in`. With Reduce Motion it fades in and out over `fast` and nothing slides. It grows to fit, up to 60 percent of the tab list, then scrolls. The row is its header, lit with its chevron turned down until it folds again. At the list's top, a search field on the address bar's well, "Search closed tabs", narrows the list by title, site or space as you type. Opening it, by the row or ⇧⌘Y, puts the keys in the search. Up and Down move a highlight through the rows, and the highlight follows the pointer. While a search finds anything and nothing else is lit, the first match is. Return reopens the highlighted tab, or the first one when none is. Escape clears the search, then closes the panel. With nothing found it says "No closed tabs match". Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). The highlighted row takes the hover fill, its title turns `ink`, and its age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
 - The agents button follows downloads on the tool shelf, with your other tools: a `shelf-tool` `brain`, `wash` on hover and while the agents page shows, tooltip "Agents and site rules  ⇧⌘A". It opens the agents page. It is yours, so never the accent, even while agents work.
 - While the tandem account is on, its button sits alone at the shelf's right end, under the "+": a `shelf-tool` head in a circle, `person.crop.circle` while signed out and `person.crop.circle.fill` while signed in. Both stay `ink-2`, never the accent: the account is yours. `wash` on hover. Signed out, the tooltip says "Sign in to tandem" and a click signs in. Signed in, it says "Signed in as" and the email, and a click opens settings on the Account pane. It shows a glyph, not initials, which read poorly at 13 pt. With the tabs on top it does not show.
-- Once a new version has downloaded, a restart to update button sits just before the account button, or at the shelf's right end without it: a `shelf-tool` `arrow.up.circle` in `ink-2`, `wash` on hover, tooltip "tandem 0.2.0 is ready. Restart to update." A click restarts into it. The update is yours, so never the accent. Each window also says "tandem 0.2.0 is ready to install" once in the toast. See ADR 0069.
+- Once a new version has downloaded, a restart to update button sits just before the account button, or at the shelf's right end without it: a `shelf-tool` `arrow.up.circle` in `ink-2`, `wash` on hover, tooltip "tandem 0.2.0 is ready. Restart to update." A click restarts into it. The update is yours, so never the accent. Each window also says "tandem 0.2.0 is ready to install" once in the toast.
 - While any agent, in any window, waits on you, a still 6 pt `needs-you` dot sits 3 pt inside the button's top right corner, clear of what is around it, and the tooltip says "An agent needs you  ⇧⌘A". It is a status dot, never a fill, and it never breathes. The glyph stays `ink-2`. It goes the moment nothing waits.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
 - Double-click the space name on the space row, or choose "Rename space" in the command bar, to rename the space you are in.
@@ -319,11 +319,11 @@ The core of tandem is showing who is in control. Every agent tab is in one of fo
 - With "Only when it needs me", a working tab's line turns `ink-3` and its dot hides.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
-- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. See [ADR 0041](adr/0040-agent-tabs-stay-open-when-the-agent-is-done.md).
+- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes.
 
 ### The trail
 
-What an agent did in its tab, step by step, so you never have to ask. See [ADR 0033](adr/0033-agent-tabs-show-their-trail.md).
+What an agent did in its tab, step by step, so you never have to ask.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -342,7 +342,7 @@ What an agent did in its tab, step by step, so you never have to ask. See [ADR 0
 
 ### The replay
 
-A short video of what an agent did in its tab: one frame per step, marked where it acted. See [ADR 0034](adr/0034-agent-tabs-keep-a-replay.md).
+A short video of what an agent did in its tab: one frame per step, marked where it acted.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -362,7 +362,7 @@ A short video of what an agent did in its tab: one frame per step, marked where 
 
 ### The agent panel
 
-An agent tab's controls, trail and replay sit in one panel docked beside the page. See [ADR 0035](adr/0035-agent-panel-and-marks.md).
+An agent tab's controls, trail and replay sit in one panel docked beside the page.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -375,7 +375,7 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 - A known agent shows its maker's mark in the maker's own color, and its maker's name: `gemini-cli-mcp-client` reads "Gemini". A maker's color too dark to read on charcoal (under 3:1) is drawn in `ink` instead. This is the one place a color other than ours appears in the chrome. It names the agent, so it never means activity.
 - Any other agent gets tandem's open ring, the agent half of the logo, with its initial in the serif. Its name drops the words clients add, such as "mcp" and "client".
 - Steps in the panel use the interface face. The status line and the sidebar rows keep mono.
-- When the agent asks you to approve something, the ask sits in the steps, right under the line "asked you to approve: click "Complete booking"". That line's marker is a still `needs-you` dot and its text is `ink`. Under it, in `small` `ink-2`, the reason, such as "On opentable.co.uk. This can't be undone.", then the buttons: Allow filled with `ink`, then "Allow on this site" and "Don't allow" on `wash`. They flow onto a second row when the panel is too narrow. A payment has no "Allow on this site". The buttons never take keyboard focus. Nothing covers the page. See [ADR 0059](adr/0059-approvals-ask-in-the-agent-panel.md).
+- When the agent asks you to approve something, the ask sits in the steps, right under the line "asked you to approve: click "Complete booking"". That line's marker is a still `needs-you` dot and its text is `ink`. Under it, in `small` `ink-2`, the reason, such as "On opentable.co.uk. This can't be undone.", then the buttons: Allow filled with `ink`, then "Allow on this site" and "Don't allow" on `wash`. They flow onto a second row when the panel is too narrow. A payment has no "Allow on this site". The buttons never take keyboard focus. Nothing covers the page.
 - Once you answer, the ask goes and the steps say what you chose: "you allowed: click "Complete booking"", "you allowed it on this site" or "you didn't allow it".
 - Folded, the panel becomes a rail: the open button at its top, a chevron toward the page in `ink` on `wash`, so it reads at a glance, then the mark, the dot, take over and replay. A press anywhere else on the rail opens it, and the pointer anywhere on the rail lights the open button.
 - The fold button keeps one spot, open or folded: the panel's outer top corner, the same distance from the window's edge. Fold and open without moving the pointer. On a left panel the fold comes before the mark.
@@ -385,7 +385,7 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 
 ### The agents page
 
-Every agent in one place, on the page sheet like settings. See [ADR 0050](adr/0050-agents-page.md).
+Every agent in one place, on the page sheet like settings.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -425,7 +425,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
 - The save card for a password asks "Save this password?" beside the site's tile, with the site, the username and eight dots under it. It has a `rule` hairline edge in both modes, so it stands clear of a dark page. "Never here" sits apart on the left, since it lasts.
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
-- An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037 and ADR 0059.
+- An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything.
 - Fade in with `fast`. Nothing moves.
 
 ## Command bar
@@ -514,7 +514,7 @@ A link from another app, such as Slack or Mail, opens in a quick window: a small
 
 ## Web panels
 
-Small pages beside the page, such as a chat, music or notes, opened from icons in the sidebar. A prototype, shown only with `TANDEM_WEB_PANELS=1`. See [ADR 0049](adr/0049-web-panels.md).
+Small pages beside the page, such as a chat, music or notes, opened from icons in the sidebar. A prototype, shown only with `TANDEM_WEB_PANELS=1`.
 
 | Token | Value | Use |
 | --- | --- | --- |

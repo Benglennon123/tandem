@@ -43,23 +43,23 @@ A page loaded ahead is a real request with the human's cookies, sent before they
 
 While the human types, the top match says where they are going. Once it holds still for 80 ms, its site is warmed: a host lookup and a `HEAD` with the profile's cookies leave a TLS-ready socket. When the match is a sure pick, a page the human opens often, it loads in one hidden, muted view, and Return moves that view into the new tab.
 
-From Return to commit, 184 ms became 73 ms with warming and 0 ms with the page loaded ahead. See [ADR 0054](../adr/0054-load-ahead-from-the-command-bar.md) and [command bar](chrome.md#command-bar).
+From Return to commit, 184 ms became 73 ms with warming and 0 ms with the page loaded ahead.
 
 ## Links
 
 A script in each human tab, `link_ahead/ahead.js`, watches the pointer. A press prefetches the link through a speculation rule. A rest of 120 ms prerenders it, so the page is laid out before the click. On a slow network, an 80 ms hover prefetches too. A prerender the pointer leaves for 400 ms drops back to a prefetch.
 
-Prerendering needs CEF patch 0005, since stock CEF refuses it. With a person's pointer, clicks under 50 ms went from 22% to 78%, and the median from 102 ms to 41 ms. Chrome had 0% under 50 ms on the same bench. A held prerender costs about 35 MB, one at most per visible tab. See [ADR 0062](../adr/0062-link-ahead-for-everyone.md) and [ADR 0064](../adr/0064-prerender-links-on-hover.md).
+Prerendering needs CEF patch 0005, since stock CEF refuses it. With a person's pointer, clicks under 50 ms went from 22% to 78%, and the median from 102 ms to 41 ms. Chrome had 0% under 50 ms on the same bench. A held prerender costs about 35 MB, one at most per visible tab.
 
 ## The sidebar
 
-A tab hidden for 10 minutes unloads to save memory. Resting the pointer on its row for 120 ms loads it again in the background, so the press shows a page already painted. A row in the Closed list warms its site's connection instead. The unloaded return went from a median of 105 ms to 15 ms. See [ADR 0070](../adr/0070-sidebar-rows-load-ahead-on-hover.md) and [idle tabs](chrome.md#idle-tabs).
+A tab hidden for 10 minutes unloads to save memory. Resting the pointer on its row for 120 ms loads it again in the background, so the press shows a page already painted. A row in the Closed list warms its site's connection instead. The unloaded return went from a median of 105 ms to 15 ms.
 
 ## Coming back to a tab
 
 As a tab leaves the screen, tandem keeps a picture of it, its last frame, in memory. When the tab comes back unloaded, the picture shows within a frame or two while the live page loads: 16 ms in place of 101 ms. The first click, scroll or key lifts it, so input never lands on a stale page. Patch 0007 copies the frame without a DevTools session.
 
-Never kept: private windows, agent tabs, pages that said `Cache-Control: no-store`, and pages with a password or code field in use. Only the 12 newest are kept, for 30 minutes at most, never on disk, and a sign-out on the site drops them. See [ADR 0061](../adr/0061-last-frame-on-for-everyone.md).
+Never kept: private windows, agent tabs, pages that said `Cache-Control: no-store`, and pages with a password or code field in use. Only the 12 newest are kept, for 30 minutes at most, never on disk, and a sign-out on the site drops them.
 
 The tab also scrolls back to where the human left it, from the place its renderer reported as it hid.
 

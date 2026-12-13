@@ -103,7 +103,7 @@ The agent entry points into `target/`, so `cargo clean` breaks it until you bund
 
 ## Passkeys
 
-Passkeys need a signed bundle with an entitlement Apple grants per team, so they need your own Apple developer team, or the maintainer's. See ADR 0011. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.
+Passkeys need a signed bundle with an entitlement Apple grants per team, so they need your own Apple developer team, or the maintainer's. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.
 
 ```sh
 TANDEM_PASSKEYS_ENTITLED=1 \

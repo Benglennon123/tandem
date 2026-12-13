@@ -1,4 +1,4 @@
-//! Updates through Sparkle. See ADR 0023.
+//! Updates through Sparkle.
 //!
 //! The release bundle carries `Sparkle.framework` and an `Info.plist` with a feed URL
 //! and the public key that signs updates. Dev builds have neither, so the updater
@@ -8,7 +8,7 @@
 //! With automatic updates on, Sparkle checks every hour, downloads in the background
 //! and installs when tandem quits. It never restarts the app on its own, so an agent
 //! mid task is never cut off. Once an update is staged, [`ready`] says so in the
-//! chrome, and the human can restart into it. See ADR 0069.
+//! chrome, and the human can restart into it.
 
 mod ready;
 mod warm;

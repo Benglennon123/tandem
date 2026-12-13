@@ -1,5 +1,5 @@
 //! Web panels: small web pages docked beside the page, such as a chat, music or
-//! notes, that stay loaded while the human browses. See ADR 0049.
+//! notes, that stay loaded while the human browses.
 //!
 //! The list of panels comes from the settings, the same in every space and every
 //! normal window. [`WebPanels`] is one window's side of it: which panel is open,

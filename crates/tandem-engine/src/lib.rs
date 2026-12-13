@@ -2,7 +2,7 @@
 //!
 //! The broker talks to engines only through [`EngineBackend`] and [`Page`]. That keeps the
 //! broker free of Chromium. A page does everything through [`Page::act`] and
-//! [`Page::snapshot`], with plain `tandem-core` types. See ADR 0027.
+//! [`Page::snapshot`], with plain `tandem-core` types.
 //!
 //! Rules for implementors:
 //! - Return [`EngineError::Unsupported`] for anything the engine cannot do yet.
@@ -224,7 +224,7 @@ pub trait Page: Send + Sync {
     /// Empties every password field in the page, in every frame, as the page sees a
     /// human clear it. The broker calls it before an agent's first call each time an
     /// agent gains control, so a password the human or their password manager filled
-    /// is never the agent's to read. See ADR 0050. The default fails, so a page that
+    /// is never the agent's to read. The default fails, so a page that
     /// wraps another and forgets to pass this on refuses agent scripts rather than
     /// leave a password readable.
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {
@@ -236,7 +236,7 @@ pub trait Page: Send + Sync {
     /// Loads the page again if an agent's script ran in its document and the human may
     /// sign in there, so no script of the agent's sees what the human types. The broker
     /// calls it when the human gains control. A sign-in that shows up later is the
-    /// engine's to catch, when its field takes focus. See ADR 0073.
+    /// engine's to catch, when its field takes focus.
     async fn shed_scripts(&mut self) -> Result<(), EngineError> {
         Err(EngineError::Unsupported {
             what: "shed_scripts".to_owned(),
@@ -252,7 +252,7 @@ pub trait Page: Send + Sync {
     }
 
     /// The page's console messages and requests, as `query` asks. The engine keeps
-    /// them from the first time an agent drives the page. See ADR 0058.
+    /// them from the first time an agent drives the page.
     async fn dev_log(
         &mut self,
         query: tandem_core::DevLogQuery,
@@ -264,7 +264,7 @@ pub trait Page: Send + Sync {
     }
 
     /// Captures the page after the last action, for the human's replay, marked
-    /// where that action happened. Never handed to an agent. See ADR 0034.
+    /// where that action happened. Never handed to an agent.
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
         Err(EngineError::Unsupported {
             what: "frame".to_owned(),
@@ -273,7 +273,7 @@ pub trait Page: Send + Sync {
 
     /// Puts `tailor` on this page alone, now and on its loads, for an agent to check
     /// before it proposes it. `None` takes the preview off. Returns the errors its CSS
-    /// or script raised. See ADR 0052.
+    /// or script raised.
     async fn preview_tailor(
         &mut self,
         tailor: Option<tandem_core::ActiveTailor>,

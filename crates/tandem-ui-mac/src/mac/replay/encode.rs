@@ -1,6 +1,6 @@
 //! Writes the replay to an H.264 MP4 with AVFoundation. Runs on a background thread:
 //! everything it is handed is plain data or an immutable `CGImage`, and it makes its
-//! own writer. No ffmpeg. See ADR 0034.
+//! own writer. No ffmpeg.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

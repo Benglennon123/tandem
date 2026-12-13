@@ -1,5 +1,5 @@
 //! The blocking section: whether tandem blocks ads and trackers. On by default.
-//! A site can override it, in `tandem-session`. See ADR 0048.
+//! A site can override it, in `tandem-session`.
 
 use serde::{Deserialize, Serialize};
 

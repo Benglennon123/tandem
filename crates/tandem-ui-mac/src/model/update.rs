@@ -1,6 +1,6 @@
 //! A new version that has downloaded and waits to install, as plain data: which
 //! version, and what the chrome says about it. The updater sets it once Sparkle has
-//! staged the update. See ADR 0069.
+//! staged the update.
 
 use std::sync::Mutex;
 

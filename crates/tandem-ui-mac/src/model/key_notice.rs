@@ -1,7 +1,7 @@
 //! What tandem says when it starts without the key that opens the human's sign-ins.
 //!
 //! The key is Chromium's, in the Keychain. Starting without it signs the human out of
-//! their sites, so tandem says so before it opens anything. See ADR 0073. The app shows
+//! their sites, so tandem says so before it opens anything. The app shows
 //! these in a native alert, since no window exists yet.
 
 /// A button of a [`KeyNotice`].

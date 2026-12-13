@@ -1,6 +1,6 @@
 //! `save_recipe`, `list_recipes` and `run_recipe`: keep a code mode run that worked and
 //! run it again without the model. Built only with `code-mode`, and offered only while
-//! recipes are on. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
+//! recipes are on.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 

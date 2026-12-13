@@ -1,5 +1,5 @@
 //! The card a tab shows when the password manager offers to save the login the
-//! human just used. See ADR 0073.
+//! human just used.
 //!
 //! Chromium's password manager decides when to offer. [`copy`] is what the card
 //! says. The card itself is the prompt card, drawn by the app. It never shows a

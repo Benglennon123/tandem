@@ -2,7 +2,7 @@
 //!
 //! tandem is a public client: no secret ships in the app. Sign-in uses PKCE in a tab
 //! of its own, and only the refresh token is kept, in the Keychain.
-//! Browsing never needs an account. See ADR 0063.
+//! Browsing never needs an account.
 //!
 //! - [`config`] holds the WorkOS client ID this build was made with and the redirect URI.
 //! - [`pkce`] makes the verifier, challenge and state for one sign-in.

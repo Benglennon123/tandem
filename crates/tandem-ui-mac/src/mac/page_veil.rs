@@ -9,7 +9,7 @@
 //! A tab loading again after it was unloaded can instead be covered with its
 //! last frame, so the human sees the page at once. That veil lifts when the new
 //! page first paints, not when it commits, so the page sheet never flashes in
-//! between. See `docs/adr/0061-last-frame-on-for-everyone.md`.
+//! between.
 //!
 //! The plain veil paints only. Clicks fall through to the browser. The picture
 //! catches every click and scroll instead, since they would land on a page the

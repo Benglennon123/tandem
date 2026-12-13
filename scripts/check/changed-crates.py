@@ -53,7 +53,7 @@ MAC = {
 # Files outside a crate that the crate's own tests read. Only the crate itself is
 # selected, not its dependents, since their code did not change.
 EXTRA = {
-    # flags.rs scans these for TANDEM_* variables and checks docs/flags.md and the ADRs.
+    # flags.rs scans these for TANDEM_* variables and checks docs/flags.md.
     "tandem-core": [
         "apps/*",
         "crates/*",
@@ -61,7 +61,6 @@ EXTRA = {
         "scripts/*",
         "justfile",
         "docs/flags.md",
-        "docs/adr/*",
     ],
     # bundle_plist.rs reads the release scripts.
     "tandem-shell": ["scripts/release/*"],

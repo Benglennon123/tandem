@@ -39,7 +39,7 @@ One of the most common issues in `playwright-mcp` (#769, #942) is `Error: Browse
 
 - A Chromium profile directory can only be owned by one process.
 - Running two Claude Code or Codex sessions at once either fails with a lock error or forces `--isolated`, which starts an empty browser with no logins.
-- **How tandem solves it:** one app hosts one broker over a Unix socket ([ADR 0005](adr/0005-one-app-hosts-the-mcp-server.md)). Each MCP connection is an `AgentId` with its own tab ownership, all sharing the same broker and session store without profile lock collisions.
+- **How tandem solves it:** one app hosts one broker over a Unix socket. Each MCP connection is an `AgentId` with its own tab ownership, all sharing the same broker and session store without profile lock collisions.
 
 ### 2. Login walls, bot blocks and Chrome CDP restrictions
 
@@ -65,7 +65,7 @@ A major complaint on `playwright-mcp` (#889) and HN evaluations is token burn fr
 
 ## The light engine risk and priority order
 
-We later removed the light engine and went Chromium only. See [ADR 0030](adr/0026-chromium-only.md). The findings below are why.
+We later removed the light engine and went Chromium only. The findings below are why.
 
 Independent benchmarks and post-mortems on layout-less engines like Lightpanda show a clear trade-off:
 
@@ -75,7 +75,7 @@ Independent benchmarks and post-mortems on layout-less engines like Lightpanda s
 ### What this means for tandem
 
 1. **The broker, shared sessions, handoff UI and CEF backend are the primary product value.** Developers are blocked by profile locks, auth walls, focus stealing and token bloat, not by Chromium's memory footprint.
-2. **Escalation ([ADR 0001](adr/0001-two-engines-behind-one-broker.md)) is what makes the light engine viable.** Because `tandem-broker` can escalate any tab from `tandem-engine-lite` to `tandem-engine-cef` under the same `TabId` and session, tandem gets 100% web compatibility from CEF while using the light engine for fast background fetches, simple pages and CI tests (`tandemd`).
+2. **Escalation is what makes the light engine viable.** Because `tandem-broker` can escalate any tab from `tandem-engine-lite` to `tandem-engine-cef` under the same `TabId` and session, tandem gets 100% web compatibility from CEF while using the light engine for fast background fetches, simple pages and CI tests (`tandemd`).
 3. **Do not block shipping on full web compatibility in `tandem-engine-lite`.** Ship the end-to-end human and agent loop on CEF first, and let the light engine grow iteratively with open-source contributions.
 
 ## Open-source strategy

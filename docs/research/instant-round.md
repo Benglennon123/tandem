@@ -2,7 +2,7 @@
 
 Goal of the round: tandem should feel instant (pages on screen within 50 ms of the human's intent: click, Return, back, returning to a tab), while using LESS memory than Chrome. If a change uses more memory than Chrome, it does not win. Today tandem uses about 17% more memory than Chrome (renderers about 0.9 GB larger at 60 tabs, see docs/performance.md and the mem-bench notes), so memory is a hard constraint, not an afterthought.
 
-Read first: AGENTS.md, docs/performance.md (Responsiveness, Pages from the command bar, Memory sections), docs/adr/0054-load-ahead-from-the-command-bar.md.
+Read first: AGENTS.md, docs/performance.md (Responsiveness, Pages from the command bar, Memory sections).
 
 Branches:
 - Integration branch: `nightly/feels-instant-20261206` on origin. Open your PR against it, and merge it there yourself only if it wins on the instant bench AND memory stays at or below the baseline. Never merge or push to `main`.

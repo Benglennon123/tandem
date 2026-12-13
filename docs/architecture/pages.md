@@ -4,11 +4,11 @@ What tandem does when a page opens a popup, asks for a permission, fails to load
 
 ## Popups
 
-A page's `window.open` with window features opens a real CEF popup in a small native window above the opener. It keeps `window.opener`, so OAuth and payment popups can report back, and `window.close()` works. Links that ask for a new tab open as tabs. See [ADR 0006](../adr/0006-script-popups-in-native-windows.md).
+A page's `window.open` with window features opens a real CEF popup in a small native window above the opener. It keeps `window.opener`, so OAuth and payment popups can report back, and `window.close()` works. Links that ask for a new tab open as tabs.
 
 ## Page prompt flow
 
-Pages ask for the camera, microphone, screen, location, notifications or clipboard, and open `alert`, `confirm`, `prompt` and "Leave site?" dialogs. See [ADR 0008](../adr/0008-page-prompts-pause-the-agent.md).
+Pages ask for the camera, microphone, screen, location, notifications or clipboard, and open `alert`, `confirm`, `prompt` and "Leave site?" dialogs.
 
 1. CEF calls tandem's dialog or permission handler. `tandem-engine-cef::prompts` turns the request into a `Prompt`.
 2. For permissions, saved answers in `<profile>/permissions.json` apply first. A saved allow does not apply to an agent's page.
@@ -33,7 +33,7 @@ These apply to the human's tabs. Agent tabs in CEF do not have them yet.
 
 ### Ad and tracker blocking
 
-Every tab blocks ads and trackers, the human's and the agents', popups included. See [ADR 0048](../adr/0048-built-in-ad-and-tracker-blocking.md).
+Every tab blocks ads and trackers, the human's and the agents', popups included.
 
 1. At start the shell sets the engine's `filter::RequestFilter` (`apps/tandem-shell/src/blocking.rs`). Once the first window shows, `tandem-adblock` reads its compiled lists on a thread of its own and logs `what=adblock`. Until then every request goes through.
 2. For each subresource, the tab's request handler asks `embed::blocking` on CEF's IO thread. It skips top-level pages and anything that is not `http`, `https`, `ws` or `wss`, then asks the filter with the URL, its kind, its method and the tab's top page. A blocked request gets a resource handler that cancels it. Others get none from here, and license requests still get `license_watch`.
@@ -56,7 +56,7 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 
 ## Passkey flow
 
-Passkeys use the macOS system manager. See [ADR 0011](../adr/0011-passwords-and-passkeys-through-the-system-manager.md).
+Passkeys use the macOS system manager.
 
 1. A page in a chrome tab calls `navigator.credentials.create` or `get` with `publicKey`.
 2. A renderer shim sends the options to the browser process. The browser adds the frame's URL itself.
@@ -68,7 +68,7 @@ It is on only in builds signed with Apple's browser passkey entitlement. tandem 
 
 ## Extensions
 
-Chrome extensions run in tandem's own tabs, which stay Alloy style. Chrome style cannot sit in our views on macOS. See [ADR 0047](../adr/0047-extensions-run-in-alloy-tabs.md). It is on for everyone. Installing from the Web Store works. The management pane, popups and the agent guard are still to come.
+Chrome extensions run in tandem's own tabs, which stay Alloy style. Chrome style cannot sit in our views on macOS. It is on for everyone. Installing from the Web Store works. The management pane, popups and the agent guard are still to come.
 
 1. On an extension's Chrome Web Store page, the command bar offers "Add extension to tandem" (`Command::AddExtension`, a page command). `apps/tandem-shell/src/extensions.rs` asks the store's update URL for the newest version on a thread of its own, downloads the CRX into `<profile>/extensions/crx/`, and adds it to `installed.json`. The tab says "Restart to apply".
 2. Before CEF starts, `tandem_extensions::prepare` writes `<cef cache>/External Extensions/<id>.json` for each installed extension, and removes the file of one no longer installed. Chromium installs, updates or removes it at launch, under its store ID, and checks its signature.
@@ -79,7 +79,7 @@ Not built yet: a pane to see and remove extensions, extension buttons and popups
 
 ## Tailors
 
-A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. See [ADR 0052](../adr/0052-tailors-fit-a-site-to-you.md). A prototype, on only with `TANDEM_TAILORS=1`.
+A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. A prototype, on only with `TANDEM_TAILORS=1`.
 
 1. `apps/tandem-shell/src/tailors.rs` opens the one `TailorStore` and shares it with the broker, the chrome and Settings. Its listener hands each change to `tandem_engine_cef::tailors::set` as a `TailorSet`.
 2. The engine carries the set to renderers in each new browser's extra info, a process message on each change, and again on each main frame load start. The renderer puts the CSS in as a constructed sheet and runs the JS once per page, from `on_context_created`, before page scripts run. `tailors/script.rs` builds that page code and is tested without CEF.

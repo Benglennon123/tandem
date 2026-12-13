@@ -20,7 +20,7 @@ The flag is off. It needs a CEF built with patch 0009, which the shared CEF is n
 CEF has no call to discard a page. Patch `0009-discard-keeps-history.patch` adds two to CEF's DevTools controller, answered in the browser process without a DevTools session, as `Tandem.captureSurface` is:
 
 - `Tandem.discard` calls `WebContents::Discard` on a hidden page. The main frame commits an empty document, its renderer ends once nothing else uses it, and the WebContents and its navigation entries stay. It refuses a visible page and a navigation about to commit. It needs Chromium's `WebContentsDiscard` feature, which tandem turns on only with the flag.
-- `Tandem.restore` calls `NavigationController::LoadIfNecessary`, which loads the current entry again with its cached state, scroll and form fields included. Chromium does this itself when a discarded page is shown. Calling it earlier lets the hover on a tab's row load it ahead (ADR 0070).
+- `Tandem.restore` calls `NavigationController::LoadIfNecessary`, which loads the current entry again with its cached state, scroll and form fields included. Chromium does this itself when a discarded page is shown. Calling it earlier lets the hover on a tab's row load it ahead.
 
 In tandem (`embed/discard.rs`, `chrome/set_aside.rs`): when a tab unloads, its browser's view leaves the window and the browser is kept, out of every window, and `Tandem.discard` goes out. When the tab is shown or loaded ahead, the same view goes into the new parent and `Tandem.restore` goes out. If Chromium refuses, or the CEF lacks the patch, the browser closes as before. A tab that moves profile, a private window's tab and a closed tab always close it.
 

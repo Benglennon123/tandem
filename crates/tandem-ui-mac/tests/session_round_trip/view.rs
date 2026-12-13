@@ -119,7 +119,7 @@ pub(crate) fn view(b: &Browser, sidebar: &Sidebar) -> View {
 }
 
 /// What the restored browser should look like: the original, with each space
-/// that showed an agent tab, or nothing, now on its first own tab (ADR 0007).
+/// that showed an agent tab, or nothing, now on its first own tab.
 pub(crate) fn expected(b: &Browser, sidebar: &Sidebar) -> View {
     let mut v = view(b, sidebar);
     for s in &mut v.spaces {

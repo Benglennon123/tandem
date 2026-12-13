@@ -183,7 +183,7 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
         return [tandem.evaluate(tab, (a, b) => a + b, 1, 2), tandem.evaluate(tab, 'document.title')];
     "#;
     let out = body(&call(&mut rd, &mut wr, 10, "execute", json!({ "code": code })).await);
-    // The broker runs its trail watcher first, in the same call. See ADR 0041.
+    // The broker runs its trail watcher first, in the same call.
     let ran = |i: usize| {
         out["result"][i]["ran"]
             .as_str()

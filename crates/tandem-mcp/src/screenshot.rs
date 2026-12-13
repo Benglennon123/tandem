@@ -1,6 +1,6 @@
 //! The `screenshot` tool, for when a snapshot is not enough. It is the one tool besides
 //! `execute`, because a script gets an image only as base64 text, which the model cannot
-//! see. See ADR 0031.
+//! see.
 
 use base64::Engine as _;
 use rmcp::handler::server::wrapper::Parameters;

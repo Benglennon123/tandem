@@ -1,7 +1,7 @@
 //! Which loading tabs show a spinner on their sidebar row.
 //!
 //! A tab whose page was let go, by idle unloading or on restore, loads it again
-//! on its own: under the resting pointer (ADR 0070), or when selected, with its
+//! on its own: under the resting pointer, or when selected, with its
 //! last frame covering the page. The human asked for nothing to load, so its row
 //! stays still. Once that reload ends, the tab spins again for loads they start.
 

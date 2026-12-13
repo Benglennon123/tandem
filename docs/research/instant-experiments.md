@@ -6,13 +6,13 @@ Findings from the feels-instant round, 2026-12-06. One entry per experiment, win
 
 What: `tandem_ui_mac::model::predict`, a pure predictor with a budget, and `just predict-replay`, which replays a history file through it. Three predictors:
 
-- **command bar (0054)**: ADR 0054's rule, the baseline. Load the top typed match when it has 2 or more visits and frecency of 100 or more.
+- **command bar**: the command bar's load-ahead rule, the baseline. Load the top typed match when it has 2 or more visits and frecency of 100 or more.
 - **frecency share**: each typed match's share of the frecency of all typed matches, plus a few visits' worth set aside for a page never seen. Most visits go to new pages, so a match seen once is far from sure.
 - **blend**: the share mixed with what the human opened after the current page before, and optionally the time of day. With nothing typed it predicts the usual next page from the current one.
 
 Data: the human's everyday history, 4149 human visits, read-only. Only counts and rates leave the replay. The typed replay types each visited page's address one character at a time, loads what the predictor picks after each, and counts a hit when the page is loaded at the last character. History does not say which visits came from the bar, so read the rates as a comparison. 92% of these visits went to a page never seen before, mostly in the imported months, so no predictor from history can hit those. Coverage below is hits per visit to a page seen before.
 
-Method: settings tuned on visits 75% to 87.5% of the way through the history, then checked on the last 12.5%, which they never saw. All repeat visits fall in the last quarter, the months of tandem's own use. One page at a time, 60 MB a page, the ADR 0054 peak.
+Method: settings tuned on visits 75% to 87.5% of the way through the history, then checked on the last 12.5%, which they never saw. All repeat visits fall in the last quarter, the months of tandem's own use. One page at a time, 60 MB a page, the command bar's load-ahead peak.
 
 Typed, 3 characters, on the held-out last 12.5% (519 visits):
 
@@ -26,7 +26,7 @@ Over the whole history the same blend has 117 hits against 114, with 324 loads a
 
 On a page, nothing typed: the blend at confidence 0.7 loaded 12 pages on the held-out part and all 12 were opened, 4% of the repeat visits. At 0.3 it hits 9% with 61% precision. The baseline does nothing here.
 
-Picked: **blend**, with novelty 10 visits, next weight 0.5, no time of day, 1 page, confidence 0.1 typed (`Budget::TYPED`) and 0.7 on a page (`Budget::IDLE`). It hits as often as ADR 0054's rule while loading about a third fewer pages, so about a third less memory and fewer requests to sites. The best hits per GB with at least the baseline's hits.
+Picked: **blend**, with novelty 10 visits, next weight 0.5, no time of day, 1 page, confidence 0.1 typed (`Budget::TYPED`) and 0.7 on a page (`Budget::IDLE`). It hits as often as the command bar load-ahead's rule while loading about a third fewer pages, so about a third less memory and fewer requests to sites. The best hits per GB with at least the baseline's hits.
 
 Notes:
 
@@ -41,7 +41,7 @@ Status: merged in #339.
 
 ### Wired into the command bar, behind `TANDEM_PREDICT_AHEAD=1`, not merged
 
-What: with the flag on, the blend's confidence decides whether the command bar loads its top match ahead, in place of ADR 0054's visits and frecency rule. The other gates of 0054 stay: a new tab, two characters typed that start the address, no action words. Off, 0054's rule decides, as before. One model serves every window. A worker builds it from the human's last 10,000 visits at launch, each new human visit joins it, and clearing history clears it and builds it again. Until it is ready, 0054's rule decides.
+What: with the flag on, the blend's confidence decides whether the command bar loads its top match ahead, in place of the command bar load-ahead's visits and frecency rule. The other gates of 0054 stay: a new tab, two characters typed that start the address, no action words. Off, 0054's rule decides, as before. One model serves every window. A worker builds it from the human's last 10,000 visits at launch, each new human visit joins it, and clearing history clears it and builds it again. Until it is ready, 0054's rule decides.
 
 Memory: the model for the 4149 visit history (3822 pages) holds 2.9 MB of heap, counted by an allocator in `just predict-replay`, and builds in 3 to 4 ms. About 750 bytes a page, so at most about 7.5 MB at launch with the 10,000 visit cap. Each new page in a session adds about 750 bytes.
 
@@ -60,7 +60,7 @@ Verdict: not merged, since the bench shows no gain and the shared rules ask for 
 
 ## Links loaded ahead on hover and press
 
-What: `TANDEM_LINK_AHEAD`, off by default. The human's tabs get a small script, `crates/tandem-engine-cef/src/link_ahead/ahead.js`, in each main frame before the page's scripts. After an 80 ms hover on a link, or when the button goes down on it, it asks Chromium to prefetch the link with one speculation rule. `1` does both, `press` only the press. It keeps to safe links: same origin, `http` or `https`, no `target` other than `_self`, no `download`, no address with an action word or one-time key (`tandem_core::acting`, shared with ADR 0054), no press with a modifier key. One page at a time: a newer link replaces the rule, and a hidden page drops it. Never in a private window.
+What: `TANDEM_LINK_AHEAD`, off by default. The human's tabs get a small script, `crates/tandem-engine-cef/src/link_ahead/ahead.js`, in each main frame before the page's scripts. After an 80 ms hover on a link, or when the button goes down on it, it asks Chromium to prefetch the link with one speculation rule. `1` does both, `press` only the press. It keeps to safe links: same origin, `http` or `https`, no `target` other than `_self`, no `download`, no address with an action word or one-time key (`tandem_core::acting`, shared with the command bar), no press with a modifier key. One page at a time: a newer link replaces the rule, and a hidden page drops it. Never in a private window.
 
 Numbers: `just instant-bench --ab "" "TANDEM_LINK_AHEAD=1" --rounds 3 --sites 12`, twice, interleaved. Link clicks:
 
@@ -73,15 +73,15 @@ B minus A per round: p50 -12 ms (-18 to -10), mean -41 ms (-44 to -37), under 50
 
 With a 150 ms round trip (`--rtt-ms 150`), as on a slower network: p50 241 ms to 114 ms, under 50 ms 0% to 33%, memory end +4 MB, peak +23 MB. There hover matters: press only was 48 ms slower at the median, since 100 ms of press no longer covers the fetch. At 50 ms press only and hover were level.
 
-Cost: a prefetch makes no renderer. It holds one document, 17 KB to 1 MB on these sites, while the page is visible. At many tabs that is at most one document per visible page, since a hidden page drops its rule. Pages loaded ahead but not opened: 0 of 27 per session, but the benchmark's pointer never rests on another link, so this says nothing of real reading. A hover of 80 ms will waste more in real use. A wasted prefetch is a GET with the page's cookies and `Sec-Purpose: prefetch`. No script runs, so analytics does not count it, unlike ADR 0054's hidden page.
+Cost: a prefetch makes no renderer. It holds one document, 17 KB to 1 MB on these sites, while the page is visible. At many tabs that is at most one document per visible page, since a hidden page drops its rule. Pages loaded ahead but not opened: 0 of 27 per session, but the benchmark's pointer never rests on another link, so this says nothing of real reading. A hover of 80 ms will waste more in real use. A wasted prefetch is a GET with the page's cookies and `Sec-Purpose: prefetch`. No script runs, so analytics does not count it, unlike the command bar load-ahead's hidden page.
 
 Findings:
 
 - **Chromium's prerendering is off in tandem.** Every prerender fails with `PreloadingDisabled`: Alloy browsers' delegate does not support it. It needs a Chromium patch. Chrome under DevTools refuses it too, with `PrerenderingDisabledByDevTools`, so the benchmark could not measure it there either. Prefetch works in both.
 - **Prefetch fixes the fetch, not the render.** A prefetched document arrives 3 to 6 ms after the click. What is left is render blocking CSS not in the cache (Wikipedia 60 ms, Kubernetes 65 ms) and layout of large pages (the 970 KB news.ycombinator.com item page paints about 100 ms after it is parsed). Only prerendering would take those under 50 ms, so p95 did not move.
 - **3 of 12 sites refuse the rule.** MDN, go.dev and postgresql.org have a Content-Security-Policy without `unsafe-inline`, which also blocks an inline speculation rule added from the renderer. Nothing loads ahead there.
-- **Hover warming of the connection, alone, is not built.** Every link the benchmark clicks is same origin and its connection is already open, so it would show nothing here. Cross-origin links would need it, through `tandem_engine_cef::preconnect` as in ADR 0054, and a site to measure it on.
-- **A hidden page handed over on click (ADR 0054 style) is not built for links.** Swapping the tab's browser for the hidden one would lose the tab's back history and its back/forward cache, which make back and forward 12 ms today. Chromium's prerendering keeps both, so it is the way to go once patched.
+- **Hover warming of the connection, alone, is not built.** Every link the benchmark clicks is same origin and its connection is already open, so it would show nothing here. Cross-origin links would need it, through `tandem_engine_cef::preconnect` as the command bar does, and a site to measure it on.
+- **A hidden page handed over on click (the command bar's way) is not built for links.** Swapping the tab's browser for the hidden one would lose the tab's back history and its back/forward cache, which make back and forward 12 ms today. Chromium's prerendering keeps both, so it is the way to go once patched.
 - A speculation rule with `eagerness: moderate` on every same-origin link, tried first through the benchmark, did about as well. The script was picked instead for its own rules: the action words, one page at a time, and dropping in hidden pages.
 
 Status: merged into the nightly branch, off by default. Turn on with `TANDEM_LINK_AHEAD=1`.
@@ -136,7 +136,7 @@ PR #346, not merged: the fix does not work yet.
 
 ### On for everyone, 2026-12-06
 
-Shipped with its flag removed, ADR 0062. It now refuses `no-store` pages and pages with a password or one-time code in use, keeps the 12 newest frames for 30 minutes at most, and dims, then drops, a picture whose page is late.
+Shipped with its flag removed, It now refuses `no-store` pages and pages with a password or one-time code in use, keeps the 12 newest frames for 30 minutes at most, and dims, then drops, a picture whose page is late.
 
 - `just instant-bench --phases tabs --sites 5 --rounds 3`: unloaded return p50 98 ms on main, 16 ms with frames, 106 ms in Chrome. Every return in the run showed its frame.
 - `just mem-tabs 20,60 --runs 2`, main, this change and Chrome interleaved: 2390, 2456 and 2818 MB at 20 tabs; 5668, 5825 and 7092 MB at 60. +3% over main, all of it in renderers. The GPU process was level this time, where #346 saw +90 MB. tandem stays 13% and 18% below Chrome.
@@ -247,11 +247,11 @@ Not tried: `auto` with the `intent` rule, which cut the slow network's waste by 
 
 Status: merged into the nightly branch, off by default. The setting to use is `TANDEM_LINK_AHEAD=auto`. The other values stay for tuning.
 
-Later: `auto` shipped on for everyone, with stronger safety rules, and the flag and its other values were removed. See [ADR 0062](../adr/0062-link-ahead-for-everyone.md).
+Later: `auto` shipped on for everyone, with stronger safety rules, and the flag and its other values were removed.
 
 ## Seen frames: a page opened again shows as it looked, 2026-12-06
 
-`TANDEM_SEEN_FRAMES=1`, default off. The last frame (ADR 0061) belongs to a tab. A seen frame belongs to an address: the top of a page, captured 300 ms after it finishes loading in a shown human tab, and when its tab leaves the screen at the top. When a tab later opens that address afresh, by a link, the command bar or a bookmark, the frame covers the tab until the new page paints. History steps, reloads, form posts and redirects are never covered. The rules are in `tandem_ui_mac::model::seen_frame`: the same privacy rules as last frames, memory only, 24 frames at most, 30 minutes at most, one profile, and only in a view of the same width, height and appearance.
+`TANDEM_SEEN_FRAMES=1`, default off. The last frame belongs to a tab. A seen frame belongs to an address: the top of a page, captured 300 ms after it finishes loading in a shown human tab, and when its tab leaves the screen at the top. When a tab later opens that address afresh, by a link, the command bar or a bookmark, the frame covers the tab until the new page paints. History steps, reloads, form posts and redirects are never covered. The rules are in `tandem_ui_mac::model::seen_frame`: the same privacy rules as last frames, memory only, 24 frames at most, 30 minutes at most, one profile, and only in a view of the same width, height and appearance.
 
 The instant bench gained two sources for it, in both browsers: `link again`, the same link clicked again after a second on its page and going back, and `typed revisit`, the second typed visit, before load ahead takes over. `--keep-logs` keeps every run's log.
 
@@ -269,9 +269,9 @@ The instant bench gained two sources for it, in both browsers: `link again`, the
 
 - Every revisit in B showed its seen frame. A first visit, back, forward and the load ahead path are unchanged.
 - The first try matched the frame's width to the view's and never showed one: the page's viewport leaves out the 15 pt scroll bar. Frames now keep the view's size at capture.
-- The cost is memory, about +11% here. ADR 0061 traced the same cost to the capture's readback. Seen frames add one readback per page load in a shown tab.
+- The cost is memory, about +11% here. Last frame work traced the same cost to the capture's readback. Seen frames add one readback per page load in a shown tab.
 
-Next: read the cost by process role, and capture on load only addresses the human has visited before, so first visits cost nothing. Then `just mem-tabs` against Chrome, the bar ADR 0061 set.
+Next: read the cost by process role, and capture on load only addresses the human has visited before, so first visits cost nothing. Then `just mem-tabs` against Chrome, the bar last frame set.
 
 Found on the way: two crashes in the hang watch, in runs with the flag on and off. Its tick read the view of a browser that had started closing, before CEF reported the close. A browser now leaves the hang watch when it is asked to close or its view is removed.
 
@@ -388,7 +388,7 @@ Findings:
 
 Not done: predicting the link from the pointer's path, to start before the hover settles. With 78% under 50 ms, what is left is mostly the heaviest pages and links the pointer rests on for under 120 ms.
 
-Status: shipped on for everyone in the same PR, with `1`'s 120 ms hover, as [ADR 0064](../adr/0064-prerender-links-on-hover.md). The flag and its other values are gone. The patch is now `cef-patches/0005-prerender-links-on-hover.patch`. Before shipping it gained three safety rules: only browsers tandem marks may prerender, so never an agent's tab or a private window; a prerendered page's navigations never reach tandem's handlers, and it opens no popup; and the script asks the browser process before each prerender, which refuses a link a pinned tab would open in a new tab. `just prerender-check` checks them in a background run. A rerun after them, 3 rounds: 75% under 50 ms, 97% under 100 ms, p50 33 ms, p95 98 ms, no missed clicks.
+Status: shipped on for everyone in the same PR, with `1`'s 120 ms hover, as The flag and its other values are gone. The patch is now `cef-patches/0005-prerender-links-on-hover.patch`. Before shipping it gained three safety rules: only browsers tandem marks may prerender, so never an agent's tab or a private window; a prerendered page's navigations never reach tandem's handlers, and it opens no popup; and the script asks the browser process before each prerender, which refuses a link a pinned tab would open in a new tab. `just prerender-check` checks them in a background run. A rerun after them, 3 rounds: 75% under 50 ms, 97% under 100 ms, p50 33 ms, p95 98 ms, no missed clicks.
 ### Seen frames at almost no memory, 2026-12-07
 
 The +80 MB was not the frames and not the readback. It was the DevTools session around each capture. `instant-bench` now prints the end memory by process role, which showed it: renderers +64 MB, GPU +13 MB, browser +5 MB.
@@ -438,7 +438,7 @@ Before, the same bench gave +80 MB (+58 to +89). The cost is 10 times smaller, n
 | tandem, seen frames on | 2325 MB | 5532 MB |
 | Chrome 158 | 2773 MB | 6936 MB |
 
-Seen frames on is level with off, within the runs' ranges. tandem is 16% below Chrome at 20 tabs and 20% below at 60. Chrome's page viewport is 1280x733 against tandem's 1280x820. Last frames ride on the same capture, so their cost went too: ADR 0061 measured them at +66 MB at 20 tabs and +157 MB at 60 over no frames. This run is another session, so it is not compared number for number.
+Seen frames on is level with off, within the runs' ranges. tandem is 16% below Chrome at 20 tabs and 20% below at 60. Chrome's page viewport is 1280x733 against tandem's 1280x820. Last frames ride on the same capture, so their cost went too: Last frame work measured them at +66 MB at 20 tabs and +157 MB at 60 over no frames. This run is another session, so it is not compared number for number.
 
 - A CEF built without patch 0007 keeps no frames at all and logs a warning once. Rebuild CEF with `just build-cef-codecs --from gen` before this ships.
 - Not followed up: which of the release messages keeps the memory. Agents' tabs are given back through the same list.

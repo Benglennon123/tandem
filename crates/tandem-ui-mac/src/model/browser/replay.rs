@@ -1,4 +1,4 @@
-//! Frames for an agent tab's replay. See ADR 0034.
+//! Frames for an agent tab's replay.
 
 use tandem_core::TabId;
 use tandem_core::trail::Frame;

@@ -1,5 +1,5 @@
 //! The replay of an agent tab as an MP4: each frame drawn with its mark and caption,
-//! then written with AVFoundation. See ADR 0034.
+//! then written with AVFoundation.
 //!
 //! - `compose`: draws one picture, a frame fitted into the video with its mark in
 //!   the accent and its caption under it. Captions are drawn on the main thread with

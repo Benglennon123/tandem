@@ -88,7 +88,7 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
                 post_to_ui(move || crate::agent_center::news(news));
             }));
         let broker = with_recipes(broker);
-        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0052.
+        // Tailors, when `TANDEM_TAILORS` turns them on.
         let broker = match crate::tailors::store() {
             Some(store) => broker.with_tailors(store),
             None => broker,
@@ -102,7 +102,7 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
 }
 
 /// The profile's site rules, which agents are told and may add to. In memory only if
-/// the file cannot be opened, so agents still work. See ADR 0051.
+/// the file cannot be opened, so agents still work.
 fn site_rules() -> anyhow::Result<Arc<tandem_site_rules::SiteRuleStore>> {
     let profile = tandem_core::paths::default_profile_dir();
     let store = tandem_site_rules::SiteRuleStore::open(&profile)
@@ -115,7 +115,7 @@ fn site_rules() -> anyhow::Result<Arc<tandem_site_rules::SiteRuleStore>> {
 }
 
 /// Approvals are on unless `TANDEM_APPROVALS=0`, which test runs on fixture sites
-/// set with a temp profile. See ADR 0037.
+/// set with a temp profile.
 fn approvals_on() -> bool {
     let off = !tandem_core::flags::APPROVALS.is_on();
     if off {
@@ -125,7 +125,6 @@ fn approvals_on() -> bool {
 }
 
 /// Recipes, when `TANDEM_RECIPES` turns them on, kept in the profile. See
-/// `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
 fn with_recipes(broker: Broker) -> Broker {
     if !tandem_recipes::enabled_by_env() {
         return broker;

@@ -1,6 +1,6 @@
 //! The page a pinned tab was pinned on, and unloading pinned tabs.
 //!
-//! Pinned tabs are the bookmarks (ADR 0009). Each remembers the URL it was
+//! Pinned tabs are the bookmarks. Each remembers the URL it was
 //! pinned on. When it wanders off, the sidebar offers the way back, or to make
 //! the current page the pinned one. Closing a pinned tab unloads it: the row
 //! stays, back on its pinned page, and the page loads again when shown.

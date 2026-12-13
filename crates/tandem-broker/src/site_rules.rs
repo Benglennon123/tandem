@@ -1,5 +1,4 @@
 //! Site rules: the human's wishes for a site, told to every agent working there.
-//! See ADR 0051.
 //!
 //! The broker tells an agent a site's rules the first time its tab reaches the site,
 //! in the action's result, and again in its tab list. An agent may add a rule for the

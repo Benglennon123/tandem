@@ -20,7 +20,7 @@ Asks macOS about the running processes. The command line alone proves nothing.
    sandbox-check/probe.c. Only the network process may connect.
 
 A helper without a sandbox fails the check unless UNSANDBOXED names its service. Prints
-a line per process. Exits 1 if any check failed. See ADR 0075.
+a line per process. Exits 1 if any check failed.
 """
 
 import argparse

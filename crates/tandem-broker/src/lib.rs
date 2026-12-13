@@ -19,18 +19,18 @@
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.
 //! - **Approvals.** An action that cannot be undone, such as sending a message, waits
 //!   in `AwaitingApproval` until the human allows it, and page JavaScript asks once
-//!   per site. See [`Broker::answer`] and ADR 0037.
+//!   per site. See [`Broker::answer`].
 //! - **Popups and downloads.** A page an agent tab opens becomes a tab of the same
 //!   agent, with `opener` set. Agent downloads get an ID for [`Broker::read_download`].
 //! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
 //!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Tailors.** With a [`tandem_tailors::TailorStore`], agents preview tailors in
-//!   their tab and hand them to the human for review. See ADR 0052.
+//!   their tab and hand them to the human for review.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
 //!   can read, with its target named and secrets left out.
 //! - **Replay.** After each action that worked, a picture of the tab goes to the
-//!   [`FrameHook`] for the human's replay, never to an agent. See ADR 0034.
+//!   [`FrameHook`] for the human's replay, never to an agent.
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
@@ -291,7 +291,7 @@ impl Broker {
     }
 
     /// Runs one action on a tab's page. An action that cannot be undone waits for the
-    /// human first, see ADR 0037.
+    /// human first.
     ///
     /// A navigation's URL is remembered as the tab's last URL even if loading fails,
     /// so the tab list shows where the agent was headed.
@@ -602,7 +602,7 @@ mod tests {
 
         b.hand_back(tab).unwrap();
         b.act(agent, tab, click("e1")).await.unwrap();
-        // The human had the tab, so its password fields are cleared first. ADR 0050.
+        // The human had the tab, so its password fields are cleared first.
         assert_eq!(page_calls(&calls), ["clear_secrets", "click e1"]);
     }
 

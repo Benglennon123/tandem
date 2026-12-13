@@ -1,4 +1,4 @@
-//! Links loaded ahead in the human's tabs. See ADR 0062 and ADR 0064.
+//! Links loaded ahead in the human's tabs.
 //!
 //! A person rests the pointer on a link and holds the button down before the
 //! click lands. The human's tabs get `ahead.js` in each main frame of a page

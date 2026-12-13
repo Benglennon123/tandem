@@ -1,4 +1,4 @@
-//! Saved passwords, through Chromium's own password manager. See ADR 0073.
+//! Saved passwords, through Chromium's own password manager.
 //!
 //! Chromium's password manager already runs in every Alloy tab. It finds login
 //! forms, matches saved logins to the site, fills and offers to save. CEF patch 0012
@@ -26,8 +26,7 @@ mod wire;
 /// the app reads it too, to hide the import.
 ///
 /// Never on for all: without the real key a saved password is encrypted with a constant
-/// anyone can derive, so a dev build stays off unless asked. See [`crate::keychain`]
-/// and ADR 0073.
+/// anyone can derive, so a dev build stays off unless asked. See [`crate::keychain`].
 #[must_use]
 pub fn enabled() -> bool {
     crate::keychain::real() || tandem_core::flags::PASSWORDS.is_on()

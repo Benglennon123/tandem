@@ -18,7 +18,7 @@ pub enum ClosedBy {
     /// The human closed it.
     #[default]
     You,
-    /// Auto-archive closed it after it went unused. See ADR 0045.
+    /// Auto-archive closed it after it went unused.
     Archive,
     /// An agent closed a tab it opened. Holds the agent's name.
     Agent(String),

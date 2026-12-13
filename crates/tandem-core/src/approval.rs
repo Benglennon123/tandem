@@ -3,7 +3,7 @@
 //! Some actions cannot be taken back, such as sending a message, paying or deleting.
 //! The broker holds them, and the tab waits in
 //! [`crate::Control::AwaitingApproval`] until the human answers. Page JavaScript asks
-//! once per site the same way. See ADR 0037.
+//! once per site the same way.
 
 use serde::{Deserialize, Serialize};
 

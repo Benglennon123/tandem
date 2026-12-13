@@ -4,7 +4,7 @@
 //! "Replay" with "Close" at its right, shows the newest picture at once, then plays
 //! the video when it is made. Pressing the video plays it again. The frames are on
 //! the agent tab, see [`crate::model::replay`]. Making and playing the video, and
-//! its files, are in `video`. See ADR 0034.
+//! its files, are in `video`.
 
 mod transport;
 mod video;

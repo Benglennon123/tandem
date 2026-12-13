@@ -48,7 +48,7 @@ The broker's record of control is the only one. Every change, from the agent (`r
 
 ## Taking the human's tabs
 
-An agent may work in a tab the human already has open. See [ADR 0028](../adr/0028-agents-take-the-humans-tabs.md).
+An agent may work in a tab the human already has open.
 
 1. `tandem.listHumanTabs()` lists the tabs in normal windows that no agent holds, with `active` on the shown one. Private windows are never listed.
 2. `takeTab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::new`, as for a tab the agent opened.
@@ -57,7 +57,7 @@ An agent may work in a tab the human already has open. See [ADR 0028](../adr/002
 
 ## When the agent is done
 
-When an agent disconnects or finishes, `Broker::agent_gone` lets go of every tab it held. None of them closes. See [ADR 0040](../adr/0040-agent-tabs-stay-open-when-the-agent-is-done.md).
+When an agent disconnects or finishes, `Broker::agent_gone` lets go of every tab it held. None of them closes.
 
 1. A taken tab goes back to the human, as above.
 2. A tab the agent opened stays open. `AgentPage` releases it the same way. The shell posts `agent_done` to the chrome, which sets `AgentTab::done`: control goes to the human, the trail ends with "claude is done", and the trail and replay stay.
@@ -67,7 +67,7 @@ When an agent disconnects or finishes, `Broker::agent_gone` lets go of every tab
 
 ## Agents page
 
-One page for every agent, on the sheet like settings. See [ADR 0050](../adr/0050-agents-page.md).
+One page for every agent, on the sheet like settings.
 
 - The broker keeps which agents are paused or stopped (`tandem-broker::agents`) and refuses their calls in `authorize`, `open_tab` and `take_tab`. It sends each agent's news, such as connected, holds a tab, call started, paused or gone, to an `AgentHook`.
 - `tandem-mcp` refuses a paused or stopped agent's call before it runs, and reports when an `execute` or `run_recipe` call starts and ends.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails unless an app's CEF was built with the password patches, 0012 to 0014, as they
 # are in this checkout. build-cef-codecs.sh writes each patch's checksum into the
-# framework. See ADR 0073.
+# framework.
 #
 # Usage: scripts/release/check-password-patches.sh <app>
 set -euo pipefail

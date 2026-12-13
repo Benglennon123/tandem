@@ -17,7 +17,7 @@ fn main() -> anyhow::Result<()> {
 /// The library that starts Chromium's sandbox before any other code in the process,
 /// `apps/tandem-shell/sandbox/sandbox.c`. It must be the first library the helper
 /// links, and a `#[link]` here comes before every dependency's. The bundle script
-/// checks the order. See ADR 0075.
+/// checks the order.
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,

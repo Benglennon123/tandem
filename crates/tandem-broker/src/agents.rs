@@ -1,5 +1,5 @@
 //! Agents as a whole: who is connected, which tabs each holds, and the human's pause
-//! and stop. See ADR 0050.
+//! and stop.
 //!
 //! The broker refuses every call from a paused or stopped agent, wherever it comes
 //! from, so a script already running stops at its next action. Each change goes to
@@ -170,7 +170,7 @@ impl Broker {
     }
 
     /// The human stops `agent`. It lets go of every tab, as when it disconnects, and
-    /// every later call fails with [`BrokerError::Stopped`]. See ADR 0040 and 0050.
+    /// every later call fails with [`BrokerError::Stopped`].
     pub fn stop_agent(&self, agent: AgentId) {
         {
             let mut state = self.state();

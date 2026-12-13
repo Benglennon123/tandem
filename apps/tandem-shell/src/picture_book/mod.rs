@@ -1,7 +1,6 @@
 //! The picture book: a page opened again shows as it looked on an earlier visit,
 //! at once, until the live page paints. Pictures are kept on disk in the
 //! profile, by address. Behind `TANDEM_PICTURE_BOOK`. See
-//! `docs/adr/0072-seen-frames-are-kept-on-disk.md`.
 //!
 //! A page shown in a human tab is captured a moment after it finishes loading,
 //! if it is still at its top, and when its tab leaves the screen at its top.

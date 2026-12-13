@@ -20,7 +20,7 @@ The Chromium check matters most. Chromium is most of what tandem ships, and each
 
 ## The sandbox
 
-`just sandbox-check` is not part of the suite, since it runs the built app. It asks macOS whether each running helper is sandboxed, and tries from inside each one to read a file, make one, connect and run a program. `just release` runs it on the signed app and stops if a helper that should be sandboxed is not. Run it after a CEF bump and after any change to the helper, the bundle or signing. See [ADR 0075](adr/0075-chromiums-sandbox-is-on.md).
+`just sandbox-check` is not part of the suite, since it runs the built app. It asks macOS whether each running helper is sandboxed, and tries from inside each one to read a file, make one, connect and run a program. `just release` runs it on the signed app and stops if a helper that should be sandboxed is not. Run it after a CEF bump and after any change to the helper, the bundle or signing.
 
 ## Alongside it
 

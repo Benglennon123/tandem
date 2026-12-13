@@ -8,7 +8,7 @@
 //!
 //! The memory is made the first time focus moves in a document, and lives in the
 //! renderer, out of the page's reach. A field is known by itself, and by its name and
-//! `id`, since a framework may swap the field for another. See ADR 0073, decision 6.
+//! `id`, since a framework may swap the field for another.
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub(crate) mod browser;

@@ -1,5 +1,5 @@
 //! Getting a sidebar row's page ready while the pointer rests on it: an
-//! unloaded tab loads again, a closed tab's site warms. See ADR 0070.
+//! unloaded tab loads again, a closed tab's site warms.
 //!
 //! The model is [`crate::model::tab_ahead`]. This module runs its clock and
 //! makes or drops the tab's page view. A tab loaded ahead is a hidden tab like

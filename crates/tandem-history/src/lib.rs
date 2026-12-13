@@ -5,8 +5,8 @@
 //! [`frecency`] ranks pages for the command bar.
 //!
 //! There is no bookmarks feature here. Pinned tabs fill that role, and session
-//! restore saves them. See ADR 0009. Bookmarks imported from other browsers are kept
-//! only as search results for the command bar. See [`Import`] and ADR 0015.
+//! restore saves them. Bookmarks imported from other browsers are kept
+//! only as search results for the command bar. See [`Import`].
 //!
 //! The store is synchronous. [`HistoryWriter`] runs its writes on a thread of its own,
 //! so a UI thread never waits on the disk.

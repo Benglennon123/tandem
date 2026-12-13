@@ -49,12 +49,12 @@ enum Command {
         /// The tool to configure.
         client: setup::Client,
     },
-    /// List, read, approve or delete recipes. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
+    /// List, read, approve or delete recipes.
     Recipes {
         #[command(subcommand)]
         action: recipes::Action,
     },
-    /// List, read, approve or delete tailors. See `docs/adr/0052-tailors-fit-a-site-to-you.md`.
+    /// List, read, approve or delete tailors.
     Tailors {
         #[command(subcommand)]
         action: tailors::Action,

@@ -1,6 +1,6 @@
 # Site compatibility
 
-"Sites just work" is the top reason people stay with a browser or leave it. Chromium covers most of it. tandem adds layers that can still break a site: ad and tracker blocking and its hiding stylesheet (ADR 0048), tailors (ADR 0052), Chromium features tandem turns off (`crates/tandem-engine-cef/src/switches.rs`), scripts tandem injects, and gaps in CEF. The site compatibility suite checks real sites against those layers, so we hear about a broken site before a user does. What blocking catches on the public ad block and privacy test pages is in [privacy-tests.md](privacy-tests.md).
+"Sites just work" is the top reason people stay with a browser or leave it. Chromium covers most of it. tandem adds layers that can still break a site: ad and tracker blocking and its hiding stylesheet, tailors, Chromium features tandem turns off (`crates/tandem-engine-cef/src/switches.rs`), scripts tandem injects, and gaps in CEF. The site compatibility suite checks real sites against those layers, so we hear about a broken site before a user does. What blocking catches on the public ad block and privacy test pages is in [privacy-tests.md](privacy-tests.md).
 
 ## Run it
 
@@ -310,7 +310,7 @@ Kept runs live in `bench/baselines/sites/`. The first is `2026-12-04.md`, 61 sit
 
 What works: search, mail, office, chat, social, video, most news, shopping and checkout pages, sign-in pages, maps, developer tools and AI chat apps all show what they should, in tandem as in Chrome. No renderer crashed and no page hung.
 
-Blocking found no false positive. With blocking on, no site lost content, media or a form. What the hiding stylesheet hides on these sites is ads: Google's sponsored results (`#tads`), Bing's ad rows, DuckDuckGo's ad and product rows, and the sponsored rows in Amazon's cart. So no exception was needed. If one is, add it the way ADR 0048 sets out: a site turns blocking off for itself with `SitePermission::Ads`.
+Blocking found no false positive. With blocking on, no site lost content, media or a form. What the hiding stylesheet hides on these sites is ads: Google's sponsored results (`#tads`), Bing's ad rows, DuckDuckGo's ad and product rows, and the sponsored rows in Amazon's cart. So no exception was needed. If one is, add it this way: a site turns blocking off for itself with `SitePermission::Ads`.
 
 What does not work, and why:
 

@@ -53,7 +53,7 @@ pub struct Foot {
     /// The account button, alone at the shelf's right end, while the account is on.
     pub account: Option<Rect>,
     /// The restart to update button, before the account button, once an update is
-    /// ready to install. See ADR 0069.
+    /// ready to install.
     pub update: Option<Rect>,
     /// The tag slot after Agents.
     pub tag: Rect,

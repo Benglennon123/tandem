@@ -1,6 +1,6 @@
 //! Compiles EasyList, EasyPrivacy and tandem's own exceptions into a serialized engine,
 //! so launch only reads it. The app embeds the bytes from `$OUT_DIR/engine.dat`. The
-//! EasyList lists are kept gzipped, so they stay small in the repository. See ADR 0048.
+//! EasyList lists are kept gzipped, so they stay small in the repository.
 
 use std::io::Read;
 use std::path::PathBuf;

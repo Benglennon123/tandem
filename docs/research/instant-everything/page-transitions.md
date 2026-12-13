@@ -1,6 +1,6 @@
 # Page transitions
 
-2026-12-12. Branch `t3/native-feeling-page-transitions`. Measured behind `TANDEM_PAGE_TRANSITIONS`, then turned on for everyone on 2026-12-13, with the flag removed. See ADR 0081.
+2026-12-12. Branch `t3/native-feeling-page-transitions`. Measured behind `TANDEM_PAGE_TRANSITIONS`, then turned on for everyone on 2026-12-13, with the flag removed.
 
 ## The idea
 

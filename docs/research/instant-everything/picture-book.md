@@ -1,6 +1,6 @@
 # The picture book
 
-Worker 1 of the instant-everything round, 2026-12-08. Branch `t3/instant-picture-book`. ADR [0072](../../adr/0072-seen-frames-are-kept-on-disk.md).
+Worker 1 of the instant-everything round, 2026-12-08. Branch `t3/instant-picture-book`.
 
 ## What it is
 

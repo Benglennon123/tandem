@@ -153,7 +153,7 @@ The full API is in [`crates/tandem-mcp/src/code/api.d.ts`](crates/tandem-mcp/src
 - **Broker:** a Rust core that owns tabs, locks, handoffs and the log.
 - **Agents:** MCP, with a code mode that runs agent-written JavaScript in a sandboxed V8 isolate.
 
-Everything stays on my Mac. Agents connect over a local socket, not the network. Read more in [architecture](docs/architecture.md) and the [decision records](docs/adr/).
+Everything stays on my Mac. Agents connect over a local socket, not the network. Read more in [architecture](docs/architecture.md).
 
 <details>
 <summary><b>Repo layout</b></summary>
@@ -170,7 +170,7 @@ Everything stays on my Mac. Agents connect over a local socket, not the network.
 | [`crates/`](crates) | The rest: core types, sessions, history, import, ad blocking, passkeys, settings and more |
 | [`bench/`](bench) | The agent benchmark and site compatibility suite |
 | [`site/`](site) | [tandem-browser.com](https://tandem-browser.com), in Astro |
-| [`docs/`](docs) | Architecture, brand, decision records and guides |
+| [`docs/`](docs) | Architecture, brand and guides |
 
 The full map is in [AGENTS.md](AGENTS.md#layout).
 
@@ -217,7 +217,7 @@ The workspace recipes are plain `cargo` commands you can run by hand. The shell 
 CEF_PATH="$HOME/.local/share/cef-codecs" scripts/release/bundle-shell-macos.sh
 ```
 
-`CEF_PATH` defaults to `~/.local/share/cef-codecs`, our CEF build with H.264 and AAC. See [docs/cef-codecs.md](docs/cef-codecs.md). `CEF_PATH=$HOME/.local/share/cef` uses the official download instead, which can't play H.264 or AAC. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`, or wherever `TANDEM_CEF_CACHE` points. Dev builds use Chromium's mock keychain, so macOS doesn't ask for the keychain password on each rebuild. See [docs/flags.md](docs/flags.md#not-ready-yet) and [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
+`CEF_PATH` defaults to `~/.local/share/cef-codecs`, our CEF build with H.264 and AAC. See [docs/cef-codecs.md](docs/cef-codecs.md). `CEF_PATH=$HOME/.local/share/cef` uses the official download instead, which can't play H.264 or AAC. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`, or wherever `TANDEM_CEF_CACHE` points. Dev builds use Chromium's mock keychain, so macOS doesn't ask for the keychain password on each rebuild. See [docs/flags.md](docs/flags.md#not-ready-yet).
 
 </details>
 

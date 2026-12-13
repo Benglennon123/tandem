@@ -1,6 +1,5 @@
 //! The replay section: whether agent tabs keep a picture of each step, for the
 //! human's replay. The pictures stay on this Mac, in memory, until the tab closes.
-//! See ADR 0034.
 
 use serde::{Deserialize, Serialize};
 

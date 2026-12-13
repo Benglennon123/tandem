@@ -2,7 +2,7 @@
 //!
 //! A folder must be a direct child of CEF's root cache path. For any other folder
 //! CEF logs "Cannot create profile at path" and quietly keeps the profile in memory
-//! instead. See ADR 0018.
+//! instead.
 #![cfg_attr(not(feature = "cef"), allow(dead_code))]
 
 use std::io::ErrorKind;

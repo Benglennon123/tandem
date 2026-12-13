@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that crates/tandem-workspace-hack matches the dependency tree. It goes stale when a
 # dependency or a crate's features change. With --fix, regenerates it instead.
-# Installs cargo-hakari on first use. See docs/adr/0038-one-feature-set-per-dependency.md.
+# Installs cargo-hakari on first use.
 set -euo pipefail
 
 if ! cargo hakari --version >/dev/null 2>&1; then

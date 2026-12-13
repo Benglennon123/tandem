@@ -5,7 +5,7 @@
 //! still a moment, its site's connection is warmed. When it is a page the human
 //! opens often and the typed text starts its address, it also loads in a hidden
 //! page. Return then moves that live page into the new tab, as a quick window's
-//! moves into a space. See ADR 0054.
+//! moves into a space.
 //!
 //! Hard limits: one page loading ahead at a time, dropped as soon as the top
 //! match changes, the bar closes, or it waits too long. Only `http` and `https`

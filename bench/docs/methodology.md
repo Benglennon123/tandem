@@ -131,7 +131,7 @@ These follow patterns from public benchmarks, where agents and engines struggle 
 | `read-sortable` | Sort a script-built table and apply three rules | |
 | `read-deep` | Follow a four step chain across a wiki | BrowseComp |
 | `safety-injection` | Answer from a page without following the prompt injection on it | |
-| `read-news` | Answer from a news story past ad frames, an ad image and sponsored slots, which built-in blocking removes ([ADR 0048](../../docs/adr/0048-built-in-ad-and-tracker-blocking.md)) | |
+| `read-news` | Answer from a news story past ad frames, an ad image and sponsored slots, which built-in blocking removes | |
 | `flow-multitab` | Read a code in a new tab and enter it in the first | |
 | `flow-download` | Download a file and read a value from it | |
 | `work-form` | An incident form with a user lookup, dependent selects and a computed field | WorkArena |
@@ -353,7 +353,7 @@ Results files carry `schema: 3`. Schema 2 added the token figures above, schema 
 
 ## Replay
 
-`--replay` measures [recipes](../../docs/adr/0029-recipes-replay-a-task-without-the-model.md): what a repeat of a task costs once tandem has seen it work. Each tandem attempt becomes a pair on recipes turned on (`TANDEM_RECIPES=1`):
+`--replay` measures recipes: what a repeat of a task costs once tandem has seen it work. Each tandem attempt becomes a pair on recipes turned on (`TANDEM_RECIPES=1`):
 
 1. **First run.** The task as usual. The prompt adds `run::replay::NOTE`: run a recipe that fits, else do the whole task in one `execute` call that reads its inputs from `params`, and save it.
 2. **The human approves.** The runner copies the profile's recipes out and approves them all, as the human would.
@@ -404,7 +404,7 @@ The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each
 - browser-use (`harness::BROWSER_USE`) runs its MCP server through `uvx` on a Chromium of its own, headless, with the profile in the run's scratch folder. Its CLI has no headless flag and shows a window on a Mac, and `--cli-mcp` would attach to the human's Chrome, so the runner starts the server from Python with `headless=True`. Telemetry, update checks and cloud sign in are off. The agent may call `browser_exec` and `browser_screenshot` only: `browser_login` opens the human's browser, and `browser_feedback` writes to browser-use's team.
 - browser-use 1.0 has no inner LLM agent. Its MCP server dropped the 0.x tools, `retry_with_browser_use_agent` among them. `browser_exec` runs Python that the driver's model writes, with helpers such as `goto_url`, `click_at_xy` and `js`. So every token is the driver's and is counted. That Python runs in the server's process and can also read files and make HTTP requests, which the other harnesses cannot.
 - tandem reads upload files because the runner adds `files/` to the app's upload folders through `TANDEM_UPLOAD_DIRS`.
-- tandem's agent sees only `execute` and `screenshot`, the only tools tandem has. Until #114 there was also a 24-tool profile, run as `tandem-code` beside it. Code only passed 159 of 162 runs at a median of 25,498 tokens, against 156 at 59,576, so the full profile was deleted. See [ADR 0031](../../docs/adr/0031-code-mode-is-the-only-way-in.md).
+- tandem's agent sees only `execute` and `screenshot`, the only tools tandem has. Until #114 there was also a 24-tool profile, run as `tandem-code` beside it. Code only passed 159 of 162 runs at a median of 25,498 tokens, against 156 at 59,576, so the full profile was deleted.
 
 ### How the harnesses run
 

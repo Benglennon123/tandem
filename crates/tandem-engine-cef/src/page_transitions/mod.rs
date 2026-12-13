@@ -1,6 +1,6 @@
 //! Page transitions: a page moves into the next one instead of cutting to it.
 //!
-//! On for everyone, see ADR 0081. The human's tabs get `transitions.js` in
+//! On for everyone. The human's tabs get `transitions.js` in
 //! each main frame of an `http` or `https` page, before the page's scripts run.
 //! It adopts `transitions.css`, which turns on cross-document View Transitions
 //! for the page's own origin. Chromium then keeps the old page on screen until

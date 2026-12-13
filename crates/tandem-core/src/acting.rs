@@ -1,7 +1,7 @@
 //! Addresses that look like they do something when loaded: sign out, buy,
 //! delete, use up a one-time link. Pages loaded ahead skip them, from the
-//! command bar (ADR 0054) and from links in a page (ADR 0062).
-//! Read from a path and query, never a host. See ADR 0062.
+//! command bar and from links in a page.
+//! Read from a path and query, never a host.
 
 /// Words in a path or query that say a page does something when it loads.
 pub const ACTION_WORDS: &[&str] = &[

@@ -46,7 +46,7 @@ use crate::PasskeysError;
 use crate::ceremony::{Assertion, Ceremony, ClientData, Registration};
 use crate::response::{AssertionResult, Attachment, RegistrationResult};
 
-/// The managed entitlement Apple grants to browsers. See ADR 0011.
+/// The managed entitlement Apple grants to browsers.
 pub const ENTITLEMENT: &str = "com.apple.developer.web-browser.public-key-credential";
 
 /// What a finished ceremony hands back: the page's JSON, or the error to raise.

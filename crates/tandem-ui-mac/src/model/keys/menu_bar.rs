@@ -37,7 +37,7 @@ pub enum SystemAction {
     /// builds that cannot update.
     CheckForUpdates,
     /// Restart into a new version that has downloaded. The app delegate answers it.
-    /// The menu has it only once an update is ready. See ADR 0069.
+    /// The menu has it only once an update is ready.
     RestartToUpdate,
     /// Hide the app.
     Hide,

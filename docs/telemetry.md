@@ -141,7 +141,7 @@ A run counts against the rate if it crashed, was force quit, was killed or lost 
 
 ## Update checks
 
-A release build asks the site for `/appcast.xml` to learn whether a new version is out. See ADR 0023. The site, not the app, counts each request, so this is separate from the switches above.
+A release build asks the site for `/appcast.xml` to learn whether a new version is out. The site, not the app, counts each request, so this is separate from the switches above.
 
 | Event | Properties | When |
 | --- | --- | --- |

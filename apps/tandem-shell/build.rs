@@ -12,7 +12,7 @@
 //! it the binaries still work, through `dlopen` alone.
 //!
 //! Also builds the small library that starts the sandbox in a helper, which the helper
-//! links ahead of the framework. See `sandbox/sandbox.c` and ADR 0075.
+//! links ahead of the framework. See `sandbox/sandbox.c`.
 
 // Cargo reads a build script's instructions from its stdout.
 #![allow(clippy::print_stdout)]

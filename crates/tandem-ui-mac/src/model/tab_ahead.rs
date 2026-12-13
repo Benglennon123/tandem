@@ -18,7 +18,7 @@ use tandem_core::TabId;
 use url::Url;
 
 /// How long the pointer rests on a row before its tab loads again. The same
-/// rest that prerenders a link on hover (ADR 0064).
+/// rest that prerenders a link on hover.
 pub const REST: Duration = Duration::from_millis(120);
 
 /// How long a tab loaded ahead and never opened stays loaded after the pointer

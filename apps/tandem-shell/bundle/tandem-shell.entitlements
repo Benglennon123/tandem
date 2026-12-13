@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- What scripts/release/bundle-shell-macos.sh signs the main app with, when signing is on.
      The passkey key is a managed entitlement: Apple must grant it to the team first.
-     See docs/adr/0011. The device keys let a site you allow reach that device once the
+     The device keys let a site you allow reach that device once the
      app runs under the hardened runtime, which otherwise refuses it. Each matches a
      usage string in Info.plist. tests/bundle_plist.rs checks both files. -->
 <plist version="1.0">

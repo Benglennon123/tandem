@@ -1,7 +1,7 @@
 //! Which pages load links ahead, and which links they load. Plain data, no CEF.
 //!
 //! The page rules run in Rust, before the script goes in. The link rules run in
-//! the page, in `ahead.js`, which mirrors [`address`] line for line. See ADR 0062.
+//! the page, in `ahead.js`, which mirrors [`address`] line for line.
 //! [`address`] is the tested reference for that script, so only tests call it.
 
 use std::net::{Ipv4Addr, Ipv6Addr};

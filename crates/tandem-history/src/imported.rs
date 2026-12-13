@@ -4,7 +4,7 @@
 //! bar ranks the human's old sites from the first day. Its bookmarks go in their own
 //! table. They are search results only: they match what the human types, but never
 //! show in the history view or before anything is typed. There is still no
-//! bookmarks feature. See ADR 0015.
+//! bookmarks feature.
 //!
 //! Each import is merged once, keyed by its source and time. Clearing history does
 //! not forget that, so an import never comes back after the human cleared it.

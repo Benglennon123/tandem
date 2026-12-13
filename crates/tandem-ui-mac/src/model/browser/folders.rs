@@ -1,6 +1,6 @@
 //! Folders in a space's Pinned section and tab list: making, naming, folding
 //! and deleting them, and moving tabs and folders around. The rules live in
-//! `model::folder`. See ADR 0013 and ADR 0045.
+//! `model::folder`.
 
 use tandem_core::TabId;
 

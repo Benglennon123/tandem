@@ -1,7 +1,6 @@
 //! Last frames: the picture of a page that shows at once when its unloaded tab
 //! loads again. Which frames are kept, for how long, when they are dropped, and
 //! how the picture shows while the live page loads behind it. Plain data. See
-//! `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
 //! A frame is a picture of a page the human left, so it may show a balance, a
 //! mail or a one-time code. It lives in memory only, never on disk, and goes at

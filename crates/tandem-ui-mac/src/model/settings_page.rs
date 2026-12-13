@@ -67,17 +67,16 @@ pub enum SettingsPane {
     /// Ad blocking, what sites may use through tandem, and the reports tandem sends.
     Privacy,
     /// Saved logins, to see, copy and delete. Listed only while passwords are on. See
-    /// ADR 0076.
     Passwords,
     /// Bring in bookmarks and history from other browsers.
     Import,
     /// The keys for every action.
     Shortcuts,
     /// Tailors, each on or off, and the sites they are off for. Listed only while
-    /// tailors are on. See ADR 0052.
+    /// tailors are on.
     Tailors,
     /// The tandem account: who is signed in, and signing in or out. Listed only while
-    /// the account is on. See ADR 0063.
+    /// the account is on.
     Account,
     /// The version, updates and the open source licenses.
     About,

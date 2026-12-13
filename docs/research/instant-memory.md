@@ -4,7 +4,7 @@ Worker 2 of the feels-instant round. The question: tandem was said to use about 
 
 ## Answer
 
-The gap is gone. It closed on December 1 with [ADR 0042](../adr/0042-link-the-cef-framework-at-launch.md), which links the CEF framework at launch. The 17% came from the run before that fix. On today's build tandem uses 13 to 22% less than Chrome, and less in every role at 30 and 60 tabs.
+The gap is gone. It closed on December 1 with the change that links the CEF framework at launch. The 17% came from the run before that fix. On today's build tandem uses 13 to 22% less than Chrome, and less in every role at 30 and 60 tabs.
 
 Whole process tree, physical footprint, MB. `just mem-tabs`, session fixtures one by one, every window off screen, one page `visible` in each browser at the end. CEF 158.0.6 against Chrome 158.0.8127.108. M4 Pro, 24 GB.
 
@@ -37,7 +37,7 @@ So the round has headroom: about 350 MB at 20 tabs and 1.5 GB at 60 before tande
 
 Memory-infra dumps over DevTools (`Tracing` with `disabled-by-default-memory-infra`, `Tracing.requestMemoryDump`) at 10 tabs counted the same allocators in both browsers. tandem's were a little smaller: Blink GC 132 against 164 MB, malloc 208 against 228 MB, V8 143 against 148 MB. Yet each small tandem renderer took 10 to 13 MB more than Chrome's. An empty renderer took 25.5 MB against 12.2 MB.
 
-`vmmap -summary` found the rest: 12.5 MB of dirty `__DATA_CONST` in each tandem process and 0 in Chrome's. That is the problem ADR 0042 fixed. My first bundle had come out without the fix, see below.
+`vmmap -summary` found the rest: 12.5 MB of dirty `__DATA_CONST` in each tandem process and 0 in Chrome's. That is the problem linking at launch fixed. My first bundle had come out without the fix, see below.
 
 ## The fix can silently fall off a bundle
 
@@ -67,7 +67,7 @@ Checked with an empty `CEF_PATH`: the first build linked nothing and downloaded 
 
 ## After the round, with link ahead and last frame on
 
-Measured again on main at 25fe1407, after link ahead (ADR 0062) and last frame (ADR 0061) shipped on for everyone. `just mem-tabs 20,60 --browser chrome --browser tandem --runs 2`, every window off screen, one page `visible` in each browser at the end. Same Mac, CEF 158.0.6 against Chrome 158.0.8127.108.
+Measured again on main at 25fe1407, after link ahead and last frame shipped on for everyone. `just mem-tabs 20,60 --browser chrome --browser tandem --runs 2`, every window off screen, one page `visible` in each browser at the end. Same Mac, CEF 158.0.6 against Chrome 158.0.8127.108.
 
 | Tabs | tandem | Chrome | tandem vs Chrome |
 | --- | --- | --- | --- |

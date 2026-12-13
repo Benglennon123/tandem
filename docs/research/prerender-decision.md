@@ -11,7 +11,7 @@ Not as it stands. The patch works and is cheap to carry, but prerender on press 
 
 Ship only if links under 50 ms rise well above prefetch's level, with no missed clicks.
 
-Both follow-ups are done, in [links prerendered on hover](instant-experiments.md#links-prerendered-on-hover-2026-12-06). The missed clicks were the benchmark losing the tab's page, not the browser. Prerender after a 120 ms hover took links under 50 ms from 22% to 78%, with no missed clicks, for about 20 MB at the end. It shipped on for everyone in [ADR 0064](../adr/0064-prerender-links-on-hover.md).
+Both follow-ups are done, in [links prerendered on hover](instant-experiments.md#links-prerendered-on-hover-2026-12-06). The missed clicks were the benchmark losing the tab's page, not the browser. Prerender after a 120 ms hover took links under 50 ms from 22% to 78%, with no missed clicks, for about 20 MB at the end. It shipped on for everyone.
 
 Measured on 2026-12-06, `just instant-bench --rounds 3 --phases links --sites 12 --pointer human`, prerender on press against today's link ahead (prefetch), 36 link clicks each, interleaved:
 
@@ -48,12 +48,12 @@ Read in `libcef/browser/browser_info.cc` and `browser_contents_delegate.cc` at c
 - **Adblock.** The request filter sits in CEF's resource request handler, which already switches requests from a prerendered `about:blank` main frame to the active one (`resource_request_handler_wrapper.cc`). The probe confirmed requests from the hidden page are filtered. The filter judges them against the visible page's address, so first or third party is decided against the page being left. On a same-site link that is the same.
 - **Permission prompts.** Chromium defers permission requests, dialogs and other UI from a prerendered page until activation, or cancels the prerender. That is in Chromium, not CEF, so it should hold.
 - **Agent tabs.** Chromium refuses prerendering in a page that has a DevTools session attached without a tab target (`devtools_instrumentation::IsPrerenderAllowed`). Agent tabs are driven through in-process DevTools. The probe confirmed an agent tab's own prerender rule did not prerender. Link ahead's script never runs in agent tabs anyway. But with the gate open, a page's own speculation rules would prerender in the human's tabs too. A background run showed one in an agent tab asking for a prerender (`Sec-Purpose: prefetch;prerender`), refused by CEF's gate.
-- **Extensions.** Alloy extension tabs (ADR 0047) see the hidden page's frames like any other handler. Not checked further.
+- **Extensions.** Alloy extension tabs see the hidden page's frames like any other handler. Not checked further.
 - **What sites see.** A prerendered page runs its scripts with `document.prerendering` true and `visibilityState` hidden, then fires `prerenderingchange` on activation. Well-behaved analytics wait for that, and Chromium defers many APIs. Badly behaved ones count a view the person never saw, if the press is dragged off. That is the same as Chrome, which prerenders on its own for some links.
 
 ## 2. Cost of carrying the patch
 
-The patch was `scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch`, since shipped as [`cef-patches/0005-prerender-links-on-hover.patch`](../../scripts/release/cef-patches/0005-prerender-links-on-hover.patch) (ADR 0064), 38 lines over 3 files. It does nothing without `--enable-cef-prerender`. It is not in `cef-patches/`, since `build-cef-codecs.sh` applies every patch there. To ship, it would become `0005` after the four macOS decoder patches.
+The patch was `scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch`, since shipped as [`cef-patches/0005-prerender-links-on-hover.patch`](../../scripts/release/cef-patches/0005-prerender-links-on-hover.patch), 38 lines over 3 files. It does nothing without `--enable-cef-prerender`. It is not in `cef-patches/`, since `build-cef-codecs.sh` applies every patch there. To ship, it would become `0005` after the four macOS decoder patches.
 
 - `alloy/alloy_browser_host_impl.cc`: the gate, behind the switch.
 - `browser_info.cc`: no `SetMainFrame` for a frame in the prerendering lifecycle state. Activation already sets it.

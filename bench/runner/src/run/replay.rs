@@ -1,6 +1,5 @@
 //! Replay pairs, for `--replay`: a first run with recipes on, the scripted human
 //! approving what it saved, then a replay run on a fresh run with the same recipes.
-//! See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
 
 use std::path::Path;
 

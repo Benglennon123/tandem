@@ -1,4 +1,4 @@
-//! Which browsers hold saved passwords, and how many. See ADR 0019.
+//! Which browsers hold saved passwords, and how many.
 //!
 //! This only counts. It never reads a username, a password or a site, and it never
 //! touches the Keychain. The setup step uses the count to offer the guided move into

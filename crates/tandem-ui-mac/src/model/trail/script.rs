@@ -1,5 +1,5 @@
 //! How a script reads in the trail: what the broker saw it do, then what it read.
-//! Never "ran a script". See ADR 0041.
+//! Never "ran a script".
 
 use tandem_core::action::ScrollTo;
 use tandem_core::trail::{Answer, ScriptDid, Target};

@@ -6,7 +6,7 @@ What works for audio and video in the CEF tabs, what does not, and why.
 
 A page that calls the HTML fullscreen API, such as YouTube's fullscreen button, reaches the app through CEF's `DisplayHandler::on_fullscreen_mode_change`. The embed reports it as `PageEvent::Fullscreen`.
 
-The chrome then moves the tab's view off its page sheet and over the whole window, above the sidebar and toolbar. It does not use native fullscreen, whose move to a new Space slides the whole screen sideways. See [ADR 0032](adr/0032-page-fullscreen-stays-on-its-space.md).
+The chrome then moves the tab's view off its page sheet and over the whole window, above the sidebar and toolbar. It does not use native fullscreen, whose move to a new Space slides the whole screen sideways.
 
 - A window that is not fullscreen turns borderless and grows to cover its screen, on the Space it is on. The page grows with it, out of its sheet. The Dock hides, and the menu bar hides until the pointer reaches the top.
 - A window already in native fullscreen keeps its frame. The page fades out of its sheet and back in over the window.
@@ -28,14 +28,14 @@ A tab that plays sound, or is muted, shows a speaker on its sidebar row. Click i
 
 ## Picture-in-picture
 
-A video plays in a small floating window, with its sound, over every app and on every Space. See [ADR 0043](adr/0043-picture-in-picture-in-our-own-window.md).
+A video plays in a small floating window, with its sound, over every app and on every Space.
 
 tandem runs CEF in the Alloy runtime style, which does not implement Chromium's picture-in-picture window. So tandem moves the tab's own page view into a floating `NSPanel`, and the page lifts its video over the whole view. Nothing loads twice, and the video keeps its place.
 
 - **A page's own button.** The media watcher replaces `requestPictureInPicture()`, `document.exitPictureInPicture()` and `document.pictureInPictureElement` in each main frame, and fires `enterpictureinpicture` and `leavepictureinpicture`. YouTube's picture-in-picture button works. As in Chrome, a request needs a click or key press, and a video with `disablePictureInPicture` is refused. While the video floats, its page sheet says "Playing in picture in picture".
 - **The context menu.** Right click a video, in a page's main frame, and choose Picture in picture. On YouTube, right click twice to get past its own menu.
 - **Automatic.** Leaving a tab whose largest video plays with sound floats it, as Arc and Zen do. A muted video, one under 160 by 90 points, an agent's tab, a tab in a split and a page in fullscreen do not float. Turn it off in Settings > Tabs, "Picture in picture when you leave a tab" (`tabs.auto_picture_in_picture`).
-- **Calls.** Leaving a tab that uses the camera, microphone or screen floats the call, under the same setting. If the page has a window of its own, as Google Meet does, that opens, with its mute, camera and share buttons. If not, the whole page floats. Both take clicks and keys. A bar over them holds close, the site's name and back to tab. Closing leaves the call running. See [ADR 0074](adr/0074-calls-float-in-their-own-window.md).
+- **Calls.** Leaving a tab that uses the camera, microphone or screen floats the call, under the same setting. If the page has a window of its own, as Google Meet does, that opens, with its mute, camera and share buttons. If not, the whole page floats. Both take clicks and keys. A bar over them holds close, the site's name and back to tab. Closing leaves the call running.
 - **A page's own window.** `documentPictureInPicture.requestWindow()` works from a click in the page. That window stays as you switch tabs, until you close it, the page does, or you press back to tab.
 - **The window.** It opens in the bottom right of the screen, 400 points along its long side, at the video's shape, and keeps that shape as you resize it. Drag it anywhere. With the pointer over it, three buttons show: close at the top left, back to tab at the top right, and play or pause in the middle.
 - **Ending it.** Returning to the tab, or the back button, puts the video back in its page, still playing. Close puts it back paused. A page that leaves, navigates or loses its video closes the window too. So do closing, unloading or moving the tab, and closing its browser window. A second video replaces the first, paused.
@@ -54,7 +54,7 @@ Not confirmed in the running app yet, for the same reason. To check, play a vide
 
 The prebuilt CEF distribution is built without proprietary codecs, so it cannot play H.264 video or AAC audio. Most sites serve those: Twitch, Kick, Vimeo, X, Reddit, TikTok and any plain H.264 `.mp4`. YouTube works anyway because it also serves VP9, AV1 and Opus.
 
-tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to VideoToolbox and AAC to AudioToolbox, and ships no decoder of its own for either, as Safari and Firefox do on a Mac. See ADR 0062.
+tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to VideoToolbox and AAC to AudioToolbox, and ships no decoder of its own for either, as Safari and Firefox do on a Mac.
 
 - H.264 plays in hardware, and in Apple's software decoder for what the hardware rejects, such as video under 64 pixels. Baseline, Main and High, 8-bit 4:2:0, up to 4096 by 4096.
 - AAC LC, HE-AAC, HE-AAC v2 and xHE-AAC play through AudioToolbox, in files, through Media Source, and in ADTS.

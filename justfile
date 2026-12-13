@@ -86,7 +86,7 @@ check-v8: seed
     cargo test -q -p tandem-codemode --features v8
     cargo test -q -p tandem-mcp --features code-mode
 
-# Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs. See ADR 0056.
+# Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs.
 flags-doc: seed
     cargo test -q -p tandem-core --lib flags::tests::write_doc -- --ignored --exact
 
@@ -137,7 +137,7 @@ secrets-changed:
 ci-all: fmt-check hakari-check licenses-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
-# compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
+# compiles them into the app.
 adblock-lists:
     scripts/dev/adblock-lists.sh
 
@@ -278,13 +278,13 @@ launch-test *ARGS:
 
 # Check links prerendered on hover in a background run: the address bar shows the
 # right page, a prerendered page opens nothing, an agent tab never prerenders. A
-# window shows for about 15 seconds. Build first with `just bundle-shell`. See ADR 0064.
+# window shows for about 15 seconds. Build first with `just bundle-shell`.
 prerender-check APP="target/bundle/tandem-shell.app":
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" node scripts/check/prerender-check.mjs {{APP}}
 
 # Check in a hidden background run that no password or log of the human's reaches an
 # agent when a tab changes hands, with a made-up login on local pages. About 30 seconds.
-# Build first with `just bundle-shell`. Run it before each release. See ADR 0073.
+# Build first with `just bundle-shell`. Run it before each release.
 handover-check *ARGS="target/bundle/tandem-shell.app":
     node scripts/check/handover-check.mjs {{ARGS}}
 
@@ -296,7 +296,7 @@ crash-test *ARGS:
 
 # Check on running processes that Chromium's sandbox is on: asks macOS about each helper,
 # and tries to break out of each from inside. Hidden, about 15 seconds. Build first with
-# `just bundle-shell`. Pass --app PATH, --keep. `just release` runs it. See ADR 0075.
+# `just bundle-shell`. Pass --app PATH, --keep. `just release` runs it.
 sandbox-check *ARGS:
     python3 scripts/check/sandbox-check.py {{ARGS}}
 

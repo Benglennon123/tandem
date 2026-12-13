@@ -163,7 +163,7 @@ impl LiveBrowser {
     }
 
     /// Shows a tailor's CSS on this page while the human reviews it, or takes it off
-    /// with `None`. Its JS never runs before approval. See ADR 0046.
+    /// with `None`. Its JS never runs before approval.
     pub fn preview_tailor_css(&self, css: Option<&str>) {
         crate::tailors::preview_css(&self.browser, css);
     }

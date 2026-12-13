@@ -1,6 +1,6 @@
 //! The predictors compared in the replay.
 //!
-//! - [`CommandBar`]: ADR 0054's rule, the baseline. The top typed match, when the
+//! - [`CommandBar`]: the command bar's rule, the baseline. The top typed match, when the
 //!   human opened it twice or more and its frecency is 100 or more.
 //! - [`Share`]: each typed match's share of the frecency of all typed matches.
 //! - [`Blend`]: [`Share`] mixed with what the human opened after the current page
@@ -38,7 +38,7 @@ fn top(mut scored: Vec<(u32, f64, &Page)>, reason: Reason) -> Vec<Candidate> {
         .collect()
 }
 
-/// ADR 0054's rule: load the top typed match when it is a sure pick.
+/// The command bar's rule: load the top typed match when it is a sure pick.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CommandBar;
 

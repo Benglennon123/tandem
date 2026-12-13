@@ -39,9 +39,9 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
-    /// An active tab, with tailors on. See ADR 0052.
+    /// An active tab, with tailors on.
     Tailors,
-    /// The account on, with nobody signed in. See ADR 0063.
+    /// The account on, with nobody signed in.
     SignedOut,
     /// The account on, with someone signed in.
     SignedIn,
