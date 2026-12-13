@@ -14,6 +14,7 @@ default:
 setup:
     git config core.hooksPath .githooks
     scripts/dev/auto-clean.sh install
+    scripts/dev/auto-warm.sh install
 
 # Make room if the disk is low, then reuse another checkout's compiled dependencies if
 # this one has no build yet.
@@ -25,6 +26,7 @@ seed:
 # Covers every variant the checks and benchmarks build, so worktrees clone them rather
 # than compile their own. One that fails doesn't stop the rest.
 # Build the main checkout, the base that new worktrees reuse. Leaves its files alone.
+# The auto-warm agent runs this after each pull. `scripts/dev/auto-warm.sh status` shows it.
 warm-base:
     #!/usr/bin/env bash
     set -uo pipefail
