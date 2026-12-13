@@ -6,7 +6,8 @@
 // no download there, since tandem has no phone version yet. The menu is a <details>, so it
 // needs no JavaScript.
 import Mark from './Mark.astro';
-import GitHubStars from './GitHubStars.astro';
+import GitHubIcon from './GitHubIcon.astro';
+import { repo } from '../lib/links';
 const links = [
   ['/agents', 'Agents'],
   ['/benchmarks', 'Benchmarks'],
@@ -24,7 +25,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
       ))}
     </nav>
     <div class="end">
-      <span class="github"><GitHubStars /></span>
+      <a class="github" href={repo} aria-label="tandem on GitHub"><GitHubIcon size={20} /></a>
       <a class="cta" href="/download">Download<span class="alpha">alpha</span></a>
       <details class="menu">
         <summary aria-label="Menu"><span class="lines" aria-hidden="true"></span></summary>
@@ -105,7 +106,16 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
   .links a[aria-current='page'] { color: var(--ink); background: var(--wash); }
 
   .end { justify-self: end; display: flex; align-items: center; gap: 4px; }
-  .github { display: contents; }
+  .github {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--r-row);
+    color: var(--ink-2);
+    transition: color var(--fast) var(--ease-out), background-color var(--fast) var(--ease-out);
+  }
+  .github:hover { color: var(--ink); background: var(--wash); }
 
   /* Yours, so it stays in ink. */
   .cta {

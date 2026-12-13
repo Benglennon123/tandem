@@ -7,7 +7,7 @@ import { updateUrl } from '../../lib/releases';
 export const prerender = false;
 
 export const GET: APIRoute = ({ params }) => {
-  const target = RELEASES_URL ? updateUrl(RELEASES_URL, params.file ?? '') : undefined;
+  const target = updateUrl(RELEASES_URL, params.file ?? '');
   if (!target) {
     return new Response('Not found.', { status: 404 });
   }

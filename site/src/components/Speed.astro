@@ -1,0 +1,101 @@
+---
+// Speed: the ways tandem gets a page ready before you ask for it. Every claim is a shipped
+// feature: the command bar's load ahead, the last frame, links prerendered on hover,
+// sidebar rows on hover and suggested searches. The science says why 50 ms is the bar,
+// each point with its source.
+const ways = [
+  {
+    title: 'Links render while you point at them',
+    text: 'Rest the pointer on a link and tandem renders the page out of sight. By the time you click, it is already there.',
+  },
+  {
+    title: 'Searches load as you type',
+    text: 'When the search engine suggests what you are typing, the results start loading before you press Return.',
+  },
+  {
+    title: 'The command bar works ahead',
+    text: 'Type the start of a site you visit often and it loads behind the bar, so Return just shows it.',
+  },
+  {
+    title: 'Tabs come back at once',
+    text: 'Switch to a tab and you see it as you left it straight away, while it wakes. Hover a sidebar row and it gets ready before you press.',
+  },
+];
+
+const science = [
+  {
+    fact: 'Under about 100 ms, a response feels instant. You feel you made it happen, not the computer.',
+    source: 'Jakob Nielsen, Response times: the 3 important limits',
+    href: 'https://www.nngroup.com/articles/response-times-3-important-limits/',
+  },
+  {
+    fact: 'That 100 ms has to hold everything between your click and the frame. Google’s RAIL model gives the work itself 50 ms, so the rest fits.',
+    source: 'Google, Measure performance with the RAIL model',
+    href: 'https://web.dev/articles/rail',
+  },
+  {
+    fact: 'People notice far less lag than they think. In a lab touch study, people could tell a delay of about 6 ms on average.',
+    source: 'Ng et al., Designing for low-latency direct-touch input, UIST 2012',
+    href: 'https://doi.org/10.1145/2380116.2380174',
+  },
+];
+---
+<section id="speed">
+  <div class="wrap">
+    <p class="eyebrow chapter">Speed</p>
+    <h2>The page is ready before you click.</h2>
+    <p class="intro">Most browsers start loading when you ask. tandem notices what you are about to open and gets it ready first, with care for links that log you out, delete or pay. Tabs you leave for a while unload, so it stays light on memory.</p>
+    <ul class="ways">
+      {ways.map((w) => (
+        <li>
+          <h3>{w.title}</h3>
+          <p>{w.text}</p>
+        </li>
+      ))}
+    </ul>
+    <div class="science">
+      <h3>Why under 50 ms</h3>
+      <ol>
+        {science.map((s) => (
+          <li><p>{s.fact}</p><a href={s.href}>{s.source}</a></li>
+        ))}
+      </ol>
+      <p class="aim">So tandem aims to have the page on screen within 50 ms of your click. Fast enough that it never seems to load at all.</p>
+    </div>
+    <p class="more"><a href="/how-it-works">How it works</a></p>
+  </div>
+</section>
+
+<style>
+  h2 { max-width: 22ch; }
+  .ways {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ways li {
+    padding: 28px;
+    background: var(--sheet);
+    border-radius: var(--r-sheet);
+  }
+  .ways p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .science { margin-top: 48px; }
+  .science h3 { margin: 0 0 16px; }
+  .science ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: fact; }
+  .science li { padding-top: 16px; border-top: 1px solid var(--rule); counter-increment: fact; }
+  .science li::before { content: counter(fact); display: block; margin-bottom: 8px; color: var(--ink-3); font: 500 13px/1 var(--sans); }
+  .science li p { margin: 0 0 8px; font-size: 15px; }
+  .science li a { color: var(--ink-3); font-size: 13px; }
+  .aim { margin: 24px 0 0; max-width: 620px; color: var(--ink-2); font-size: 15px; }
+  @media (max-width: 860px) { .science ol { grid-template-columns: 1fr; } }
+  .more { margin: 24px 0 0; font-size: 15px; font-weight: 500; }
+  .more a { text-decoration: none; }
+  .more a:hover { text-decoration: underline; }
+  @media (max-width: 860px) {
+    .ways { grid-template-columns: 1fr; }
+    .ways li { padding: 24px; }
+  }
+</style>
