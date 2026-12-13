@@ -12,10 +12,6 @@ export const prerender = false;
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
 export const GET: APIRoute = async ({ request, url, cookies }) => {
-  if (!RELEASES_URL) {
-    return new Response("The download isn't ready yet.", { status: 503 });
-  }
-
   const properties: Record<string, unknown> = {
     $current_url: url.href,
     $referrer: request.headers.get('referer') ?? undefined,

@@ -67,6 +67,15 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// open when it reads the store, passwords on or off. So one launch of a build on the
 /// mock keychain would wipe the logins of a signed build's profile.
 /// `SkipUndecryptablePasswords` below leaves them and reads the rest.
+///
+/// `ContextualCueing` and `GlicZeroStateSuggestions` are Gemini in Chrome's page
+/// suggestions. Unless set on the command line, both follow whether Gemini in
+/// Chrome could run, and on a Mac it can. `ContextualCueing` then asks for an AI
+/// copy of every page about a second after it loads: Blink walks the whole page on
+/// its main thread and sends it to the browser. That took 0.2 to 5 ms on most
+/// sites and about 20 ms and 1.3 MB on a long Wikipedia article. tandem has no
+/// Gemini panel, so nothing reads the copy. Turning a feature off counts as setting
+/// it, so both stay off.
 pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "MacAppCodeSignClone",
     "UserMediaElement",
@@ -75,6 +84,8 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "WebAppInstallation",
     "FedCm",
     "ClearUndecryptablePasswords",
+    "ContextualCueing",
+    "GlicZeroStateSuggestions",
 ];
 
 /// Chromium features the browser process always turns on, with their parameters.

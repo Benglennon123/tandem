@@ -1,7 +1,8 @@
 # Puts the real pages in pages/ into the real chrome from `just snapshot --demo site-*`,
 # one frame per moment of the hero's tour. Needs Pillow.
 # Usage: page.py <snapshot dir> <light|dark> <out dir>
-# Reads <snapshot dir>/<step>.png for each step, and writes <out dir>/hero-<step>-<mode>.<hash>.webp.
+# Reads <snapshot dir>/<step>.png for each step, and writes <out dir>/hero-<step>-<mode>.<hash>.webp,
+# and hero-<mode>.<hash>.webp from hero.png for the browser section's everyday window.
 # The hash of the content is in the name, so a browser never shows a cached old frame.
 # With light, it also writes hero-news.<hash>.webp, Hacker News taller than its pane, which
 # HeroWindow.astro scrolls over the frames. Every position is in the snapshots'
@@ -68,6 +69,11 @@ frame('news', blank)   # Hacker News scrolls over these two as its own layer.
 frame('asks', blank)
 frame('card', lambda im, snap: put(im, page('table.webp'), AGENT))   # It asks in its panel.
 frame('working', lambda im, snap: put(im, page('table.webp'), AGENT))
+# The browser section's everyday window: GitHub fills your sheet. Saved as hero-<mode>.
+hero = Image.open(os.path.join(snaps, 'hero.png')).convert('RGB')
+put(hero, page(f'page-{mode}.webp'), SHEET, RADIUS)
+lights(hero)
+save(hero, f'hero-{mode}')
 if not dark:
     news = page('news.webp')
     # Its last scroll stop is 640 px down, so keep no more than that and one pane.

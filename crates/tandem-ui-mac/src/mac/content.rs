@@ -88,6 +88,11 @@ pub trait ContentSource {
     /// other now.
     fn ahead_opened(&mut self, _tab: TabId) {}
 
+    /// An unloaded sidebar tab's view is about to be made off screen, so its page
+    /// loads again while the pointer rests on its row. See
+    /// [`crate::model::tab_ahead`].
+    fn loading_ahead(&mut self, _tab: TabId) {}
+
     /// The human loaded a new URL in an existing tab from the command bar.
     fn navigate(&mut self, _tab: &Tab) {}
 

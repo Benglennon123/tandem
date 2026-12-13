@@ -220,7 +220,7 @@ All of it runs on the release Mac by a human. CI builds and tests on Linux and m
 ### What is manual, and what could go wrong
 
 - The exports live in one person's `~/.zshrc`. A second release Mac, or a new shell, has to rebuild them from the doc.
-- `RELEASES_URL` on Vercel is set by hand, after the first `just publish`. Until it is, `/appcast.xml` answers 503 and release builds find nothing.
+- `RELEASES_URL` defaults to this repo's releases page in `site/astro.config.mjs`. Vercel sets it too, by hand. A move of hosting changes both.
 - The release benchmark has never run, so no cost claim may ship with a release.
 - No release check runs on the built app's environment handling. See above.
 

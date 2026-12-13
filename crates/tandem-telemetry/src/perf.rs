@@ -202,6 +202,31 @@ pub struct LoadPhases {
     pub phases: [Option<(u64, u64)>; 9],
 }
 
+/// How a page the human waited on can be served, in the order `pages_served`
+/// lists them. See docs/performance.md, Pages served.
+pub const SERVED_SOURCES: [&str; 9] = [
+    "ahead_commandbar",
+    "ahead_hover",
+    "prerender",
+    "prefetch",
+    "bfcache",
+    "frame",
+    "http_cache",
+    "warm",
+    "cold",
+];
+
+/// How the pages the human waited on were served since the last `pages_served`
+/// event, and the wait on each source. Counts and milliseconds only, never a site.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PagesServed {
+    /// Pages served by each source, in the order of [`SERVED_SOURCES`].
+    pub counts: [u64; 9],
+    /// Each source's median and 90th percentile wait in milliseconds, in the same
+    /// order. None for a source that served nothing, or whose wait is not timed.
+    pub waits: [Option<(u64, u64)>; 9],
+}
+
 /// What tandem's memory savings cost the human since the last `tab_reloads`
 /// event: tabs that unloaded and loaded again when the human came back, back and
 /// forward steps the back/forward cache missed, and how often the Mac itself was

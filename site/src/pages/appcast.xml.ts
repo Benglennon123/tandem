@@ -9,10 +9,6 @@ import { appcastUrl } from '../lib/releases';
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
-  if (!RELEASES_URL) {
-    // Sparkle treats this as a failed check and quietly tries again tomorrow.
-    return new Response('Updates are not published yet.', { status: 503 });
-  }
   await capture('update_check', undefined, {
     app_version: appVersion(request.headers.get('user-agent')),
   });

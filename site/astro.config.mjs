@@ -15,10 +15,10 @@ export default defineConfig({
     schema: {
       PUBLIC_POSTHOG_KEY: envField.string({ context: 'client', access: 'public', optional: true }),
       POSTHOG_HOST: envField.string({ context: 'server', access: 'public', default: 'https://eu.i.posthog.com' }),
-      // The GitHub releases page that holds every release, such as
-      // https://github.com/<owner>/<repo>/releases. /appcast.xml, /updates/<file> and
-      // /download redirect there.
-      RELEASES_URL: envField.string({ context: 'server', access: 'public', optional: true }),
+      // The GitHub releases page that holds every release. /appcast.xml, /updates/<file> and
+      // /download redirect there. It defaults to this repo's, so dev and preview builds
+      // download too. Set it only to move hosting.
+      RELEASES_URL: envField.string({ context: 'server', access: 'public', default: 'https://github.com/Benglennon123/tandem/releases' }),
     },
   },
 });

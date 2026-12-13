@@ -111,6 +111,26 @@ The same `page_timing/timing.js` that measures [page responsiveness](#page-respo
 
 Each report says how the page came to load, `navigate`, `reload`, `back_forward` or `prerender`, and whether the response came from the HTTP cache. A prerendered page counts its paints from when it was shown, since the human did not wait for the rest. A page that started loading in a background tab sends nothing, since nobody waited on it. Agents' tabs are not measured. The renderer sends the report with the registrable domain, never the URL, and `tandem_responsiveness::load` keeps it by site. `just responsiveness` prints each phase's median, 90th percentile and largest, and the sites slowest to first paint with their server and render time. The `load_phases` telemetry event sends the phases across every site, never one site's.
 
+#### Pages served
+
+Each page the human waited on counts once, by how it was served. The names match the [instant benchmark](#instant-navigations)'s where they mean the same.
+
+| Source | The page | The wait |
+| --- | --- | --- |
+| `ahead_commandbar` | Loaded ahead in a hidden tab for the command bar's top match, then opened with Return | Showing to commit, 0 if it had committed |
+| `ahead_hover` | An unloaded sidebar tab loaded again while the pointer rested on its row, then opened | Showing to commit, 0 if it had committed |
+| `prerender` | Prerendered by link ahead on hover or press, then shown | Activation to first paint |
+| `prefetch` | Its document prefetched by link ahead's speculation rule | Start to first paint |
+| `bfcache` | Restored from the back/forward cache | Asking to commit |
+| `frame` | Covered by the tab's last frame or the page's picture while it loaded | Not timed: the cover shows with the change |
+| `http_cache` | Its document came from the HTTP cache | Start to first paint |
+| `warm` | Fetched over a connection already open, or opened ahead, with no lookup or handshake | Start to first paint |
+| `cold` | Fetched over a new connection | Start to first paint |
+
+Three places know the source, and `tandem_responsiveness::served` joins them per tab. The chrome tells the shell when it loads a page ahead in a hidden tab. That page sends no load report, since it started hidden, so it counts when its tab comes on screen. The shell knows when a frame covers a tab and when a back or forward step came from the cache. Every other page counts from its own load report, the one in [where load time went](#where-load-time-went), which says whether it was prerendered or prefetched and whether its response came from the cache or a connection needed opening. A page loaded ahead counts once, never again from its report. A covered page counts as a frame, unless it was prerendered. Private windows and agents' pages are left out.
+
+Each page logs `what=page served` at debug under `tandem::perf`, with `served` and `wait_ms`. The counts go to the [kept results](#kept-results), and `just responsiveness` prints them with each source's share and its median and 90th percentile wait. The `pages_served` telemetry event sends the same. See [telemetry](telemetry.md).
+
 ### Responsiveness
 
 How quickly tandem answers the human, measured all the time in everyday use, and the same way every time in a benchmark. The bar: input never waits a 120 Hz frame, the chrome shows an action within 50 ms, pages answer within 200 ms, and the main thread never stalls a quarter of a second. The code is `crates/tandem-responsiveness`. It takes numbers from five places:
@@ -160,7 +180,7 @@ just responsiveness --dir "$TANDEM_DEV_DIR/profile/responsiveness"   # a dev bui
 just responsiveness --json          # the summary as JSON
 ```
 
-The report gives the headline, the share of interactions under 50 ms, where interactions are chrome actions and page interactions. Then median, 95th percentile and worst input lag and dispatch per kind, the same for each action to frame, hang count, hangs per hour, how many were felt in front, where they sat and what was running, felt hangs by culprit with the longest one's stack, page load phases and the sites slowest to first paint, and INP by site. It ends with every target missed. The same totals go out as the `responsiveness_sampled` and `load_phases` telemetry events while usage telemetry is on. See [telemetry](telemetry.md).
+The report gives the headline, the share of interactions under 50 ms, where interactions are chrome actions and page interactions. Then median, 95th percentile and worst input lag and dispatch per kind, the same for each action to frame, hang count, hangs per hour, how many were felt in front, where they sat and what was running, felt hangs by culprit with the longest one's stack, page load phases and the sites slowest to first paint, how pages were served, and INP by site. It ends with every target missed. The same totals go out as the `responsiveness_sampled`, `load_phases` and `pages_served` telemetry events while usage telemetry is on. See [telemetry](telemetry.md).
 
 #### The benchmark
 

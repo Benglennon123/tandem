@@ -83,10 +83,12 @@ pub(crate) fn cover(
     let id = next_id();
     let veil = if let Some(jpeg) = crate::last_frames::take(tab) {
         start_timers(tab, id);
+        crate::chrome::served::covered(tab);
         PageVeil::cover_with_frame(mtm, view, &jpeg, move || reveal(tab))
     } else if let Some(image) = picture() {
         tracing::debug!(%tab, "picture shown on a new browser");
         start_timers(tab, id);
+        crate::chrome::served::covered(tab);
         PageVeil::cover_with_image(mtm, view, &image, move || reveal(tab))
     } else {
         PageVeil::cover(mtm, view)
@@ -121,6 +123,7 @@ pub(crate) fn navigating(tab: TabId, url: &str) {
         if matches!(current, Some((true, Cover::Seen { .. }))) {
             reveal(tab);
         }
+        crate::chrome::served::uncovered(tab);
         return;
     };
     show_seen(tab, url, &image, &view, current.map(|(_, cover)| cover));
@@ -141,6 +144,7 @@ pub(crate) fn stepping(tab: TabId, url: &str, image: &NSImage, view: &NSView) {
 fn show_seen(tab: TabId, url: &str, image: &NSImage, view: &NSView, current: Option<Cover>) {
     let id = next_id();
     start_timers(tab, id);
+    crate::chrome::served::covered(tab);
     let veil = PageVeil::cover_with_image(view.mtm(), view, image, move || reveal(tab));
     // A page on screen stays under the picture until the new one commits. A
     // browser yet to show a page keeps the sheet under it.

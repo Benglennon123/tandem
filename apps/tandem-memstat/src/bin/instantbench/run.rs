@@ -17,7 +17,7 @@ use crate::hands::{Chrome, Hands, Tandem};
 use crate::pointer::{Point, Rng};
 use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
-use crate::{app, drive, open, replay, tabs, timing, walk};
+use crate::{app, drive, open, orphans, replay, tabs, timing, walk};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -206,7 +206,7 @@ pub(crate) fn start(
     switches: &[String],
     seed_history: Option<&std::path::Path>,
 ) -> anyhow::Result<Started> {
-    let dir = tempfile::Builder::new().prefix("instantbench").tempdir()?;
+    let dir = tempfile::Builder::new().prefix(orphans::PREFIX).tempdir()?;
     let port = free_port()?;
     let mut extra: Vec<String> = SWITCHES.iter().map(|s| (*s).to_owned()).collect();
     extra.extend(switches.iter().cloned());
@@ -249,9 +249,11 @@ pub(crate) fn start(
         }
     }
     let pid = launch::start(&browser, &launch_with, &dir.path().join("browser.log"))?;
+    let name = browser.process_name()?;
+    orphans::mark(dir.path(), pid, &name);
     Ok(Started {
         pid,
-        name: browser.process_name()?,
+        name,
         port,
         dir,
         browser,

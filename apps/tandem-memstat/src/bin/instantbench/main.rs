@@ -26,6 +26,7 @@ mod app;
 mod drive;
 mod hands;
 mod open;
+mod orphans;
 mod pointer;
 mod record;
 mod replay;
@@ -170,6 +171,7 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     let args = Args::parse();
+    orphans::sweep();
     let started = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let mut all =
         sites::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/instant-sites.txt"))?;
