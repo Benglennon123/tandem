@@ -1,5 +1,8 @@
 //! Page transitions, renderer side: flagged browsers get the script in each
-//! new main frame context of a web page, before the page's scripts run.
+//! new main frame context of a web page, before the page's scripts run. Not
+//! while an agent holds the tab: a transition takes every click for its
+//! length, an agent's too, and needs both pages to opt in, so a page made
+//! while held is never moved into.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -35,7 +38,10 @@ pub(crate) fn on_context_created(
     frame: Option<&Frame>,
     context: Option<&V8Context>,
 ) {
-    let enabled = browser.is_some_and(|b| ENABLED.with(|e| e.borrow().contains(&b.identifier())));
+    let enabled = browser.is_some_and(|b| {
+        let id = b.identifier();
+        ENABLED.with(|e| e.borrow().contains(&id)) && !crate::link_ahead::renderer::held(id)
+    });
     let Some(frame) = frame.filter(|f| enabled && f.is_main() != 0) else {
         return;
     };

@@ -21,10 +21,47 @@
   };
   add();
   document.addEventListener('DOMContentLoaded', add, { once: true });
+  // The site's own @view-transition rule, the last that applies: its
+  // `navigation` value, or null if it has none. A sheet from another origin
+  // cannot be read, so a rule in one goes unseen.
+  const own = () => {
+    let found = null;
+    const walk = (rules) => {
+      for (const r of rules) {
+        if (typeof CSSViewTransitionRule !== 'undefined' && r instanceof CSSViewTransitionRule) {
+          found = r.navigation || 'none';
+        } else if (r instanceof CSSMediaRule) {
+          if (matchMedia(r.conditionText).matches) walk(r.cssRules);
+        } else if (r instanceof CSSSupportsRule) {
+          if (CSS.supports(r.conditionText)) walk(r.cssRules);
+        } else if (r.cssRules) {
+          walk(r.cssRules);
+        }
+      }
+    };
+    const sheets = [...document.styleSheets, ...document.adoptedStyleSheets.filter((x) => x !== sheet)];
+    for (const s of sheets) {
+      try {
+        if (!s.disabled) walk(s.cssRules);
+      } catch (e) {}
+    }
+    return found;
+  };
+  // The page leaving: a site that turned transitions off keeps them off.
+  addEventListener('pageswap', (e) => {
+    if (e.viewTransition && own() === 'none') e.viewTransition.skipTransition();
+  });
   addEventListener('pagereveal', (e) => {
     const vt = e.viewTransition;
     if (!vt) return;
-    // A page that names its own transitions keeps them.
+    // A site that turned transitions off keeps them off. One with its own
+    // rule, or that names its own types, keeps its own design.
+    const rule = own();
+    if (rule === 'none') {
+      vt.skipTransition();
+      return;
+    }
+    if (rule !== null) return;
     if (vt.types && vt.types.size > 0) return;
     // A page nobody sees draws no frames, so its transition would never end and
     // its overlay would take every click. Skip it, and never let one outlast

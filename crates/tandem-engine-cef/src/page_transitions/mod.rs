@@ -7,8 +7,14 @@
 //! the new one can render, and the two move together as a push: the new page
 //! slides over the old one, from the right forward and the left back, while
 //! the old one stays solid and drifts a little, over the brand's `layout`
-//! motion. With Reduce Motion it is a short fade. A page that names its own
-//! transition types keeps its own. A hidden page skips it, and none lasts
+//! motion. With Reduce Motion it is a short fade.
+//!
+//! The site's design comes first. A site whose own `@view-transition` rule
+//! turns transitions off keeps them off, on the page leaving or the page
+//! arriving. A site with its own rule, or that names its own transition types,
+//! keeps its own transition and gets none of tandem's motion. A rule in a style
+//! sheet from another origin cannot be read, so it goes unseen. Off while an
+//! agent holds the tab. A hidden page skips it, and none lasts
 //! past `LIMIT_MS`, since a transition whose frames stop leaves an overlay
 //! that takes every click, the human's and an agent's. While a page moves,
 //! Chromium sends every click to the root, so a press ends the move at once.
@@ -104,6 +110,16 @@ mod tests {
             durations.iter().all(|ms| (120..=380).contains(ms)),
             "{durations:?}"
         );
+    }
+
+    #[test]
+    fn the_sites_own_rule_comes_first_on_both_pages() {
+        let js = script();
+        assert!(js.contains("addEventListener('pageswap'"));
+        assert!(js.contains("addEventListener('pagereveal'"));
+        assert!(js.contains("CSSViewTransitionRule"));
+        assert_eq!(js.matches("own() === 'none'").count(), 1);
+        assert!(js.contains("rule === 'none'"));
     }
 
     #[test]

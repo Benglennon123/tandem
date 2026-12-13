@@ -92,6 +92,12 @@ pub(crate) fn on_context_created(
     LIVE.with(|l| l.borrow_mut().entry(id).or_default().push(live));
 }
 
+/// Whether an agent holds browser `id`, as the browser process last said.
+/// Every human tab hears it, flagged for link ahead or not.
+pub(crate) fn held(id: i32) -> bool {
+    HELD.with(|h| h.borrow().contains(&id))
+}
+
 /// Forgets a script whose context went away.
 pub(crate) fn on_context_released(browser: Option<&Browser>, context: Option<&V8Context>) {
     let (Some(browser), Some(context)) = (browser, context) else {

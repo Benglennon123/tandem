@@ -76,6 +76,13 @@ The human, after trying it: better, but could be smoother. Three causes in the f
 
 Now it is a push. The old page stays solid, with `mix-blend-mode: normal`, and drifts 12 px the other way. The new page slides 32 px over it and is opaque by 60% of the way. Both share 320 ms and `ease-out`. Reduce Motion is unchanged.
 
+## Round 3: the site comes first, agents get none
+
+- A site's own `@view-transition` rule wins. If it turns transitions off, the script skips the transition on the page leaving (`pageswap`) or arriving (`pagereveal`). If it has its own rule, tandem adds no type, so the site's own design runs and tandem's motion does not. Rules inside `@media` and `@supports` count when they apply. A sheet from another origin cannot be read, so a rule in one goes unseen.
+- While an agent holds the tab, a new page gets no script, so no transition runs into it. The held state comes from `link_ahead::renderer::held`, which every human tab hears.
+- Checked in headless Chrome on three page pairs: a site rule of `none` gives no transition, a site's own `auto` rule runs with no tandem type, and a plain page gets `tandem-forward`.
+- Not checked end to end: an agent holding a visible tab. A new document in a new renderer process could start before that process hears it is held.
+
 ## Open questions
 
 - Keep the header still. A shared `view-transition-name` on a site's header would hold it in place, but tandem cannot know a site's header in general.
