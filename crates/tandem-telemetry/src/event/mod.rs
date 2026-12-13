@@ -19,7 +19,7 @@ use crate::perf::{
     LOAD_PHASES, LastTool, Launch, LoadPhases, LoadSummary, PagesServed, Reloads, Resources,
     Responsiveness, SERVED_SOURCES,
 };
-use crate::usage::{Daily, Script};
+use crate::usage::{Daily, Disk, Script};
 
 /// Who did something: the human or one of their agents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +82,8 @@ pub enum Event {
     },
     /// What the profile holds and how it is set, at most once a day.
     UsageDaily(Daily),
+    /// How much disk tandem's folders take, at most once a day.
+    DiskDaily(Disk),
     /// The human picked a result in the command bar. `outcome` is `switch_tab`,
     /// `open_tab`, `navigate`, `run` or `reopen`.
     CommandBarPicked {
@@ -217,7 +219,7 @@ pub const HANG_ENDS: [&str; 4] = ["recovered", "reloaded", "waited", "closed"];
 
 /// Every event name, in the order of [`Event`]. A test checks each one has an
 /// example in the allowlist tests and a row in `docs/telemetry.md`.
-pub const NAMES: [&str; 29] = [
+pub const NAMES: [&str; 30] = [
     "app_started",
     "app_launched",
     "app_quit",
@@ -225,6 +227,7 @@ pub const NAMES: [&str; 29] = [
     "feature_used",
     "tab_menu_used",
     "usage_daily",
+    "disk_daily",
     "command_bar_picked",
     "agent_connected",
     "agent_tool_called",
@@ -262,6 +265,7 @@ impl Event {
             Self::FeatureUsed { .. } => "feature_used",
             Self::TabMenuUsed { .. } => "tab_menu_used",
             Self::UsageDaily(_) => "usage_daily",
+            Self::DiskDaily(_) => "disk_daily",
             Self::AgentScriptRan(_) => "agent_script_ran",
             Self::HumanRequestResolved { .. } => "human_request_resolved",
             Self::MissingFeature { .. } => "missing_feature",
@@ -314,6 +318,15 @@ impl Event {
             }
             Self::TabMenuUsed { action } => json!({ "action": action }),
             Self::UsageDaily(d) => daily(d),
+            Self::DiskDaily(d) => json!({
+                "total_mb": d.total,
+                "profile_mb": d.profile,
+                "http_cache_mb": d.http_cache,
+                "code_cache_mb": d.code_cache,
+                "spaces_mb": d.spaces,
+                "components_mb": d.components,
+                "other_mb": d.other,
+            }),
             Self::AgentScriptRan(s) => script(s),
             Self::HumanRequestResolved { by, wait_ms } => {
                 json!({ "by": by.as_str(), "wait": wait_bucket(*wait_ms) })

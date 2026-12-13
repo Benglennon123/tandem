@@ -12,6 +12,7 @@
 pub(crate) mod bench_day;
 mod content;
 mod daily;
+mod disk;
 mod launch_tabs;
 mod live;
 mod pressure;

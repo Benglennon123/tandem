@@ -152,7 +152,7 @@ mod tests {
         LastTool, Launch, LoadPhases, LoadSummary, MemoryMb, PagesServed, Reloads, Resources,
         Responsiveness, SampleReason,
     };
-    use crate::usage::{Daily, Script};
+    use crate::usage::{Daily, Disk, Script};
 
     /// One of every event, filled in. A new variant must be added here, or
     /// `every_event_has_an_example` fails.
@@ -201,6 +201,15 @@ mod tests {
                 archive_after_hours: Some(24),
                 unload_idle: true,
                 imported_from: vec!["arc", "safari"],
+            }),
+            Event::DiskDaily(Disk {
+                total: 2400,
+                profile: 30,
+                http_cache: 1200,
+                code_cache: 300,
+                spaces: 150,
+                components: 480,
+                other: 240,
             }),
             Event::CommandBarPicked {
                 outcome: "switch_tab",

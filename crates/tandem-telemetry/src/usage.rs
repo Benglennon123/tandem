@@ -38,6 +38,26 @@ pub struct Daily {
     pub imported_from: Vec<&'static str>,
 }
 
+/// How much disk tandem's own folders take, once a day, in whole MB. The parts
+/// do not overlap, so they add up to `total`. Sizes only, never a path or a name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Disk {
+    /// Everything below.
+    pub total: u32,
+    /// tandem's own profile: history, pictures, memory, settings and so on.
+    pub profile: u32,
+    /// Chromium's HTTP cache for the main profile.
+    pub http_cache: u32,
+    /// Chromium's compiled script cache for the main profile.
+    pub code_cache: u32,
+    /// The cookies, caches and storage of named spaces' profiles.
+    pub spaces: u32,
+    /// Parts Chromium downloads by itself, such as speech models and Widevine.
+    pub components: u32,
+    /// The rest of Chromium's folders: cookies, storage, GPU caches and so on.
+    pub other: u32,
+}
+
 /// The browsers an import can come from.
 pub const BROWSERS: [&str; 6] = ["safari", "chrome", "arc", "brave", "zen", "firefox"];
 
