@@ -239,7 +239,7 @@ responsiveness-bench *ARGS:
 # start each tandem profile with a copy of that history, and --ab "FLAG=0" "FLAG=1"
 # for a variant against another. --open times how long 20 web apps take to open cold,
 # back in a live tab and on a return, replayed with their recorded server time, about
-# 5 minutes a run; add --trace for where the wait went. Holds the measurement lock.
+# 3.5 minutes a run; add --trace for where the wait went. Holds the measurement lock.
 # See docs/performance.md.
 [positional-arguments]
 instant-bench *ARGS:
