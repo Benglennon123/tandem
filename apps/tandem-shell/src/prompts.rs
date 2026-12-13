@@ -168,6 +168,7 @@ mod tests {
             SitePermission::Camera,
             SitePermission::Microphone,
             SitePermission::Location,
+            SitePermission::LocalNetwork,
             SitePermission::Clipboard,
         ]);
         assert_eq!(
