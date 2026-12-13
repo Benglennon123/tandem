@@ -230,6 +230,45 @@ Release bundle, M4 Pro MacBook Pro (Mac16,8), macOS 27.2.1, December 2026, three
 - With the debug model numbers below, the model work in each action is under 1.3 ms. Almost all of an action's time is AppKit, Core Animation and the frame.
 
 
+### Scrolling smoothness
+
+`just scroll-bench` measures how smoothly tandem scrolls next to other browsers, on a 120 Hz ProMotion display or any other. Chromium, Firefox and Zen are all supported. Safari, Orion and Arc are not, for the reasons in [comparing browsers](#comparing-browsers).
+
+```sh
+just bundle-shell --release
+just scroll-bench                                                  # tandem alone, 3 runs
+just scroll-bench --browser tandem --browser chrome --browser zen  # the human runs this
+just scroll-bench --browser tandem --browser chrome --browser zen --front
+```
+
+Each run starts one browser on a fresh profile, as the memory benchmark does, with its window on screen in the background. It opens the four pages of `apps/tandem-memstat/bench/fixtures/scroll.txt` one by one, each in front for 14 s: an article, a feed with ads in cross-site frames, a photo grid and a discussion. Each page loads `scrollprobe.js` with `?probe=scroll`. Once the page is visible and has settled for 2 s, the probe times every `requestAnimationFrame` three ways:
+
+1. Idle, 1 s with nothing moving. This gives the rate the browser draws at.
+2. Script, 3 s of the page scrolling itself by time, 1200 px a second, one step a frame. A frame the main thread misses is a frame the page stands still.
+3. Smooth, the browser's own smooth scroll, down 3000 px and back up, as `scrollTo` with `behavior: 'smooth'`. Chromium and Firefox both run it off the main thread, the way they run a trackpad scroll.
+
+The probe sends each frame to the fixture server at `/__scroll`. No browser is driven over DevTools or WebDriver while it measures. Its only remote control opens the next tab.
+
+What the eye sees is the gap from one new scroll position to the next. Each measure comes from those gaps:
+
+| Measure | Meaning |
+| --- | --- |
+| Draws at | The browser's own rate when idle, from the median frame |
+| New frames/s | New positions shown a second |
+| Missed | The display's refreshes that showed no new position. A browser drawing at 60 Hz on a 120 Hz display misses half |
+| Hitches/s | Gaps longer than 1.5 of the browser's own frames, a second: stutter beyond its own rate |
+| p99 gap, worst gap | The slowest gaps, in ms |
+
+The display's rate is the fastest rate any browser drew at, or `--display-hz`. The summary prints the median and range over runs, then each page's missed refreshes. Every frame goes to `target/scrollbench/<time>.json`.
+
+Keep in mind:
+
+- Low Power Mode holds a ProMotion display at 60 Hz. The benchmark warns when it is on.
+- The probe sees the frames the page's main thread sees. It cannot see frames the window server drops after the browser, such as the rounded corner mask in [scrolling](#scrolling). Check that with Quartz Debug's frame meter or a 240 fps camera.
+- A real trackpad scroll comes as input, not as a `scrollTo`. The smooth phase uses each browser's own scrolling code off the main thread. It does not use each browser's input path.
+- A window covered by another app's window may draw less often in some browsers. Run on a quiet screen, or pass `--front`, which takes the screen.
+- Firefox and Zen round timestamps to 1 ms by default. A gap counts as a miss only past 1.5 frames, so the rounding does not count as a miss.
+
 ### Pages from the command bar
 
 Every page Return opens from the command bar logs one `what=command open` line at debug, under `tandem::perf`:
@@ -794,6 +833,7 @@ just mem-tabs 60 --browser chrome --browser tandem --runs 2
 - A later flag replaces an earlier one, so `--runs 2` or `--hold 60` override the recipe's. `--steps` adds to the list, so pass the tab count as N instead.
 - 20 tabs takes about 61 s a browser, 60 tabs about 120 s.
 - On December 6 2026, with link ahead and last frame on, tandem used 17% less than Chrome at 20 tabs and 22% less at 60. See [instant memory](research/instant-memory.md).
+- On December 13 2026, 2 runs each, tandem used 3% less than Chrome at 20 tabs (2612 against 2705 MB) and 24% less at 60 (5378 against 7059 MB). At 60 tabs tandem's worst run beat Chrome's best. At 20 tabs tandem's runs ranged from 2181 to 3042 MB, so that step makes no claim. Pages in tandem got a larger viewport (1280 by 820 against 1280 by 733), so they painted more. The full `just mem-bench` with Zen is still to run, overnight.
 
 ### Energy
 
@@ -1477,6 +1517,8 @@ Audit of November 2026, after reports that scrolling stuttered next to Zen on th
 - The cause: the page sat inside a layer that clipped its sublayers to a 14 pt rounded corner (`masksToBounds` with a `cornerRadius`). Core Animation cannot clip sublayers to a rounded shape in place. It draws the whole subtree to an off-screen buffer and masks it, every frame, for the full page at Retina size. It also keeps the window server from showing Chromium's surface directly. While scrolling, every frame is new, so this cost lands on every frame and shows up as dropped frames, worst at 120 Hz.
 - The fix: the page is clipped to a plain rectangle, which the GPU does for free, and a ring in the backdrop's color rounds its corners from above. The ring is a layer border, so it has no backing store and covers only the corners. It lets every click and scroll through. See `model::layout::corners`.
 - Not yet measured on screen. The off-screen pass happens in the window server, so tandem's own timing cannot see it. Compare with `--show-fps-counter` on the same page before and after, and record the numbers here.
+- December 13 2026, `just scroll-bench`, one run of tandem alone, release bundle, M4 Pro MacBook Pro on its 120 Hz display, window in the background: tandem drew at 120 Hz. The page scrolling itself showed a new position on every refresh. The smooth scroll missed 0.8% of refreshes, with a worst gap of 18 ms.
+- Still to run: the comparison with Chrome and Zen, `just scroll-bench --browser tandem --browser chrome --browser zen --front`, 3 runs, about 12 minutes on a quiet screen. Record the table here. Make no claim about Arc or Zen scrolling until it has run.
 - Chromium's own scrolling is untouched. Threaded scrolling, GPU compositing and smooth scrolling keep their defaults. The only switch tandem sets is `use-mock-keychain`. Smooth wheel scrolling follows the macOS setting, as in Chrome. Trackpad momentum comes from macOS.
 
 ### CEF
