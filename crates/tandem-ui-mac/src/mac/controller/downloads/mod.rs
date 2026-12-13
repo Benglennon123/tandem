@@ -138,6 +138,9 @@ impl State {
     /// Frames the downloads button on the sidebar's tool shelf.
     pub(super) fn place_downloads_button(&self, rect: Option<Rect>) {
         self.downloads.button.place(rect);
+        self.downloads
+            .button
+            .describe(self.downloads.model.in_progress());
     }
 
     /// Lights the downloads button under the pointer. It stays lit while its

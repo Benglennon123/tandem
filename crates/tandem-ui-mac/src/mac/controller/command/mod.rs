@@ -4,7 +4,6 @@ mod build;
 mod keys;
 mod paint;
 mod suffix;
-mod voice;
 
 use std::cell::Cell;
 

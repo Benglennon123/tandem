@@ -11,6 +11,7 @@
 // Each `unsafe` block says why it is sound.
 #![allow(unsafe_code)]
 
+mod access;
 mod account;
 mod app_delegate;
 mod choice_menu;

@@ -24,6 +24,26 @@ use crate::model::pill::{Part, Press, fold_x, hit, rail_spots};
 use crate::tokens::agent_panel::{ACTION, PAD, RAIL, WIDTH};
 
 /// The panel's views and what the pointer is doing to its controls.
+/// Tells VoiceOver what the panel's buttons do, for `action` from `agent`.
+fn describe_buttons(pill: &PillViews, action: &str, agent: &str) {
+    use crate::mac::access;
+    use crate::mac::views::PressAt;
+    use crate::model::access::panel;
+    match panel::action(action, agent) {
+        Some(a) => {
+            access::apply(&pill.action.body, &a, PressAt::Middle);
+            access::apply(&pill.action_icon.body, &a, PressAt::Middle);
+        }
+        None => {
+            access::clear(&pill.action.body);
+            access::clear(&pill.action_icon.body);
+        }
+    }
+    access::apply(&pill.fold.body, &panel::fold(), PressAt::Middle);
+    access::apply(&pill.unfold.body, &panel::unfold(), PressAt::Middle);
+    access::apply(&pill.replay.body, &panel::replay(), PressAt::Middle);
+}
+
 pub(super) struct PillViews {
     pub(super) host: Retained<EventView>,
     pub(super) body: Retained<Surface>,
@@ -245,6 +265,7 @@ impl State {
         pill.action.set_icon(icon);
         pill.action_icon.set_word(action);
         pill.action_icon.set_icon(icon);
+        describe_buttons(pill, action, &agent.name);
         self.ui.card.set_outline(tone.map(|color| Outline {
             color,
             width: SHEET_OUTLINE,

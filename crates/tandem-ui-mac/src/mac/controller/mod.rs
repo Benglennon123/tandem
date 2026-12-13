@@ -55,6 +55,7 @@
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+mod access;
 mod account_button;
 pub(crate) mod agent_center;
 mod agent_rows;
@@ -98,6 +99,7 @@ mod rows;
 mod scripted;
 mod session;
 mod sidebar;
+mod sidebar_focus;
 mod sidebar_input;
 mod sidebar_scroll;
 pub(crate) mod sign_in;
@@ -251,6 +253,10 @@ pub(crate) struct State {
     cover: cover::Cover,
     /// Web panels docked beside the page.
     panels: web_panels::Panels,
+    /// Where the keys are in the sidebar, after F6.
+    focus: sidebar_focus::FocusKeys,
+    /// What VoiceOver last heard about each agent tab, to say only what changed.
+    announcer: crate::model::access::announce::Announcer,
     ui: Ui,
 }
 
@@ -419,6 +425,10 @@ impl State {
                 }
                 return;
             }
+            Command::FocusSidebar => {
+                self.toggle_sidebar_focus();
+                return;
+            }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
             page => {
                 debug_assert!(page.is_page_command());
@@ -467,6 +477,7 @@ impl State {
         // Create and remove views with no animation, so new rows appear in place.
         let sidebar_timed = Timed::start("sidebar sync");
         Timed::quiet("sidebar rows", || self.sync_pages(&chrome));
+        self.settle_sidebar_focus();
         self.settle_list_scroll(&chrome);
         self.adopt_split_mate();
         Timed::quiet("mount tab", || self.mount_active_tab());
@@ -480,6 +491,7 @@ impl State {
         self.update_toolbar();
         self.sync_downloads();
         self.sync_closed_panel();
+        self.update_access();
         drop(sidebar_timed);
 
         // Ease in when the sidebar goes away, ease out when it comes or stays.

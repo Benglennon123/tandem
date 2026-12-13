@@ -74,8 +74,15 @@ pub(crate) fn resolved(color: Color, dark: bool, alpha: f64) -> Retained<NSColor
 fn pair_of(color: Color) -> Pair {
     match color {
         Color::Accent => ACCENT.get().pair(),
-        other => other.pair(),
+        other => other.pair_for(increase_contrast()),
     }
+}
+
+/// True when the human asked the system for more contrast. The quiet tokens
+/// step up then. Turning it on or off changes every view's effective appearance,
+/// so views draw again with the new values.
+pub(crate) fn increase_contrast() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldIncreaseContrast()
 }
 
 /// Sets the agent accent the chrome draws with. Views pick it up when they
@@ -112,17 +119,22 @@ fn dynamic(token: Color) -> Retained<NSColor> {
             .map(|a| (srgb(a.pair().light, 1.0), srgb(a.pair().dark, 1.0)))
             .collect()
     } else {
-        vec![(srgb(token.pair().light, 1.0), srgb(token.pair().dark, 1.0))]
+        // The plain values, then the Increase Contrast ones.
+        [token.pair(), token.contrast_pair()]
+            .iter()
+            .map(|p| (srgb(p.light, 1.0), srgb(p.dark, 1.0)))
+            .collect()
     };
+    let accent = token == Color::Accent;
     let provider = RcBlock::new(
         move |appearance: NonNull<NSAppearance>| -> NonNull<NSColor> {
             // SAFETY: AppKit passes a valid appearance for the duration of the call.
             let appearance = unsafe { appearance.as_ref() };
-            let index = if pairs.len() > 1 {
+            let index = if accent {
                 let current = ACCENT.get();
                 Accent::ALL.iter().position(|a| *a == current).unwrap_or(0)
             } else {
-                0
+                usize::from(increase_contrast())
             };
             let (light, dark) = &pairs[index.min(pairs.len() - 1)];
             let pick = if is_dark(appearance) { dark } else { light };

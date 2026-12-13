@@ -120,6 +120,16 @@ A private window is told apart at a glance, by tone and by its own words, never 
 
 Never use the accent: agents never see private windows.
 
+### Increase Contrast
+
+With Increase Contrast on in System Settings, the quiet tokens step up, so secondary text and hairlines hold. Everything else keeps its value.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `ink-2` | `#4A463F` | `#D6D1C7` |
+| `ink-3` | `#5C574F` | `#ABA59A` |
+| `rule` | `#8F897D` | `#7A766E` |
+
 ### Website
 
 | Token | Light | Dark | Use |
@@ -647,10 +657,27 @@ A tailor changes how one site looks or works, every visit: "The site you love, y
 - The page menu and Settings use switches and checks in ink. A waiting tailor says "waiting for your review" in `ink-2`, never a warning color.
 - With no tailors yet, Settings says so in one calm line and suggests asking an agent.
 
+## Keyboard and VoiceOver
+
+The chrome works without the mouse, and VoiceOver can say and press everything in it.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `focus-ring` | 2 pt `ink`, on the item's own radius, inside its edge | The sidebar item keyboard focus is on |
+
+- Keyboard focus is yours, so the ring is `ink`, never the accent. It shows only while the keys are in the sidebar, and wins over hover and the hold outline.
+- F6 moves the keys from the page to the sidebar, onto the active tab, and back. In the sidebar, Up and Down move the ring, Home and End jump to the ends, Return or Space opens, Delete closes a tab, Left and Right fold and unfold a folder, Control Return or Shift F10 opens the item's menu, and Escape goes back to the page.
+- Every control has a VoiceOver label: short, sentence case, naming the thing and never its role. "Close tab", not "Close tab button". VoiceOver says the role.
+- A tab says its title, then only what matters: pinned, loading, muted, playing sound, away from its pinned page.
+- An agent's tab says whose it is and how it is going, in the words of its status line: "Inbox, claude's tab, working", "claude's tab, needs you, confirm the payment", "claude's tab, done".
+- VoiceOver speaks up for an agent only when the human needs to know: when it needs you, and when it is done. Never for each step. Waiting on you is said at once, done is said politely after what VoiceOver is saying.
+- Web pages read through Chromium's own accessibility, turned on while VoiceOver runs.
+
 ## Checklist for new UI
 
 - Does the page still get the most space?
 - Is the accent used only for agent activity?
 - Can you reach it from the keyboard and the command bar?
+- Does VoiceOver say what it is in a few words, and can it press it?
 - Does it work in Paper and Ink, and with Reduce Motion on?
 - Is all copy in sentence case, plain and short?

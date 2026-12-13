@@ -136,6 +136,28 @@ impl Color {
             Self::Danger => pair(0xB4443A, 0xF59A90),
         }
     }
+
+    /// The values with Increase Contrast on. The quiet tokens step up. The rest
+    /// keep [`Color::pair`].
+    #[must_use]
+    pub const fn contrast_pair(self) -> Pair {
+        match self {
+            Self::Ink2 => pair(0x4A463F, 0xD6D1C7),
+            Self::Ink3 => pair(0x5C574F, 0xABA59A),
+            Self::Rule => pair(0x8F897D, 0x7A766E),
+            other => other.pair(),
+        }
+    }
+
+    /// The values for the current contrast setting.
+    #[must_use]
+    pub const fn pair_for(self, increase_contrast: bool) -> Pair {
+        if increase_contrast {
+            self.contrast_pair()
+        } else {
+            self.pair()
+        }
+    }
 }
 
 /// The five agent accents.
@@ -364,6 +386,9 @@ pub const TILE_REST: f64 = 0.5;
 /// Width of the outline on an agent's page sheet.
 pub const SHEET_OUTLINE: f64 = 2.0;
 
+/// Width of the `ink` ring on the sidebar item keyboard focus is on, `focus-ring`.
+pub const FOCUS_RING: f64 = 2.0;
+
 /// Prompts over a page: JavaScript dialogs and permission requests.
 pub mod prompt {
     /// Width of the prompt card.
@@ -585,6 +610,45 @@ mod tests {
         let hint = Color::Ink3.pair();
         let all = [Color::Paper, Color::Sheet, Color::Wash, Color::PrivatePaper];
         assert!(worst(&[hint.light, hint.dark], &all) >= 3.0);
+    }
+
+    #[test]
+    fn increase_contrast_steps_the_quiet_tokens_up() {
+        let all = [Color::Paper, Color::Sheet, Color::Wash, Color::PrivatePaper];
+        let both = |p: Pair| [p.light, p.dark];
+        // Secondary text and hints read as body text everywhere.
+        for c in [Color::Ink2, Color::Ink3] {
+            let p = c.contrast_pair();
+            assert!(worst(&both(p), &all) >= 4.5, "{c:?}");
+            for dark in [false, true] {
+                let surface = Color::Paper.pair().pick(dark);
+                assert!(p.pick(dark).contrast(surface) > c.pair().pick(dark).contrast(surface));
+            }
+        }
+        // Hairlines reach 3:1, as any non-text mark should.
+        assert!(
+            worst(
+                &both(Color::Rule.contrast_pair()),
+                &[Color::Paper, Color::Sheet]
+            ) >= 3.0
+        );
+        // The order holds: ink, then ink-2, then ink-3.
+        for dark in [false, true] {
+            let paper = Color::Paper.pair().pick(dark);
+            let on = |c: Color| c.contrast_pair().pick(dark).contrast(paper);
+            assert!(on(Color::Ink) > on(Color::Ink2) && on(Color::Ink2) > on(Color::Ink3));
+        }
+        // Nothing else moves, and the accent never does.
+        for c in [
+            Color::Paper,
+            Color::Sheet,
+            Color::Ink,
+            Color::Accent,
+            Color::NeedsYou,
+        ] {
+            assert_eq!(c.contrast_pair(), c.pair());
+            assert_eq!(c.pair_for(false), c.pair());
+        }
     }
 
     #[test]

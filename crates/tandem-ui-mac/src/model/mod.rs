@@ -3,6 +3,7 @@
 //! The AppKit layer reads this model to decide what to draw and calls into it
 //! when the human does something. Everything here is unit tested.
 
+pub mod access;
 pub mod account;
 pub mod agent_center;
 pub mod agent_mark;
@@ -58,6 +59,7 @@ pub mod settings_preview;
 pub mod shortcuts_page;
 pub mod side_page;
 pub mod sidebar;
+pub mod sidebar_focus;
 pub mod sidebar_scroll;
 pub mod sign_in_gate;
 pub mod site_icons;

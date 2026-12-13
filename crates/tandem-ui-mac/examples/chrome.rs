@@ -24,7 +24,8 @@
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
 //! signed in, for its button on the tool shelf. `--needs-you` puts the needs-you
 //! dot on the agents button. `--update-ready` shows tandem 0.2.0 ready to install:
-//! its button on the tool shelf and its toast. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
+//! its button on the tool shelf and its toast. `--snapshot <path>` draws the window to a PNG and quits, and with
+//! `--accessibility` also logs what VoiceOver finds in it. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
@@ -416,7 +417,51 @@ fn main() -> anyhow::Result<()> {
         }
         .context("could not encode the PNG")?;
         std::fs::write(path, data.to_vec()).context("could not write the snapshot")?;
+        if std::env::args().any(|a| a == "--accessibility") {
+            accessibility_tree(&view, 0);
+        }
         Ok(())
+    }
+
+    // Logs what VoiceOver would find in the window, read from inside the app, so
+    // labels can be checked without turning VoiceOver on: every element's role,
+    // label and value, indented by depth.
+    #[allow(unsafe_code)]
+    fn accessibility_tree(node: &objc2::runtime::AnyObject, depth: usize) {
+        use objc2::msg_send;
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+        use objc2_foundation::{NSArray, NSString};
+
+        // SAFETY: NSAccessibility getters every view and element answers.
+        let element: bool = unsafe { msg_send![node, isAccessibilityElement] };
+        let role: Option<Retained<NSString>> = unsafe { msg_send![node, accessibilityRole] };
+        let label: Option<Retained<NSString>> = unsafe { msg_send![node, accessibilityLabel] };
+        let value: Option<Retained<AnyObject>> = unsafe { msg_send![node, accessibilityValue] };
+        let mut depth = depth;
+        if element {
+            // SAFETY: every object answers description with a string.
+            let value = value
+                .map(|v| unsafe { msg_send![&*v, description] })
+                .map(|d: Retained<NSString>| d.to_string())
+                .unwrap_or_default();
+            tracing::info!(
+                target: "accessibility",
+                "{:indent$}{} \"{}\" {}",
+                "",
+                role.map(|r| r.to_string()).unwrap_or_default(),
+                label.map(|l| l.to_string()).unwrap_or_default(),
+                value,
+                indent = depth * 2
+            );
+            depth += 1;
+        }
+        // SAFETY: as above.
+        let children: Option<Retained<NSArray<AnyObject>>> =
+            unsafe { msg_send![node, accessibilityChildren] };
+        for child in children.iter().flat_map(|c| c.iter()) {
+            accessibility_tree(&child, depth);
+        }
     }
 
     // Thirty more tabs than the sidebar shows. `end` makes the last one active,

@@ -118,6 +118,8 @@ pub const DELETE_KEY: &str = "\u{8}";
 pub const UP_KEY: &str = "\u{f700}";
 /// The down arrow, as AppKit spells it in key equivalents.
 pub const DOWN_KEY: &str = "\u{f701}";
+/// F6, as AppKit spells it in key equivalents (`NSF6FunctionKey`).
+pub const F6_KEY: &str = "\u{f709}";
 /// F12, as AppKit spells it in key equivalents (`NSF12FunctionKey`).
 pub const F12_KEY: &str = "\u{f70f}";
 

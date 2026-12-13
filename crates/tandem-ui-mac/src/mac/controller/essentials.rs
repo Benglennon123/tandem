@@ -153,10 +153,12 @@ impl State {
             let hovered = self.hover == Some(SidebarHit::Item(SidebarItem::Essential(*id)));
             tile.root.set_fill(Fill::Tile { selected, hovered });
             // The active tile wears an ink outline. It is yours, so never the accent.
-            tile.root.set_outline(selected.then_some(Outline {
+            let outline = selected.then_some(Outline {
                 color: Color::Ink,
                 width: HAIRLINE,
-            }));
+            });
+            tile.root
+                .set_outline(self.focus_outline(SidebarItem::Essential(*id), outline));
             let away = self.browser.tab(*id).is_some_and(|t| t.left_pinned_page());
             tile.marker.setHidden(!away);
         }

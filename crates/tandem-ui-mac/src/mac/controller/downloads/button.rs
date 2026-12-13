@@ -53,6 +53,12 @@ impl BarButton {
         self.icon.setHidden(self.ring.is_shown());
     }
 
+    /// Tells VoiceOver what the button is, with how many downloads run.
+    pub(super) fn describe(&self, running: usize) {
+        let said = crate::model::access::shelf::downloads(running);
+        crate::mac::access::apply(&self.button, &said, crate::mac::views::PressAt::Middle);
+    }
+
     /// Lights the button: under the pointer, or while its card is open.
     pub(super) fn light(&self, lit: bool) {
         self.button.set_fill(Fill::Tool { hovered: lit });
