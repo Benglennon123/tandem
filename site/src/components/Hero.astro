@@ -1,7 +1,7 @@
 ---
 // One line, one sentence and the download, then tandem itself on a flat laptop drawn in
 // CSS. The laptop runs wider than the text, up to 1280 px, and is sized so the download
-// and most of the window share the first view. A line under it says what the window
+// and the whole laptop share the first view. A line under it says what the window
 // plays, then what tandem works with.
 import HeroWindow from './HeroWindow.astro';
 import { issues } from '../lib/links';
@@ -36,22 +36,22 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
 </div>
 
 <style>
-  .hero { padding-top: 64px; padding-bottom: 96px; text-align: center; }
+  .hero { padding-top: 32px; padding-bottom: 96px; text-align: center; }
   h1 {
     margin: 0 auto;
-    font: 400 clamp(40px, 5.6vw, 64px)/1.04 var(--serif);
+    font: 400 clamp(36px, 5vw, 56px)/1.07 var(--serif);
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
   .lede {
     max-width: 520px;
-    margin: 20px auto 28px;
+    margin: 16px auto 24px;
     color: var(--ink-2);
-    font-size: 19px;
+    font-size: 18px;
     text-wrap: balance;
   }
   .download svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .alpha, .phone { margin: 16px auto 0; color: var(--ink-3); font-size: 14px; text-wrap: balance; }
+  .alpha, .phone { margin: 12px auto 0; color: var(--ink-3); font-size: 14px; text-wrap: balance; }
   .alpha a { color: inherit; transition: color var(--fast) var(--ease-out); }
   .alpha a:hover { color: var(--ink); }
   /* On a phone there is nothing to download, so it says a phone version is coming instead. */
@@ -64,10 +64,10 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     position: relative;
     left: 50%;
     /* The laptop is about 0.61 of its width tall. Above it sit the nav, the headline and
-       the download, about 400 px, so this width fits the whole laptop in a tall first
-       view. In a short one it stops at 960 px and runs past the fold. */
-    width: clamp(min(960px, 100vw - 32px), (100svh - 400px) * 1.64, min(1280px, 100vw - 32px));
-    margin-top: 48px;
+       the download, about 364 px, so this width fits the whole laptop in the first view
+       with a little air under it. A product shot cut by the fold reads as broken. */
+    width: clamp(min(600px, 100vw - 32px), (100svh - 372px) * 1.64, min(1280px, 100vw - 32px));
+    margin-top: 28px;
     translate: -50% 0;
     text-align: left;
   }
