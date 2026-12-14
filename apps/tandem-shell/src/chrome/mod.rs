@@ -276,6 +276,7 @@ const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
 /// The timer thread only reads memory for the sample, and posts the rest to the
 /// main thread, which does the work.
 pub(crate) fn start_unloader() {
+    relief::front::start();
     let spawned = std::thread::Builder::new()
         .name("tandem-tab-unloader".to_owned())
         .spawn(|| {

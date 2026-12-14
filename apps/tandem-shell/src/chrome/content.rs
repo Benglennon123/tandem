@@ -255,6 +255,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     can_go_forward,
                 } => {
                     problems::history_changed(tab, can_go_back);
+                    super::relief::front::page_activity();
                     if !loading {
                         crate::veils::loaded(tab);
                         crate::picture_book::loaded(tab);
@@ -607,6 +608,7 @@ impl ContentSource for CefContent {
     }
 
     fn tab_shown(&mut self, tab: TabId) {
+        super::relief::front::page_activity();
         if !self.kind.is_private() {
             super::reloads::shown(tab);
             super::served::shown(tab);
