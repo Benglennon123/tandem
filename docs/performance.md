@@ -1494,9 +1494,9 @@ What a return costs, `just instant-bench --phases tabs --rounds 3`, 12 returns, 
 | 60 s with a picture | 755 MB (748 to 761), 2 runs | 26 | noise |
 | Keep the 2 tabs left most often live too | 817 MB (816 to 819), 2 runs | 22 | same trade as 10 minutes |
 | 3 minutes otherwise | 682 MB against 746 MB, 1 run | 36 against 26 | 6.4 |
-| 5 minutes otherwise | A300 | | |
+| 5 minutes otherwise | 692 MB against 732 MB, 1 run | 30 against 26 | 10 |
 
-Seed 2, 1 run: SEED2.
+Seed 2, 1 run: as shipped 754 MB and 35 returns, `TANDEM_ONE_LIVE_PAGE=0` 855 MB and 34. The 120 s rule saved 102 MB for one more return there.
 
 What it shows:
 
