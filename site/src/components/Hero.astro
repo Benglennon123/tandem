@@ -105,14 +105,18 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
   /* Side by side, from 1100 px: the pitch on the left, ranged left on the nav's edge, with
      what tandem works with listed under a hairline. The laptop is on the right, running
      out past the nav towards the window's edge so it keeps its size. It never grows
-     taller than the first view. */
+     taller than the first view. The column is minmax(0, 1fr) because the window's
+     1280 px images would otherwise stretch it past the window. Past 1800 px the hero
+     stops growing and sits centred, so the pitch stays on the nav's edge and the
+     laptop stays beside it. */
   @media (min-width: 1100px) {
     .hero {
       display: grid;
-      grid-template: "pitch shot" auto "proof shot" auto / 400px 1fr;
+      grid-template: "pitch shot" auto "proof shot" auto / 400px minmax(0, 1fr);
       column-gap: 56px;
-      max-width: none;
-      padding: 48px 40px 96px max(40px, (100vw - 1072px) / 2 + 16px);
+      max-width: 1800px;
+      margin-inline: auto;
+      padding: 48px 40px 96px max(40px, (min(100vw, 1800px) - 1072px) / 2 + 16px);
       text-align: left;
     }
     .pitch { grid-area: pitch; align-self: end; }
@@ -124,7 +128,7 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     .shot {
       grid-area: shot;
       align-self: center;
-      justify-self: end;
+      justify-self: start;
       width: 100%;
       max-width: min(1180px, (100svh - 190px) * 1.64);
       margin-top: 0;
