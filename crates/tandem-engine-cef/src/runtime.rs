@@ -312,6 +312,10 @@ fn append_browser_switches(command_line: &mut CommandLine) {
     // Lets a site's tabs share a renderer, a few at a time. Before the switches
     // from the environment, so a cap given there wins. See `share_renderers`.
     let mut extra = crate::share_renderers::switches(tandem_core::flags::SHARE_RENDERERS.is_on());
+    // Lets the video capture process exit once no page needs it.
+    extra.extend(crate::video_capture_release::switches(
+        tandem_core::flags::RELEASE_VIDEO_CAPTURE.is_on(),
+    ));
     extra.extend(crate::switches::from_env());
     extra.extend(crate::link_ahead::prerender::switches(
         tandem_core::flags::PRERENDER_EARLY_PAINT.is_on(),

@@ -1291,7 +1291,22 @@ One page that enumerates devices, then closes, 2 runs each. Browser plus utiliti
 | `--disable-features=AudioServiceOutOfProcess` | 120 to 121 MB, -7 MB | no audio process | Off. Saves one process only once a page touches audio, and an audio driver crash or hang then takes the browser with it. |
 | `--enable-features=RunVideoCaptureServiceInBrowserProcess` | | | Off. The shell exited as soon as the page enumerated devices, in both runs. |
 
-What would free the 20 MB: a CEF patch that stops `MediaDevicesManager`'s monitoring once no frame listens for `devicechange` and nothing captures, and gives the audio service an idle exit like video capture's. Not written. It touches the shared CEF tree.
+Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderIfNotInUse` drops the connection to the video capture service a while after the last `devicechange` listener goes and nothing captures, and the service exits 5 s later. `TANDEM_RELEASE_VIDEO_CAPTURE` turns it on with a 10 s wait, off by default (`video_capture_release.rs`). One run each:
+
+| Case | As shipped | Flag on |
+| --- | --- | --- |
+| A page that listens for `devicechange` closes | Video capture stays | It exits 10 to 16 s later. Browser plus utilities 127 to 110 MB, -15 to -18 MB |
+| Enumerate again after it exited | | It starts again and lists the same devices |
+| A `devicechange` page held open | Stays | Stays, so device changes still reach the page |
+| A page that only enumerates, then closes | Stays | Stays. Chromium starts the timer only when a listener or a capture goes |
+| `just mem-quick`, 3 runs | 1156 MB (1141 to 1184) | 1153 MB (1145 to 1154), noise. No fixture uses media devices |
+
+The cost: the next enumeration after an exit relaunches the process. No page in the probe waited visibly for it.
+
+What would free the rest, in a CEF patch, not written since it touches the shared CEF tree:
+
+- Run the timer's check after an enumeration too, so a page that only enumerates releases video capture as well. One call in `MediaDevicesManager`.
+- Give the audio service an idle exit like video capture's, about 10 MB.
 
 Also checked:
 

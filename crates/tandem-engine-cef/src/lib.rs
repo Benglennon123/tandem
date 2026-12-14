@@ -128,6 +128,8 @@ mod sign_in_guard;
 #[cfg(feature = "cef")]
 mod sigterm;
 pub(crate) mod site;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod video_capture_release;
 pub(crate) mod start_page;
 #[cfg(feature = "cef")]
 mod startup;
