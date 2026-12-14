@@ -1255,6 +1255,37 @@ Read from memory-infra dumps (`Tracing.requestMemoryDump` over DevTools) of the 
 - The 60 MB media process is Chromium's Widevine CDM. It starts only when a page creates `MediaKeys`, and exits within 5 s once no page holds them. A page left in the back/forward cache still holds them, and with it the CDM, for up to ten minutes. In a live session, a tab such as Spotify that sets up DRM on load keeps it alive while it is open. Chrome does the same. Nothing to change in tandem beyond the cache limit above.
 - Extra renderers beyond one per tab are cross-site frames, the spare renderer (about 13 MB) and pages in the back/forward cache. With the helper extension off, no renderer ran with `--extension-process`.
 
+#### What the rest of the GPU process holds, December 2026
+
+Measured on December 14 2026 on a release bundle against CEF with patch 0017, `--tandem-saved-frames=1`, so no hidden tab keeps its last frame. Memory-infra dumps 40 s after launch, with tabs 1 s apart in the background, one run each: the six quick pages, then each page alone. `just mem-quick` read the GPU process at 489 MB on this setup (range 1048 to 1069 MB in total), against 591 MB without the switch.
+
+| Owner | MB | How we know |
+| --- | --- | --- |
+| The front tab's tiles | 67 | Its shared image client, 12 tiles of 5.6 MB. The same 67 MB for the article and forum pages alone, 62 for photos, 34 for news, 99 for the app. |
+| The hidden map page's WebGL drawing buffers | 88 | Its client: four 22 MB buffers, kept while hidden. With the map page in front, the front client read 132 MB. |
+| The map page's Metal resources in ANGLE | about 280 | `gpu/angle/metal` read 356 MB for the map page alone, 77 MB for the forum page alone. `ioaccelerator` 75 against 15. The page uploads 64 MB of textures. |
+| ANGLE and Metal for any page | about 75 | `gpu/angle/metal` and `ioaccelerator` for a light page alone. |
+| Window buffers | 66, not resident off screen | `gpu/viz_buffer_queue`: three 22 MB buffers. Resident IOSurface for one page matched its tiles alone, so off screen windows never touch them. On screen they count. |
+| Malloc, Dawn, Skia, shared memory | about 60 | 26, 8, 5 and 20 MB. |
+
+- So nearly half the GPU process on the fixtures is the one WebGL page, and almost all of it stays while the page is hidden. The textures belong to the page, so only losing the WebGL context or unloading the tab frees them. Hidden tabs unload after 10 minutes.
+- The photos page holds no more than a text page in the GPU process. Its decoded images do not show in the GPU process. Skia and Dawn caches are under 15 MB together.
+- `gpu/angle/metal` counts IOSurfaces that ANGLE wraps as well, so it overlaps `iosurface`. Read it as differences between runs, not a share of the total.
+
+| Switch, on top of `--tandem-saved-frames=1` | Total | Range | Verdict |
+| --- | --- | --- | --- |
+| None (baseline) | 1062 MB | 1048 to 1069 | |
+| `--enable-features=GraphiteVizMemoryAssistant` | -2 MB | 1051 to 1061 | Noise. |
+| `--disable-accelerated-2d-canvas` | -19 MB, GPU -20, renderers +15 | 1042 to 1057 | Noise, and canvas moves to the CPU. Peak fell 186 MB. |
+| `--enable-features=ANGLEPurgeableBufferPool` | 0 MB, GPU 494 against 494 | 1048 to 1073 | Noise. One dump showed the hidden map page's buffers 88 to 66 MB, but the 3 runs did not. |
+| `--enable-features=ClearCanvasResourcesInBackground` | +5 MB | 1040 to 1081 | Noise. GPU 497 against 494. |
+| `--enable-features=VizBufferQueueDiscardOnVisibilityChange` | 0 MB | 1037 to 1068 | Noise here, since off screen window buffers are not resident anyway. It may matter on screen when the window hides. Not measured. |
+| `--enable-features=ReclaimPrepaintTilesWhenIdle` | -10 MB, GPU unchanged | 1043 to 1049 | Noise. |
+
+The last four ran in a second batch with its own baseline, 1041 to 1055 MB. No switch freed GPU memory without a cost, so no feel check ran.
+
+A hidden WebGL page keeps all its drawing buffers. A CEF patch could drop them while the page is hidden: in `third_party/blink/renderer/platform/graphics/gpu/drawing_buffer.cc`, have `DrawingBuffer::SetIsInHiddenPage(true)` also free the back buffer and the recycled color buffers, behind a switch, and allocate again on the first draw after show. That is up to 66 of the 88 MB per hidden WebGL tab here. The cost is one allocation on the first frame after a tab switch. Not built.
+
 #### Renderers by site, December 2026
 
 With the sites each renderer hosts, measured on December 4 2026 on a release bundle, `--hold 75`.
