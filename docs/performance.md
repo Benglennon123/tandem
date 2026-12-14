@@ -294,6 +294,15 @@ Keep in mind:
 - Tracing costs some frames of its own, the same in every run. Compare counts with the flag on both sides, never with a trace taken some other way.
 - It works with the window behind the human's, as the rest of the benchmark does.
 
+Baseline, December 14 2026, `tiles.txt`, 3 runs of tandem alone, release bundle of `main`, M4 Pro MacBook Pro at 120 Hz, window in the background. Each page had about 1650 expected frames a run, from 4 reports. Every blank frame waited on raster, none on the main thread.
+
+| Page | Checkerboarded frames per run | Median |
+| --- | --- | --- |
+| gallery | 1, 3, 0 | 0.06% |
+| Wikipedia | 5, 4, 4 | 0.24% |
+
+So 0 to 5 blank frames in about 1650 is noise. A change that brings a page past about 10 is worth a second look. The four probe pages showed 0 in one run.
+
 ### Pages from the command bar
 
 Every page Return opens from the command bar logs one `what=command open` line at debug, under `tandem::perf`:
