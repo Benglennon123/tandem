@@ -48,6 +48,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) tab_sites: usize,
     /// Step back after each unloaded return. See `tabs.rs`.
     pub(crate) back_after_return: bool,
+    /// Rest on an unloaded tab's row before returning to it. See `hands.rs`.
+    pub(crate) row_hover: bool,
     /// Run the link phase.
     pub(crate) links: bool,
     /// Run the history walk, after the link phase. See `walk.rs`.
@@ -108,9 +110,10 @@ pub(crate) fn run(
     let stop = Arc::new(AtomicBool::new(false));
     let sampler = spawn_sampler(pid, Arc::clone(&peak), Arc::clone(&stop));
     let hands: Box<dyn Hands> = match browser.kind {
-        Kind::Tandem if plan.tabs || plan.walk => {
-            Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?)
-        }
+        Kind::Tandem if plan.tabs || plan.walk => Box::new(Tandem::connect(
+            &dir.path().join(DRIVER_SOCKET),
+            plan.row_hover,
+        )?),
         _ => Box::new(Chrome { port }),
     };
     let traces = match plan.trace {

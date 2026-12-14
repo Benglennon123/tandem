@@ -122,6 +122,11 @@ struct Args {
     /// the unloaded return stays comparable with older runs.
     #[arg(long)]
     back_after_return: bool,
+    /// In the tab phase, press an unloaded tab's row with no hover first, as a
+    /// keyboard switch comes, so nothing loads it ahead and its last frame
+    /// covers the load.
+    #[arg(long)]
+    no_row_hover: bool,
     /// Seeds each tandem run's fresh profile with a copy of this history file,
     /// so history-based loading ahead has something to go on. Local only: the
     /// copy lives in the run's temp profile and only its visit count is logged.
@@ -250,6 +255,7 @@ fn main() -> anyhow::Result<()> {
         tabs: !args.open && args.phases.iter().any(|p| p == "tabs"),
         tab_sites: args.tab_sites,
         back_after_return: args.back_after_return,
+        row_hover: !args.no_row_hover,
         links: !args.open && args.phases.iter().any(|p| p == "links"),
         walk: !args.open && args.phases.iter().any(|p| p == "walk"),
         apps: &apps,
