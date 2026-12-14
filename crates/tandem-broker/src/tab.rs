@@ -88,7 +88,7 @@ impl TabEntry {
     /// while they only answer a prompt of the page or an approval.
     pub(crate) fn human_holds(&self) -> bool {
         match self.control {
-            Control::Human => true,
+            Control::Human | Control::Kept => true,
             Control::AwaitingHuman { .. } => !self.paused_by_page,
             Control::Agent | Control::AwaitingApproval { .. } => false,
         }

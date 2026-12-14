@@ -79,6 +79,22 @@ impl State {
             )));
         }
         breathe(dot, show && tone == Some(Tone::Live));
+        // A kept tab shows a lock there instead, in `ink-3`.
+        if let Some(lock) = &row.lock {
+            let kept = agent.is_some_and(|a| a.control == Control::Kept && !a.done);
+            lock.setHidden(!kept || hovered);
+            if kept {
+                let size = row.root.bounds().size;
+                let x = size.width - space::S8 - (CLOSE_BUTTON + STATUS_LOCK) / 2.0;
+                let y = (size.height - STATUS_LOCK) / 2.0;
+                lock.setFrame(ns_rect(Rect::new(
+                    x.round(),
+                    y.round(),
+                    STATUS_LOCK,
+                    STATUS_LOCK,
+                )));
+            }
+        }
     }
 
     /// Frames the hairline over the agent tabs and the joined tab's bridge on

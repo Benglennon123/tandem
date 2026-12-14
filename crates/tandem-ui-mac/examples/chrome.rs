@@ -3,6 +3,7 @@
 //! ```sh
 //! cargo run -p tandem-ui-mac --example chrome
 //! cargo run -p tandem-ui-mac --example chrome -- --demo compact --dark
+//! cargo run -p tandem-ui-mac --example chrome -- --demo agent --control kept
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
@@ -182,6 +183,16 @@ fn main() -> anyhow::Result<()> {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
         browser.activate(driving)?;
+        // `--control human` or `--control kept`: you took it, or keep it.
+        let control = args
+            .iter()
+            .position(|a| a == "--control")
+            .and_then(|i| args.get(i + 1));
+        match control.map(String::as_str) {
+            Some("human") => browser.set_control(driving, tandem_core::Control::Human)?,
+            Some("kept") => browser.set_control(driving, tandem_core::Control::Kept)?,
+            _ => {}
+        }
     }
     // The shell lights the agents button while any agent waits on the human.
     let needs_you = browser.tabs().any(|t| {

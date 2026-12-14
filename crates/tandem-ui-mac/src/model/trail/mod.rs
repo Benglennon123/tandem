@@ -41,6 +41,8 @@ pub enum Entry {
     },
     /// The human took over.
     YouTookOver,
+    /// The human kept the tab, so the agent cannot take it back.
+    YouKept,
     /// Control went back to the agent.
     BackToAgent,
     /// The agent finished or disconnected, and left the tab to the human.
@@ -51,13 +53,15 @@ impl Entry {
     /// The entry a change of control from `from` to `to` adds, if any.
     #[must_use]
     pub fn for_control(from: &Control, to: &Control) -> Option<Self> {
-        if from == to {
+        // Letting the agent take a kept tab back changes nothing on the page.
+        if from == to || (*from == Control::Kept && *to == Control::Human) {
             return None;
         }
         Some(match to {
             Control::AwaitingHuman { reason } => Self::Asked(reason.trim().to_owned()),
             Control::AwaitingApproval { ask } => Self::Approval(ask.what.clone()),
             Control::Human => Self::YouTookOver,
+            Control::Kept => Self::YouKept,
             Control::Agent => Self::BackToAgent,
         })
     }
@@ -82,6 +86,7 @@ impl Entry {
                 LineKind::Control,
             ),
             Self::YouTookOver => ("you took over".to_owned(), LineKind::Control),
+            Self::YouKept => ("you kept this tab".to_owned(), LineKind::Control),
             Self::BackToAgent => (format!("back to {agent}"), LineKind::Control),
             Self::Done => (format!("{agent} is done"), LineKind::Control),
         };

@@ -10,6 +10,8 @@ pub(super) const BADGE_RADIUS: f64 = 5.0;
 pub(super) const ICON_TINY: f64 = 9.0;
 /// Size of a status dot: the working dot and the needs-you dot.
 pub(super) const STATUS_DOT: f64 = 6.0;
+/// Size of a kept tab's lock, where the dot sits.
+pub(super) const STATUS_LOCK: f64 = 10.0;
 /// Size of a tab row's close button.
 pub(super) const CLOSE_BUTTON: f64 = 20.0;
 
@@ -27,6 +29,8 @@ pub(super) struct RowViews {
     /// Tab rows only: an agent tab's status line, and a dot that breathes while it works.
     pub(super) status: Option<Retained<NSTextField>>,
     pub(super) pulse: Option<Retained<Surface>>,
+    /// Tab rows only: a lock where the dot sits, while the human keeps the tab.
+    pub(super) lock: Option<Retained<NSImageView>>,
     /// Tab rows only: the speaker that shows sound and mutes on click.
     pub(super) speaker: Option<super::audio::Speaker>,
     /// Tab rows only: the way back on a pinned tab that left its pinned page.
@@ -115,6 +119,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 clear,
                 status: None,
                 pulse: None,
+                lock: None,
                 speaker: None,
                 marker: None,
                 rule: Some(line),
@@ -182,6 +187,10 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             pulse_dot.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
             pulse_dot.setHidden(true);
             root.addSubview(&pulse_dot);
+            let lock = symbol_view(mtm, "lock.fill", STATUS_LOCK, Weight::Medium, Color::Ink3);
+            lock.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            lock.setHidden(true);
+            root.addSubview(&lock);
             let speaker = super::audio::Speaker::new(mtm, &root);
             let marker = super::pinned_marker::Marker::new(mtm, &root);
             RowViews {
@@ -198,6 +207,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 clear: None,
                 status: Some(status),
                 pulse: Some(pulse_dot),
+                lock: Some(lock),
                 speaker: Some(speaker),
                 marker: Some(marker),
                 rule: None,
@@ -233,6 +243,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 clear: None,
                 status: None,
                 pulse: None,
+                lock: None,
                 speaker: None,
                 marker: None,
                 rule: None,
@@ -282,6 +293,7 @@ fn build_folder_row(mtm: MainThreadMarker, rect: Rect) -> RowViews {
         clear: None,
         status: None,
         pulse: None,
+        lock: None,
         speaker: None,
         marker: None,
         rule: None,

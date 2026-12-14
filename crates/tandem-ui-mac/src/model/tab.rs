@@ -65,7 +65,21 @@ impl AgentTab {
         Some(match self.control {
             // Taking over drops what waits for approval. The human acts instead.
             Control::Agent | Control::AwaitingApproval { .. } => Control::Human,
-            Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
+            Control::AwaitingHuman { .. } | Control::Human | Control::Kept => Control::Agent,
+        })
+    }
+
+    /// Who the panel's second button gives the tab to: the human, kept, so the agent
+    /// cannot take it back, or on a kept tab the human, unlocked. `None` once the
+    /// agent is done.
+    #[must_use]
+    pub fn pill_keep(&self) -> Option<Control> {
+        if self.done {
+            return None;
+        }
+        Some(match self.control {
+            Control::Kept => Control::Human,
+            _ => Control::Kept,
         })
     }
 
@@ -315,5 +329,18 @@ mod tests {
         );
         t.agent = Some(AgentTab::new("claude", false));
         assert!(!t.opens_link_in_new_tab("https://mail.test/msg/1"), "agent");
+    }
+
+    #[test]
+    fn the_second_button_keeps_the_tab_or_unlocks_it() {
+        let mut agent = AgentTab::new("claude", false);
+        assert_eq!(agent.pill_keep(), Some(Control::Kept));
+        agent.control = Control::Human;
+        assert_eq!(agent.pill_keep(), Some(Control::Kept));
+        agent.control = Control::Kept;
+        assert_eq!(agent.pill_keep(), Some(Control::Human));
+        assert_eq!(agent.pill_next(), Some(Control::Agent));
+        agent.done = true;
+        assert_eq!(agent.pill_keep(), None);
     }
 }

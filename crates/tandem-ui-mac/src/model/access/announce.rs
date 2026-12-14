@@ -42,7 +42,7 @@ impl Phase {
         }
         match agent.control {
             Control::AwaitingHuman { .. } | Control::AwaitingApproval { .. } => Self::NeedsYou,
-            Control::Agent | Control::Human => Self::Busy,
+            Control::Agent | Control::Human | Control::Kept => Self::Busy,
         }
     }
 }

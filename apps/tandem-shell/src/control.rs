@@ -83,12 +83,14 @@ impl ControlReporter {
         };
         // Read before the takeover, so the event says what the agent last tried.
         let last_tool = match control {
-            Control::Human => broker
-                .last_tool_call(tab)
-                .map(|call| tandem_telemetry::LastTool {
-                    tool: call.tool,
-                    ago_ms: u64::try_from(call.ago.as_millis()).unwrap_or(u64::MAX),
-                }),
+            Control::Human | Control::Kept => {
+                broker
+                    .last_tool_call(tab)
+                    .map(|call| tandem_telemetry::LastTool {
+                        tool: call.tool,
+                        ago_ms: u64::try_from(call.ago.as_millis()).unwrap_or(u64::MAX),
+                    })
+            }
             _ => None,
         };
         // Read before the hand back, which ends the agent's request for the human.
@@ -98,6 +100,7 @@ impl ControlReporter {
         };
         let result = match control {
             Control::Human => broker.human_takeover(tab),
+            Control::Kept => broker.human_keep(tab),
             Control::Agent => broker.hand_back(tab),
             // Only the agent or the broker sets these. The chrome never does.
             Control::AwaitingHuman { .. } | Control::AwaitingApproval { .. } => return,
@@ -105,7 +108,7 @@ impl ControlReporter {
         match result {
             Ok(()) => {
                 tracing::info!(%tab, ?control, "control change reported to broker");
-                if matches!(control, Control::Human)
+                if matches!(control, Control::Human | Control::Kept)
                     && let Some(runtime) = self.runtime.get()
                 {
                     let broker = Arc::clone(broker);

@@ -15,6 +15,8 @@ pub enum Part {
     Replay,
     /// "Take over" or "Hand back".
     Action,
+    /// "Keep control", or "Unlock" on a kept tab.
+    Keep,
     /// Closes the replay.
     Close,
     /// Plays or pauses the replay.

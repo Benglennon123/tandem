@@ -7,6 +7,7 @@ pub mod access;
 pub mod account;
 pub mod agent_center;
 pub mod agent_mark;
+pub mod agent_menu;
 pub mod agents;
 pub mod ahead;
 pub mod appearance;

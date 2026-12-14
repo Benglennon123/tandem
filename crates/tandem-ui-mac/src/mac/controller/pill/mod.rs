@@ -24,8 +24,8 @@ use crate::model::pill::{Part, Press, fold_x, hit, rail_spots};
 use crate::tokens::agent_panel::{ACTION, PAD, RAIL, WIDTH};
 
 /// The panel's views and what the pointer is doing to its controls.
-/// Tells VoiceOver what the panel's buttons do, for `action` from `agent`.
-fn describe_buttons(pill: &PillViews, action: &str, agent: &str) {
+/// Tells VoiceOver what the panel's buttons do, for `action` and `keep` from `agent`.
+fn describe_buttons(pill: &PillViews, action: &str, keep: &str, agent: &str) {
     use crate::mac::access;
     use crate::mac::views::PressAt;
     use crate::model::access::panel;
@@ -37,6 +37,12 @@ fn describe_buttons(pill: &PillViews, action: &str, agent: &str) {
         None => {
             access::clear(&pill.action.body);
             access::clear(&pill.action_icon.body);
+        }
+    }
+    for button in [&pill.keep, &pill.keep_icon] {
+        match panel::action(keep, agent) {
+            Some(a) => access::apply(&button.body, &a, PressAt::Middle),
+            None => access::clear(&button.body),
         }
     }
     access::apply(&pill.fold.body, &panel::fold(), PressAt::Middle);
@@ -64,6 +70,13 @@ pub(super) struct PillViews {
     action: Button,
     /// The same, as an icon on the rail.
     action_icon: Button,
+    /// "Keep control", so the agent cannot take the tab back, or "Unlock" on a
+    /// kept tab. Beside the action.
+    keep: Button,
+    /// The same, as an icon on the rail.
+    keep_icon: Button,
+    /// A lock before the status while the human keeps the tab.
+    lock: Retained<NSImageView>,
     /// Plays the agent's steps as a video. Shown once there are frames.
     pub(super) replay: Button,
     /// "Steps", heading the trail.
@@ -80,6 +93,9 @@ pub(super) struct PillViews {
 
 /// The agent's mark in the open panel.
 const MARK: f64 = 28.0;
+
+/// The lock before a kept tab's status.
+const LOCK: f64 = 11.0;
 
 /// Top of "Take over" in the open panel.
 const ACTION_TOP: f64 = 80.0;
@@ -176,6 +192,7 @@ impl State {
                 }
             }
             Some(Part::Action) => self.pill_click(),
+            Some(Part::Keep) => self.pill_keep_click(),
             _ => {}
         }
         true
@@ -191,6 +208,20 @@ impl State {
         pill.replay.show(press, Part::Replay);
         pill.action.show(press, Part::Action);
         pill.action_icon.show(press, Part::Action);
+        pill.keep.show(press, Part::Keep);
+        pill.keep_icon.show(press, Part::Keep);
+    }
+
+    /// Keeps the tab, so the agent cannot take it back, or unlocks a kept tab.
+    fn pill_keep_click(&mut self) {
+        let Some((tab, next)) = self
+            .browser
+            .active_tab()
+            .and_then(|t| Some((t.id, t.agent.as_ref()?.pill_keep()?)))
+        else {
+            return;
+        };
+        self.human_sets_control(tab, next);
     }
 
     /// Takes over from a working agent, or hands the tab back to the agent.
@@ -203,6 +234,12 @@ impl State {
         else {
             return;
         };
+        self.human_sets_control(tab, next);
+    }
+
+    /// The human gives `tab` to `next`, from the panel or the tab menu. The chrome
+    /// shows it at once and the broker hears of it.
+    pub(super) fn human_sets_control(&mut self, tab: TabId, next: Control) {
         tracing::info!(%tab, ?next, "human changed agent control");
         if self.browser.set_control(tab, next.clone()).is_ok() {
             self.content.control_changed(tab, &next);
@@ -255,6 +292,12 @@ impl State {
                 "arrow.uturn.backward",
                 None,
             ),
+            Control::Kept => (
+                "Kept by you".to_owned(),
+                "Hand back",
+                "arrow.uturn.backward",
+                None,
+            ),
         };
         set_text(&pill.name, &title_for(&agent.name));
         set_text(&pill.status, &status);
@@ -265,7 +308,17 @@ impl State {
         pill.action.set_icon(icon);
         pill.action_icon.set_word(action);
         pill.action_icon.set_icon(icon);
-        describe_buttons(pill, action, &agent.name);
+        let kept = agent.control == Control::Kept && !agent.done;
+        let (keep_word, keep_glyph) = if kept {
+            ("Unlock", "lock.open.fill")
+        } else {
+            ("Keep control", "lock.fill")
+        };
+        for button in [&pill.keep, &pill.keep_icon] {
+            button.set_word(keep_word);
+            button.set_icon(keep_glyph);
+        }
+        describe_buttons(pill, action, keep_word, &agent.name);
         self.ui.card.set_outline(tone.map(|color| Outline {
             color,
             width: SHEET_OUTLINE,
@@ -299,6 +352,9 @@ impl State {
         pill.action.body.setHidden(!open || !acts);
         pill.rule.setHidden(!open);
         pill.action_icon.body.setHidden(open || !acts);
+        pill.keep.body.setHidden(!open || !acts);
+        pill.keep_icon.body.setHidden(open || !acts);
+        pill.lock.setHidden(!open || !kept);
         // The fold's icon shows the panel's own edge, so it mirrors with the panel.
         let on_right = PanelSide::across_from(self.sidebar.side()) == PanelSide::Right;
         pill.fold.set_icon(if on_right {
@@ -322,7 +378,7 @@ impl State {
         let fold_left = |width: f64| fold_x(width, BUTTON, RAIL, on_right);
         let mut spots = Vec::new();
         let mark = mark_for(&agent.name);
-        let (fold, action, replay) = if open {
+        let (fold, action, keep, replay) = if open {
             // The mark, then the name in the serif, then the status line under
             // it. The fold takes the outer corner, so on the left it comes first.
             let fold = Rect::new(fold_left(w), PAD, BUTTON, BUTTON);
@@ -346,8 +402,17 @@ impl State {
                 STATUS_DOT,
                 STATUS_DOT,
             )));
+            // A kept tab shows a lock where a dot would be.
+            pill.lock.setFrame(ns_rect(Rect::new(
+                text_x,
+                status_y + ((18.0 - LOCK) / 2.0).round(),
+                LOCK,
+                LOCK,
+            )));
             let status_x = if tone.is_some() {
                 text_x + STATUS_DOT + space::S8
+            } else if kept {
+                text_x + LOCK + space::S4
             } else {
                 text_x
             };
@@ -358,7 +423,16 @@ impl State {
             let task_h = (shift - space::S8).max(0.0);
             pill.task
                 .setFrame(ns_rect(Rect::new(PAD, task_y, TASK_WIDTH, task_h)));
-            let action = Rect::new(PAD, ACTION_TOP + shift, w - PAD * 2.0, ACTION);
+            // The action and Keep share the row, half each.
+            let across = w - PAD * 2.0;
+            let half = ((across - space::S8) / 2.0).floor();
+            let action = Rect::new(PAD, ACTION_TOP + shift, half, ACTION);
+            let keep = Rect::new(
+                action.max_x() + space::S8,
+                action.y,
+                across - half - space::S8,
+                ACTION,
+            );
             let rule_y = action.max_y() + space::S16;
             pill.rule
                 .setFrame(ns_rect(Rect::new(0.0, rule_y, w, HAIRLINE)));
@@ -385,7 +459,8 @@ impl State {
                 BUTTON,
             );
             pill.action.place_box(action);
-            (fold, action, replay)
+            pill.keep.place_box(keep);
+            (fold, action, keep, replay)
         } else {
             // The rail: the open button first, where the open panel's fold
             // was, then the mark, the dot, the action and replay.
@@ -403,14 +478,16 @@ impl State {
                 STATUS_DOT,
             )));
             let action = Rect::new(x, dot_y + STATUS_DOT + space::S16, BUTTON, BUTTON);
+            let keep = Rect::new(x, action.max_y() + space::S12, BUTTON, BUTTON);
             // A done tab has no action, so replay takes its place.
             let replay = if acts {
-                Rect::new(x, action.max_y() + space::S12, BUTTON, BUTTON)
+                Rect::new(x, keep.max_y() + space::S12, BUTTON, BUTTON)
             } else {
                 action
             };
             pill.action_icon.place_box(action);
-            (fold, action, replay)
+            pill.keep_icon.place_box(keep);
+            (fold, action, keep, replay)
         };
         pill.fold.place_box(fold);
         pill.unfold.place_box(fold);
@@ -418,6 +495,7 @@ impl State {
         spots.push((Part::Fold, fold));
         if acts {
             spots.push((Part::Action, action));
+            spots.push((Part::Keep, keep));
         }
         if can_replay {
             spots.push((Part::Replay, replay));
@@ -495,6 +573,17 @@ pub(super) fn build_pill(
         Some("hand.raised.fill"),
         "Take over",
     );
+    let keep = Button::new(mtm, &body, Kind::Wash, Some("lock.fill"), "Keep control");
+    let keep_icon = Button::new(
+        mtm,
+        &body,
+        Kind::WashIcon,
+        Some("lock.fill"),
+        "Keep control",
+    );
+    let lock = symbol_view(mtm, "lock.fill", LOCK, Weight::Medium, Color::Ink3);
+    lock.setHidden(true);
+    body.addSubview(&lock);
     let rule = Surface::new(mtm, Fill::Separator, 0.0);
     rule.set_passive(true);
     body.addSubview(&rule);
@@ -516,6 +605,9 @@ pub(super) fn build_pill(
         unfold,
         action,
         action_icon,
+        keep,
+        keep_icon,
+        lock,
         replay,
         steps,
         count,
