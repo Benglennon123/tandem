@@ -1225,6 +1225,22 @@ Not yet done:
 - `just mem-bench` measures it in its idle phase, where tandem is in the background and frees caches about two minutes in. The saving holds only while tandem is in the background, so say so wherever the number is shown.
 - While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
 
+#### Freeing caches in front
+
+`TANDEM_FRONT_RELIEF_SECS=N`, off by default, sends the same notification while tandem is in front (`chrome::relief::front`). It fires once there has been no input for N seconds, read with `CGEventSourceSecondsSinceLastEventType`, and no page load or tab switch either. It fires once per quiet stretch, and again every 5 minutes while the stretch lasts.
+
+Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternating, on CEF 158.0.7 with patch 0017:
+
+| Change | Total | What moved | Verdict |
+| --- | --- | --- | --- |
+| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB (-7%): 1076 MB (1069 to 1091) against 1153 MB (1150 to 1238) | Browser 167 to 77 MB, GPU 595 to 574 MB. Renderers flat | Win, behind the flag. The human decides the default. |
+| `--tandem-discardable-limit-mb=64` (patch 0017) | -1 MB: 1152 MB (1151 to 1183) | Nothing. Browser still 167 MB | Noise. |
+
+- The discardable limit purges only unlocked memory. Renderers keep their decoded images locked in the compositor's image cache, so a cap never reaches them. Pressure works because renderers drop that cache first. 32 and 128 MB were not measured after 64 MB moved nothing.
+- Blank tiles: a fast scroll of the English Wikipedia United States article over DevTools, right after a relief, checkerboarded 157 and 91 frames against 141 to 151 for the baseline. No added blank tiles.
+- `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
+- Not yet measured: the first paint of an image heavy hidden tab selected right after a relief. Renderers barely shrink, so most of what goes is the browser's share of decoded images. Try 20 and 30 s too.
+
 #### The back/forward cache
 
 Chromium keeps up to six pages per tab in its back/forward cache for ten minutes, so going back is instant. A cached page is frozen, but it keeps its renderer, its script heap and the tiles of its last frame on the GPU. Since December 2026 tandem keeps two pages per tab (`BackForwardCacheSize:cache_size/2`, in `switches::ENABLED_FEATURES`). Going back once or twice stays instant. Going back three or more pages loads the page again, from the HTTP cache where it can.
