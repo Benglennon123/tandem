@@ -262,8 +262,8 @@ pub const SHARE_RENDERERS: Flag = flag(
 pub const RELEASE_VIDEO_CAPTURE: Flag = flag(
     "TANDEM_RELEASE_VIDEO_CAPTURE",
     Kind::Product,
-    "Lets the video capture process, about 12 MB, exit 15 s after the last page stops listening for `devicechange` and nothing captures. It starts again on the next enumeration. Without it, the first page that enumerates devices keeps it until quit.",
-    Unset::Off,
+    "Lets the video capture process, about 12 MB, exit 15 s after the last page stops listening for `devicechange` and nothing captures. It starts again on the next enumeration. Set it to 0 to keep the process until quit.",
+    Unset::On,
     "crates/tandem-engine-cef/src/video_capture_release.rs",
 );
 /// Forces the passkey bridge on without the entitlement.
@@ -392,8 +392,8 @@ pub const BENCH_FRONT_SECS: Flag = flag(
 pub const FRONT_RELIEF_SECS: Flag = flag(
     "TANDEM_FRONT_RELIEF_SECS",
     Kind::Product,
-    "Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds.",
-    Unset::Means("Off"),
+    "Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds. 0 turns it off.",
+    Unset::Means("10"),
     "apps/tandem-shell/src/chrome/relief/front.rs",
 );
 /// The energy benchmark puts the window off screen.

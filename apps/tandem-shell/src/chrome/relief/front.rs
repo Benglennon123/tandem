@@ -1,6 +1,6 @@
 //! Frees Chromium's caches while tandem is in front and nobody is using it.
 //!
-//! Behind `TANDEM_FRONT_RELIEF_SECS`, off by default. Once there has been no
+//! Behind `TANDEM_FRONT_RELIEF_SECS`, 10 s by default, 0 turns it off. Once there has been no
 //! keyboard, mouse or trackpad input, no page load and no tab switch for that many
 //! seconds, the shell sends the same moderate memory pressure notification the
 //! background relief sends. It sends once per quiet stretch, and again every few
@@ -37,13 +37,20 @@ pub(crate) fn page_activity() {
     LAST_ACTIVITY_MS.store(ms, Ordering::Relaxed);
 }
 
+/// Quiet seconds before a free when the flag is unset.
+const DEFAULT_SECS: f64 = 10.0;
+
 /// The quiet seconds the flag asks for, or `None` when it is off.
 fn quiet_secs() -> Option<f64> {
-    let secs: f64 = tandem_core::flags::FRONT_RELIEF_SECS
-        .value()?
-        .trim()
-        .parse()
-        .ok()?;
+    parse_secs(tandem_core::flags::FRONT_RELIEF_SECS.value().as_deref())
+}
+
+/// Reads the flag's value: unset means [`DEFAULT_SECS`], 0 or anything unreadable means off.
+fn parse_secs(value: Option<&str>) -> Option<f64> {
+    let Some(value) = value else {
+        return Some(DEFAULT_SECS);
+    };
+    let secs: f64 = value.trim().parse().ok()?;
     (secs.is_finite() && secs > 0.0).then_some(secs)
 }
 
@@ -154,5 +161,13 @@ mod tests {
         // Input at 40 s, quiet again from there.
         assert!(!quiet.observe(55.0, 15.0, 20.0));
         assert!(quiet.observe(60.0, 20.0, 20.0));
+    }
+
+    #[test]
+    fn unset_means_ten_seconds_and_zero_means_off() {
+        assert_eq!(parse_secs(None), Some(DEFAULT_SECS));
+        assert_eq!(parse_secs(Some(" 30 ")), Some(30.0));
+        assert_eq!(parse_secs(Some("0")), None);
+        assert_eq!(parse_secs(Some("off")), None);
     }
 }

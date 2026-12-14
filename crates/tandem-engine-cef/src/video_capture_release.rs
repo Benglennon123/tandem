@@ -3,7 +3,7 @@
 //! The first time a page enumerates media devices, Chromium starts the video capture
 //! service and keeps a connection to it to hear about camera changes. That connection
 //! lasts until quit, so the process, about 12 MB, never exits. With
-//! `TANDEM_RELEASE_VIDEO_CAPTURE` on, Chromium drops it 10 s after the last page stops
+//! `TANDEM_RELEASE_VIDEO_CAPTURE` on, the default, Chromium drops it 10 s after the last page stops
 //! listening for `devicechange` and nothing captures, and the service exits 5 s later.
 //! It starts again on the next enumeration. A page that only enumerated and never
 //! listened does not start the timer. See "Utilities and fixed per-process cost" in
@@ -33,8 +33,8 @@ mod tests {
     use tandem_core::flags::{RELEASE_VIDEO_CAPTURE, Unset};
 
     #[test]
-    fn the_flag_is_off_unless_set() {
-        assert_eq!(RELEASE_VIDEO_CAPTURE.unset, Unset::Off);
+    fn the_flag_is_on_unless_set() {
+        assert_eq!(RELEASE_VIDEO_CAPTURE.unset, Unset::On);
     }
 
     #[test]
