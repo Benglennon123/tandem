@@ -224,7 +224,11 @@ pub(crate) fn render_tiles(runs: &[RunResult], browsers: &[String]) -> String {
                 .map(|t| format!("{}/{}", t.checkerboarded, t.expected))
                 .collect();
             let name = if i == 0 { browser.as_str() } else { "" };
-            let _ = writeln!(out, "{name:<14} {host:<12} {median:>12} {}", each.join("  "));
+            let _ = writeln!(
+                out,
+                "{name:<14} {host:<12} {median:>12} {}",
+                each.join("  ")
+            );
         }
     }
     if runs.iter().flat_map(|r| &r.tiles).any(|t| t.data_lost) {
