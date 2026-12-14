@@ -103,6 +103,26 @@ pub(crate) fn cover(
     drop(old);
 }
 
+/// The loaded tab came to the front, in `view`. Covers it with its last frame,
+/// if one was kept, until its page draws again: Chromium may have dropped the
+/// tab's own frame on the GPU, which would show nothing until then.
+pub(crate) fn cover_shown(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
+    let Some(jpeg) = crate::last_frames::take(tab) else {
+        return;
+    };
+    let id = next_id();
+    start_timers(tab, id);
+    let veil = Veil {
+        veil: PageVeil::cover_with_frame(mtm, view, &jpeg, move || reveal(tab)),
+        id,
+        // The page is there under it: giving way shows it.
+        committed: true,
+        cover: Cover::New,
+    };
+    let old = VEILS.with(|v| v.borrow_mut().insert(tab, veil));
+    drop(old);
+}
+
 /// The tab started opening `url` afresh. Covers it with the page's picture,
 /// if one fits, until the new page paints. A picture left from an older
 /// navigation gives way, since it shows another page. A last frame on a

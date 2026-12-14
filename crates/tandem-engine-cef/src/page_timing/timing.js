@@ -99,8 +99,13 @@
     });
     paint.observe({ type: 'paint', buffered: true });
   } catch (_) {}
+  // A page shown again draws a new frame. Tells the browser once that frame
+  // ran, so a cover over a tab brought back can lift.
   addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') { flush(); return; }
+    requestAnimationFrame(() => setTimeout(() => {
+      try { send('"painted"'); } catch (_) {}
+    }, 0));
   }, true);
   addEventListener('pagehide', flush, true);
   addEventListener('tandem-timing-flush', flush, true);

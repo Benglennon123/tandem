@@ -242,6 +242,14 @@ pub const GHOST_HISTORY: Flag = flag(
     Unset::On,
     "apps/tandem-shell/src/ghost_history.rs",
 );
+/// A loaded tab coming back shows its last frame until its page draws again.
+pub const LIVE_TAB_FRAME: Flag = flag(
+    "TANDEM_LIVE_TAB_FRAME",
+    Kind::Product,
+    "A loaded tab brought to the front shows the picture taken as it hid until its page draws a new frame, for when Chromium dropped the tab's frame on the GPU (CEF patch 0017's `--tandem-saved-frames`).",
+    Unset::Off,
+    "apps/tandem-shell/src/chrome/content.rs",
+);
 /// A site's tabs share a renderer, a few at a time, with CEF patch 0011.
 pub const SHARE_RENDERERS: Flag = flag(
     "TANDEM_SHARE_RENDERERS",
@@ -533,6 +541,7 @@ pub const ALL: &[Flag] = &[
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
     GHOST_HISTORY,
+    LIVE_TAB_FRAME,
     SHARE_RENDERERS,
     PASSKEYS,
     APPROVALS,
