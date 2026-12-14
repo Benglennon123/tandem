@@ -1,0 +1,131 @@
+Adds three switches for measuring memory. Without them nothing changes.
+
+Chromium's FrameEvictionManager keeps the last frame of up to five tabs on
+the GPU, the front tab's included, so switching back to a hidden tab shows
+it at once. Each hidden tab's frame is 20 to 53 MB of IOSurface in the GPU
+process. A frame nobody locks is dropped after 5 minutes. No switch or
+feature changes either number.
+
+--tandem-saved-frames=N keeps at most N frames instead of min(5, 2 + RAM /
+256 MB). --tandem-frame-cull-secs=N drops an unlocked frame after N seconds
+instead of 5 minutes. The constant stays for Chromium's tests.
+
+--tandem-discardable-limit-mb=N caps the browser's discardable shared memory
+at N MB instead of 512. The renderers' decoded images live there.
+
+All three are read in the browser process, from its command line.
+
+diff --git a/components/discardable_memory/service/discardable_shared_memory_manager.cc b/components/discardable_memory/service/discardable_shared_memory_manager.cc
+index c080d04bbd..3ad7eccc88 100644
+--- a/components/discardable_memory/service/discardable_shared_memory_manager.cc
++++ b/components/discardable_memory/service/discardable_shared_memory_manager.cc
+@@ -169,6 +169,17 @@ class DiscardableMemoryImpl : public base::DiscardableMemory {
+ uint64_t GetDefaultMaxBytes() {
+   const uint64_t kMegabyte = 1024ull * 1024;
+ 
++  // tandem: --tandem-discardable-limit-mb=N caps discardable memory, the
++  // renderers' decoded images among it, at N MB instead of 512.
++  uint64_t tandem_limit_mb = 0;
++  if (base::StringToUint64(
++          base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++              "tandem-discardable-limit-mb"),
++          &tandem_limit_mb) &&
++      tandem_limit_mb > 0) {
++    return tandem_limit_mb * kMegabyte;
++  }
++
+ #if BUILDFLAG(IS_CASTOS) || BUILDFLAG(IS_CAST_ANDROID)
+   // Bypass IsLowEndDevice() check and fix default_max_bytes to 64MB on
+   // Chromecast devices. Set value here as IsLowEndDevice() is used on some, but
+diff --git a/components/viz/client/frame_eviction_manager.cc b/components/viz/client/frame_eviction_manager.cc
+index 4033491bd1..774a1c02fa 100644
+--- a/components/viz/client/frame_eviction_manager.cc
++++ b/components/viz/client/frame_eviction_manager.cc
+@@ -8,11 +8,13 @@
+ 
+ #include "base/byte_size.h"
+ #include "base/check_op.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/location.h"
+ #include "base/memory/singleton.h"
+ #include "base/memory_coordinator/traits.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/system/sys_info.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -36,6 +38,16 @@ constexpr base::MemoryConsumerTraits kMemoryConsumerTraits(
+ // system queries.
+ size_t GetBaselineMaxSavedFrames() {
+   static const size_t baseline = []() -> size_t {
++    // tandem: --tandem-saved-frames=N keeps at most N frames, the front tab's
++    // included, so N - 1 hidden tabs keep their last frame on the GPU.
++    size_t tandem_frames = 0;
++    if (base::StringToSizeT(
++            base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                "tandem-saved-frames"),
++            &tandem_frames) &&
++        tandem_frames > 0) {
++      return tandem_frames;
++    }
+ #if BUILDFLAG(IS_ANDROID)
+     // If the amount of memory on the device is >= 3.5 GB, save up to 5
+     // frames.
+@@ -57,6 +69,24 @@ size_t CalculateTargetMaxSavedFrames(size_t baseline,
+ 
+ }  // namespace
+ 
++// static
++base::TimeDelta FrameEvictionManager::GetPeriodicCullingDelay() {
++  // tandem: --tandem-frame-cull-secs=N evicts a hidden tab's last frame after
++  // N seconds instead of 5 minutes.
++  static const base::TimeDelta delay = []() {
++    int secs = 0;
++    if (base::StringToInt(
++            base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++                "tandem-frame-cull-secs"),
++            &secs) &&
++        secs > 0) {
++      return base::Seconds(secs);
++    }
++    return kPeriodicCullingDelay;
++  }();
++  return delay;
++}
++
+ FrameEvictionManager::ScopedPause::ScopedPause() {
+   FrameEvictionManager::GetInstance()->Pause();
+ }
+@@ -117,7 +147,7 @@ void FrameEvictionManager::StartFrameCullingTimer() {
+   // Unretained: `idle_frames_culling_timer_` is a member of `this`, doesn't
+   // outlive it, and cancels the task in its destructor.
+   idle_frame_culling_timer_.Start(
+-      FROM_HERE, kPeriodicCullingDelay,
++      FROM_HERE, GetPeriodicCullingDelay(),
+       base::BindOnce(&FrameEvictionManager::CullOldUnlockedFrames,
+                      base::Unretained(this)));
+ }
+@@ -189,7 +219,7 @@ void FrameEvictionManager::CullOldUnlockedFrames() {
+   auto now = clock_->NowTicks();
+   while (!unlocked_frames_.empty() &&
+          (should_cull_all ||
+-          now - unlocked_frames_.back().second >= kPeriodicCullingDelay)) {
++          now - unlocked_frames_.back().second >= GetPeriodicCullingDelay())) {
+     size_t old_size = unlocked_frames_.size();
+     auto* frame = unlocked_frames_.back().first;
+     frame->EvictCurrentFrame();
+diff --git a/components/viz/client/frame_eviction_manager.h b/components/viz/client/frame_eviction_manager.h
+index 1d4a945b07..b45d2813a0 100644
+--- a/components/viz/client/frame_eviction_manager.h
++++ b/components/viz/client/frame_eviction_manager.h
+@@ -94,6 +94,9 @@ class VIZ_CLIENT_EXPORT FrameEvictionManager
+   // it's unlikeky to soon be.
+   static constexpr base::TimeDelta kPeriodicCullingDelay = base::Minutes(5);
+ 
++  // kPeriodicCullingDelay, or --tandem-frame-cull-secs when given.
++  static base::TimeDelta GetPeriodicCullingDelay();
++
+  private:
+   friend struct base::DefaultSingletonTraits<FrameEvictionManager>;
+   FRIEND_TEST_ALL_PREFIXES(FrameEvictionManagerTest, PeriodicCulling);
