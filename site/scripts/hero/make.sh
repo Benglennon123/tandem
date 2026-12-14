@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 python3 "$here/icons.py" "$tmp"
 for mode in light dark; do
   mkdir -p "$tmp/$mode"
-  for step in hero you news asks card working; do
+  for step in hero you asks card working; do
     (cd "$repo" && just snapshot "$tmp/$mode/$step.png" --demo "site-$step" --icons "$tmp" "--$mode")
   done
   python3 "$here/page.py" "$tmp/$mode" "$mode" "$repo/site/src/assets/screens"

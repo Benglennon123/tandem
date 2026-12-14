@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- The app Claude tests in the hero: the last step of a new account's onboarding, as if
+     served from localhost:3000. It has no name or brand, so it reads as your own app. #0 is the invite step filled in, #1 the invites sent.
+     capture.sh shoots both into pages/, at 525 x 600 CSS pixels. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Invite your team</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #17211b; font: 400 14px/1.45 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  header { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 32px; border-bottom: 1px solid #e6ebe7; }
+  .logo { display: flex; align-items: center; gap: 9px; font-weight: 500; font-size: 14px; color: #55615a; }
+  .logo i { width: 9px; height: 9px; border-radius: 50%; background: #3fa66b; }
+  .dev { padding: 2px 9px; border-radius: 999px; background: #f3f6f4; color: #7b877f; font-size: 12px; }
+  main { max-width: 400px; margin: 0 auto; padding-top: 36px; }
+  ol { display: flex; gap: 6px; margin: 0 0 24px; padding: 0; list-style: none; }
+  ol li { flex: 1; height: 4px; border-radius: 2px; background: #2f6b4a; }
+  .step { margin: 0 0 6px; color: #7b877f; font-size: 13px; }
+  h1 { margin: 0 0 8px; font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+  .sub { margin: 0 0 22px; color: #55615a; }
+  .field { display: flex; justify-content: space-between; margin-bottom: 8px; padding: 11px 14px; border: 1px solid #d6ddd8; border-radius: 10px; }
+  .field span { color: #7b877f; }
+  button { width: 100%; height: 48px; margin-top: 14px; border: 0; border-radius: 10px; background: #2f6b4a; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; }
+  .skip { margin-top: 14px; text-align: center; color: #7b877f; font-size: 13px; }
+  .tick { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 20px; border-radius: 50%; background: #e3f1e8; color: #2f6b4a; font-size: 26px; }
+  .sent { margin: 0 0 22px; padding: 2px 14px; border-radius: 10px; background: #f3f6f4; }
+  .sent p { display: flex; justify-content: space-between; margin: 0; padding: 10px 0; }
+  .sent p + p { border-top: 1px solid #e1e7e3; }
+  .sent span { color: #2f6b4a; }
+  .s0 .after, .s1 .before { display: none; }
+</style>
+<header><div class="logo"><i></i>localhost:3000</div><div class="dev">Development</div></header>
+<main>
+  <ol><li></li><li></li><li></li></ol>
+  <div class="before">
+    <p class="step">Step 3 of 3</p>
+    <h1>Invite your team</h1>
+    <p class="sub">They get an email with a link to join your workspace.</p>
+    <div class="field">maya@example.com<span>Member</span></div>
+    <div class="field">li@example.com<span>Member</span></div>
+    <div class="field">tom@example.com<span>Admin</span></div>
+    <button>Send invites</button>
+    <p class="skip">Skip for now</p>
+  </div>
+  <div class="after">
+    <div class="tick">✓</div>
+    <h1>Invites sent</h1>
+    <p class="sub">Three teammates will get an email to join your workspace.</p>
+    <div class="sent">
+      <p>maya@example.com<span>Sent</span></p>
+      <p>li@example.com<span>Sent</span></p>
+      <p>tom@example.com<span>Sent</span></p>
+    </div>
+    <button>Go to workspace</button>
+  </div>
+</main>
+<script>document.documentElement.className = 's' + (location.hash.slice(1) || '0');</script>
+</html>

@@ -1,9 +1,9 @@
-//! The website hero: you browse in your own tabs while Claude books a table in one of
-//! its own, then asks before it completes the booking. Five moments, one per demo:
+//! The website hero: you review a pull request in your own tab while Claude walks an app's
+//! onboarding on localhost in one of its own, then asks before it sends the invites. Four
+//! moments, one per demo:
 //!
-//! - `--demo site-you`: you are on the tandem website, Claude works in the tray.
-//! - `--demo site-news`: you have moved on to Hacker News.
-//! - `--demo site-asks`: Claude's tab waits on you to approve the booking.
+//! - `--demo site-you`: you are on the pull request, Claude works in the tray.
+//! - `--demo site-asks`: Claude's tab waits on you to approve sending the invites.
 //! - `--demo site-card`: you opened Claude's tab, and it asks in its panel.
 //! - `--demo site-working`: you allowed it, and Claude carries on in its tab.
 //!
@@ -12,7 +12,7 @@
 //! - `--demo site-hero`: you are on tandem's repo on GitHub, with no agent at work.
 //!
 //! `--icons <dir>` gives each tab the icon in `<dir>/<host>.png`, so tiles and rows
-//! show icons, not letters. `site/scripts/hero/make.sh` draws all six.
+//! show icons, not letters. `site/scripts/hero/make.sh` draws all five.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -22,10 +22,9 @@ use tandem_core::{Ask, AskKind, Control};
 use tandem_ui_mac::model::{Browser, Section};
 
 /// The demo names this module draws.
-pub(crate) const STEPS: [&str; 6] = [
+pub(crate) const STEPS: [&str; 5] = [
     "site-hero",
     "site-you",
-    "site-news",
     "site-asks",
     "site-card",
     "site-working",
@@ -35,48 +34,41 @@ pub(crate) const STEPS: [&str; 6] = [
 fn ask() -> Ask {
     Ask {
         kind: AskKind::Commit,
-        what: "click \"Complete booking\"".to_owned(),
-        site: "opentable.co.uk".to_owned(),
+        what: "click \"Send invites\"".to_owned(),
+        site: "localhost:3000".to_owned(),
         payment: false,
     }
 }
 
-/// What Claude did before it asks: found a table for two at 19:30 and filled in the
-/// booking, all but its last click.
+/// What Claude did before it asks: signed up, named a workspace and filled in the
+/// invites, all but its last click.
 fn steps() -> Vec<Step> {
-    let search = "www.opentable.co.uk/s";
-    let booking = "www.opentable.co.uk/booking";
+    let app = "localhost:3000";
+    let typed = |name: &str, text: &str| Step::Typed {
+        into: Some(Target::new("textbox", name)),
+        text: Some(text.into()),
+        submitted: false,
+    };
+    let clicked = |name: &str| Step::Clicked {
+        target: Some(Target::new("button", name)),
+    };
     vec![
         Step::Went {
-            to: search.to_owned(),
+            to: format!("{app}/signup"),
         },
-        Step::Typed {
-            into: Some(Target::new("textbox", "Location, Restaurant or Cuisine")),
-            text: Some("italian soho".into()),
-            submitted: true,
-        },
+        typed("Email", "sam@example.com"),
+        clicked("Create account"),
         Step::Landed {
-            title: "Restaurant Booking Availability | OpenTable".into(),
-            place: search.to_owned(),
+            title: "Name your workspace".into(),
+            place: format!("{app}/onboarding"),
         },
-        Step::ReadPart {
-            part: None,
-            query: Some("a table for 2 at 19:30".into()),
-        },
-        Step::Clicked {
-            target: Some(Target::new("link", "19:30")),
-        },
+        typed("Workspace", "Acme"),
+        clicked("Continue"),
         Step::Landed {
-            title: "Pasta Evangelists Soho".into(),
-            place: format!("{booking}/specials"),
+            title: "Invite your team".into(),
+            place: format!("{app}/onboarding/invite"),
         },
-        Step::Clicked {
-            target: Some(Target::new("button", "Standard booking")),
-        },
-        Step::Landed {
-            title: "OpenTable - Complete your booking".into(),
-            place: format!("{booking}/details"),
-        },
+        typed("Emails", "maya@, li@, tom@"),
         Step::Read,
     ]
 }
@@ -112,8 +104,8 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
         } else {
             (
                 Section::Tabs,
-                "https://tandem-browser.com/",
-                "tandem, a calm Mac browser",
+                "https://github.com/Benglennon123/tandem/pull/491",
+                "Ask before a site reaches the local network #491",
             )
         },
         (
@@ -130,31 +122,37 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
         add_icons(&mut b, icons)?;
         return Ok(b);
     }
-    let table = b.open_agent_tab(
+    let onboarding = b.open_agent_tab(
         "claude",
-        "https://www.opentable.co.uk/booking/details",
-        "Table for 2, Fri 19:30",
+        "http://localhost:3000/onboarding/invite",
+        "Invite your team",
     );
     for done in steps() {
-        b.push_step(table, done)?;
+        b.push_step(onboarding, done)?;
     }
-    if step != "site-you" && step != "site-news" {
-        b.set_control(table, Control::AwaitingApproval { ask: ask() })?;
+    if step != "site-you" {
+        b.set_control(onboarding, Control::AwaitingApproval { ask: ask() })?;
     }
     if step == "site-working" {
-        // You allowed it, so it clicks and carries on.
-        b.set_control(table, Control::Agent)?;
+        // You allowed it, so it clicks and lands on the invites sent.
+        b.set_control(onboarding, Control::Agent)?;
         b.push_step(
-            table,
+            onboarding,
             Step::Clicked {
-                target: Some(Target::new("button", "Complete booking")),
+                target: Some(Target::new("button", "Send invites")),
+            },
+        )?;
+        b.push_step(
+            onboarding,
+            Step::Landed {
+                title: "Invites sent".into(),
+                place: "localhost:3000/onboarding/done".to_owned(),
             },
         )?;
     }
     b.activate(match step {
-        "site-you" => ids[5],
-        "site-card" | "site-working" => table,
-        _ => ids[6],
+        "site-card" | "site-working" => onboarding,
+        _ => ids[5],
     })?;
     add_icons(&mut b, icons)?;
     Ok(b)

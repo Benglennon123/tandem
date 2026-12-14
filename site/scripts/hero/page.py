@@ -4,9 +4,10 @@
 # Reads <snapshot dir>/<step>.png for each step, and writes <out dir>/hero-<step>-<mode>.<hash>.webp,
 # and hero-<mode>.<hash>.webp from hero.png for the browser section's everyday window.
 # The hash of the content is in the name, so a browser never shows a cached old frame.
-# With light, it also writes hero-news.<hash>.webp, Hacker News taller than its pane, which
-# HeroWindow.astro scrolls over the frames. Every position is in the snapshots'
-# 2560 x 1640 pixels. HeroWindow.astro uses the same numbers, so change both together.
+# It also writes hero-page-<files|file|more>-<mode>.<hash>.webp: your page at the later
+# stops of your review, which HeroWindow.astro lays over the first frame as you click.
+# Every position is in the snapshots' 2560 x 1640 pixels. HeroWindow.astro uses the same
+# numbers, so change both together.
 import glob
 import hashlib
 import io
@@ -63,18 +64,18 @@ def frame(step, fill):
     save(im, f'hero-{step}-{mode}')
 
 
-blank = lambda im, snap: None
-frame('you', lambda im, snap: put(im, page(f'tandem-{mode}.webp'), SHEET, RADIUS))
-frame('news', blank)   # Hacker News scrolls over these two as its own layer.
-frame('asks', blank)
-frame('card', lambda im, snap: put(im, page('table.webp'), AGENT))   # It asks in its panel.
-frame('working', lambda im, snap: put(im, page('table.webp'), AGENT))
+# You review the pull request: its conversation first, deep in one file once Claude asks.
+review = lambda stop: page(f'review-{stop}-{mode}.webp')
+frame('you', lambda im, snap: put(im, review('c'), SHEET, RADIUS))
+frame('asks', lambda im, snap: put(im, review('e'), SHEET, RADIUS))
+# Claude's tab: the invite step while it asks in its panel, then the invites sent.
+frame('card', lambda im, snap: put(im, page('invite.webp'), AGENT))
+frame('working', lambda im, snap: put(im, page('sent.webp'), AGENT))
+# The stops between: Files changed, one file, more of that file. Each fills your sheet.
+for stop, name in [('f', 'files'), ('j', 'file'), ('e', 'more')]:
+    save(review(stop).crop((0, 0, SHEET[2] - SHEET[0], SHEET[3] - SHEET[1])), f'hero-page-{name}-{mode}')
 # The browser section's everyday window: GitHub fills your sheet. Saved as hero-<mode>.
 hero = Image.open(os.path.join(snaps, 'hero.png')).convert('RGB')
 put(hero, page(f'page-{mode}.webp'), SHEET, RADIUS)
 lights(hero)
 save(hero, f'hero-{mode}')
-if not dark:
-    news = page('news.webp')
-    # Its last scroll stop is 640 px down, so keep no more than that and one pane.
-    save(news.crop((0, 0, SHEET[2] - SHEET[0], min(news.height, 640 + SHEET[3] - SHEET[1]))), 'hero-news')
