@@ -617,9 +617,7 @@ impl ContentSource for CefContent {
         // TANDEM_LIVE_TAB_FRAME: cover a loaded tab with its last frame until it
         // draws, in case Chromium dropped its frame on the GPU.
         if tandem_core::flags::LIVE_TAB_FRAME.is_on() && self.pages.borrow().contains_key(&tab) {
-            if let Some(view) = crate::picture_book::view_of(tab) {
-                crate::veils::cover_shown(tab, &view, view.mtm());
-            }
+            crate::veils::cover_shown(tab);
         }
         crate::last_frames::forget(tab);
         let shown = Arc::clone(&self.shown);
