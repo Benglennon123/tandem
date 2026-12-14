@@ -1,0 +1,7 @@
+# The pages `just scroll-bench --blank-tiles --pages <this file>` fast scrolls for
+# blank tiles: a long gallery of large pictures, served locally, then a live
+# article with many images. Neither has the frame probe, so they get no
+# smoothness numbers. The live page changes over time, so compare its counts
+# within one night only. Change the list in its own commit.
+http://gallery.localhost:{port}/gallery.html
+https://en.wikipedia.org/wiki/United_States

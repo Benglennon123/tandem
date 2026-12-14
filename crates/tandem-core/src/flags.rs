@@ -242,6 +242,14 @@ pub const GHOST_HISTORY: Flag = flag(
     Unset::On,
     "apps/tandem-shell/src/ghost_history.rs",
 );
+/// A loaded tab coming back shows its last frame until its page draws again.
+pub const LIVE_TAB_FRAME: Flag = flag(
+    "TANDEM_LIVE_TAB_FRAME",
+    Kind::Product,
+    "A loaded tab brought to the front shows the picture taken as it hid until its page draws a new frame, for when Chromium dropped the tab's frame on the GPU (CEF patch 0017's `--tandem-saved-frames`).",
+    Unset::Off,
+    "apps/tandem-shell/src/chrome/content.rs",
+);
 /// A site's tabs share a renderer, a few at a time, with CEF patch 0011.
 pub const SHARE_RENDERERS: Flag = flag(
     "TANDEM_SHARE_RENDERERS",
@@ -249,6 +257,14 @@ pub const SHARE_RENDERERS: Flag = flag(
     "Up to 3 tabs of one site share a renderer process while it stays under 2 GB, so a crash or End reaches at most 3 tabs. Agents' tabs never share. Needs CEF patch 0011.",
     Unset::Off,
     "crates/tandem-engine-cef/src/share_renderers/mod.rs",
+);
+/// Lets the video capture process exit once no page listens for camera changes.
+pub const RELEASE_VIDEO_CAPTURE: Flag = flag(
+    "TANDEM_RELEASE_VIDEO_CAPTURE",
+    Kind::Product,
+    "Lets the video capture process, about 12 MB, exit 15 s after the last page stops listening for `devicechange` and nothing captures. It starts again on the next enumeration. Set it to 0 to keep the process until quit.",
+    Unset::On,
+    "crates/tandem-engine-cef/src/video_capture_release.rs",
 );
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
@@ -370,7 +386,15 @@ pub const BENCH_FRONT_SECS: Flag = flag(
     Kind::Hook,
     "Counts the app as in front for this many seconds, so idle relief waits.",
     Unset::Means("0"),
-    "apps/tandem-shell/src/chrome/relief.rs",
+    "apps/tandem-shell/src/chrome/relief/mod.rs",
+);
+/// Frees caches while tandem is in front and nobody has touched it for a while.
+pub const FRONT_RELIEF_SECS: Flag = flag(
+    "TANDEM_FRONT_RELIEF_SECS",
+    Kind::Product,
+    "Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds. 0 turns it off.",
+    Unset::Means("10"),
+    "apps/tandem-shell/src/chrome/relief/front.rs",
 );
 /// The energy benchmark puts the window off screen.
 pub const BENCH_OFF_SCREEN: Flag = flag(
@@ -533,7 +557,9 @@ pub const ALL: &[Flag] = &[
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
     GHOST_HISTORY,
+    LIVE_TAB_FRAME,
     SHARE_RENDERERS,
+    RELEASE_VIDEO_CAPTURE,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
@@ -549,6 +575,7 @@ pub const ALL: &[Flag] = &[
     INSTANT_DRIVER,
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
+    FRONT_RELIEF_SECS,
     BENCH_OFF_SCREEN,
     BENCH_MINIMIZE_SECS,
     BENCH_DAY,

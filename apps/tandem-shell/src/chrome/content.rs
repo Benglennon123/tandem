@@ -255,6 +255,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     can_go_forward,
                 } => {
                     problems::history_changed(tab, can_go_back);
+                    super::relief::front::page_activity();
                     if !loading {
                         crate::veils::loaded(tab);
                         crate::picture_book::loaded(tab);
@@ -607,6 +608,7 @@ impl ContentSource for CefContent {
     }
 
     fn tab_shown(&mut self, tab: TabId) {
+        super::relief::front::page_activity();
         if !self.kind.is_private() {
             super::reloads::shown(tab);
             super::served::shown(tab);
@@ -614,6 +616,11 @@ impl ContentSource for CefContent {
         lock(&self.shown).insert(tab);
         crate::picture_book::shown(tab, true);
         crate::ghost_history::shown(tab, true);
+        // TANDEM_LIVE_TAB_FRAME: cover a loaded tab with its last frame until it
+        // draws, in case Chromium dropped its frame on the GPU.
+        if tandem_core::flags::LIVE_TAB_FRAME.is_on() && self.pages.borrow().contains_key(&tab) {
+            crate::veils::cover_shown(tab);
+        }
         crate::last_frames::forget(tab);
         let shown = Arc::clone(&self.shown);
         self.with_page(tab, move |page| {

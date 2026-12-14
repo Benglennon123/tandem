@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery</title>
+<style>
+  body { margin: 0; background: #222; }
+  .grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+  .grid img { width: 620px; height: 413px; object-fit: cover; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script>
+  // A long gallery for blank tiles: 120 different large pictures down about
+  // 25000 px, so a fast scroll keeps meeting images to decode and raster.
+  // `window.building` stays true until every picture has loaded.
+  window.building = true;
+  const rand = seeded(7);
+  const grid = document.getElementById('grid');
+  const count = 120;
+  let loaded = 0;
+  for (let i = 0; i < count; i++) {
+    const img = pictureImage(rand, 1000, 666);
+    img.onload = img.onerror = () => { if (++loaded === count) window.building = false; };
+    grid.appendChild(img);
+  }
+</script>
+</body>
+</html>

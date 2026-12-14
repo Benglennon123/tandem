@@ -83,11 +83,14 @@ pub(crate) trait Hands {
 pub(crate) struct Tandem {
     reader: BufReader<UnixStream>,
     writer: UnixStream,
+    /// Rest on an unloaded tab's row before the press, as a pointer does. Off,
+    /// the press comes cold, as a keyboard switch does.
+    hover: bool,
 }
 
 impl Tandem {
     /// Connects to the driver at `socket`, waiting for the app to listen.
-    pub(crate) fn connect(socket: &Path) -> anyhow::Result<Self> {
+    pub(crate) fn connect(socket: &Path, hover: bool) -> anyhow::Result<Self> {
         let deadline = Instant::now() + Duration::from_secs(20);
         let stream = loop {
             match UnixStream::connect(socket) {
@@ -102,6 +105,7 @@ impl Tandem {
         Ok(Self {
             writer: stream.try_clone()?,
             reader: BufReader::new(stream),
+            hover,
         })
     }
 
@@ -147,8 +151,10 @@ impl Hands for Tandem {
     }
 
     fn return_unloaded(&mut self, host: &str, _url: &str) -> anyhow::Result<Opened> {
-        self.act(&format!("hover {host}"))?;
-        std::thread::sleep(ROW_REST);
+        if self.hover {
+            self.act(&format!("hover {host}"))?;
+            std::thread::sleep(ROW_REST);
+        }
         let (input, note) = self.act(&format!("select {host}"))?;
         Ok(opened(input, &note))
     }

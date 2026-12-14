@@ -43,9 +43,12 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_DISCARD_KEEPS_HISTORY` | An unloaded tab keeps its back and forward history: Chromium discards its page and keeps the browser, as Chrome's tab discarding does. Needs CEF patch 0009. | On | `crates/tandem-engine-cef/src/embed/discard.rs` |
 | `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. `0` turns it off. | On | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` |
 | `TANDEM_GHOST_HISTORY` | Back and forward to a page the back/forward cache let go show its picture at once, from the picture book or as it was left scrolled, until it paints. Needs `TANDEM_PICTURE_BOOK` for pages left at their top. | On | `apps/tandem-shell/src/ghost_history.rs` |
+| `TANDEM_LIVE_TAB_FRAME` | A loaded tab brought to the front shows the picture taken as it hid until its page draws a new frame, for when Chromium dropped the tab's frame on the GPU (CEF patch 0017's `--tandem-saved-frames`). | Off | `apps/tandem-shell/src/chrome/content.rs` |
 | `TANDEM_SHARE_RENDERERS` | Up to 3 tabs of one site share a renderer process while it stays under 2 GB, so a crash or End reaches at most 3 tabs. Agents' tabs never share. Needs CEF patch 0011. | Off | `crates/tandem-engine-cef/src/share_renderers/mod.rs` |
+| `TANDEM_RELEASE_VIDEO_CAPTURE` | Lets the video capture process, about 12 MB, exit 15 s after the last page stops listening for `devicechange` and nothing captures. It starts again on the next enumeration. Set it to 0 to keep the process until quit. | On | `crates/tandem-engine-cef/src/video_capture_release.rs` |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` |
+| `TANDEM_FRONT_RELIEF_SECS` | Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds. 0 turns it off. | 10 | `apps/tandem-shell/src/chrome/relief/front.rs` |
 
 ### Test switches
 
@@ -69,7 +72,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_TYPE_SCRIPT` | Types each line of this file into the command bar and presses Return. | No probe | `crates/tandem-ui-mac/src/mac/controller/type_probe.rs` |
 | `TANDEM_INSTANT_DRIVER` | Listens on this socket for the instant benchmark's acts: the command bar and switching tabs. | No driver | `crates/tandem-ui-mac/src/mac/controller/instant_driver.rs` |
 | `TANDEM_BENCH_WINDOW` | Fixes the first window's size, such as `1280x820`, and keeps it out of the saved frame. | The saved frame | `crates/tandem-ui-mac/src/model/windows.rs` |
-| `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief.rs` |
+| `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief/mod.rs` |
 | `TANDEM_BENCH_OFF_SCREEN` | With a background launch, puts the first window far off screen instead of in front of other apps. | Off | `apps/tandem-shell/src/unattended.rs` |
 | `TANDEM_BENCH_MINIMIZE_SECS` | Minimizes every window this many seconds after launch, behind other apps first. | Never | `apps/tandem-shell/src/unattended.rs` |
 | `TANDEM_BENCH_DAY` | Runs a day of browsing from this script file. `just mem-day` writes it. | No script runs | `apps/tandem-shell/src/chrome/bench_day.rs` |

@@ -10,6 +10,8 @@
 
 use std::cell::RefCell;
 
+pub(crate) mod front;
+
 /// Inactive checks in a row before caches are first freed.
 const AWAY_CHECKS: u32 = 2;
 
@@ -54,6 +56,14 @@ pub(super) fn check(minute: u64) {
     if AWAY.with(|a| a.borrow_mut().observe(active)) {
         tandem_engine_cef::pressure::relieve_memory();
     }
+}
+
+/// Whether the app counts as in front `secs` seconds after launch: active, or
+/// held in front by the benchmark. Call on the main thread.
+fn in_front(secs: f64) -> bool {
+    let front: Option<f64> = std::env::var(FRONT_ENV).ok().and_then(|s| s.parse().ok());
+    front.is_some_and(|f| secs < f)
+        || objc2_app_kit::NSRunningApplication::currentApplication().isActive()
 }
 
 /// Whether the check at `minute` falls inside the benchmark's `front` seconds.

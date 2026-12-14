@@ -271,8 +271,9 @@ web-bench *ARGS:
 # the browser's own smooth scroll, the same script in every browser. Windows show without
 # focus for about a minute a run, so the human runs it with other browsers; agents may run
 # tandem alone. Build first with `just bundle-shell --release`. Pass --browser tandem
-# --browser chrome --browser zen, --runs 3, --front to focus each browser. Holds the
-# measurement lock. See docs/performance.md.
+# --browser chrome --browser zen, --runs 3, --front to focus each browser. Pass
+# --blank-tiles --pages apps/tandem-memstat/bench/fixtures/tiles.txt to count frames
+# with blank tiles in fast scrolls. Holds the measurement lock. See docs/performance.md.
 [positional-arguments]
 scroll-bench *ARGS:
     cargo build -q --release -p tandem-memstat --bin tandem-scrollbench

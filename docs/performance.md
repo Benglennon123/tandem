@@ -269,6 +269,40 @@ Keep in mind:
 - A window covered by another app's window may draw less often in some browsers. Run on a quiet screen, or pass `--front`, which takes the screen.
 - Firefox and Zen round timestamps to 1 ms by default. A gap counts as a miss only past 1.5 frames, so the rounding does not count as a miss.
 
+#### Blank tiles
+
+A fast scroll can outrun raster. Then part of a frame shows no page, only the background, until its tiles are drawn. Chromium calls this checkerboarding. Memory savings make it more likely: fewer tiles kept ahead of the scroll, decoded images thrown away, a smaller GPU budget. `--blank-tiles` counts it, so a memory change can show it costs no feel.
+
+```sh
+just scroll-bench --blank-tiles --pages apps/tandem-memstat/bench/fixtures/tiles.txt  # the guard, about 2 min a run
+just scroll-bench --blank-tiles                                                       # the four probe pages too
+```
+
+After each page's probe finishes, or 8 s after a page without the probe opens, the benchmark attaches over DevTools. It waits for the page to load and scrolls it to the top. Then it sends wheel gestures with `Input.synthesizeScrollGesture`: two at 3000 px a second and two at 8000, each down 15000 px or to the end of the page. Each gesture runs inside its own trace of the `benchmark` category. Chromium's compositor reports every run of wheel scroll frames as a `FrameSequenceTrackerV3` event, with the frames the display expected and how many were checkerboarded. The benchmark adds up the `WheelScroll` reports. Each page stays in front 35 s longer to make room. The probe never runs with DevTools attached, so its numbers are the same as without the flag.
+
+The summary prints checkerboarded over expected frames for each page and run, and the median share. The JSON also keeps, for each page, frames that waited on raster (`need_raster`, such as an image still decoding), frames that waited on the main thread to record (`need_record`) and dropped frames.
+
+`tiles.txt` holds two pages without the probe:
+
+- `gallery.html`, 120 different 1000 by 666 pictures down about 25000 px. It sets `window.building` until every picture has loaded, and the benchmark waits for that.
+- The live English Wikipedia article on the United States, long and full of images. It changes over time, so compare its counts within one night only.
+
+Keep in mind:
+
+- tandem gets a `--remote-debugging-port` only with the flag. Chrome and other Chromium browsers work the same way. Firefox and Zen get no count.
+- Chromium reports a sequence only once it has 100 expected frames, and holds a shorter one to merge into the next. The four fixture pages are short, so their 8000 px a second gestures are often held and their counts are low. Use `tiles.txt` as the guard.
+- Tracing costs some frames of its own, the same in every run. Compare counts with the flag on both sides, never with a trace taken some other way.
+- It works with the window behind the human's, as the rest of the benchmark does.
+
+Baseline, December 14 2026, `tiles.txt`, 3 runs of tandem alone, release bundle of `main`, M4 Pro MacBook Pro at 120 Hz, window in the background. Each page had about 1650 expected frames a run, from 4 reports. Every blank frame waited on raster, none on the main thread.
+
+| Page | Checkerboarded frames per run | Median |
+| --- | --- | --- |
+| gallery | 1, 3, 0 | 0.06% |
+| Wikipedia | 5, 4, 4 | 0.24% |
+
+So 0 to 5 blank frames in about 1650 is noise. A change that brings a page past about 10 is worth a second look. The four probe pages showed 0 in one run.
+
 ### Pages from the command bar
 
 Every page Return opens from the command bar logs one `what=command open` line at debug, under `tandem::perf`:
@@ -317,7 +351,7 @@ just instant-bench --pointer human --ab "" "FLAG=1" "FLAG=2"  # B and C minus A
 
 The benchmark follows the tab's pages through its tab target, as Puppeteer does, since Chromium refuses to prerender in a page with its own DevTools session. When the page it follows detaches before a prerendered page takes its place, it attaches the tab again and follows the shown page. Before, it lost the page, and the click counted as missed though the tab showed it. The replay counts what each click costs the site: every request from the start of the pointer's way to the end of back and forward, and of those the prefetches, by their `Sec-Purpose: prefetch` header. A prerendered page's own subresources say `prefetch;prerender` too, and only its document counts. A prefetch of anything but the clicked link, or a second one of it, is wasted. It prints these per click. A prefetch that Chromium cancels before it is sent costs the site nothing and is not counted.
 
-`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). Before that press the pointer rests on the row for 216 ms, the way and rest a link click gets. Both browsers wait it, and tandem hears the hover, so it loads the tab ahead. A tab that loaded again under the resting pointer counts from its live page, served `ahead`. The log line `unloaded return phases` gives each reload's start, request, first byte and first paint, from the press. The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
+`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). Before that press the pointer rests on the row for 216 ms, the way and rest a link click gets. Both browsers wait it, and tandem hears the hover, so it loads the tab ahead. A tab that loaded again under the resting pointer counts from its live page, served `ahead`. `--no-row-hover` presses the row cold, as a keyboard switch comes: nothing loads ahead, and a return covered with its last frame counts from that frame, served `frame`, with the live page's time kept beside it. The log line `unloaded return phases` gives each reload's start, request, first byte and first paint, from the press. The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
 
 `--phases walk` runs the history walk, which the default phases leave out. In one tab it opens each site's start page and clicks its link, without timing them, then goes back one step at a time to the first page (`walk back`) and forward again to the last (`walk forward`). Each step is timed as back and forward are. One step, as the link phase takes, rarely misses the back/forward cache. Deeper steps show where a small cache runs out. A step the cache did not serve keeps Chromium's reasons, from the DevTools event `Page.backForwardCacheNotUsed`, which every Chromium browser sends. The summary gives each browser's hit rate, back steps by depth, and the reasons counted. Six sites make 22 steps, about 20 s a run. A step tandem covers with the entry's picture (`TANDEM_GHOST_HISTORY`) counts from the chrome's frame that showed it, keeps the live page's paint as `live_ms`, and is counted under `ghosts`. `--ab` takes `TANDEM_CHROMIUM_SWITCHES=...` too, added to the switches each run sets, such as `--enable-features=BackForwardCacheSize:cache_size/4`.
 
@@ -809,7 +843,7 @@ It is the same benchmark as `just mem-bench`, with `--quick`:
 Keep in mind:
 
 - Pages are on screen for 1 second each, then sit behind the next. That is less painting than real use, so GPU numbers read low. Confirm a win with `just mem-bench` on live sites before you claim it.
-- The news fixture's ad and tracker frames, `ads.localhost` and `tracker.localhost`, match EasyList, so tandem's built-in blocking stops them and runs two fewer renderers. See [the request path](#the-request-path-december-2026). Other fixtures have nothing to block.
+- The news fixture's ad and tracker frames, `ads.localhost` and `tracker.localhost`, match EasyList. Since December 5 2026 the benchmark turns tandem's blocking off on fixture pages, for fairness (`tandem_settings` in `apps/tandem-memstat/src/browser.rs`). So they run in two renderers of about 18 MB each, which a person with blocking on never has. See Fairness under [comparing browsers](#comparing-browsers). Other fixtures have nothing to block.
 - A difference smaller than the range between runs is noise. Add runs before you trust it.
 - Change a fixture page in its own commit. Results from different fixtures do not compare.
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
@@ -1191,6 +1225,22 @@ Not yet done:
 - `just mem-bench` measures it in its idle phase, where tandem is in the background and frees caches about two minutes in. The saving holds only while tandem is in the background, so say so wherever the number is shown.
 - While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
 
+#### Freeing caches in front
+
+`TANDEM_FRONT_RELIEF_SECS=N`, 10 by default since December 14 2026 and 0 for off, sends the same notification while tandem is in front (`chrome::relief::front`). It fires once there has been no input for N seconds, read with `CGEventSourceSecondsSinceLastEventType`, and no page load or tab switch either. It fires once per quiet stretch, and again every 5 minutes while the stretch lasts.
+
+Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternating, on CEF 158.0.7 with patch 0017:
+
+| Change | Total | What moved | Verdict |
+| --- | --- | --- | --- |
+| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB (-7%): 1076 MB (1069 to 1091) against 1153 MB (1150 to 1238) | Browser 167 to 77 MB, GPU 595 to 574 MB. Renderers flat | Win. On by default since December 14 2026. |
+| `--tandem-discardable-limit-mb=64` (patch 0017) | -1 MB: 1152 MB (1151 to 1183) | Nothing. Browser still 167 MB | Noise. |
+
+- The discardable limit purges only unlocked memory. Renderers keep their decoded images locked in the compositor's image cache, so a cap never reaches them. Pressure works because renderers drop that cache first. 32 and 128 MB were not measured after 64 MB moved nothing.
+- Blank tiles: a fast scroll of the English Wikipedia United States article over DevTools, right after a relief, checkerboarded 157 and 91 frames against 141 to 151 for the baseline. No added blank tiles.
+- `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
+- Not yet measured: the first paint of an image heavy hidden tab selected right after a relief. Renderers barely shrink, so most of what goes is the browser's share of decoded images. Try 20 and 30 s too.
+
 #### The back/forward cache
 
 Chromium keeps up to six pages per tab in its back/forward cache for ten minutes, so going back is instant. A cached page is frozen, but it keeps its renderer, its script heap and the tiles of its last frame on the GPU. Since December 2026 tandem keeps two pages per tab (`BackForwardCacheSize:cache_size/2`, in `switches::ENABLED_FEATURES`). Going back once or twice stays instant. Going back three or more pages loads the page again, from the HTTP cache where it can.
@@ -1217,9 +1267,55 @@ Read from memory-infra dumps (`Tracing.requestMemoryDump` over DevTools) of the 
 
 - The GPU process held 437 MB 85 s after the last tab. `iosurface` was 245 MB: one shared image client per renderer, plus 48 MB for the display. The front tab held its tiles, and each of the five hidden tabs still held its last frame, 20 to 53 MB each, which makes switching back to it instant. `gpu/angle/metal` reported 410 MB, but it counts the same surfaces again, and fell with them.
 - Chromium keeps a hidden tab's last frame for minutes. A moderate pressure notification freed one hidden tab's frame, 20 MB, not all five. Only the oldest one had gone 5 minutes in. `ScalableFrameEviction`, `EvictionUnlocksResources` and `HideDelegatedFrameHostMac`, turned on or off, changed nothing, within 10 MB. No switch or CEF call frees one tab's frame, so freeing them while tandem is in front would cost instant tab switches anyway. Not pursued. Hidden tabs unload after 10 minutes, which frees their frame with them.
+- Since December 14 2026, CEF patch 0017 adds `--tandem-saved-frames=N` and `--tandem-frame-cull-secs=N`, which set how many tabs keep their last frame and how soon a hidden one lets it go. It also adds `--tandem-discardable-limit-mb=N` for the browser's discardable memory. Without them nothing changes. Measured on `just mem-quick --off-screen`, 6 tabs, 3 runs each against a baseline in the same batch, CEF 158:
+
+| Switch | Total | What moved | Feel | Verdict |
+| --- | --- | --- | --- | --- |
+| `--tandem-saved-frames=1` | -102 MB (-9%): 1050 MB, 1045 to 1058, against 1151, 1143 to 1251 | GPU 594 to 491 MB | Tab return 2 ms p50, 5 ms p95, against 3 and 88 ms, 3 rounds. Blank flash not measured, see below | Behind the switch. The human decides. |
+| `--tandem-saved-frames=2` | -57 MB (-5%): 1095 MB, 1094 to 1114 | GPU 594 to 532 MB | Not measured apart | Behind the switch. |
+| `--tandem-saved-frames=3` | +13 MB | Nothing | | Noise. |
+| `--tandem-frame-cull-secs=30`, 75 s settle | -94 MB (-9%): 904 MB, 900 to 913, against 998, 973 to 1007 | GPU 471 to 372 MB | Not measured apart | Behind the switch. The human decides. |
+| `--tandem-frame-cull-secs=60`, 75 s settle | -13 MB | Nothing | | Noise at this settle. The oldest hidden tab was only about 80 s away. |
+
+- The saving is well short of the 363 MB of IOSurface the GPU process held. Most of it is not hidden tabs' frames on these pages.
+- `TANDEM_ONE_LIVE_PAGE` already unloads quiet hidden tabs after 120 s. So in real use the switches matter mostly in the first two minutes and for the tab left last. `mem-quick` holds 30 s, so it reads high.
+- The instant benchmark's `tab return` times the page's first animation frame after it turns visible. That frame runs at once whether or not the GPU kept the tab's last frame, so it cannot show a blank. A probe of the page view's layers from the browser process cannot see it either: Chromium draws the page in the GPU process and the browser shows it through a `CALayerHost`. Whether a switch to a tab with no saved frame flashes blank needs a human eye or a capture of the window.
+- `TANDEM_LIVE_TAB_FRAME`, off by default, covers a loaded tab brought back with the picture taken as it hid, until the page tells the browser it drew a frame after turning visible. It worked in the instant benchmark: the cover lifted after about 130 ms. It hides a blank if there is one, but it also shows a picture over a live page that would have shown at once.
+
 - The GPU process peaks while pages load and raster, then falls: 620 MB at 60 s, 438 MB at 180 s, in the same run. The human's live session read 544 MB after a 1057 MB peak. A peak is not resident memory.
 - The 60 MB media process is Chromium's Widevine CDM. It starts only when a page creates `MediaKeys`, and exits within 5 s once no page holds them. A page left in the back/forward cache still holds them, and with it the CDM, for up to ten minutes. In a live session, a tab such as Spotify that sets up DRM on load keeps it alive while it is open. Chrome does the same. Nothing to change in tandem beyond the cache limit above.
 - Extra renderers beyond one per tab are cross-site frames, the spare renderer (about 13 MB) and pages in the back/forward cache. With the helper extension off, no renderer ran with `--extension-process`.
+
+#### What the rest of the GPU process holds, December 2026
+
+Measured on December 14 2026 on a release bundle against CEF with patch 0017, `--tandem-saved-frames=1`, so no hidden tab keeps its last frame. Memory-infra dumps 40 s after launch, with tabs 1 s apart in the background, one run each: the six quick pages, then each page alone. `just mem-quick` read the GPU process at 489 MB on this setup (range 1048 to 1069 MB in total), against 591 MB without the switch.
+
+| Owner | MB | How we know |
+| --- | --- | --- |
+| The front tab's tiles | 67 | Its shared image client, 12 tiles of 5.6 MB. The same 67 MB for the article and forum pages alone, 62 for photos, 34 for news, 99 for the app. |
+| The hidden map page's WebGL drawing buffers | 88 | Its client: four 22 MB buffers, kept while hidden. With the map page in front, the front client read 132 MB. |
+| The map page's Metal resources in ANGLE | about 280 | `gpu/angle/metal` read 356 MB for the map page alone, 77 MB for the forum page alone. `ioaccelerator` 75 against 15. The page uploads 64 MB of textures. |
+| ANGLE and Metal for any page | about 75 | `gpu/angle/metal` and `ioaccelerator` for a light page alone. |
+| Window buffers | 66, not resident off screen | `gpu/viz_buffer_queue`: three 22 MB buffers. Resident IOSurface for one page matched its tiles alone, so off screen windows never touch them. On screen they count. |
+| Malloc, Dawn, Skia, shared memory | about 60 | 26, 8, 5 and 20 MB. |
+
+- So nearly half the GPU process on the fixtures is the one WebGL page, and almost all of it stays while the page is hidden. The textures belong to the page, so only losing the WebGL context or unloading the tab frees them. Hidden tabs unload after 10 minutes.
+- The photos page holds no more than a text page in the GPU process. Its decoded images do not show in the GPU process. Skia and Dawn caches are under 15 MB together.
+- `gpu/angle/metal` counts IOSurfaces that ANGLE wraps as well, so it overlaps `iosurface`. Read it as differences between runs, not a share of the total.
+
+| Switch, on top of `--tandem-saved-frames=1` | Total | Range | Verdict |
+| --- | --- | --- | --- |
+| None (baseline) | 1062 MB | 1048 to 1069 | |
+| `--enable-features=GraphiteVizMemoryAssistant` | -2 MB | 1051 to 1061 | Noise. |
+| `--disable-accelerated-2d-canvas` | -19 MB, GPU -20, renderers +15 | 1042 to 1057 | Noise, and canvas moves to the CPU. Peak fell 186 MB. |
+| `--enable-features=ANGLEPurgeableBufferPool` | 0 MB, GPU 494 against 494 | 1048 to 1073 | Noise. One dump showed the hidden map page's buffers 88 to 66 MB, but the 3 runs did not. |
+| `--enable-features=ClearCanvasResourcesInBackground` | +5 MB | 1040 to 1081 | Noise. GPU 497 against 494. |
+| `--enable-features=VizBufferQueueDiscardOnVisibilityChange` | 0 MB | 1037 to 1068 | Noise here, since off screen window buffers are not resident anyway. It may matter on screen when the window hides. Not measured. |
+| `--enable-features=ReclaimPrepaintTilesWhenIdle` | -10 MB, GPU unchanged | 1043 to 1049 | Noise. |
+
+The last four ran in a second batch with its own baseline, 1041 to 1055 MB. No switch freed GPU memory without a cost, so no feel check ran.
+
+A hidden WebGL page keeps all its drawing buffers. A CEF patch could drop them while the page is hidden: in `third_party/blink/renderer/platform/graphics/gpu/drawing_buffer.cc`, have `DrawingBuffer::SetIsInHiddenPage(true)` also free the back buffer and the recycled color buffers, behind a switch, and allocate again on the first draw after show. That is up to 66 of the 88 MB per hidden WebGL tab here. The cost is one allocation on the first frame after a tab switch. Not built.
 
 #### Renderers by site, December 2026
 
@@ -1274,6 +1370,75 @@ Checked on December 4 2026 with the ten live pages in a background launch on a f
 - JavaScript heap by page: YouTube 93 MB, The Verge 33 MB with 5400 nodes, GitHub 19 MB, Reddit 18 MB, Stack Overflow 14 MB, BBC 8 MB, Wikipedia 6 MB, the rest under 5 MB. Renderers hold 2 to 4 times their heap, in DOM, layout, images and code.
 - On launch only the active tab loads, and other tabs load when first shown, so restored tabs never stack their peaks. Only URLs given at launch open at once, which people rarely do. Not worth pacing.
 - Three sites ran service workers: Reddit, YouTube and The Verge, whose worker is named `ad-block-service-worker.js`. They run in the site's own renderer.
+
+#### Utilities and fixed per-process cost, December 2026
+
+Measured on December 14 2026, release bundle, background launches on fresh profiles. The quick loop runs two utilities, network (11 to 12 MB) and storage (6 MB), 21 MB in all. The human's everyday app ran 55 MB in four: network 29, storage 8, audio 8 and video capture 11.
+
+- Audio and video capture start the first time any page calls `navigator.mediaDevices.enumerateDevices()`. Google pages do this. In the everyday app both started 17 s after a `google.com` renderer.
+- Neither exits again, even after the page closes. Chromium's `MediaDevicesManager` starts device monitoring on the first enumeration, and on macOS that holds an audio device listener and a devices changed observer on the video capture service. Monitoring stops only at shutdown, so the video capture service's 5 s idle exit never fires. Chrome does the same.
+- A page that only plays audio, through `AudioContext`, starts the audio service alone, and it stays too. The audio service has no idle exit at all.
+
+One page that enumerates devices, then closes, 2 runs each. Browser plus utilities, 15 s after the close:
+
+| Variant | Browser + utilities | Utilities | Verdict |
+| --- | --- | --- | --- |
+| As shipped | 127 MB | network, storage, audio 10, video capture 12 | |
+| `--disable-features=AudioServiceOutOfProcess` | 120 to 121 MB, -7 MB | no audio process | Off. Saves one process only once a page touches audio, and an audio driver crash or hang then takes the browser with it. |
+| `--enable-features=RunVideoCaptureServiceInBrowserProcess` | | | Off. The shell exited as soon as the page enumerated devices, in both runs. |
+
+Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderIfNotInUse` drops the connection to the video capture service a while after the last `devicechange` listener goes and nothing captures, and the service exits 5 s later. `TANDEM_RELEASE_VIDEO_CAPTURE` turns it on with a 10 s wait, on by default since December 14 2026 (`video_capture_release.rs`). One run each:
+
+| Case | As shipped | Flag on |
+| --- | --- | --- |
+| A page that listens for `devicechange` closes | Video capture stays | It exits 10 to 16 s later. Browser plus utilities 127 to 110 MB, -15 to -18 MB |
+| Enumerate again after it exited | | It starts again and lists the same devices |
+| A `devicechange` page held open | Stays | Stays, so device changes still reach the page |
+| A page that only enumerates, then closes | Stays | Stays. Chromium starts the timer only when a listener or a capture goes |
+| `just mem-quick`, 3 runs | 1156 MB (1141 to 1184) | 1153 MB (1145 to 1154), noise. No fixture uses media devices |
+
+The cost: the next enumeration after an exit relaunches the process. No page in the probe waited visibly for it.
+
+What would free the rest, in a CEF patch, not written since it touches the shared CEF tree:
+
+- Run the timer's check after an enumeration too, so a page that only enumerates releases video capture as well. One call in `MediaDevicesManager`.
+- Give the audio service an idle exit like video capture's, about 10 MB.
+
+Also checked:
+
+| Change | Total, `just mem-quick`, 3 runs | Verdict |
+| --- | --- | --- |
+| `--disable-stack-profiler` | 1148 MB (1134 to 1179) against 1141 MB (1137 to 1152) | Noise. Chromium treats a CEF build as a local build, so its stack sampling profiler runs in the browser, GPU and network processes. It costs nothing measurable. |
+
+- The two frames-only renderers on the quick loop, `ads.localhost` and `tracker.localhost`, 18 MB each, are the benchmark's own doing. It turns tandem's blocking off on fixture pages for fairness, see [the quick loop](#the-quick-loop). On the ten live pages with blocking on, the only cross-site frames left in renderers of their own were reCAPTCHA (2) and its challenge frame, and `accounts.google.com`, as on December 4. Nothing more to block.
+- Renderer sharing was not measured again. Patch 0011's capped sharing is the safe middle ground, and since quiet background tabs unload after 120 s it saves about 2% over a day. See `docs/research/instant-everything/safe-renderer-sharing.md`. `--renderer-process-limit` cannot put two sites in one process under site isolation, so on six tabs of six sites it saves nothing.
+
+#### Overnight memory round, December 14 2026
+
+Every lever from one night, on the six quick fixtures unless it says otherwise. Each sits behind a switch or flag, off by default. The rows in the sections above have the detail.
+
+| Lever | Saved | Feel | Verdict |
+| --- | --- | --- | --- |
+| `--tandem-saved-frames=1`, CEF patch 0017 | -102 MB, 1050 (1045 to 1058) against 1151 (1143 to 1251). All GPU | Tab return p50 2 ms against 3 ms. A blank flash on switch cannot be measured by a bench | Win, needs a human look at switching |
+| `--tandem-saved-frames=2` | -57 MB | Not measured apart | Behind the switch |
+| `--tandem-frame-cull-secs=30`, 75 s hold | -94 MB | Not measured apart | Behind the switch |
+| `TANDEM_LIVE_TAB_FRAME` | 0 | Covers an evicted tab with its last frame for about 130 ms | Pair with saved frames if a flash shows |
+| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB, browser 167 to 77 MB | No blank tiles added, tab switch and scroll level | Win, on by default |
+| `--tandem-discardable-limit-mb=64` | -1 MB | | Noise. Renderers keep their images locked |
+| `TANDEM_RELEASE_VIDEO_CAPTURE` | 15 to 18 MB once a media page closes, 0 on fixtures | Restarts cleanly | On by default |
+| Unload sooner (2 to 5 min, 60 s, keep frequent tabs) | Saves memory only by reloading tabs people return to | | Keep today's rules |
+| GPU switches on the rest (seven tried) | Noise | | Off |
+| Ad and tracker frames | 36 MB on fixtures, 0 for people | | Benchmark artefact |
+
+Saved frames and front relief together, 3 runs each against a baseline in the same batch: 1000 MB (994 to 1005) against 1159 MB (1153 to 1230), -159 MB, -14%. Browser 76 MB, renderers 341 MB, GPU 495 MB, utility 21 MB.
+
+What is left:
+
+- GPU, 495 MB. The WebGL map page holds about 370 MB of it, drawing buffers and textures it keeps while hidden. Only losing its context or unloading the tab frees that. The front tab's tiles are 67 MB and ANGLE's base cost about 75 MB.
+- Renderers, 341 MB. The app page's script heap and the article's DOM. Only unloading frees them, and quiet tabs already unload after 120 s.
+- 36 MB of the total is the two ad frames that blocking stops for people.
+
+Half of today's total is not reachable on these fixtures without unloading tabs people come back to, or dropping a hidden WebGL page's context, which reloads it on return.
 
 ### Energy findings
 
@@ -1468,6 +1633,43 @@ Recommendations, none applied:
 - Revisit once a week of real history exists. If returns per active hour are high, try keeping the tabs switched to most often loaded longer, rather than raising the time for every tab.
 
 Smoothness, checked the same day on a release bundle with the ten live pages: 40 tab switches in the chrome took 2.6 ms at the median and 10.7 ms at worst, with no `slow frame` line. A `gpuBenchmarking.smoothScrollBy` scroll of the front tab ran 319 frames at 8.3 ms, 120 Hz, with none dropped. Hidden tab heaps were 150 MB of 875 MB of renderers. `Memory.forciblyPurgeJavaScriptMemory` on every hidden tab freed 12 MB, so a per-tab purge is not worth it. What renderers hold is DOM, layout and images, which only an unload frees.
+
+#### Unload timing, December 14 2026
+
+Since `TANDEM_ONE_LIVE_PAGE` went on, a quiet hidden tab with a last frame unloads after 120 s, except the tab left last. 10 minutes is only the rule for the rest: that tab, tabs with unsent input, and tabs with no picture. `just mem-day` serves `no-store` fixtures by default, which keep no picture, so it measures only the 10 minute rule. Every run below adds `--fixtures-cacheable`, as real pages mostly allow.
+
+What a return costs, `just instant-bench --phases tabs --rounds 3`, 12 returns, replay with 50 ms round trips:
+
+| Return | p50 | p95 | Served |
+| --- | --- | --- | --- |
+| Loaded tab | 2 ms | 6 ms | live |
+| Unloaded, pointer rests 216 ms on the row | 12 ms | 18 ms | live page loaded ahead on hover |
+| Unloaded, no hover (`--no-row-hover`) | 23 ms | 35 ms | last frame, live page at 108 ms p50 |
+
+- With hover, the load starts about 95 ms before the press and the live page is there at once. Real pages take longer than the replay, so a slow site still shows the frame first.
+- With no hover, as a keyboard switch comes, the frame shows within two frames. It is a picture: a click or scroll waits for the live page.
+- So an unloaded return looks instant either way. What it still costs is page state, history without patch 0009, and a load.
+
+`just mem-day --fixtures-cacheable`, seed 1, 6 hour day at 30 times. Means per run, range over runs:
+
+| Setting | Mean total | Returns | MB saved per extra return |
+| --- | --- | --- | --- |
+| As shipped, 120 s with a picture, 10 minutes otherwise | 758 MB (750 to 766), 2 runs | 26.5 | |
+| `TANDEM_ONE_LIVE_PAGE=0`, 10 minutes for all | 820 MB (814 to 826), 2 runs | 22 | shipped saves 62 MB for 4.5, 14 |
+| 60 s with a picture | 755 MB (748 to 761), 2 runs | 26 | noise |
+| Keep the 2 tabs left most often live too | 817 MB (816 to 819), 2 runs | 22 | same trade as 10 minutes |
+| 3 minutes otherwise | 682 MB against 746 MB, 1 run | 36 against 26 | 6.4 |
+| 5 minutes otherwise | 692 MB against 732 MB, 1 run | 30 against 26 | 10 |
+
+Seed 2, 1 run: as shipped 754 MB and 35 returns, `TANDEM_ONE_LIVE_PAGE=0` 855 MB and 34. The 120 s rule saved 102 MB for one more return there.
+
+What it shows:
+
+- The 120 s rule is not the limit. 60 s changes nothing, since few tabs in this day sit hidden between 1 and 2 minutes with a picture.
+- The memory left is the tab left last and the 10 minute rule behind it. Shortening that rule saves more, at about half the memory per return the 120 s rule bought.
+- Keeping the tabs switched to most often live (a `TANDEM_KEEP_FREQUENT_TABS` prototype, counts that halve every 30 minutes) gave back exactly the old rule's memory and returns. The day picks tabs by how recently each was shown, so frequency adds nothing over the tab left last. Not kept. Real history may differ.
+
+Recommendation: keep the shipped rules. A shorter 10 minute rule saves memory only by reloading the tab people come back to most.
 
 ### Agent responsiveness
 

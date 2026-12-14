@@ -6,11 +6,15 @@
 //! page the same script times every frame: idle, then the page scrolling itself,
 //! then the browser's own smooth scroll. It reports to the fixture server, so no
 //! browser is driven over DevTools or WebDriver while it measures. Runs take
-//! turns between browsers. See docs/performance.md, Scrolling.
+//! turns between browsers. With `--blank-tiles`, each page is then fast
+//! scrolled over DevTools and Chromium's trace counts the frames that showed
+//! blank tiles. See docs/performance.md, Scrolling smoothness.
 
+mod checker;
 mod frames;
 mod run;
 mod summary;
+mod tiles;
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -52,6 +56,11 @@ struct Args {
     /// human passes it.
     #[arg(long)]
     front: bool,
+    /// After each page's probe, fast scroll it over DevTools and count the
+    /// frames that showed blank tiles, from Chromium's trace. Chromium browsers
+    /// only. Each page stays in front longer to make room.
+    #[arg(long)]
+    blank_tiles: bool,
     /// The pages file, with `{port}` for the fixture server.
     #[arg(long, default_value = concat!(env!("CARGO_MANIFEST_DIR"), "/bench/fixtures/scroll.txt"))]
     pages: PathBuf,
@@ -101,12 +110,17 @@ fn main() -> anyhow::Result<()> {
         Show::Background
     };
     let _awake = host::keep_awake();
-    let dwell = Duration::from_secs(args.dwell);
+    let dwell = Duration::from_secs(args.dwell)
+        + if args.blank_tiles {
+            checker::BUDGET
+        } else {
+            Duration::ZERO
+        };
     let mut runs = Vec::new();
     for run in 1..=args.runs {
         for browser in host::rotated(&browsers, run - 1) {
             tracing::info!(browser = %browser.name, run, "run starting");
-            match run::run_once(browser, &urls, run, dwell, show) {
+            match run::run_once(browser, &urls, run, dwell, show, args.blank_tiles) {
                 Ok(result) => {
                     if !result.missing.is_empty() {
                         tracing::warn!(browser = %browser.name, run, missing = ?result.missing, "pages did not finish");
@@ -123,9 +137,14 @@ fn main() -> anyhow::Result<()> {
     if runs.is_empty() {
         bail!("no run finished");
     }
-    let display_ms = summary::display_ms(&runs, args.display_hz)
-        .context("no page reported its idle frames, so the display rate is unknown")?;
-    let scores: Vec<RunScore> = runs.iter().map(|r| summary::score(r, display_ms)).collect();
+    // A pages file of live pages alone has no probe, so only blank tiles.
+    let display_ms = summary::display_ms(&runs, args.display_hz);
+    if display_ms.is_none() && runs.iter().all(|r| r.tiles.is_empty()) {
+        bail!("no page reported its idle frames, so the display rate is unknown");
+    }
+    let scores: Vec<RunScore> = display_ms
+        .map(|ms| runs.iter().map(|r| summary::score(r, ms)).collect())
+        .unwrap_or_default();
     let out = args
         .out
         .clone()
@@ -137,7 +156,7 @@ fn main() -> anyhow::Result<()> {
         started,
         machine: host::machine(),
         low_power,
-        display_hz: Some(frames::hz(display_ms)),
+        display_hz: display_ms.map(frames::hz),
         front: args.front,
         pages: &pages,
         scores: &scores,
@@ -147,7 +166,10 @@ fn main() -> anyhow::Result<()> {
         .with_context(|| format!("writing {}", out.display()))?;
     let names: Vec<String> = browsers.iter().map(|b| b.name.clone()).collect();
     let mut stdout = std::io::stdout();
-    stdout.write_all(summary::render(&scores, &names, display_ms).as_bytes())?;
+    if let Some(ms) = display_ms {
+        stdout.write_all(summary::render(&scores, &names, ms).as_bytes())?;
+    }
+    stdout.write_all(summary::render_tiles(&runs, &names).as_bytes())?;
     writeln!(stdout, "\nresults: {}", out.display())?;
     Ok(())
 }
