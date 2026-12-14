@@ -7,7 +7,7 @@
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
-//! playing, `site-you`, `site-news`, `site-asks`, `site-card` and `site-working`, the website's hero, `site-hero`, its everyday window, `quick`, a link from another app in a quick
+//! playing, `site-you`, `site-asks`, `site-card` and `site-working`, the website's hero, `site-hero`, its everyday window, `quick`, a link from another app in a quick
 //! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
@@ -20,7 +20,7 @@
 //! `downloads-list`, the same with the Downloads list open, `landing`, the window as the welcome leaves it after adding Essentials and a Pinned folder, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
-//! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
+//! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance. `--compact` folds the sidebar away in any demo, and `--peek` folds it and shows it peeking.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
@@ -276,6 +276,12 @@ fn main() -> anyhow::Result<()> {
         app.activateIgnoringOtherApps(true);
     }
 
+    // Any demo can also start with the sidebar folded away, or folded and peeking.
+    let peek = args.iter().any(|a| a == "--peek");
+    if peek || args.iter().any(|a| a == "--compact") {
+        chrome.perform(Command::ToggleCompact);
+        chrome.set_sidebar_peek(peek);
+    }
     match demo.as_deref() {
         Some("compact") => chrome.perform(Command::ToggleCompact),
         Some("peek") => {
@@ -302,7 +308,7 @@ fn main() -> anyhow::Result<()> {
             chrome.perform(Command::ShowClosedTabs);
         }
         Some(
-            "agent" | "trail" | "site-hero" | "site-you" | "site-news" | "site-asks" | "site-card"
+            "agent" | "trail" | "site-hero" | "site-you" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
             | "site-rules" | "agents" | "approval" | "approval-answered" | "many-tabs"
             | "many-tabs-end" | "save-password",

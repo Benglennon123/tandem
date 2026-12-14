@@ -1,5 +1,5 @@
 # Puts the icons the hero's tabs use in <out dir>, named <host>.png: the made-up sites'
-# drawn here, tandem's mark, and the real sites' favicons kept in favicons/. Needs Pillow.
+# drawn here and the real sites' favicons kept in favicons/. Needs Pillow.
 # Usage: icons.py <out dir>
 import sys
 from PIL import Image, ImageDraw, ImageFont
@@ -17,14 +17,8 @@ im,d=base('#E2456B'); d.ellipse((30,72,62,100),fill=W); d.ellipse((70,62,102,90)
 im,d=base('#F2A33A'); d.ellipse((70,24,100,54),fill='#FFE7A8'); d.polygon([(0,110),(40,62),(70,96),(92,74),(128,110),(128,128),(0,128)],fill='#8A4B1F'); 
 m=Image.new('L',(N,N),0); ImageDraw.Draw(m).rounded_rectangle((0,0,N-1,N-1),28,fill=255); im.putalpha(m); save(im,'photos.example.com')
 im,d=base('#2F5D4A'); d.rounded_rectangle((26,30,62,98),6,fill=W); d.rounded_rectangle((66,30,102,98),6,fill=W); save(im,'reader.example.com')
-# tandem's mark, from site/public/mark.svg: the solid circle and the ring, even-odd.
-from PIL import ImageChops
-S=4*N; k=S/1024
-def disk(cx,r):
-    m=Image.new('1',(S,S),0); ImageDraw.Draw(m).ellipse((cx*k-r*k,512*k-r*k,cx*k+r*k,512*k+r*k),fill=1); return m
-mark=ImageChops.logical_xor(disk(379.4,204),ImageChops.logical_xor(disk(644.6,204),disk(644.6,160.8)))
-im,d=base('#F4F1EA'); d.rounded_rectangle((0,0,N-1,N-1),28,outline='#E2DDD2',width=3)
-ink=Image.new('RGBA',(N,N),'#22201C'); im.paste(ink,(0,0),mark.convert('L').resize((N,N),Image.LANCZOS)); save(im,'tandem-browser.com')
+# The app Claude tests on localhost: no brand, a plain ring.
+im,d=base('#22201C'); d.ellipse((36,36,92,92),outline=W,width=10); save(im,'localhost')
 # The real sites' own favicons.
 import os, shutil
 here=os.path.dirname(os.path.abspath(__file__))
