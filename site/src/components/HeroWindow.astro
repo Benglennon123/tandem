@@ -1,18 +1,20 @@
 ---
 // The hero's window: a short tour of tandem, played with CSS alone. You review one of
-// tandem's own pull requests on GitHub: you read the conversation, open Files changed,
-// pick a file and expand more of it. Meanwhile Claude walks an app's onboarding on
-// localhost in its own tab below yours, a flow no API test reaches. Its row turns to
-// needs you: it wants to click "Send invites". You open its tab, see the steps it took,
-// allow it, watch the invites go, and return to your review.
+// tandem's own pull requests on GitHub while it is open: you read the conversation, open
+// Files changed, pick a file and scroll through it. Meanwhile Claude walks an app's
+// onboarding on localhost in its own tab below yours, a flow no API test reaches. Its
+// row turns to needs you: it wants to click "Send invites". You open its tab, read the
+// steps it took, allow it, watch the invites go, and return to your review.
 //
 // Each frame is the real chrome from `just snapshot --demo site-*` with a page drawn in,
-// by `scripts/hero/make.sh`. Your page is real GitHub, captured by `scripts/hero/review.mjs`.
-// Its later stops are three more layers over your page. Positions are the snapshots'
-// 2560 x 1640 pixels, turned into shares of the window, so everything stays on its mark
-// at any width. With Reduce Motion it holds still on Claude asking.
+// by `scripts/hero/make.sh`. Your page is real GitHub, walked by `scripts/hero/review.mjs`
+// with a real pointer, so the hovers are GitHub's own. Its later stops are layers over
+// your page, placed from `scripts/hero/pages/review.json`. The snapshots are 2560 x 1640
+// pixels, and every position is a share of that, so it all stays on its mark at any
+// width. With Reduce Motion it holds still on Claude asking.
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
+import marks from '../../scripts/hero/pages/review.json';
 
 // page.py names each frame hero-<step>-<mode>.<hash>.webp, so a redraw gets new URLs.
 const files = import.meta.glob<{ default: ImageMetadata }>('../assets/screens/hero-*.webp', { eager: true });
@@ -35,32 +37,55 @@ const frames = await Promise.all(
     dark: await webp(find(`hero-${name}-dark`), W),
   })),
 );
-const stops = await Promise.all(
-  (['files', 'file', 'more'] as const).map(async (name) => {
-    const light = find(`hero-page-${name}-light`);
-    const dark = find(`hero-page-${name}-dark`);
-    return { name, w: light.width / 2, h: light.height / 2, light: await webp(light, light.width), dark: await webp(dark, dark.width) };
-  }),
-);
+const both = async (name: string) => {
+  const light = find(`${name}-light`);
+  const dark = find(`${name}-dark`);
+  return { w: light.width / 2, h: light.height / 2, light: await webp(light, light.width), dark: await webp(dark, dark.width) };
+};
+const changed = await both('hero-page-files');
+const file = await both('hero-page-file');
+const overTab = await both('hero-hover-tab');
+const overFile = await both('hero-hover-file');
+const diff = await both('hero-scroll');
 
-// Your page sheet. The pointer's marks on it come from what review.mjs prints: a CSS
-// pixel there is 2.4 px here, from the sheet's corner at 480, 16.
-const sheet = 'left:18.75%;top:0.9756%;width:80.586%;height:98.049%';
+// Your page sheet starts at 480, 16 in the snapshot, and a CSS pixel of your page is
+// `marks.scale` px of it. These turn a spot or a box in your page into shares of the window.
+const x = (css: number) => ((480 + css * marks.scale) / W) * 100;
+const y = (css: number) => ((16 + css * marks.scale) / H) * 100;
+const box = ([l, t, r, b]: number[]) => `left:${x(l)}%;top:${y(t)}%;width:${x(r) - x(l)}%;height:${y(b) - y(t)}%`;
+const mid = ([l, t, r, b]: number[]) => [x((l + r) / 2), y((t + b) / 2)];
+const sheet = box([0, 0, 2063 / marks.scale, marks.height]);
+// The diff scrolls right of the file tree and under the sticky bar, in two flicks.
+const pane = box([marks.diffs, marks.bar, 2063 / marks.scale, marks.height]);
+const tall = marks.height + marks.scroll - marks.bar;
+const [tabX, tabY] = mid(marks.tab);
+// A person aims at the file's name, not the middle of its row.
+const [fileX, fileY] = mid([marks.file[0] + 60, marks.file[1], marks.file[0] + 150, marks.file[3] + 6]);
+const vars = `--tab-x:${tabX}%;--tab-y:${tabY}%;--file-x:${fileX}%;--file-y:${fileY}%;--s1:-${(marks.scroll / 2 / tall) * 100}%;--s2:-${(marks.scroll / tall) * 100}%`;
 ---
-<figure class="window">
+<figure class="window" style={vars}>
   <picture>
     <source srcset={frames[0].dark} media="(prefers-color-scheme: dark)" />
     <img src={frames[0].light} width={width} height={height} loading="eager" fetchpriority="high" decoding="async"
-      alt="The tandem window. You review a pull request on GitHub: its conversation, then its files. Claude walks an app's onboarding on localhost in its own tab below yours. When it is about to send the invites, its tab says it needs you. You open it, see the steps it took, allow it, and go back to your review." />
+      alt="The tandem window. You review an open pull request on GitHub: its conversation, then its files. Claude walks an app's onboarding on localhost in its own tab below yours. When it is about to send the invites, its tab says it needs you. You open it, see the steps it took, allow it, and go back to your review." />
   </picture>
   <div class="layers" aria-hidden="true">
-    <div class="page" style={sheet}>
-      {stops.map((p) => (
-        <picture class={`is-${p.name}`}>
-          <source srcset={p.dark} media="(prefers-color-scheme: dark)" />
-          <img src={p.light} width={p.w} height={p.h} alt="" decoding="async" />
-        </picture>
-      ))}
+    {[
+      { cls: 'over-tab', at: box(marks.tab), im: overTab },
+      { cls: 'is-files', at: sheet, im: changed },
+      { cls: 'over-file', at: box(marks.file), im: overFile },
+      { cls: 'is-file', at: sheet, im: file },
+    ].map((l) => (
+      <picture class={`stop ${l.cls}`} style={l.at}>
+        <source srcset={l.im.dark} media="(prefers-color-scheme: dark)" />
+        <img src={l.im.light} width={l.im.w} height={l.im.h} alt="" decoding="async" />
+      </picture>
+    ))}
+    <div class="stop diff" style={pane}>
+      <picture>
+        <source srcset={diff.dark} media="(prefers-color-scheme: dark)" />
+        <img src={diff.light} width={diff.w} height={diff.h} alt="" decoding="async" />
+      </picture>
     </div>
     {frames.slice(1).map((f) => (
       <picture class={`frame at-${f.name}`}>
@@ -68,9 +93,9 @@ const sheet = 'left:18.75%;top:0.9756%;width:80.586%;height:98.049%';
         <img src={f.light} width={width} height={height} alt="" decoding="async" />
       </picture>
     ))}
-    <span class="cursor">
+    <span class="cursor"><span>
       <svg viewBox="0 0 16 24" aria-hidden="true"><path d="M1 1v19l5-4.6 3.4 7.6 3-1.4-3.3-7.4H16z" /></svg>
-    </span>
+    </span></span>
   </div>
 </figure>
 
@@ -83,80 +108,121 @@ const sheet = 'left:18.75%;top:0.9756%;width:80.586%;height:98.049%';
     overflow: hidden;
   }
   .window img { display: block; width: 100%; height: auto; }
-  .layers, .layers > *, .page picture { position: absolute; }
-  .layers, .frame, .page picture { inset: 0; }
-  .page { overflow: hidden; border-radius: 1.094cqw; }
+  .layers, .layers > *, .cursor > span { position: absolute; }
+  .layers, .frame, .cursor, .cursor > span { inset: 0; }
+  .stop { overflow: hidden; }
+  .is-files, .is-file { border-radius: 1.094cqw; }
+  .diff { border-radius: 0 0 1.094cqw 0; }
 
   /* Still, for Reduce Motion: you are deep in a file, and Claude's row asks. */
-  .page picture, .at-card, .at-working, .cursor { opacity: 0; }
+  .stop, .at-card, .at-working, .cursor { opacity: 0; }
 
-  /* Your pointer, in ink: your own clicks. */
-  .cursor { left: 58%; top: 62%; width: 1.4cqw; }
-  .cursor svg { display: block; width: 100%; fill: var(--ink); stroke: var(--sheet); stroke-width: 1.2; transform-origin: 0 0; }
+  /* Your pointer, in ink: your own clicks. Two boxes the size of the window carry it, one
+     across and one down, each with its own easing, so it travels in a soft arc and slows
+     as it lands, the way a hand does. */
+  .cursor svg { display: block; width: 1.4cqw; fill: var(--ink); stroke: var(--sheet); stroke-width: 1.2; transform-origin: 0 0; }
 
-  /* One loop of 16 s. Pages and tabs switch in 120 ms, the pointer moves in 380 ms. */
+  /* One loop of 16 s. Pages and tabs switch in 120 ms. The pointer takes about half a
+     second to cross the window, and drifts slowly while you read. */
   @media (prefers-reduced-motion: no-preference) {
-    .frame, .page picture, .cursor, .cursor svg { animation: 16s var(--ease-out) infinite both; }
-    .page .is-files { animation-name: files; }
-    .page .is-file { animation-name: file; }
-    .page .is-more { animation-name: more; }
+    .frame, .stop, .diff img, .cursor, .cursor > span, .cursor svg { animation: 16s var(--ease-out) infinite both; }
+    .layers .over-tab { animation-name: over-tab; }
+    .layers .is-files { animation-name: files; }
+    .layers .over-file { animation-name: over-file; }
+    .layers .is-file, .layers .diff { animation-name: file; }
+    .diff img { animation-name: scroll; }
     .at-asks { animation-name: asks; }
     .at-card { animation-name: card; }
     .at-working { animation-name: working; }
-    .cursor { animation-name: point; }
+    .cursor { opacity: 1; animation-name: across; }
+    .cursor > span { animation-name: down; }
     .cursor svg { animation-name: press; }
   }
 
-  /* 1.5 s: you open Files changed. */
+  /* 2.1 s: your pointer reaches the Files changed tab. 2.4 s: you click it. */
+  @keyframes over-tab {
+    0%, 12.5% { opacity: 0; }
+    13.25%, 15.5% { opacity: 1; }
+    15.6%, 100% { opacity: 0; }
+  }
   @keyframes files {
-    0%, 9.25% { opacity: 0; }
-    10%, 21% { opacity: 1; }
-    21.1%, 100% { opacity: 0; }
+    0%, 15% { opacity: 0; }
+    15.75%, 27% { opacity: 1; }
+    27.1%, 100% { opacity: 0; }
   }
-  /* 3.2 s: you pick a file in the tree. */
+  /* 3.9 s: your pointer reaches a file in the tree. 4.2 s: you click it. It stays until
+     the loop starts over. */
+  @keyframes over-file {
+    0%, 23.75% { opacity: 0; }
+    24.5%, 26.75% { opacity: 1; }
+    26.85%, 100% { opacity: 0; }
+  }
   @keyframes file {
-    0%, 19.75% { opacity: 0; }
-    20.5%, 34% { opacity: 1; }
-    34.1%, 100% { opacity: 0; }
-  }
-  /* 5.2 s: you expand more of it. It stays until the loop starts over. */
-  @keyframes more {
-    0%, 32.25% { opacity: 0; }
-    33%, 99% { opacity: 1; }
+    0%, 26.25% { opacity: 0; }
+    27%, 99% { opacity: 1; }
     99.75%, 100% { opacity: 0; }
+  }
+  /* 5 s and 6 s: you scroll through the file, two flicks. */
+  @keyframes scroll {
+    0%, 31.25% { translate: 0 0; }
+    34.5%, 37.5% { translate: 0 var(--s1); }
+    40.75%, 100% { translate: 0 var(--s2); }
   }
   /* 7 s: Claude's row turns to needs you. */
   @keyframes asks {
     0%, 43.75% { opacity: 0; }
-    44.5%, 64% { opacity: 1; }
-    64.1%, 100% { opacity: 0; }
+    44.5%, 60% { opacity: 1; }
+    60.1%, 100% { opacity: 0; }
   }
-  /* 8.5 s: you open Claude's tab, and its panel shows what it did and asks. */
+  /* 8.3 s: you open Claude's tab, and its panel shows what it did and asks. */
   @keyframes card {
-    0%, 52.5% { opacity: 0; }
-    53.25%, 67.75% { opacity: 1; }
-    68.1%, 100% { opacity: 0; }
+    0%, 51.5% { opacity: 0; }
+    52.25%, 66.5% { opacity: 1; }
+    66.6%, 100% { opacity: 0; }
   }
-  /* 10.7 s: you allow it, and the invites go. 13.6 s: you go back to your review. */
+  /* 10.5 s: you allow it, and the invites go. 13.4 s: you go back to your review. */
   @keyframes working {
-    0%, 66.875% { opacity: 0; }
-    67.625%, 84.5% { opacity: 1; }
-    85.25%, 100% { opacity: 0; }
+    0%, 65.25% { opacity: 0; }
+    66%, 83.5% { opacity: 1; }
+    84.25%, 100% { opacity: 0; }
   }
-  /* The pointer: to Files changed, to a file in the tree, to its expander, to Claude's
-     row, to Allow in its panel, to your tab, back to the page. */
-  @keyframes point {
-    0%, 5% { opacity: 1; left: 58%; top: 62%; }
-    7.375%, 15.5% { left: 69.6%; top: 35.7%; }
-    17.875%, 28% { left: 27.2%; top: 70.3%; }
-    30.375%, 47.5% { left: 51.3%; top: 47.8%; }
-    49.875%, 61.5% { left: 9.375%; top: 48.17%; }
-    63.875%, 80% { left: 80.2%; top: 67.6%; }
-    82.375%, 88% { left: 8.98%; top: 31.7%; }
-    90.375%, 100% { opacity: 1; left: 58%; top: 62%; }
+  /* The pointer: down the conversation as you read, to Files changed, a glance at the
+     diff, to the file, into its diff as you scroll, to Claude's row, down its steps to
+     Allow, off to watch, to your tab, back to the page. */
+  @keyframes across {
+    0%, 1.25% { translate: 56% 0; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    9.375%, 10% { translate: 52% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    13.12%, 16.25% { translate: var(--tab-x) 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    20%, 21.25% { translate: 60% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    24.38%, 27.5% { translate: var(--file-x) 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    30.63%, 31.25% { translate: 63% 0; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    41.25%, 46.88% { translate: 61% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    50%, 53.75% { translate: 9.375% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    57.5%, 58.13% { translate: 80% 0; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    63.75%, 67.5% { translate: 80.2% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    71.25%, 78.75% { translate: 50% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    81.88%, 85.62% { translate: 8.98% 0; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    89.38%, 90.62% { translate: 58% 0; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    98.75%, 100% { translate: 56% 0; }
+  }
+  @keyframes down {
+    0%, 1.25% { translate: 0 44%; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    9.375%, 10% { translate: 0 58%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    13.12%, 16.25% { translate: 0 var(--tab-y); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    20%, 21.25% { translate: 0 52%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    24.38%, 27.5% { translate: 0 var(--file-y); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    30.63%, 31.25% { translate: 0 50%; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    41.25%, 46.88% { translate: 0 58%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    50%, 53.75% { translate: 0 48.17%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    57.5%, 58.13% { translate: 0 40%; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    63.75%, 67.5% { translate: 0 67.6%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    71.25%, 78.75% { translate: 0 52%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    81.88%, 85.62% { translate: 0 31.7%; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+    89.38%, 90.62% { translate: 0 52%; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+    98.75%, 100% { translate: 0 44%; }
   }
   @keyframes press {
-    0%, 9.25%, 10%, 19.75%, 20.5%, 32.25%, 33%, 52.125%, 52.875%, 66.5%, 67.25%, 84.125%, 84.875%, 100% { transform: scale(1); }
-    9.625%, 20.125%, 32.625%, 52.5%, 66.875%, 84.5% { transform: scale(0.86); }
+    0%, 14.6%, 15.4%, 25.85%, 26.65%, 51.5%, 52.3%, 65.25%, 66.05%, 83.35%, 84.15%, 100% { transform: scale(1); }
+    15%, 26.25%, 51.875%, 65.625%, 83.75% { transform: scale(0.86); }
   }
 </style>

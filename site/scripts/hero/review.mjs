@@ -1,14 +1,21 @@
 // Walks one of tandem's own pull requests on GitHub the way a reviewer does, in a headless
-// Chrome over DevTools, signed out, and screenshots each stop for the hero's tour:
-//   c  the conversation        f  Files changed, after a click on its tab
-//   j  one file, after a click on it in the file tree
-//   e  the same file with more lines, after a click on its expander
-// Usage: node review.mjs <port> <pull request url> <out prefix> [light|dark]
+// Chrome over DevTools, signed out, with a real pointer: it hovers each thing, then clicks.
+// It screenshots each stop for the hero's tour:
+//   c        the conversation
+//   hover-tab   the Files changed tab under the pointer
+//   f        Files changed, after the click
+//   hover-file  one file in the file tree under the pointer
+//   j        that file, after the click
+//   tall     the same, in a taller window, so its diff can scroll under the sticky bar
+// Usage: node review.mjs <port> <pull request url> <out prefix> [light|dark] [file name]
 // Writes <out prefix>-<stop>.png at 860 x 670 CSS pixels and 2.4 device pixels each, so
-// the page reads like one zoomed in a little. It prints where each click lands, in CSS
-// pixels: HeroWindow.astro's pointer uses those, so check them after a new capture.
+// the page reads like one zoomed in a little, and <out prefix>.json: where each thing
+// sits, in CSS pixels. page.py and HeroWindow.astro place everything from that file.
 import { writeFileSync } from 'node:fs';
-const [port, url, out, scheme = 'light'] = process.argv.slice(2);
+const [port, url, out, scheme = 'light', name = 'site_demo.rs'] = process.argv.slice(2);
+const W = 860, H = 670, SCALE = 2.4;
+/** How far the diff scrolls in the tour, in CSS pixels. */
+const SCROLL = 360;
 const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
@@ -23,20 +30,34 @@ const send = (method, params = {}) =>
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = async (expression) =>
   (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.result?.value;
-const shot = async (stop) => {
-  const s = await send('Page.captureScreenshot', { format: 'png' });
+const shot = async (stop, box) => {
+  // A clip is measured from the top of the page, not of the window.
+  const top = box ? await run('scrollY') : 0;
+  const clip = box && { x: box[0], y: box[1] + top, width: box[2] - box[0], height: box[3] - box[1], scale: 1 };
+  const s = await send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip } : {}) });
   writeFileSync(`${out}-${stop}.png`, Buffer.from(s.result.data, 'base64'));
 };
-const where = (el) => run(`(() => { const r = ${el}.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(' '); })()`);
+const size = (height) => send('Emulation.setDeviceMetricsOverride', { width: W, height, deviceScaleFactor: SCALE, mobile: false });
+const box = async (el) => JSON.parse(await run(`(() => { const r = (${el}).getBoundingClientRect(); return JSON.stringify([r.left, r.top, r.right, r.bottom].map(Math.round)); })()`));
+const mouse = (type, [x, y], more = {}) => send('Input.dispatchMouseEvent', { type, x, y, ...more });
+const middle = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+const hover = async (b) => { await mouse('mouseMoved', middle(b)); await pause(500); };
+const click = async (b) => {
+  const down = { button: 'left', clickCount: 1 };
+  await mouse('mousePressed', middle(b), down);
+  await mouse('mouseReleased', middle(b), down);
+};
 // Past GitHub's signed-out bar, as if you had scrolled a little.
 const settle = async () => { await run('window.scrollTo(0, 56)'); await pause(800); };
 
 const tab = "[...document.querySelectorAll('a')].find((a) => /Files changed/.test(a.textContent))";
-const file = "[...document.querySelectorAll('[role=treeitem][id^=file-tree-item-diff]')][1]";
-const more = `[...document.querySelectorAll('a,button')].filter((a) => /Expand (Down|all)/.test(a.getAttribute('aria-label') || ''))
-  .find((a) => { const r = a.getBoundingClientRect(); return r.top > 150 && r.top < 600; })`;
+const file = `[...document.querySelectorAll('[role=treeitem][id^=file-tree-item-diff]')].find((t) => t.textContent.includes(${JSON.stringify(name)}))`;
+// The bar that sticks to the top once you are in the files, and the left edge of the diffs.
+const bar = `(() => { let e = document.elementFromPoint(${W / 2}, 6); while (e && !/sticky|fixed/.test(getComputedStyle(e).position)) e = e.parentElement; return e; })()`;
+const diffs = `(() => { const edge = ${file}.closest('[role=tree]').getBoundingClientRect().right; let e = document.elementFromPoint(${W - 120}, ${H / 2}), hit = e;
+  while (e && e.getBoundingClientRect().left > edge) { hit = e; e = e.parentElement; } return hit; })()`;
 
-await send('Emulation.setDeviceMetricsOverride', { width: 860, height: 670, deviceScaleFactor: 2.4, mobile: false });
+await size(H);
 await send('Emulation.setEmulatedMedia', { features: [
   { name: 'prefers-color-scheme', value: scheme },
   { name: 'prefers-reduced-motion', value: 'reduce' },
@@ -45,19 +66,31 @@ await send('Page.enable');
 await send('Page.navigate', { url });
 await pause(6000);
 await settle();
-console.log('Files changed tab:', await where(tab));
+const marks = { width: W, height: H, scale: SCALE, scroll: SCROLL };
+marks.tab = await box(tab);
 await shot('c');
-await run(`${tab}.click()`);
+await hover(marks.tab);
+await shot('hover-tab', marks.tab);
+await click(marks.tab);
 await pause(6000);
 await settle();
-console.log('file in the tree:', await where(file));
+marks.file = await box(file);
+await mouse('mouseMoved', [W - 200, H - 200]);
+await pause(400);
 await shot('f');
-await run(`(${file}.querySelector('a') ?? ${file}).click()`);
+await hover(marks.file);
+await shot('hover-file', marks.file);
+await click(marks.file);
 await pause(2500);
-console.log('expander:', await where(more));
+await mouse('mouseMoved', [W - 200, H - 200]);
+await pause(400);
+marks.bar = (await box(bar))[3];
+marks.diffs = (await box(diffs))[0] - 2;
 await shot('j');
-await run(`${more}.click()`);
+await size(H + SCROLL);
 await pause(2500);
-await shot('e');
+await shot('tall');
+writeFileSync(`${out}.json`, JSON.stringify(marks, null, 2) + '\n');
+console.log(JSON.stringify(marks));
 ws.close();
 process.exit(0);

@@ -104,8 +104,8 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
         } else {
             (
                 Section::Tabs,
-                "https://github.com/Benglennon123/tandem/pull/491",
-                "Ask before a site reaches the local network #491",
+                "https://github.com/Benglennon123/tandem/pull/509",
+                "Put the download first in the site hero and show a real review #509",
             )
         },
         (

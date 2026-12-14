@@ -17,11 +17,13 @@ trap 'kill $pid; wait $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 until curl -s http://127.0.0.1:9333/json/version >/dev/null; do :; done
 cap() { node "$here/capture.mjs" 9333 "$@"; }
 repo=https://github.com/Benglennon123/tandem
-# You, reviewing pull request 491: the conversation, its files, one file, more of it.
+# You, reviewing pull request 509 while it is open: the conversation, its files, one file.
+# review.json says where the tab, the file and the scrolling part sit.
 for mode in light dark; do
-  node "$here/review.mjs" 9333 "$repo/pull/491" "$tmp/review" "$mode"
-  for stop in c f j e; do mv "$tmp/review-$stop.png" "$tmp/review-$stop-$mode.png"; done
+  node "$here/review.mjs" 9333 "$repo/pull/509" "$tmp/review" "$mode"
+  for stop in c f j tall hover-tab hover-file; do mv "$tmp/review-$stop.png" "$tmp/review-$stop-$mode.png"; done
 done
+mv "$tmp/review.json" "$out/review.json"
 # Claude, on the last step of an app's onboarding, then with the invites sent.
 own() { cap "file://$here/onboarding.html#$1" "$tmp/$2.png" 525 600 light "" 2.6667 600; }
 own 0 invite
