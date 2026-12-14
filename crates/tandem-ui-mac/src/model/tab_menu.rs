@@ -79,6 +79,14 @@ pub enum TabAction {
     PanelUnload,
     /// Panel menu: remove the panel.
     PanelRemove,
+    /// Agent tab: the human takes the tab.
+    TakeOver,
+    /// Agent tab: the human hands it back to the agent.
+    HandBack,
+    /// Agent tab: the human keeps it, and the agent cannot take it back.
+    KeepControl,
+    /// Agent tab: the human still has it, but the agent may take it back.
+    StopKeeping,
 }
 
 /// Lowest tag of a "Move to space" entry. The space index is added to it.
@@ -124,6 +132,10 @@ impl TabAction {
             Self::PanelOpenTab => "panel_open_tab",
             Self::PanelUnload => "panel_unload",
             Self::PanelRemove => "panel_remove",
+            Self::TakeOver => "take_over",
+            Self::HandBack => "hand_back",
+            Self::KeepControl => "keep_control",
+            Self::StopKeeping => "stop_keeping",
         }
     }
 
@@ -162,6 +174,10 @@ impl TabAction {
             Self::PanelOpenTab => 45,
             Self::PanelUnload => 46,
             Self::PanelRemove => 47,
+            Self::TakeOver => 50,
+            Self::HandBack => 51,
+            Self::KeepControl => 52,
+            Self::StopKeeping => 53,
             Self::RenameSpace => 30,
             Self::NewSpace => 31,
             Self::MoveToSpace(i) => {
@@ -205,6 +221,10 @@ impl TabAction {
             45 => Self::PanelOpenTab,
             46 => Self::PanelUnload,
             47 => Self::PanelRemove,
+            50 => Self::TakeOver,
+            51 => Self::HandBack,
+            52 => Self::KeepControl,
+            53 => Self::StopKeeping,
             30 => Self::RenameSpace,
             31 => Self::NewSpace,
             t if t >= SPACE_TAG => Self::MoveToSpace(usize::try_from(t - SPACE_TAG).ok()?),
@@ -257,7 +277,8 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
     let Some((section, _)) = browser.position(tab) else {
         return Vec::new();
     };
-    let mut menu = vec![item("Duplicate tab", TabAction::Duplicate, true)];
+    let mut menu = super::agent_menu::entries(browser, tab);
+    menu.push(item("Duplicate tab", TabAction::Duplicate, true));
     menu.extend(super::split_menu::entries(browser, tab));
     if section.is_window_wide() {
         let away = t.left_pinned_page();
@@ -515,9 +536,15 @@ mod tests {
         let menu = tab_menu(&b, agent);
         assert_eq!(
             titles(&menu),
-            ["Duplicate tab", "Move to space", "Close tab"]
+            [
+                "Take over",
+                "Keep control",
+                "Duplicate tab",
+                "Move to space",
+                "Close tab"
+            ]
         );
-        let Some(MenuEntry::Submenu { entries, .. }) = menu.get(1) else {
+        let Some(MenuEntry::Submenu { entries, .. }) = menu.get(4) else {
             panic!("move to space submenu");
         };
         assert_eq!(enabled(entries, TabAction::MoveToSpace(0)), Some(false));

@@ -429,6 +429,7 @@ fn tab_state(control: &Control) -> String {
     match control {
         Control::AwaitingHuman { reason } if !reason.trim().is_empty() => reason.trim().to_owned(),
         Control::AwaitingApproval { ask } => ask.status(),
+        Control::Kept => crate::model::agents::KEPT.to_owned(),
         control => GroupState::of([control]).label().to_owned(),
     }
 }

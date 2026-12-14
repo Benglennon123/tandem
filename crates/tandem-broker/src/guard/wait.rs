@@ -84,7 +84,7 @@ impl Broker {
         };
         match entry.control {
             Control::AwaitingApproval { .. } => None,
-            Control::Human => Some(entry.outcome.take().unwrap_or_else(|| {
+            Control::Human | Control::Kept => Some(entry.outcome.take().unwrap_or_else(|| {
                 format!("the human took over tab {tab}. Wait for them to hand it back")
             })),
             Control::Agent | Control::AwaitingHuman { .. } => Some(

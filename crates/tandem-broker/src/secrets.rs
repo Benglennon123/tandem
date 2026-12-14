@@ -109,7 +109,7 @@ impl Broker {
             By::Approved => {
                 if matches!(
                     entry.control,
-                    Control::Human | Control::AwaitingHuman { .. }
+                    Control::Human | Control::Kept | Control::AwaitingHuman { .. }
                 ) {
                     return Err(BrokerError::Paused { tab });
                 }

@@ -128,6 +128,14 @@ impl State {
             }
             TabAction::SiteBlocking(on) => self.site_blocking(tab, on),
             TabAction::AddPanel => self.add_panel_from(tab),
+            TabAction::TakeOver
+            | TabAction::HandBack
+            | TabAction::KeepControl
+            | TabAction::StopKeeping => {
+                if let Some(next) = crate::model::agent_menu::control_for(action) {
+                    self.human_sets_control(tab, next);
+                }
+            }
             TabAction::PanelReload
             | TabAction::PanelMobile
             | TabAction::PanelMute

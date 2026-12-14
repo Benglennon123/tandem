@@ -89,6 +89,10 @@ impl Broker {
             .tabs
             .get_mut(&tab)
             .ok_or(BrokerError::UnknownTab(tab))?;
+        // Using a kept tab does not loosen the hold.
+        if entry.control == Control::Kept {
+            return Ok(());
+        }
         crate::guard::drop_held(entry);
         entry.control = Control::Human;
         tracing::info!(%tab, owner = %entry.owner, "human took over");
@@ -96,19 +100,38 @@ impl Broker {
         Ok(())
     }
 
-    /// The owning agent takes control back after asking for the human.
-    ///
-    /// Use this when the human finished but did not hand back, or when the agent no
-    /// longer needs help. It only undoes the agent's
-    /// own [`Broker::request_human`]. A tab the human took over stays paused until the
-    /// human calls [`Broker::hand_back`]. Calling it while the agent already has control
-    /// does nothing.
+    /// The human keeps a tab. The owning agent is paused, as in a takeover, and its
+    /// [`Broker::agent_hand_back`] is refused until the human hands back.
     ///
     /// # Errors
-    /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`], or [`BrokerError::Paused`]
-    /// if the human took over.
+    /// [`BrokerError::UnknownTab`].
+    pub fn human_keep(&self, tab: TabId) -> Result<(), BrokerError> {
+        let mut state = self.state();
+        let entry = state
+            .tabs
+            .get_mut(&tab)
+            .ok_or(BrokerError::UnknownTab(tab))?;
+        crate::guard::drop_held(entry);
+        entry.control = Control::Kept;
+        tracing::info!(%tab, owner = %entry.owner, "human kept tab");
+        notify(&state, tab);
+        Ok(())
+    }
+
+    /// The owning agent takes control back.
+    ///
+    /// It undoes the agent's own [`Broker::request_human`], or ends a takeover once
+    /// the human is done but did not hand back. The human's hard blocks refuse it:
+    /// a tab they keep ([`Broker::human_keep`]), or pausing or stopping the agent.
+    /// Calling it while the agent already has control does nothing.
+    ///
+    /// # Errors
+    /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`],
+    /// [`BrokerError::Paused`] for a kept tab, [`BrokerError::AgentPaused`] or
+    /// [`BrokerError::Stopped`].
     pub fn agent_hand_back(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         let mut state = self.state();
+        state.halts.check(agent)?;
         let entry = state
             .tabs
             .get_mut(&tab)
@@ -116,8 +139,11 @@ impl Broker {
         entry.check_owner(agent, tab)?;
         match entry.control {
             Control::Agent => return Ok(()),
-            Control::Human => return Err(BrokerError::Paused { tab }),
-            Control::AwaitingHuman { .. } => {
+            // The human's hard block. Only they hand it back.
+            Control::Kept => return Err(BrokerError::Paused { tab }),
+            // The human took over and did not hand back, or the agent asked and no
+            // longer needs them. Either way the agent takes it back.
+            Control::Human | Control::AwaitingHuman { .. } => {
                 entry.control = Control::Agent;
                 entry.asked_at = None;
             }
@@ -219,8 +245,6 @@ mod tests {
         assert!(is_paused(b.act(agent, tab, page("elsewhere")).await, tab));
         assert!(is_paused(b.act(agent, tab, click()).await, tab));
         assert!(is_paused(b.request_human(agent, tab, "help"), tab));
-        // The agent cannot hand the tab back to itself.
-        assert!(is_paused(b.agent_hand_back(agent, tab), tab));
         assert_eq!(control(&b, tab), Control::Human);
         assert_eq!(
             b.log().for_agent(agent).len(),
@@ -257,9 +281,6 @@ mod tests {
         // The request stays open until the tab is handed back.
         assert!(b.human_request_age(tab).is_some());
 
-        // The agent could undo its own request, but not a takeover.
-        assert!(is_paused(b.agent_hand_back(agent, tab), tab));
-
         b.hand_back(tab).unwrap();
         assert_eq!(b.human_request_age(tab), None);
         assert!(
@@ -267,6 +288,47 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    #[tokio::test]
+    async fn the_agent_takes_a_tab_back_unless_the_human_paused_it() {
+        let b = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        b.request_human(agent, tab, "captcha").unwrap();
+        b.human_takeover(tab).unwrap();
+
+        // The hard block: a paused agent cannot take it back.
+        b.pause_agent(agent);
+        assert!(matches!(
+            b.agent_hand_back(agent, tab),
+            Err(BrokerError::AgentPaused)
+        ));
+        assert_eq!(control(&b, tab), Control::Human);
+
+        // By default it can, and the request ends.
+        b.resume_agent(agent);
+        b.agent_hand_back(agent, tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Agent);
+        assert_eq!(b.human_request_age(tab), None);
+        b.act(agent, tab, page("on")).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_kept_tab_waits_for_the_human() {
+        let b = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        b.human_keep(tab).unwrap();
+        assert!(is_paused(b.act(agent, tab, click()).await, tab));
+        assert!(is_paused(b.agent_hand_back(agent, tab), tab));
+        // Clicking in the page keeps the hold.
+        b.human_takeover(tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Kept);
+
+        b.hand_back(tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Agent);
+        b.act(agent, tab, page("on")).await.unwrap();
     }
 
     #[test]

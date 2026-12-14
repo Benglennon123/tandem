@@ -15,12 +15,16 @@ stateDiagram-v2
     AwaitingHuman --> Human: human acts
     AwaitingApproval --> Agent: human answers, allow or deny
     AwaitingApproval --> Human: human takes over
-    Human --> Agent: human hands back
+    Human --> Agent: human hands back, or agent calls handBack
+    Human --> Kept: human keeps control
+    Agent --> Kept: human keeps control
+    Kept --> Human: human lets the agent take it back
+    Kept --> Agent: human hands back
 ```
 
 The agent may act only in `Agent`. In any other state the broker returns `Paused`. Approvals are in [how agents drive tandem](agents.md#approvals).
 
-The human hands back through the shell. The agent can also call `tandem.handBack`, but only to undo its own `tandem.requestHuman`, for example when the human solved a CAPTCHA in a setup with no shell. A tab the human took over stays paused until the human hands it back.
+The human hands back through the shell. The agent can also call `tandem.handBack` to take its tab back, by default even after the human took over, for example when the human solved a CAPTCHA and forgot to hand back. The human has two hard blocks. "Keep control" in the sidebar's tab menu sets the tab to `Kept`, and only the human hands a kept tab back. Pause or Stop on the agents page refuses every call of that agent, `handBack` too.
 
 ## Handoff flow
 
@@ -37,7 +41,7 @@ The human hands back through the shell. The agent can also call `tandem.handBack
 2. The chrome sees it through an app-local `NSEvent` monitor. A mouse-down counts if the topmost view under the pointer is inside the tab's page. A key-down counts if the page has keyboard focus and Command is not held. Scrolling does not count.
 3. The chrome sets the tab to `Human` in its model, so the sidebar and pill update, and tells the shell through `ContentSource::control_changed`.
 4. The shell reports it to the broker with `human_takeover`.
-5. The broker sets the tab to `Human`. Agent calls return `Paused`, and the agent's own `handBack` is refused.
+5. The broker sets the tab to `Human`. Agent calls return `Paused`. The agent's own `handBack` takes the tab back, unless the human paused or stopped the agent.
 6. The human hands back from the pill. The shell calls the broker's `hand_back`.
 
 Agent input never counts as a takeover. CEF sends injected input straight to the renderer, so it never passes through `NSApplication` and the monitor never sees it.

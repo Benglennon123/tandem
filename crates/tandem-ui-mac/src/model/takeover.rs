@@ -43,7 +43,7 @@ impl Browser {
             return None;
         }
         let agent = self.tab(tab)?.agent.as_ref()?;
-        if agent.control == Control::Human {
+        if matches!(agent.control, Control::Human | Control::Kept) {
             return None;
         }
         let name = agent.name.clone();

@@ -18,6 +18,7 @@ pub fn agent_state(agent: &AgentTab) -> String {
         Control::AwaitingApproval { ask } => format!("needs you, {}", lower_first(&ask.status())),
         Control::Agent => "working".to_owned(),
         Control::Human => "you have control".to_owned(),
+        Control::Kept => "kept by you".to_owned(),
     };
     format!("{}'s tab, {state}", agent.name)
 }

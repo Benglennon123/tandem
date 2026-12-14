@@ -320,15 +320,18 @@ The sidebar ends in two shelves, sorted by job. The space row says where you are
 
 ## Agents in the interface
 
-The core of tandem is showing who is in control. Every agent tab is in one of four states.
+The core of tandem is showing who is in control. Every agent tab is in one of five states.
 
 | State | Sidebar row | Page | Pill |
 | --- | --- | --- | --- |
 | Agent working | "claude · working" in the accent under the title, and a breathing accent dot | Accent outline around the page sheet | "Take over" |
 | Needs you | The reason in `needs-you` under the title, and a still `needs-you` dot | `needs-you` outline | "Hand back" with the reason |
 | You have control | "claude · you have it" in `ink-3`, no dot | No outline | "Hand back" |
+| Kept by you | "claude · kept by you" in `ink-3`, a small `ink-3` lock where the dot sits | No outline | A lock before "Kept by you", then "Hand back" and "Unlock" |
 | Done | "claude · done" in `ink-3`, no dot | No outline | The panel says "Done" in `ink-3`, no dot, and has no action. Its steps and replay stay |
 
+- You have control is soft: the agent may take the tab back with `handBack`. Kept by you is the hard block: only you hand it back.
+- The open panel has two buttons side by side: the strong one ("Take over" or "Hand back") and "Keep control" on `wash` with a lock. On a kept tab the second says "Unlock", which lets the agent take the tab back. The rail shows both as icons. The sidebar's tab menu has the same: "Take over" or "Hand back", "Keep control", and on a kept tab "Let claude take it back".
 - Agent names and status lines use mono.
 - Agent tabs sit below your tabs, under one `rule` hairline. No panel and no outline: the words and the dot say who is in control.
 - An agent tab's row is `agent-row` high. Its title sits on the first line. Under it, the status line in `caption` mono names the agent, then the state: "claude · working" in the accent, the agent's reason in `needs-you` ("claude · needs a code"), or "claude · you have it" in `ink-3`. With no reason given, it says "needs you".

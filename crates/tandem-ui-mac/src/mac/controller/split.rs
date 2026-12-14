@@ -50,7 +50,7 @@ fn pane_tone(tab: Option<&crate::model::Tab>) -> Option<Color> {
     match &tab?.agent.as_ref()?.control {
         Control::Agent => Some(Color::Accent),
         Control::AwaitingHuman { .. } | Control::AwaitingApproval { .. } => Some(Color::NeedsYou),
-        Control::Human => None,
+        Control::Human | Control::Kept => None,
     }
 }
 

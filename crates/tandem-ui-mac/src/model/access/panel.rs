@@ -10,6 +10,8 @@ pub fn action(word: &str, agent: &str) -> Option<Access> {
         "" => return None,
         "Take over" => format!("Take over from {agent}"),
         "Hand back" => format!("Hand back to {agent}"),
+        "Keep control" => format!("Keep control so {agent} cannot take it back"),
+        "Unlock" => format!("Let {agent} take it back"),
         other => other.to_owned(),
     };
     Some(Access::button(label))
@@ -56,6 +58,8 @@ mod tests {
         let mut all = vec![fold(), unfold(), replay()];
         all.extend(action("Take over", "claude"));
         all.extend(action("Hand back", "claude"));
+        all.extend(action("Keep control", "claude"));
+        all.extend(action("Unlock", "claude"));
         for a in &all {
             assert_good_label(a);
         }

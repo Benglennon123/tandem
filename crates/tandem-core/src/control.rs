@@ -19,8 +19,12 @@ pub enum Control {
         /// What the human is asked to approve.
         ask: crate::approval::Ask,
     },
-    /// The human clicked in and took over. The agent is paused.
+    /// The human clicked in and took over. The agent is paused, and may take the tab
+    /// back with `handBack`.
     Human,
+    /// The human keeps the tab. The agent is paused and cannot take it back. Only the
+    /// human hands it back.
+    Kept,
 }
 
 impl Control {

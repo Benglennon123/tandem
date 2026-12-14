@@ -607,7 +607,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn agent_hand_back_undoes_only_its_own_request() {
+    async fn agent_hand_back_takes_back_only_its_own_tab() {
         let b = broker();
         let (agent, other) = (AgentId::new(), AgentId::new());
         let tab = b.open_tab(agent).await.unwrap();
@@ -625,11 +625,8 @@ mod tests {
         assert_eq!(b.tabs(agent)[0].control, Control::Agent);
 
         b.human_takeover(tab).unwrap();
-        assert!(matches!(
-            b.agent_hand_back(agent, tab),
-            Err(BrokerError::Paused { .. })
-        ));
-        assert_eq!(b.tabs(agent)[0].control, Control::Human);
+        b.agent_hand_back(agent, tab).unwrap();
+        assert_eq!(b.tabs(agent)[0].control, Control::Agent);
 
         assert_eq!(
             logged(&b, agent),
@@ -637,6 +634,7 @@ mod tests {
                 LogEntry::RequestHuman {
                     reason: "2fa".into()
                 },
+                LogEntry::HandBack,
                 LogEntry::HandBack
             ]
         );

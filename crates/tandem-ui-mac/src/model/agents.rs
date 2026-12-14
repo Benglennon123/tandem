@@ -65,7 +65,7 @@ impl GroupState {
                     return Self::NeedsYou;
                 }
                 Control::Agent => state = Self::Working,
-                Control::Human => {}
+                Control::Human | Control::Kept => {}
             }
         }
         state
@@ -82,6 +82,9 @@ impl GroupState {
     }
 }
 
+/// A tab the human keeps, in a status line.
+pub const KEPT: &str = "kept by you";
+
 /// The mono line under an agent tab's title: the agent's name, then how the
 /// tab is going. A tab waiting on you says why, when the agent gave a reason. A
 /// tab the agent left says it is done.
@@ -91,6 +94,7 @@ pub fn status_line(agent: &AgentTab) -> String {
         _ if agent.done => "done".to_owned(),
         Control::AwaitingHuman { reason } if !reason.trim().is_empty() => reason.trim().to_owned(),
         Control::AwaitingApproval { ask } => ask.status(),
+        Control::Kept => KEPT.to_owned(),
         control => GroupState::of([control]).label().to_owned(),
     };
     format!("{} · {state}", agent.name)
