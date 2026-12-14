@@ -269,6 +269,40 @@ Keep in mind:
 - A window covered by another app's window may draw less often in some browsers. Run on a quiet screen, or pass `--front`, which takes the screen.
 - Firefox and Zen round timestamps to 1 ms by default. A gap counts as a miss only past 1.5 frames, so the rounding does not count as a miss.
 
+#### Blank tiles
+
+A fast scroll can outrun raster. Then part of a frame shows no page, only the background, until its tiles are drawn. Chromium calls this checkerboarding. Memory savings make it more likely: fewer tiles kept ahead of the scroll, decoded images thrown away, a smaller GPU budget. `--blank-tiles` counts it, so a memory change can show it costs no feel.
+
+```sh
+just scroll-bench --blank-tiles --pages apps/tandem-memstat/bench/fixtures/tiles.txt  # the guard, about 2 min a run
+just scroll-bench --blank-tiles                                                       # the four probe pages too
+```
+
+After each page's probe finishes, or 8 s after a page without the probe opens, the benchmark attaches over DevTools. It waits for the page to load and scrolls it to the top. Then it sends wheel gestures with `Input.synthesizeScrollGesture`: two at 3000 px a second and two at 8000, each down 15000 px or to the end of the page. Each gesture runs inside its own trace of the `benchmark` category. Chromium's compositor reports every run of wheel scroll frames as a `FrameSequenceTrackerV3` event, with the frames the display expected and how many were checkerboarded. The benchmark adds up the `WheelScroll` reports. Each page stays in front 35 s longer to make room. The probe never runs with DevTools attached, so its numbers are the same as without the flag.
+
+The summary prints checkerboarded over expected frames for each page and run, and the median share. The JSON also keeps, for each page, frames that waited on raster (`need_raster`, such as an image still decoding), frames that waited on the main thread to record (`need_record`) and dropped frames.
+
+`tiles.txt` holds two pages without the probe:
+
+- `gallery.html`, 120 different 1000 by 666 pictures down about 25000 px. It sets `window.building` until every picture has loaded, and the benchmark waits for that.
+- The live English Wikipedia article on the United States, long and full of images. It changes over time, so compare its counts within one night only.
+
+Keep in mind:
+
+- tandem gets a `--remote-debugging-port` only with the flag. Chrome and other Chromium browsers work the same way. Firefox and Zen get no count.
+- Chromium reports a sequence only once it has 100 expected frames, and holds a shorter one to merge into the next. The four fixture pages are short, so their 8000 px a second gestures are often held and their counts are low. Use `tiles.txt` as the guard.
+- Tracing costs some frames of its own, the same in every run. Compare counts with the flag on both sides, never with a trace taken some other way.
+- It works with the window behind the human's, as the rest of the benchmark does.
+
+Baseline, December 14 2026, `tiles.txt`, 3 runs of tandem alone, release bundle of `main`, M4 Pro MacBook Pro at 120 Hz, window in the background. Each page had about 1650 expected frames a run, from 4 reports. Every blank frame waited on raster, none on the main thread.
+
+| Page | Checkerboarded frames per run | Median |
+| --- | --- | --- |
+| gallery | 1, 3, 0 | 0.06% |
+| Wikipedia | 5, 4, 4 | 0.24% |
+
+So 0 to 5 blank frames in about 1650 is noise. A change that brings a page past about 10 is worth a second look. The four probe pages showed 0 in one run.
+
 ### Pages from the command bar
 
 Every page Return opens from the command bar logs one `what=command open` line at debug, under `tandem::perf`:

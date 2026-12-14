@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::frames::{self, Smoothness};
 use crate::run::RunResult;
+use crate::tiles::Tiles;
 
 /// The phases that move, which get scored. `idle` gives the browser's own rate.
 const MOVING: [&str; 2] = ["script", "smooth"];
@@ -182,6 +183,60 @@ fn render_pages(out: &mut String, scores: &[RunScore], browsers: &[String]) {
     }
 }
 
+/// Blank tiles in the fast scrolls: each page's checkerboarded frames over
+/// expected frames, run by run, by browser, then the median share.
+pub(crate) fn render_tiles(runs: &[RunResult], browsers: &[String]) -> String {
+    let mut out = String::new();
+    let mut hosts: Vec<String> = runs
+        .iter()
+        .flat_map(|r| r.tiles.iter().map(|t| short_host(&t.host)))
+        .collect();
+    hosts.sort();
+    hosts.dedup();
+    if hosts.is_empty() {
+        return out;
+    }
+    let _ = writeln!(
+        out,
+        "\nBlank tiles while fast scrolling: checkerboarded / expected frames, each run\n"
+    );
+    let _ = writeln!(
+        out,
+        "{:<14} {:<12} {:>12} {:<40}",
+        "browser", "page", "median", "runs"
+    );
+    for browser in browsers {
+        let mine: Vec<&RunResult> = runs.iter().filter(|r| &r.browser == browser).collect();
+        for (i, host) in hosts.iter().enumerate() {
+            let per_run: Vec<Tiles> = mine
+                .iter()
+                .filter_map(|r| {
+                    r.tiles
+                        .iter()
+                        .find(|t| &short_host(&t.host) == host)
+                        .map(|t| t.tiles)
+                })
+                .collect();
+            let median = frames::median(per_run.iter().filter_map(Tiles::pct).collect())
+                .map_or("-".to_owned(), |m| format!("{m:.2}%"));
+            let each: Vec<String> = per_run
+                .iter()
+                .map(|t| format!("{}/{}", t.checkerboarded, t.expected))
+                .collect();
+            let name = if i == 0 { browser.as_str() } else { "" };
+            let _ = writeln!(
+                out,
+                "{name:<14} {host:<12} {median:>12} {}",
+                each.join("  ")
+            );
+        }
+    }
+    if runs.iter().flat_map(|r| &r.tiles).any(|t| t.data_lost) {
+        let _ = writeln!(out, "\nA trace lost data, so some counts may be low.");
+    }
+    out
+}
+
 /// The median, smallest and largest of `values`.
 fn spread(values: Vec<f64>) -> Option<(f64, f64, f64)> {
     let lo = values.iter().copied().min_by(f64::total_cmp)?;
@@ -227,6 +282,7 @@ mod tests {
                 done: true,
             }],
             missing: Vec::new(),
+            tiles: Vec::new(),
         }
     }
 
@@ -255,6 +311,30 @@ mod tests {
         assert!(text.contains("120 Hz display"));
         assert!(text.contains("50.0%"));
         assert!(text.contains("wiki"));
+    }
+
+    #[test]
+    fn blank_tiles_show_each_run_and_the_median() {
+        let page = |checkerboarded| crate::checker::PageTiles {
+            host: "photos.localhost".into(),
+            distance: 4000,
+            tiles: Tiles {
+                expected: 200,
+                checkerboarded,
+                ..Tiles::default()
+            },
+            data_lost: false,
+        };
+        let mut runs = vec![run("tandem", 833), run("tandem", 833), run("tandem", 833)];
+        for (r, c) in runs.iter_mut().zip([2, 4, 6]) {
+            r.tiles.push(page(c));
+        }
+        let text = render_tiles(&runs, &["tandem".into()]);
+        assert!(text.contains("photos"));
+        assert!(text.contains("2.00%"));
+        assert!(text.contains("2/200  4/200  6/200"));
+        assert!(!text.contains("lost data"));
+        assert!(render_tiles(&[run("tandem", 833)], &["tandem".into()]).is_empty());
     }
 
     #[test]
