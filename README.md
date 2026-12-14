@@ -22,8 +22,8 @@ It's early, and every change is measured to make it faster, lighter and cheaper.
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/hero-working-dark.5f78df02.webp">
-  <img src="site/src/assets/screens/hero-working-light.c07a8442.webp" alt="tandem with Claude booking a table in its own tab. The sidebar shows the agent's tab under mine, and a panel lists each step it took, with a Take over button." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/hero-working-dark.28af71cf.webp">
+  <img src="site/src/assets/screens/hero-working-light.3dfc435a.webp" alt="tandem with Claude booking a table in its own tab. The sidebar shows the agent's tab under mine, and a panel lists each step it took, with a Take over button." width="100%">
 </picture>
 
 </div>
