@@ -19,7 +19,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use objc2::rc::Retained;
-use objc2::{MainThreadMarker, MainThreadOnly as _};
+use objc2::{MainThreadMarker, MainThreadOnly as _, Message as _};
 use objc2_app_kit::{NSImage, NSView};
 use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui_after;
@@ -64,6 +64,13 @@ fn start_timers(tab: TabId, id: u64) {
 thread_local! {
     static VEILS: RefCell<HashMap<TabId, Veil>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u64> = const { Cell::new(0) };
+    /// The view each tab's browser fills, kept to cover a tab brought back.
+    static VIEWS: RefCell<HashMap<TabId, Retained<NSView>>> = RefCell::new(HashMap::new());
+}
+
+/// The view `tab`'s browser fills, if it has one.
+pub(crate) fn view_of(tab: TabId) -> Option<Retained<NSView>> {
+    VIEWS.with(|v| v.borrow().get(&tab).cloned())
 }
 
 /// True for a URL that shows nothing: the page sheet should stay.
@@ -80,6 +87,7 @@ pub(crate) fn cover(
     mtm: MainThreadMarker,
     picture: impl FnOnce() -> Option<Retained<NSImage>>,
 ) {
+    VIEWS.with(|v| v.borrow_mut().insert(tab, view.retain()));
     let id = next_id();
     let veil = if let Some(jpeg) = crate::last_frames::take(tab) {
         start_timers(tab, id);
@@ -97,6 +105,30 @@ pub(crate) fn cover(
         veil,
         id,
         committed: false,
+        cover: Cover::New,
+    };
+    let old = VEILS.with(|v| v.borrow_mut().insert(tab, veil));
+    drop(old);
+}
+
+/// The loaded tab came to the front, in `view`. Covers it with its last frame,
+/// if one was kept, until its page draws again: Chromium may have dropped the
+/// tab's own frame on the GPU, which would show nothing until then.
+pub(crate) fn cover_shown(tab: TabId) {
+    let Some(view) = view_of(tab) else {
+        return;
+    };
+    let Some(jpeg) = crate::last_frames::take(tab) else {
+        return;
+    };
+    let mtm = view.mtm();
+    let id = next_id();
+    start_timers(tab, id);
+    let veil = Veil {
+        veil: PageVeil::cover_with_frame(mtm, &view, &jpeg, move || reveal(tab)),
+        id,
+        // The page is there under it: giving way shows it.
+        committed: true,
         cover: Cover::New,
     };
     let old = VEILS.with(|v| v.borrow_mut().insert(tab, veil));
@@ -295,6 +327,7 @@ pub(crate) fn lift(tab: TabId) {
 
 /// Forgets a closed tab and removes its veil at once.
 pub(crate) fn detach(tab: TabId) {
+    VIEWS.with(|v| v.borrow_mut().remove(&tab));
     let gone = VEILS.with(|v| v.borrow_mut().remove(&tab));
     drop(gone);
 }

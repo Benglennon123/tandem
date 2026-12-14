@@ -1251,6 +1251,21 @@ Read from memory-infra dumps (`Tracing.requestMemoryDump` over DevTools) of the 
 
 - The GPU process held 437 MB 85 s after the last tab. `iosurface` was 245 MB: one shared image client per renderer, plus 48 MB for the display. The front tab held its tiles, and each of the five hidden tabs still held its last frame, 20 to 53 MB each, which makes switching back to it instant. `gpu/angle/metal` reported 410 MB, but it counts the same surfaces again, and fell with them.
 - Chromium keeps a hidden tab's last frame for minutes. A moderate pressure notification freed one hidden tab's frame, 20 MB, not all five. Only the oldest one had gone 5 minutes in. `ScalableFrameEviction`, `EvictionUnlocksResources` and `HideDelegatedFrameHostMac`, turned on or off, changed nothing, within 10 MB. No switch or CEF call frees one tab's frame, so freeing them while tandem is in front would cost instant tab switches anyway. Not pursued. Hidden tabs unload after 10 minutes, which frees their frame with them.
+- Since December 14 2026, CEF patch 0017 adds `--tandem-saved-frames=N` and `--tandem-frame-cull-secs=N`, which set how many tabs keep their last frame and how soon a hidden one lets it go. It also adds `--tandem-discardable-limit-mb=N` for the browser's discardable memory. Without them nothing changes. Measured on `just mem-quick --off-screen`, 6 tabs, 3 runs each against a baseline in the same batch, CEF 158:
+
+| Switch | Total | What moved | Feel | Verdict |
+| --- | --- | --- | --- | --- |
+| `--tandem-saved-frames=1` | -102 MB (-9%): 1050 MB, 1045 to 1058, against 1151, 1143 to 1251 | GPU 594 to 491 MB | Tab return 2 ms p50, 5 ms p95, against 3 and 88 ms, 3 rounds. Blank flash not measured, see below | Behind the switch. The human decides. |
+| `--tandem-saved-frames=2` | -57 MB (-5%): 1095 MB, 1094 to 1114 | GPU 594 to 532 MB | Not measured apart | Behind the switch. |
+| `--tandem-saved-frames=3` | +13 MB | Nothing | | Noise. |
+| `--tandem-frame-cull-secs=30`, 75 s settle | -94 MB (-9%): 904 MB, 900 to 913, against 998, 973 to 1007 | GPU 471 to 372 MB | Not measured apart | Behind the switch. The human decides. |
+| `--tandem-frame-cull-secs=60`, 75 s settle | -13 MB | Nothing | | Noise at this settle. The oldest hidden tab was only about 80 s away. |
+
+- The saving is well short of the 363 MB of IOSurface the GPU process held. Most of it is not hidden tabs' frames on these pages.
+- `TANDEM_ONE_LIVE_PAGE` already unloads quiet hidden tabs after 120 s. So in real use the switches matter mostly in the first two minutes and for the tab left last. `mem-quick` holds 30 s, so it reads high.
+- The instant benchmark's `tab return` times the page's first animation frame after it turns visible. That frame runs at once whether or not the GPU kept the tab's last frame, so it cannot show a blank. A probe of the page view's layers from the browser process cannot see it either: Chromium draws the page in the GPU process and the browser shows it through a `CALayerHost`. Whether a switch to a tab with no saved frame flashes blank needs a human eye or a capture of the window.
+- `TANDEM_LIVE_TAB_FRAME`, off by default, covers a loaded tab brought back with the picture taken as it hid, until the page tells the browser it drew a frame after turning visible. It worked in the instant benchmark: the cover lifted after about 130 ms. It hides a blank if there is one, but it also shows a picture over a live page that would have shown at once.
+
 - The GPU process peaks while pages load and raster, then falls: 620 MB at 60 s, 438 MB at 180 s, in the same run. The human's live session read 544 MB after a 1057 MB peak. A peak is not resident memory.
 - The 60 MB media process is Chromium's Widevine CDM. It starts only when a page creates `MediaKeys`, and exits within 5 s once no page holds them. A page left in the back/forward cache still holds them, and with it the CDM, for up to ten minutes. In a live session, a tab such as Spotify that sets up DRM on load keeps it alive while it is open. Chrome does the same. Nothing to change in tandem beyond the cache limit above.
 - Extra renderers beyond one per tab are cross-site frames, the spare renderer (about 13 MB) and pages in the back/forward cache. With the helper extension off, no renderer ran with `--extension-process`.
