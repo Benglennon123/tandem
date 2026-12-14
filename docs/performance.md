@@ -317,7 +317,7 @@ just instant-bench --pointer human --ab "" "FLAG=1" "FLAG=2"  # B and C minus A
 
 The benchmark follows the tab's pages through its tab target, as Puppeteer does, since Chromium refuses to prerender in a page with its own DevTools session. When the page it follows detaches before a prerendered page takes its place, it attaches the tab again and follows the shown page. Before, it lost the page, and the click counted as missed though the tab showed it. The replay counts what each click costs the site: every request from the start of the pointer's way to the end of back and forward, and of those the prefetches, by their `Sec-Purpose: prefetch` header. A prerendered page's own subresources say `prefetch;prerender` too, and only its document counts. A prefetch of anything but the clicked link, or a second one of it, is wasted. It prints these per click. A prefetch that Chromium cancels before it is sent costs the site nothing and is not counted.
 
-`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). Before that press the pointer rests on the row for 216 ms, the way and rest a link click gets. Both browsers wait it, and tandem hears the hover, so it loads the tab ahead. A tab that loaded again under the resting pointer counts from its live page, served `ahead`. The log line `unloaded return phases` gives each reload's start, request, first byte and first paint, from the press. The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
+`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). Before that press the pointer rests on the row for 216 ms, the way and rest a link click gets. Both browsers wait it, and tandem hears the hover, so it loads the tab ahead. A tab that loaded again under the resting pointer counts from its live page, served `ahead`. `--no-row-hover` presses the row cold, as a keyboard switch comes: nothing loads ahead, and a return covered with its last frame counts from that frame, served `frame`, with the live page's time kept beside it. The log line `unloaded return phases` gives each reload's start, request, first byte and first paint, from the press. The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
 
 `--phases walk` runs the history walk, which the default phases leave out. In one tab it opens each site's start page and clicks its link, without timing them, then goes back one step at a time to the first page (`walk back`) and forward again to the last (`walk forward`). Each step is timed as back and forward are. One step, as the link phase takes, rarely misses the back/forward cache. Deeper steps show where a small cache runs out. A step the cache did not serve keeps Chromium's reasons, from the DevTools event `Page.backForwardCacheNotUsed`, which every Chromium browser sends. The summary gives each browser's hit rate, back steps by depth, and the reasons counted. Six sites make 22 steps, about 20 s a run. A step tandem covers with the entry's picture (`TANDEM_GHOST_HISTORY`) counts from the chrome's frame that showed it, keeps the live page's paint as `live_ms`, and is counted under `ghosts`. `--ab` takes `TANDEM_CHROMIUM_SWITCHES=...` too, added to the switches each run sets, such as `--enable-features=BackForwardCacheSize:cache_size/4`.
 
@@ -1468,6 +1468,43 @@ Recommendations, none applied:
 - Revisit once a week of real history exists. If returns per active hour are high, try keeping the tabs switched to most often loaded longer, rather than raising the time for every tab.
 
 Smoothness, checked the same day on a release bundle with the ten live pages: 40 tab switches in the chrome took 2.6 ms at the median and 10.7 ms at worst, with no `slow frame` line. A `gpuBenchmarking.smoothScrollBy` scroll of the front tab ran 319 frames at 8.3 ms, 120 Hz, with none dropped. Hidden tab heaps were 150 MB of 875 MB of renderers. `Memory.forciblyPurgeJavaScriptMemory` on every hidden tab freed 12 MB, so a per-tab purge is not worth it. What renderers hold is DOM, layout and images, which only an unload frees.
+
+#### Unload timing, December 14 2026
+
+Since `TANDEM_ONE_LIVE_PAGE` went on, a quiet hidden tab with a last frame unloads after 120 s, except the tab left last. 10 minutes is only the rule for the rest: that tab, tabs with unsent input, and tabs with no picture. `just mem-day` serves `no-store` fixtures by default, which keep no picture, so it measures only the 10 minute rule. Every run below adds `--fixtures-cacheable`, as real pages mostly allow.
+
+What a return costs, `just instant-bench --phases tabs --rounds 3`, 12 returns, replay with 50 ms round trips:
+
+| Return | p50 | p95 | Served |
+| --- | --- | --- | --- |
+| Loaded tab | 2 ms | 6 ms | live |
+| Unloaded, pointer rests 216 ms on the row | 12 ms | 18 ms | live page loaded ahead on hover |
+| Unloaded, no hover (`--no-row-hover`) | 23 ms | 35 ms | last frame, live page at 108 ms p50 |
+
+- With hover, the load starts about 95 ms before the press and the live page is there at once. Real pages take longer than the replay, so a slow site still shows the frame first.
+- With no hover, as a keyboard switch comes, the frame shows within two frames. It is a picture: a click or scroll waits for the live page.
+- So an unloaded return looks instant either way. What it still costs is page state, history without patch 0009, and a load.
+
+`just mem-day --fixtures-cacheable`, seed 1, 6 hour day at 30 times. Means per run, range over runs:
+
+| Setting | Mean total | Returns | MB saved per extra return |
+| --- | --- | --- | --- |
+| As shipped, 120 s with a picture, 10 minutes otherwise | 758 MB (750 to 766), 2 runs | 26.5 | |
+| `TANDEM_ONE_LIVE_PAGE=0`, 10 minutes for all | 820 MB (814 to 826), 2 runs | 22 | shipped saves 62 MB for 4.5, 14 |
+| 60 s with a picture | 755 MB (748 to 761), 2 runs | 26 | noise |
+| Keep the 2 tabs left most often live too | 817 MB (816 to 819), 2 runs | 22 | same trade as 10 minutes |
+| 3 minutes otherwise | 682 MB against 746 MB, 1 run | 36 against 26 | 6.4 |
+| 5 minutes otherwise | A300 | | |
+
+Seed 2, 1 run: SEED2.
+
+What it shows:
+
+- The 120 s rule is not the limit. 60 s changes nothing, since few tabs in this day sit hidden between 1 and 2 minutes with a picture.
+- The memory left is the tab left last and the 10 minute rule behind it. Shortening that rule saves more, at about half the memory per return the 120 s rule bought.
+- Keeping the tabs switched to most often live (a `TANDEM_KEEP_FREQUENT_TABS` prototype, counts that halve every 30 minutes) gave back exactly the old rule's memory and returns. The day picks tabs by how recently each was shown, so frequency adds nothing over the tab left last. Not kept. Real history may differ.
+
+Recommendation: keep the shipped rules. A shorter 10 minute rule saves memory only by reloading the tab people come back to most.
 
 ### Agent responsiveness
 
