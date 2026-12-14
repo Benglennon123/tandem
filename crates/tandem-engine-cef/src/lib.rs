@@ -132,6 +132,8 @@ pub(crate) mod start_page;
 #[cfg(feature = "cef")]
 mod startup;
 pub(crate) mod switches;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod video_capture_release;
 pub use switches::back_forward_cache_size_now;
 pub mod tailors;
 pub(crate) mod targets;

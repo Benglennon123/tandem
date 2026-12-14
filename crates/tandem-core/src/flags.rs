@@ -258,6 +258,14 @@ pub const SHARE_RENDERERS: Flag = flag(
     Unset::Off,
     "crates/tandem-engine-cef/src/share_renderers/mod.rs",
 );
+/// Lets the video capture process exit once no page listens for camera changes.
+pub const RELEASE_VIDEO_CAPTURE: Flag = flag(
+    "TANDEM_RELEASE_VIDEO_CAPTURE",
+    Kind::Product,
+    "Lets the video capture process, about 12 MB, exit 15 s after the last page stops listening for `devicechange` and nothing captures. It starts again on the next enumeration. Without it, the first page that enumerates devices keeps it until quit.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/video_capture_release.rs",
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -543,6 +551,7 @@ pub const ALL: &[Flag] = &[
     GHOST_HISTORY,
     LIVE_TAB_FRAME,
     SHARE_RENDERERS,
+    RELEASE_VIDEO_CAPTURE,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
