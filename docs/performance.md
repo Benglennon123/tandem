@@ -1413,6 +1413,33 @@ Also checked:
 - The two frames-only renderers on the quick loop, `ads.localhost` and `tracker.localhost`, 18 MB each, are the benchmark's own doing. It turns tandem's blocking off on fixture pages for fairness, see [the quick loop](#the-quick-loop). On the ten live pages with blocking on, the only cross-site frames left in renderers of their own were reCAPTCHA (2) and its challenge frame, and `accounts.google.com`, as on December 4. Nothing more to block.
 - Renderer sharing was not measured again. Patch 0011's capped sharing is the safe middle ground, and since quiet background tabs unload after 120 s it saves about 2% over a day. See `docs/research/instant-everything/safe-renderer-sharing.md`. `--renderer-process-limit` cannot put two sites in one process under site isolation, so on six tabs of six sites it saves nothing.
 
+#### Overnight memory round, December 14 2026
+
+Every lever from one night, on the six quick fixtures unless it says otherwise. Each sits behind a switch or flag, off by default. The rows in the sections above have the detail.
+
+| Lever | Saved | Feel | Verdict |
+| --- | --- | --- | --- |
+| `--tandem-saved-frames=1`, CEF patch 0017 | -102 MB, 1050 (1045 to 1058) against 1151 (1143 to 1251). All GPU | Tab return p50 2 ms against 3 ms. A blank flash on switch cannot be measured by a bench | Win, needs a human look at switching |
+| `--tandem-saved-frames=2` | -57 MB | Not measured apart | Behind the switch |
+| `--tandem-frame-cull-secs=30`, 75 s hold | -94 MB | Not measured apart | Behind the switch |
+| `TANDEM_LIVE_TAB_FRAME` | 0 | Covers an evicted tab with its last frame for about 130 ms | Pair with saved frames if a flash shows |
+| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB, browser 167 to 77 MB | No blank tiles added, tab switch and scroll level | Win |
+| `--tandem-discardable-limit-mb=64` | -1 MB | | Noise. Renderers keep their images locked |
+| `TANDEM_RELEASE_VIDEO_CAPTURE` | 15 to 18 MB once a media page closes, 0 on fixtures | Restarts cleanly | Flag |
+| Unload sooner (2 to 5 min, 60 s, keep frequent tabs) | Saves memory only by reloading tabs people return to | | Keep today's rules |
+| GPU switches on the rest (seven tried) | Noise | | Off |
+| Ad and tracker frames | 36 MB on fixtures, 0 for people | | Benchmark artefact |
+
+Saved frames and front relief together, 3 runs each against a baseline in the same batch: 1000 MB (994 to 1005) against 1159 MB (1153 to 1230), -159 MB, -14%. Browser 76 MB, renderers 341 MB, GPU 495 MB, utility 21 MB.
+
+What is left:
+
+- GPU, 495 MB. The WebGL map page holds about 370 MB of it, drawing buffers and textures it keeps while hidden. Only losing its context or unloading the tab frees that. The front tab's tiles are 67 MB and ANGLE's base cost about 75 MB.
+- Renderers, 341 MB. The app page's script heap and the article's DOM. Only unloading frees them, and quiet tabs already unload after 120 s.
+- 36 MB of the total is the two ad frames that blocking stops for people.
+
+Half of today's total is not reachable on these fixtures without unloading tabs people come back to, or dropping a hidden WebGL page's context, which reloads it on return.
+
 ### Energy findings
 
 **Pre-release.** These numbers are for finding waste, not for claims. Nothing about tandem's energy or battery goes on the website, in release notes or anywhere public until both are done:
