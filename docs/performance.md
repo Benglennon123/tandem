@@ -809,7 +809,7 @@ It is the same benchmark as `just mem-bench`, with `--quick`:
 Keep in mind:
 
 - Pages are on screen for 1 second each, then sit behind the next. That is less painting than real use, so GPU numbers read low. Confirm a win with `just mem-bench` on live sites before you claim it.
-- The news fixture's ad and tracker frames, `ads.localhost` and `tracker.localhost`, match EasyList, so tandem's built-in blocking stops them and runs two fewer renderers. See [the request path](#the-request-path-december-2026). Other fixtures have nothing to block.
+- The news fixture's ad and tracker frames, `ads.localhost` and `tracker.localhost`, match EasyList. Since December 5 2026 the benchmark turns tandem's blocking off on fixture pages, for fairness (`tandem_settings` in `apps/tandem-memstat/src/browser.rs`). So they run in two renderers of about 18 MB each, which a person with blocking on never has. See Fairness under [comparing browsers](#comparing-browsers). Other fixtures have nothing to block.
 - A difference smaller than the range between runs is noise. Add runs before you trust it.
 - Change a fixture page in its own commit. Results from different fixtures do not compare.
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
@@ -1274,6 +1274,33 @@ Checked on December 4 2026 with the ten live pages in a background launch on a f
 - JavaScript heap by page: YouTube 93 MB, The Verge 33 MB with 5400 nodes, GitHub 19 MB, Reddit 18 MB, Stack Overflow 14 MB, BBC 8 MB, Wikipedia 6 MB, the rest under 5 MB. Renderers hold 2 to 4 times their heap, in DOM, layout, images and code.
 - On launch only the active tab loads, and other tabs load when first shown, so restored tabs never stack their peaks. Only URLs given at launch open at once, which people rarely do. Not worth pacing.
 - Three sites ran service workers: Reddit, YouTube and The Verge, whose worker is named `ad-block-service-worker.js`. They run in the site's own renderer.
+
+#### Utilities and fixed per-process cost, December 2026
+
+Measured on December 14 2026, release bundle, background launches on fresh profiles. The quick loop runs two utilities, network (11 to 12 MB) and storage (6 MB), 21 MB in all. The human's everyday app ran 55 MB in four: network 29, storage 8, audio 8 and video capture 11.
+
+- Audio and video capture start the first time any page calls `navigator.mediaDevices.enumerateDevices()`. Google pages do this. In the everyday app both started 17 s after a `google.com` renderer.
+- Neither exits again, even after the page closes. Chromium's `MediaDevicesManager` starts device monitoring on the first enumeration, and on macOS that holds an audio device listener and a devices changed observer on the video capture service. Monitoring stops only at shutdown, so the video capture service's 5 s idle exit never fires. Chrome does the same.
+- A page that only plays audio, through `AudioContext`, starts the audio service alone, and it stays too. The audio service has no idle exit at all.
+
+One page that enumerates devices, then closes, 2 runs each. Browser plus utilities, 15 s after the close:
+
+| Variant | Browser + utilities | Utilities | Verdict |
+| --- | --- | --- | --- |
+| As shipped | 127 MB | network, storage, audio 10, video capture 12 | |
+| `--disable-features=AudioServiceOutOfProcess` | 120 to 121 MB, -7 MB | no audio process | Off. Saves one process only once a page touches audio, and an audio driver crash or hang then takes the browser with it. |
+| `--enable-features=RunVideoCaptureServiceInBrowserProcess` | | | Off. The shell exited as soon as the page enumerated devices, in both runs. |
+
+What would free the 20 MB: a CEF patch that stops `MediaDevicesManager`'s monitoring once no frame listens for `devicechange` and nothing captures, and gives the audio service an idle exit like video capture's. Not written. It touches the shared CEF tree.
+
+Also checked:
+
+| Change | Total, `just mem-quick`, 3 runs | Verdict |
+| --- | --- | --- |
+| `--disable-stack-profiler` | 1148 MB (1134 to 1179) against 1141 MB (1137 to 1152) | Noise. Chromium treats a CEF build as a local build, so its stack sampling profiler runs in the browser, GPU and network processes. It costs nothing measurable. |
+
+- The two frames-only renderers on the quick loop, `ads.localhost` and `tracker.localhost`, 18 MB each, are the benchmark's own doing. It turns tandem's blocking off on fixture pages for fairness, see [the quick loop](#the-quick-loop). On the ten live pages with blocking on, the only cross-site frames left in renderers of their own were reCAPTCHA (2) and its challenge frame, and `accounts.google.com`, as on December 4. Nothing more to block.
+- Renderer sharing was not measured again. Patch 0011's capped sharing is the safe middle ground, and since quiet background tabs unload after 120 s it saves about 2% over a day. See `docs/research/instant-everything/safe-renderer-sharing.md`. `--renderer-process-limit` cannot put two sites in one process under site isolation, so on six tabs of six sites it saves nothing.
 
 ### Energy findings
 
