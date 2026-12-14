@@ -1227,13 +1227,13 @@ Not yet done:
 
 #### Freeing caches in front
 
-`TANDEM_FRONT_RELIEF_SECS=N`, off by default, sends the same notification while tandem is in front (`chrome::relief::front`). It fires once there has been no input for N seconds, read with `CGEventSourceSecondsSinceLastEventType`, and no page load or tab switch either. It fires once per quiet stretch, and again every 5 minutes while the stretch lasts.
+`TANDEM_FRONT_RELIEF_SECS=N`, 10 by default since December 14 2026 and 0 for off, sends the same notification while tandem is in front (`chrome::relief::front`). It fires once there has been no input for N seconds, read with `CGEventSourceSecondsSinceLastEventType`, and no page load or tab switch either. It fires once per quiet stretch, and again every 5 minutes while the stretch lasts.
 
 Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternating, on CEF 158.0.7 with patch 0017:
 
 | Change | Total | What moved | Verdict |
 | --- | --- | --- | --- |
-| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB (-7%): 1076 MB (1069 to 1091) against 1153 MB (1150 to 1238) | Browser 167 to 77 MB, GPU 595 to 574 MB. Renderers flat | Win, behind the flag. The human decides the default. |
+| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB (-7%): 1076 MB (1069 to 1091) against 1153 MB (1150 to 1238) | Browser 167 to 77 MB, GPU 595 to 574 MB. Renderers flat | Win. On by default since December 14 2026. |
 | `--tandem-discardable-limit-mb=64` (patch 0017) | -1 MB: 1152 MB (1151 to 1183) | Nothing. Browser still 167 MB | Noise. |
 
 - The discardable limit purges only unlocked memory. Renderers keep their decoded images locked in the compositor's image cache, so a cap never reaches them. Pressure works because renderers drop that cache first. 32 and 128 MB were not measured after 64 MB moved nothing.
@@ -1387,7 +1387,7 @@ One page that enumerates devices, then closes, 2 runs each. Browser plus utiliti
 | `--disable-features=AudioServiceOutOfProcess` | 120 to 121 MB, -7 MB | no audio process | Off. Saves one process only once a page touches audio, and an audio driver crash or hang then takes the browser with it. |
 | `--enable-features=RunVideoCaptureServiceInBrowserProcess` | | | Off. The shell exited as soon as the page enumerated devices, in both runs. |
 
-Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderIfNotInUse` drops the connection to the video capture service a while after the last `devicechange` listener goes and nothing captures, and the service exits 5 s later. `TANDEM_RELEASE_VIDEO_CAPTURE` turns it on with a 10 s wait, off by default (`video_capture_release.rs`). One run each:
+Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderIfNotInUse` drops the connection to the video capture service a while after the last `devicechange` listener goes and nothing captures, and the service exits 5 s later. `TANDEM_RELEASE_VIDEO_CAPTURE` turns it on with a 10 s wait, on by default since December 14 2026 (`video_capture_release.rs`). One run each:
 
 | Case | As shipped | Flag on |
 | --- | --- | --- |
@@ -1423,9 +1423,9 @@ Every lever from one night, on the six quick fixtures unless it says otherwise. 
 | `--tandem-saved-frames=2` | -57 MB | Not measured apart | Behind the switch |
 | `--tandem-frame-cull-secs=30`, 75 s hold | -94 MB | Not measured apart | Behind the switch |
 | `TANDEM_LIVE_TAB_FRAME` | 0 | Covers an evicted tab with its last frame for about 130 ms | Pair with saved frames if a flash shows |
-| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB, browser 167 to 77 MB | No blank tiles added, tab switch and scroll level | Win |
+| `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB, browser 167 to 77 MB | No blank tiles added, tab switch and scroll level | Win, on by default |
 | `--tandem-discardable-limit-mb=64` | -1 MB | | Noise. Renderers keep their images locked |
-| `TANDEM_RELEASE_VIDEO_CAPTURE` | 15 to 18 MB once a media page closes, 0 on fixtures | Restarts cleanly | Flag |
+| `TANDEM_RELEASE_VIDEO_CAPTURE` | 15 to 18 MB once a media page closes, 0 on fixtures | Restarts cleanly | On by default |
 | Unload sooner (2 to 5 min, 60 s, keep frequent tabs) | Saves memory only by reloading tabs people return to | | Keep today's rules |
 | GPU switches on the rest (seven tried) | Noise | | Off |
 | Ad and tracker frames | 36 MB on fixtures, 0 for people | | Benchmark artefact |
