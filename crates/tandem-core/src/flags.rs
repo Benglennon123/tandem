@@ -370,7 +370,15 @@ pub const BENCH_FRONT_SECS: Flag = flag(
     Kind::Hook,
     "Counts the app as in front for this many seconds, so idle relief waits.",
     Unset::Means("0"),
-    "apps/tandem-shell/src/chrome/relief.rs",
+    "apps/tandem-shell/src/chrome/relief/mod.rs",
+);
+/// Frees caches while tandem is in front and nobody has touched it for a while.
+pub const FRONT_RELIEF_SECS: Flag = flag(
+    "TANDEM_FRONT_RELIEF_SECS",
+    Kind::Product,
+    "Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds.",
+    Unset::Means("Off"),
+    "apps/tandem-shell/src/chrome/relief/front.rs",
 );
 /// The energy benchmark puts the window off screen.
 pub const BENCH_OFF_SCREEN: Flag = flag(
@@ -549,6 +557,7 @@ pub const ALL: &[Flag] = &[
     INSTANT_DRIVER,
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
+    FRONT_RELIEF_SECS,
     BENCH_OFF_SCREEN,
     BENCH_MINIMIZE_SECS,
     BENCH_DAY,
