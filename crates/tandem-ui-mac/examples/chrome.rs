@@ -20,7 +20,7 @@
 //! `downloads-list`, the same with the Downloads list open, `landing`, the window as the welcome leaves it after adding Essentials and a Pinned folder, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
-//! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
+//! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance. `--compact` folds the sidebar away in any demo, and `--peek` folds it and shows it peeking.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
@@ -276,6 +276,12 @@ fn main() -> anyhow::Result<()> {
         app.activateIgnoringOtherApps(true);
     }
 
+    // Any demo can also start with the sidebar folded away, or folded and peeking.
+    let peek = args.iter().any(|a| a == "--peek");
+    if peek || args.iter().any(|a| a == "--compact") {
+        chrome.perform(Command::ToggleCompact);
+        chrome.set_sidebar_peek(peek);
+    }
     match demo.as_deref() {
         Some("compact") => chrome.perform(Command::ToggleCompact),
         Some("peek") => {

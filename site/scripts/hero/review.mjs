@@ -8,12 +8,13 @@
 //   j        that file, after the click
 //   tall     the same, in a taller window, so its diff can scroll under the sticky bar
 // Usage: node review.mjs <port> <pull request url> <out prefix> [light|dark] [file name]
-// Writes <out prefix>-<stop>.png at 860 x 670 CSS pixels and 2.4 device pixels each, so
+// Writes <out prefix>-<stop>.png at 1067 x 684 CSS pixels and 2.4 device pixels each, so
 // the page reads like one zoomed in a little, and <out prefix>.json: where each thing
 // sits, in CSS pixels. page.py and HeroWindow.astro place everything from that file.
 import { writeFileSync } from 'node:fs';
 const [port, url, out, scheme = 'light', name = 'site_demo.rs'] = process.argv.slice(2);
-const W = 860, H = 670, SCALE = 2.4;
+// The window with its sidebar folded away is all page: 2560 x 1640 px, so 1067 x 684 here.
+const W = 1067, H = 684, SCALE = 2.4;
 /** How far the diff scrolls in the tour, in CSS pixels. */
 const SCROLL = 360;
 const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
@@ -48,7 +49,10 @@ const click = async (b) => {
   await mouse('mouseReleased', middle(b), down);
 };
 // Past GitHub's signed-out bar, as if you had scrolled a little.
-const settle = async () => { await run('window.scrollTo(0, 56)'); await pause(800); };
+const settle = async () => {
+  await run("window.scrollTo(0, Math.ceil(document.querySelector('header').getBoundingClientRect().bottom + scrollY) + 1)");
+  await pause(800);
+};
 
 const tab = "[...document.querySelectorAll('a')].find((a) => /Files changed/.test(a.textContent))";
 const file = `[...document.querySelectorAll('[role=treeitem][id^=file-tree-item-diff]')].find((t) => t.textContent.includes(${JSON.stringify(name)}))`;

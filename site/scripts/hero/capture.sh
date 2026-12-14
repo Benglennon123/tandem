@@ -25,7 +25,7 @@ for mode in light dark; do
 done
 mv "$tmp/review.json" "$out/review.json"
 # Claude, on the last step of an app's onboarding, then with the invites sent.
-own() { cap "file://$here/onboarding.html#$1" "$tmp/$2.png" 525 600 light "" 2.6667 600; }
+own() { cap "file://$here/onboarding.html#$1" "$tmp/$2.png" 699 600 light "" 2.6667 600; }
 own 0 invite
 own 1 sent
 # The browser section's everyday window: tandem's repo on GitHub, signed out, in GitHub's
