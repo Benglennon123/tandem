@@ -72,9 +72,12 @@ adblock = { version = "0.13.6", default-features = false, features = ["embedded-
 # Public suffixes, for passkey relying party IDs.
 psl = "2.1.263"
 
-# Import from other browsers. rusqlite links the SQLite that ships with macOS.
+# Import from other browsers.
 plist = "1.10.4"
-rusqlite = "0.43.0"
+# SQLite is built in, not the one macOS ships. rusqlite calls functions newer than the
+# system SQLite of older macOS, such as sqlite3_set_clientdata (3.44), and a missing one
+# crashed every launch on macOS 15 from 0.43 on. SQLite is public domain.
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 # Zen's session files are LZ4 blocks in Mozilla's framing. MIT. No frame format, safe code only.
 lz4_flex = { version = "0.14.2", default-features = false, features = ["std", "safe-encode", "safe-decode", "checked-decode"] }
 
