@@ -34,8 +34,14 @@ fn now_secs() -> u64 {
 
 /// Reads tandem's crash reports in `dir` newer than the time in `marker`, and moves
 /// the marker past them. On the first run nothing older is sent. With `allowed`
-/// false the marker moves and nothing is read.
-pub(crate) fn native_reports(dir: &Path, marker: &Path, allowed: bool) -> Vec<Crash> {
+/// false the marker moves and nothing is read. Only reports from `channel`'s kind of
+/// build are kept. See [`from_channel`].
+pub(crate) fn native_reports(
+    dir: &Path,
+    marker: &Path,
+    allowed: bool,
+    channel: &str,
+) -> Vec<Crash> {
     let seen = fs::read_to_string(marker)
         .ok()
         .and_then(|s| s.trim().parse::<u64>().ok());
@@ -53,7 +59,9 @@ pub(crate) fn native_reports(dir: &Path, marker: &Path, allowed: bool) -> Vec<Cr
                 continue;
             }
             newest = newest.max(at);
-            if let Some(crash) = fs::read_to_string(&path).ok().and_then(|t| parse(&t)) {
+            if let Some(crash) = fs::read_to_string(&path).ok().and_then(|t| parse(&t))
+                && from_channel(&crash.version, channel)
+            {
                 out.push(crash);
             }
         }
@@ -63,6 +71,16 @@ pub(crate) fn native_reports(dir: &Path, marker: &Path, allowed: bool) -> Vec<Cr
     }
     let _ = fs::write(marker, newest.max(now_secs()).to_string());
     out
+}
+
+/// The version every build but a release carries.
+const DEV_VERSION: &str = "0.0.0";
+
+/// True when a report from a build at `version` belongs to `channel`. Every tandem
+/// build on the Mac writes to the same folder, so without this a release sends the
+/// crashes of dev builds and test runs, and a dev build sends the release's.
+fn from_channel(version: &str, channel: &str) -> bool {
+    (version == DEV_VERSION) == (channel == "dev")
 }
 
 /// One `.ips` report, or `None` when it is not a crash we can read.
@@ -90,15 +108,18 @@ pub(crate) fn parse(text: &str) -> Option<Crash> {
         .as_u64()
         .and_then(|i| usize::try_from(i).ok())
         .or_else(|| threads.iter().position(|t| t["triggered"] == true))?;
-    let frames = threads.get(faulting)?["frames"]
-        .as_array()?
+    let image_of = |f: &Value| {
+        f["imageIndex"]
+            .as_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| images?.get(i))
+    };
+    let raw = threads.get(faulting)?["frames"].as_array()?;
+    let frames: Vec<Frame> = raw
         .iter()
         .take(MAX_FRAMES)
         .map(|f| {
-            let module = f["imageIndex"]
-                .as_u64()
-                .and_then(|i| usize::try_from(i).ok())
-                .and_then(|i| images?.get(i))
+            let module = image_of(f)
                 .and_then(|img| img["name"].as_str())
                 .map(str::to_owned);
             let function = f["symbol"].as_str().map_or_else(
@@ -110,7 +131,20 @@ pub(crate) fn parse(text: &str) -> Option<Crash> {
                 file: None,
                 line: None,
                 module,
+                offset: f["imageOffset"].as_u64(),
             }
+        })
+        .collect();
+    // Only names and UUIDs: an image's path can hold the user's name.
+    let images = raw
+        .iter()
+        .take(MAX_FRAMES)
+        .filter_map(|f| {
+            let img = image_of(f)?;
+            Some((
+                img["name"].as_str()?.to_owned(),
+                img["uuid"].as_str()?.to_owned(),
+            ))
         })
         .collect();
     Some(Crash {
@@ -119,6 +153,7 @@ pub(crate) fn parse(text: &str) -> Option<Crash> {
         process,
         version: head["app_version"].as_str().unwrap_or_default().to_owned(),
         frames,
+        images,
     })
 }
 
@@ -127,7 +162,7 @@ mod tests {
     use super::*;
 
     const REPORT: &str = r#"{"app_name":"tandem-shell","app_version":"0.1.0","bug_type":"309","name":"tandem-shell"}
-{"procName":"tandem-shell","exception":{"type":"EXC_BAD_ACCESS","signal":"SIGSEGV","subtype":"KERN_INVALID_ADDRESS at 0x10"},"faultingThread":1,"threads":[{"frames":[]},{"triggered":true,"frames":[{"imageIndex":0,"imageOffset":42,"symbol":"cef::Browser::load"},{"imageIndex":1,"imageOffset":7}]}],"usedImages":[{"name":"Chromium Embedded Framework","path":"/Users/sam/x"},{"name":"tandem-shell"}]}"#;
+{"procName":"tandem-shell","exception":{"type":"EXC_BAD_ACCESS","signal":"SIGSEGV","subtype":"KERN_INVALID_ADDRESS at 0x10"},"faultingThread":1,"threads":[{"frames":[]},{"triggered":true,"frames":[{"imageIndex":0,"imageOffset":42,"symbol":"cef::Browser::load"},{"imageIndex":1,"imageOffset":7}]}],"usedImages":[{"name":"Chromium Embedded Framework","path":"/Users/sam/x","uuid":"4c4c446a-5555-3144-a13f-81245d2b0575"},{"name":"tandem-shell"}]}"#;
 
     #[test]
     fn reads_the_crashed_thread_and_no_paths() {
@@ -144,6 +179,14 @@ mod tests {
             Some("Chromium Embedded Framework")
         );
         assert_eq!(crash.frames[1].function, "tandem-shell+7");
+        assert_eq!(crash.frames[0].offset, Some(42));
+        assert_eq!(
+            crash
+                .images
+                .get("Chromium Embedded Framework")
+                .map(String::as_str),
+            Some("4c4c446a-5555-3144-a13f-81245d2b0575")
+        );
         assert!(!format!("{crash:?}").contains("/Users"));
     }
 
@@ -156,7 +199,7 @@ mod tests {
         let _ = fs::create_dir_all(&reports);
         let _ = fs::write(reports.join("tandem-shell-2026-01-01.ips"), REPORT);
         let marker = dir.path().join("native-seen");
-        assert!(native_reports(&reports, &marker, true).is_empty());
+        assert!(native_reports(&reports, &marker, true, "release").is_empty());
         assert!(marker.exists());
     }
 
@@ -171,7 +214,24 @@ mod tests {
         let _ = fs::write(&marker, "0");
         let _ = fs::write(reports.join("tandem-shell-2026-01-01.ips"), REPORT);
         let _ = fs::write(reports.join("Safari-2026-01-01.ips"), REPORT);
-        assert_eq!(native_reports(&reports, &marker, true).len(), 1);
-        assert!(native_reports(&reports, &marker, true).is_empty());
+        assert_eq!(native_reports(&reports, &marker, true, "release").len(), 1);
+        assert!(native_reports(&reports, &marker, true, "release").is_empty());
+    }
+
+    #[test]
+    fn each_channel_sends_only_its_own_builds_crashes() {
+        assert!(from_channel("0.2.5", "release"));
+        assert!(!from_channel("0.0.0", "release"));
+        assert!(from_channel("0.0.0", "dev"));
+        assert!(!from_channel("0.2.5", "dev"));
+        let Ok(dir) = tempfile::tempdir() else {
+            return;
+        };
+        let reports = dir.path().join("reports");
+        let _ = fs::create_dir_all(&reports);
+        let marker = dir.path().join("native-seen");
+        let _ = fs::write(&marker, "0");
+        let _ = fs::write(reports.join("tandem-shell-2026-01-01.ips"), REPORT);
+        assert!(native_reports(&reports, &marker, true, "dev").is_empty());
     }
 }

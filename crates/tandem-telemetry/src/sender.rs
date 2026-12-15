@@ -125,7 +125,12 @@ impl Worker {
         let mut found = crash::take_panic_reports(&self.folder.crashes());
         if let Some(dir) = reports {
             let marker = self.folder.dir().join("native-seen");
-            found.extend(crash::native_reports(&dir, &marker, crashes));
+            found.extend(crash::native_reports(
+                &dir,
+                &marker,
+                crashes,
+                crate::channel(),
+            ));
         }
         if crashes {
             for c in found {

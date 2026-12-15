@@ -40,6 +40,7 @@ pub fn install_panic_hook(crashes: PathBuf, version: String) {
                 process: process_name(),
                 version: version.clone(),
                 frames: frames(&backtrace),
+                images: std::collections::BTreeMap::new(),
             };
             write(&crashes, &crash);
         }
@@ -108,6 +109,7 @@ pub(crate) fn frames(backtrace: &str) -> Vec<Frame> {
                 file: None,
                 line: None,
                 module: None,
+                offset: None,
             });
         }
     }
@@ -167,6 +169,7 @@ mod tests {
             process: "p".into(),
             version: "v".into(),
             frames: Vec::new(),
+            images: std::collections::BTreeMap::new(),
         };
         write(dir.path(), &crash);
         assert_eq!(take_panic_reports(dir.path()), vec![crash]);

@@ -55,8 +55,18 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 - arm64, Release only, minimal distribution.
 - `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium media_use_openh264=false`, with ThinLTO and PGO as Chrome ships. `proprietary_codecs` turns on Chromium's MP4, ADTS and MPEG-2 TS parsers and the macOS decoder paths. The `Chromium` FFmpeg config has no H.264 or AAC decoder. `media_use_openh264=false` leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
 - Our patches from `scripts/release/cef-patches/`, applied after CEF's own. See below.
-- `symbol_level=0` and no dSYMs, to save hours and disk.
+- `symbol_level=0` and no dSYMs, to save hours and disk. The unstripped framework still has every function name, and the install phase keeps it. See Symbolicating crashes.
 - `treat_warnings_as_errors=false`, since our Xcode can be newer than the one Chromium tests with.
+
+## Symbolicating crashes
+
+The shipped framework is stripped, so a crash report names its frames after the nearest export, such as `ChromeWebAppShortcutCopierMain`. Those names are wrong. The install phase copies the unstripped framework to `$W/symbols/<uuid>/`, by the UUID the shipped one carries. A crash report gives that UUID in `image_uuids` and each frame's offset in `image_offset`:
+
+```sh
+atos -arch arm64 -l 0 -o "/Volumes/cef-build/symbols/<UUID>/Chromium Embedded Framework" 0x4fd4304
+```
+
+CEF 158.0.7 as shipped in 0.2.5 (`4C4C446A`) has no kept copy. Its frames were named by finding the same code in a later unstripped build of 158.0.7, with branch and address immediates masked.
 
 ## The patches
 
