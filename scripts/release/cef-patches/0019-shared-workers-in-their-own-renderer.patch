@@ -1,0 +1,35 @@
+Adds --tandem-shared-worker-process. Without it nothing changes.
+
+Chromium starts a shared worker in its creator's renderer. When the
+creator's tab closes, the worker keeps that renderer alive for as long as
+other tabs use it, and the closed page's memory stays in it. Signed in to
+GitHub, whose live updates run in a shared worker, a closed tab's renderer
+held 100 MB this way, about 60 MB of it the closed page.
+
+With the switch, the worker starts in a renderer of its own, as Chromium
+already does for a cross-origin-isolated creator. Closing the creator's tab
+then ends its renderer, and the worker's renderer ends with its last client.
+
+Read in the browser process, from its command line.
+
+diff --git a/content/browser/worker_host/shared_worker_service_impl.cc b/content/browser/worker_host/shared_worker_service_impl.cc
+index 9db90e5d43..005cd0f57d 100644
+--- a/content/browser/worker_host/shared_worker_service_impl.cc
++++ b/content/browser/worker_host/shared_worker_service_impl.cc
+@@ -497,7 +497,15 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
+   // script is loaded so that the process allocation can take COEP header into
+   // account.
+   scoped_refptr<SiteInstanceImpl> site_instance = creator.GetSiteInstance();
+-  if (site_instance->IsCrossOriginIsolated()) {
++  // tandem: --tandem-shared-worker-process starts the worker in a renderer of
++  // its own, the way a cross-origin-isolated creator's worker starts. In the
++  // creator's renderer, the worker keeps that renderer alive after its tab
++  // closes, with the closed page's memory still in it, for as long as other
++  // tabs use the worker.
++  const bool tandem_own_process =
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "tandem-shared-worker-process");
++  if (site_instance->IsCrossOriginIsolated() || tandem_own_process) {
+     site_instance = SiteInstanceImpl::CreateForUrlInfo(
+         partition->browser_context(),
+         UrlInfo(
