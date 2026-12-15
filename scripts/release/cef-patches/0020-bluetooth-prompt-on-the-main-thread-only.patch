@@ -1,0 +1,41 @@
+Stops the first Bluetooth prompt freezing the app.
+
+When a page asks for a passkey on a phone or a security key nearby and
+macOS has not been asked about Bluetooth yet, Chromium makes a
+CBCentralManager, which shows the prompt, and also calls
+IOBluetoothDevice pairedDevices on a thread pool thread to show it. When
+the human answered, that thread deadlocked inside IOBluetooth, waiting in
++[IOBluetoothObject removeUniqueObject:] on the lock that
++[IOBluetoothObject addUniqueObject:] already held. The main thread, which
+registers for connect notifications on the state update, then waited on the
+same lock for good. Seen signing in to Google on a fresh profile. The window
+froze and only SIGKILL ended it.
+
+The manager alone shows the prompt, and its state update already runs the
+permission callbacks, so the extra call goes.
+
+diff --git a/device/bluetooth/bluetooth_adapter_mac.mm b/device/bluetooth/bluetooth_adapter_mac.mm
+index 8940cda1ea..5fdba64797 100644
+--- a/device/bluetooth/bluetooth_adapter_mac.mm
++++ b/device/bluetooth/bluetooth_adapter_mac.mm
+@@ -409,13 +409,13 @@ BluetoothAdapterMac::GetLowEnergyWeakPtr() {
+ }
+ 
+ void BluetoothAdapterMac::TriggerSystemPermissionPrompt() {
+-  // Call the system API `IOBluetoothDevice::pairedDevices` to trigger the
+-  // Bluetooth system permission prompt if the permission is undetermined. This
+-  // system API might block on user interaction with the prompt if the Bluetooth
+-  // system permission is undetermined.
+-  base::ThreadPool::PostTask(
+-      FROM_HERE, {base::TaskPriority::BEST_EFFORT, base::MayBlock()},
+-      base::BindOnce([] { [IOBluetoothDevice pairedDevices]; }));
++  // tandem: the CBCentralManager that RequestSystemPermission makes first
++  // already shows the prompt, and its state update runs the callbacks. Calling
++  // `IOBluetoothDevice::pairedDevices` on a pool thread as well deadlocked
++  // IOBluetooth when the prompt was answered: that thread waited on a lock it
++  // held, inside `+[IOBluetoothObject addUniqueObject:]`, and the main thread,
++  // registering for connect notifications on the state update, waited on it
++  // for good. IOBluetooth is not safe to call off the main thread.
+ }
+ 
+ void BluetoothAdapterMac::LazyInitialize() {
