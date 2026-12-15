@@ -32,7 +32,7 @@ pub(super) fn totals(tally: &Tally) -> Responsiveness {
         .iter()
         .filter(|h| h.shown == Shown::Front)
         .max_by_key(|h| h.ms);
-    let mut hang_places = [0; 6];
+    let mut hang_places = [0; tandem_telemetry::HANG_PLACES.len()];
     for (slot, name) in hang_places.iter_mut().zip(tandem_telemetry::HANG_PLACES) {
         *slot = Place::ALL
             .iter()
@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(r.hang_max_ms, 900);
         // Only the hang in front was felt.
         assert_eq!((r.hangs_front, r.hang_front_max_ms), (1, 140));
-        assert_eq!(r.hang_places, [1, 1, 0, 0, 0, 0]);
+        assert_eq!(r.hang_places, [1, 1, 0, 0, 0, 0, 0]);
         assert_eq!(r.hang_front_place, Some("tandem"));
         assert_eq!(
             r.hang_front_module.as_deref(),

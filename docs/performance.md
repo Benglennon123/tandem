@@ -162,6 +162,7 @@ The sample, in `tandem_responsiveness::sampler`, suspends the main thread for mi
 - `waiting`: idle in its run loop. The main thread was free, but the ping, a Chromium task, waited, so Chromium's task queue was held up or throttled, as App Nap does to a hidden app.
 - `tandem`, `chromium`, `appkit` or `system`: busy, in the innermost frame past run loop, lock and runtime plumbing.
 - `unsampled`: the hang ended before the watcher looked.
+- `stalled`: no sample, though the hang outlasted two of the watcher's looks. The watcher thread was held up too, so the whole app stopped, by App Nap, memory pressure or the system, not by its main thread's own work.
 
 Its culprit is the innermost function of tandem's own crates, or else the deciding frame. A hang logs `main thread hang` with `ms`, `during`, `shown`, `place` and `culprit`, at info, and at warn over 250 ms. A hang over 250 ms keeps its whole stack. `just responsiveness` counts hangs in front and by place, lists the felt hangs by culprit, and prints the longest felt hang's stack. The watcher starts with the message loop, so launch is not counted. It costs 20 wake ups a second and a few microseconds each, and one sample per hang.
 
