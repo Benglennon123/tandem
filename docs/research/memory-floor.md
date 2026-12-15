@@ -66,6 +66,13 @@ A page renderer beyond the loaded tabs shows in about 30% of minutes, 38 MB on a
 
 Next: a background run that names it, then close or share it.
 
+Finding, December 15 2026. Most of it is a closed or unloaded tab's renderer that a shared worker keeps alive.
+
+- In the history, renderers of 20 MB or more with no site recorded made up the extra in nearly every minute it showed. 60% of those minutes were processes that last ran a github.com page: 14 episodes, 129 MB mean, the longest 48 hours. GitHub runs its live updates in a `SharedWorker`. 39% were renderers never seen with a site: 223 episodes, 59 MB mean, mostly short. One has lived 24 hours at 166 to 184 MB and is still running.
+- A background run reproduced it with the release app and a fixture: two tabs of one site share a `SharedWorker`, then the tab that started it closes. Its renderer stayed alive with no frames, at 518 MB before the close, 190 MB 10 s after and 92 MB 23 s after (RSS, one run). A tab of the same page without the worker, closed at the same time, ended its renderer within 3 s.
+- The process ends only when the site's last tab goes. Ending it sooner would break the worker for the other tabs.
+- Not yet tried: a critical memory pressure notification on the leftover process, and whether `Target.getTargets` shows only a `shared_worker` in it. Both need a dev bundle, since the signed app ignores `TANDEM_CHROMIUM_SWITCHES`.
+
 ### 3. Utility services, about 40 MB
 
 61 MB everyday against 21 MB in the bench. Nobody has broken it down yet.
