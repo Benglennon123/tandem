@@ -26,6 +26,10 @@ use crate::{HANG, HANG_BUDGET};
 /// How often the watcher pings.
 pub const PING_EVERY: Duration = Duration::from_millis(50);
 
+/// An unsampled hang longer than this outlasted two of the watcher's looks, so
+/// the watcher was held up too: the whole app stalled, not just its main thread.
+const STALLED_AFTER: Duration = HANG.saturating_add(PING_EVERY.saturating_mul(2));
+
 /// What the activity reads when nothing named it.
 const UNNAMED: &str = "other";
 
@@ -201,11 +205,17 @@ fn whole_ms(d: Duration) -> u64 {
 
 /// The hang to record from how long a ping waited and what the watcher saw. A
 /// hang that ended before the watcher looked is unsampled, with tandem's state
-/// as it is now. Only hangs over the budget keep their stack.
+/// as it is now, or stalled when it lasted long enough that the watcher should
+/// have looked. Only hangs over the budget keep their stack.
 fn hang_of(waited: Duration, look: Option<Look>, at: u64, shown_now: Shown) -> Hang {
     let look = look.unwrap_or(Look {
         during: UNNAMED,
         shown: shown_now,
+        place: if waited > STALLED_AFTER {
+            Place::Stalled
+        } else {
+            Place::Unsampled
+        },
         ..Look::default()
     });
     Hang {
@@ -318,6 +328,18 @@ mod tests {
         assert_eq!(hang.during, "other");
         assert_eq!(hang.shown, Shown::Behind);
         assert_eq!(hang.place, Place::Unsampled);
+    }
+
+    #[test]
+    fn a_long_hang_the_watcher_never_looked_at_is_stalled() {
+        let t0 = Instant::now();
+        let mut d = HangDetector::default();
+        let _ = d.send(t0);
+        let (waited, seen) = d.answer(1, t0 + ms(900)).unwrap_or_default();
+        let hang = hang_of(waited, seen, 9, Shown::Behind);
+        assert_eq!(hang.place, Place::Stalled);
+        let edge = hang_of(STALLED_AFTER, None, 9, Shown::Behind);
+        assert_eq!(edge.place, Place::Unsampled);
     }
 
     #[test]

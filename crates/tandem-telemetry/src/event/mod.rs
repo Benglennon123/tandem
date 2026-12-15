@@ -755,7 +755,7 @@ mod tests {
         assert!(!keys(&e).contains(&"inp_p75_ms".to_owned()));
         assert!(!keys(&e).contains(&"hang_front_place".to_owned()));
         assert!(e.properties().values().all(Value::is_u64));
-        assert_eq!(keys(&e).len(), 19);
+        assert_eq!(keys(&e).len(), 20);
         r.inp_p75_ms = Some(120);
         r.hang_places[1] = 2;
         r.hang_front_place = Some("tandem");
@@ -764,7 +764,7 @@ mod tests {
         assert_eq!(e.properties()["inp_p75_ms"], 120);
         assert_eq!(e.properties()["hangs_tandem"], 2);
         assert_eq!(e.properties()["hang_front_place"], "tandem");
-        assert_eq!(keys(&e).len(), 22);
+        assert_eq!(keys(&e).len(), 23);
     }
 
     #[test]

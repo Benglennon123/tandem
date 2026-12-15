@@ -47,17 +47,22 @@ pub enum Place {
     /// No sample: the hang ended before the watcher looked, or sampling failed.
     #[default]
     Unsampled,
+    /// No sample, and the hang outlasted the watcher's next looks, so the watcher
+    /// thread was held up too. The whole app was stopped, by App Nap, memory
+    /// pressure or the system, not by its main thread's own work.
+    Stalled,
 }
 
 impl Place {
     /// Every place, in report order.
-    pub const ALL: [Place; 6] = [
+    pub const ALL: [Place; 7] = [
         Place::Waiting,
         Place::Tandem,
         Place::Chromium,
         Place::Appkit,
         Place::System,
         Place::Unsampled,
+        Place::Stalled,
     ];
 
     /// The name in files, reports and telemetry.
@@ -70,6 +75,7 @@ impl Place {
             Place::Appkit => "appkit",
             Place::System => "system",
             Place::Unsampled => "unsampled",
+            Place::Stalled => "stalled",
         }
     }
 }

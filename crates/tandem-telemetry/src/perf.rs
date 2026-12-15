@@ -118,13 +118,14 @@ pub struct LoadSummary {
 }
 
 /// Where a hung main thread was, as `responsiveness_sampled` names it.
-pub const HANG_PLACES: [&str; 6] = [
+pub const HANG_PLACES: [&str; 7] = [
     "waiting",
     "tandem",
     "chromium",
     "appkit",
     "system",
     "unsampled",
+    "stalled",
 ];
 
 /// How responsive tandem was since the last `responsiveness_sampled` event. Counts
@@ -157,7 +158,7 @@ pub struct Responsiveness {
     /// The longest of them.
     pub hang_front_max_ms: u64,
     /// Hangs by where the main thread was, in the order of [`HANG_PLACES`].
-    pub hang_places: [u64; 6],
+    pub hang_places: [u64; HANG_PLACES.len()],
     /// Where the longest kept hang in front sat, from [`HANG_PLACES`].
     pub hang_front_place: Option<&'static str>,
     /// Its Rust module, such as `tandem_ui_mac::mac::controller`, when it sat in
