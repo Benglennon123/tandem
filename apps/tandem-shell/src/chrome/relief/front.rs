@@ -73,7 +73,7 @@ pub(crate) fn start() {
                 let posted = tandem_engine_cef::embed::post_to_ui(move || {
                     if super::in_front(now) && observe(now, idle, after) {
                         tracing::debug!(target: "tandem::perf", what = "front relief", idle_s = idle, "freeing caches in front");
-                        tandem_engine_cef::pressure::relieve_memory();
+                        super::relieve(tandem_memory::feel::Relief::Front);
                     }
                 });
                 if !posted {

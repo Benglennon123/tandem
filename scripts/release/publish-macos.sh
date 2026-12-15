@@ -22,7 +22,7 @@
 # Needs:
 #   the tag v<version> pushed to this repo, on the release commit.
 #   TANDEM_RELEASES_DIR   the same folder release-macos.sh used. Optional.
-#   gh, signed in with write access to this repo.
+#   gh, signed in with write access to this repo and Benglennon123/homebrew-tap.
 set -euo pipefail
 
 version="${1:?usage: scripts/release/publish-macos.sh <version>}"
@@ -103,4 +103,8 @@ upload_missing "${files[@]}"
 upload_missing "$appcast"
 gh release edit "$tag" --repo "$repo" --notes-file "$body" --draft=false --latest >/dev/null
 echo "published $tag on $repo" >&2
+
+# Last, so Homebrew never names a disk image that is not up yet. If this fails, run
+# scripts/release/bump-cask.sh "$version" "$dmg" by hand.
+scripts/release/bump-cask.sh "$version" "$work/tandem.dmg"
 gh release view "$tag" --repo "$repo" --json url --jq .url

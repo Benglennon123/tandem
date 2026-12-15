@@ -119,13 +119,22 @@ pub(crate) fn run_once(
     tracing::info!(browser = %browser.name, run, pid, "started");
 
     let stop = Arc::new(AtomicBool::new(false));
+    let place = if show == Show::Front {
+        open::Place::Front
+    } else {
+        open::Place::Behind
+    };
     let opener = driver.map(|driver| {
-        let rest = urls[1..].to_vec();
-        let gaps = vec![dwell; rest.len()];
+        let first = usize::from(!driver.opens_first_tab());
+        let rest = urls[first..].to_vec();
+        let mut gaps = vec![dwell; rest.len()];
+        if let Some(gap) = gaps.first_mut().filter(|_| first == 0) {
+            *gap = Duration::ZERO;
+        }
         let stop = Arc::clone(&stop);
         // Each tab comes to the front of the window without activating the
         // browser, so it never takes focus from the human.
-        std::thread::spawn(move || open::open_tabs(&driver, &rest, &gaps, &stop, false))
+        std::thread::spawn(move || open::open_tabs(&driver, &rest, &gaps, &stop, place))
     });
     let deadline = Instant::now() + dwell * u32::try_from(urls.len()).unwrap_or(u32::MAX) + SLACK;
     let collected = collect(urls, devtools, deadline, pid, &name);

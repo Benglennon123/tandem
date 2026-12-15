@@ -42,7 +42,10 @@ pub fn summary(samples: &[Sample], notes: &[Note], now: u64) -> String {
 
 fn note_pid(note: &Note) -> i32 {
     match note {
-        Note::Unload { pid, .. } | Note::Return { pid, .. } | Note::Step { pid, .. } => *pid,
+        Note::Unload { pid, .. }
+        | Note::Return { pid, .. }
+        | Note::Step { pid, .. }
+        | Note::Relief { pid, .. } => *pid,
     }
 }
 

@@ -266,6 +266,14 @@ pub const RELEASE_VIDEO_CAPTURE: Flag = flag(
     Unset::On,
     "crates/tandem-engine-cef/src/video_capture_release.rs",
 );
+/// Lets the video capture process exit after a page that only enumerated devices.
+pub const RELEASE_VIDEO_AFTER_ENUMERATION: Flag = flag(
+    "TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION",
+    Kind::Product,
+    "With `TANDEM_RELEASE_VIDEO_CAPTURE` on, an `enumerateDevices()` also starts its timer, so the video capture process, about 12 MB, exits about 15 s after a page that only listed devices, as Google pages do. Needs CEF patch 0018. Set it to 0 to start the timer only when a `devicechange` listener goes.",
+    Unset::On,
+    "crates/tandem-engine-cef/src/video_capture_release.rs",
+);
 /// Starts each shared worker in a renderer of its own.
 pub const SHARED_WORKER_PROCESS: Flag = flag(
     "TANDEM_SHARED_WORKER_PROCESS",
@@ -568,6 +576,7 @@ pub const ALL: &[Flag] = &[
     LIVE_TAB_FRAME,
     SHARE_RENDERERS,
     RELEASE_VIDEO_CAPTURE,
+    RELEASE_VIDEO_AFTER_ENUMERATION,
     SHARED_WORKER_PROCESS,
     PASSKEYS,
     APPROVALS,

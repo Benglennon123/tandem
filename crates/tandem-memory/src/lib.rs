@@ -21,6 +21,7 @@ pub mod format;
 pub mod history;
 mod logger;
 mod pressure;
+mod relief;
 pub mod report;
 pub mod system;
 mod unload;
@@ -28,6 +29,7 @@ mod unload;
 pub use history::{Tabs, note_switch, note_tabs};
 pub use logger::spawn_logger;
 pub use pressure::{PRESSURE_ENV, Pressure, pressure, pretend};
+pub use relief::{SETTLE as RELIEF_SETTLE, log_relief};
 pub use report::{Measured, MemoryReport, ProcessInfo, ProcessSample, Role, RoleTotal, Usage};
 pub use unload::{SETTLE as UNLOAD_SETTLE, log_unload};
 

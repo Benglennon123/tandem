@@ -42,15 +42,14 @@ impl Broker {
             .collect()
     }
 
-    /// Waits up to `limit` for the human to answer what the agent's tabs hold, and
-    /// says what they chose. Each answer is told here, not again in the next result.
-    pub async fn wait_for_answers(&self, agent: AgentId, limit: Duration) -> Answers {
-        let mut tabs = self.awaiting_approval(agent);
+    /// Waits up to `limit` for the human to answer what `tabs` hold, and says what
+    /// they chose. Each answer is told here, not again in the next result.
+    pub async fn wait_for_answers(&self, mut tabs: Vec<TabId>, limit: Duration) -> Answers {
         let mut answers = Answers::default();
         if tabs.is_empty() {
             return answers;
         }
-        tracing::info!(%agent, tabs = tabs.len(), "waiting for the human to answer");
+        tracing::info!(tabs = tabs.len(), "waiting for the human to answer");
         let deadline = tokio::time::Instant::now() + limit;
         loop {
             tabs.retain(|&tab| match self.settled(tab) {
@@ -146,7 +145,9 @@ mod tests {
         let b = Broker::new().with_backend(Arc::new(Recorder::default()));
         let agent = AgentId::new();
         b.open_tab(agent).await.unwrap();
-        let answers = b.wait_for_answers(agent, Duration::from_secs(60)).await;
+        let answers = b
+            .wait_for_answers(b.awaiting_approval(agent), Duration::from_secs(60))
+            .await;
         assert!(answers.is_empty());
     }
 
@@ -159,7 +160,7 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(150)).await;
             human.answer(tab, Answer::Once).await.unwrap();
         });
-        let answers = b.wait_for_answers(agent, Duration::from_secs(10)).await;
+        let answers = b.wait_for_answers(vec![tab], Duration::from_secs(10)).await;
         assert_eq!(answers.answered.len(), 1, "{answers:?}");
         assert!(answers.answered[0].contains("allowed"), "{answers:?}");
         assert!(answers.waiting.is_empty());
@@ -170,17 +171,19 @@ mod tests {
 
     #[tokio::test]
     async fn a_denial_ends_the_wait_too() {
-        let (b, agent, tab) = held().await;
+        let (b, _, tab) = held().await;
         let human = Arc::clone(&b);
         tokio::spawn(async move { human.answer(tab, Answer::Deny).await.unwrap() });
-        let answers = b.wait_for_answers(agent, Duration::from_secs(10)).await;
+        let answers = b.wait_for_answers(vec![tab], Duration::from_secs(10)).await;
         assert!(answers.answered[0].contains("did not allow"), "{answers:?}");
     }
 
     #[tokio::test]
     async fn an_unanswered_ask_is_still_waiting_at_the_limit() {
-        let (b, agent, _) = held().await;
-        let answers = b.wait_for_answers(agent, Duration::from_millis(50)).await;
+        let (b, _, tab) = held().await;
+        let answers = b
+            .wait_for_answers(vec![tab], Duration::from_millis(50))
+            .await;
         assert!(answers.answered.is_empty());
         assert_eq!(answers.waiting, vec!["click \"Send\"".to_owned()]);
     }

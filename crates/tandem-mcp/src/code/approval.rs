@@ -8,7 +8,7 @@ use rmcp::model::ProgressNotificationParam;
 use rmcp::service::RequestContext;
 use serde_json::{Map, Value, json};
 use tandem_broker::{Answers, Broker};
-use tandem_core::AgentId;
+use tandem_core::{AgentId, TabId};
 
 /// The longest a run waits for the human before it returns without an answer.
 const LIMIT: Duration = Duration::from_secs(10 * 60);
@@ -17,27 +17,56 @@ const LIMIT: Duration = Duration::from_secs(10 * 60);
 /// request timeout starts again.
 const BEAT: Duration = Duration::from_secs(10);
 
-/// Waits for the human to answer what the agent's tabs hold, and adds what they chose
-/// to `extra` under `approval`. Adds nothing when nothing waits.
+/// The agent's tabs that wait for the human before a run, to pass to [`wait`] after.
+pub(crate) fn before(broker: &Broker, agent: AgentId) -> Vec<TabId> {
+    broker.awaiting_approval(agent)
+}
+
+/// Waits for the human to answer what this run asked, and adds what they chose to
+/// `extra` under `approval`. An ask left from an earlier call, in `before`, is told
+/// without waiting again: that call already waited its limit, and every later call
+/// would otherwise stall too. Adds nothing when nothing waits.
 pub(crate) async fn wait(
     broker: &Broker,
     agent: AgentId,
+    before: &[TabId],
     context: &RequestContext<RoleServer>,
     extra: &mut Map<String, Value>,
 ) {
-    if broker.awaiting_approval(agent).is_empty() {
-        return;
+    let (old, new): (Vec<TabId>, Vec<TabId>) = broker
+        .awaiting_approval(agent)
+        .into_iter()
+        .partition(|tab| before.contains(tab));
+    let mut answers = broker.wait_for_answers(old, Duration::ZERO).await;
+    if !new.is_empty() {
+        let Some(fresh) = wait_with_beats(broker, new, context).await else {
+            return;
+        };
+        answers.answered.extend(fresh.answered);
+        answers.waiting.extend(fresh.waiting);
     }
-    let answers = broker.wait_for_answers(agent, LIMIT);
+    if let Some(value) = render(&answers) {
+        extra.insert("approval".into(), value);
+    }
+}
+
+/// Waits up to [`LIMIT`] on `tabs`, telling the client the call is alive. `None` when
+/// the client cancelled the call.
+async fn wait_with_beats(
+    broker: &Broker,
+    tabs: Vec<TabId>,
+    context: &RequestContext<RoleServer>,
+) -> Option<Answers> {
+    let answers = broker.wait_for_answers(tabs, LIMIT);
     tokio::pin!(answers);
     let token = context.meta.get_progress_token();
     let mut beats = tokio::time::interval(BEAT);
     beats.tick().await;
     let mut beat = 0_u32;
-    let answers = loop {
+    loop {
         tokio::select! {
-            answers = &mut answers => break answers,
-            () = context.ct.cancelled() => return,
+            answers = &mut answers => return Some(answers),
+            () = context.ct.cancelled() => return None,
             _ = beats.tick() => {
                 let Some(token) = token.clone() else { continue };
                 beat += 1;
@@ -48,9 +77,6 @@ pub(crate) async fn wait(
                 }
             }
         }
-    };
-    if let Some(value) = render(&answers) {
-        extra.insert("approval".into(), value);
     }
 }
 

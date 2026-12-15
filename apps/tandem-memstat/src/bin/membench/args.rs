@@ -85,8 +85,8 @@ pub(crate) struct Args {
     pub(crate) out: Option<PathBuf>,
     /// Keep every window off screen and never activate a browser, as the energy
     /// benchmark does, so a run with Chrome can go on beside the human's work.
-    /// tandem gets `TANDEM_BENCH_OFF_SCREEN=1`, a Chromium browser
-    /// `--window-position` and a move over DevTools. Tabs open with
+    /// tandem gets `TANDEM_BENCH_OFF_SCREEN=1`. A Chromium browser opens its
+    /// window off screen over DevTools. Tabs open with
     /// `PUT /json/new` alone. Each run prints how many pages said they were visible.
     #[arg(long)]
     off_screen: bool,

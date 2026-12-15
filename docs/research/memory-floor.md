@@ -58,7 +58,22 @@ Ranked by what each could give back in everyday use. Estimates, from the gaps ab
 
 149 MB quiet against 77 MB in the bench once front relief runs. Relief has been on since 0.2.5, yet everyday readings stay at 150 to 195 MB. Either relief does not fire in real use, or the everyday profile holds what fixtures do not: history, passwords, extensions, icons and the session.
 
-Next: log each relief to the memory history with the browser's size before and after. Then compare `vmmap -summary` of the everyday browser process with a fresh profile's.
+Each relief, front or background, now leaves a note in the memory history with the browser's and the total size just before and 5 s after. `just mem-history` prints their medians under "cache reliefs".
+
+What we found on December 15 2026, 1 run per variant, the shipped 0.2.5 app in the background on a temp profile with one data: page:
+
+| Profile | Browser before relief | 5 s after the background relief |
+| --- | --- | --- |
+| Fresh | 60 MB | 55 MB |
+| Lived-in, without the session | 96 MB | 90 MB |
+| Only the everyday Chromium folder | 95 MB | 88 MB |
+
+- Relief frees about 5 MB of the browser process. In the everyday history the browser almost never drops between minutes: one drop of 20 MB or more in about 5,200 minutes, December 12 to 15. Whether or not relief fires there, it cannot close a 70 MB gap.
+- The lived-in profile adds about 35 MB, all of it in PartitionAlloc (`vmmap` region "App-Specific Tag 14"). Chromium's malloc shim sends Rust allocations there too, so `vmmap` cannot tell them apart. The bisect can: the everyday Chromium folder on its own adds 33 MB, and tandem's own files (history, icons, site rules, extensions) about 2 MB.
+- That folder holds 235 MB of service worker data, 41 MB of shared dictionaries, 41 MB of blob storage, 35 MB of IndexedDB, a 106 KB `Preferences` and Chromium's own `History`, next to tandem's. Which of them the browser process keeps in memory is not yet known.
+- The rest of the everyday gap, about 55 MB over the lived-in run's 90 MB, is the session and the pages people use.
+
+Next: bisect the Chromium folder, service workers first, then shared dictionaries and Chromium's history. Then run the lived-in profile with its session to measure the session's share.
 
 ### 2. The extra renderer, about 40 MB on average
 
@@ -79,9 +94,30 @@ Finding, December 15 2026. Most of it is a closed or unloaded tab's renderer tha
 
 ### 3. Utility services, about 40 MB
 
-61 MB everyday against 21 MB in the bench. Nobody has broken it down yet.
+61 MB everyday against 21 MB in the bench. Broken down on December 15 2026, release 0.2.5.
 
-Next: `just mem -p` on the everyday app names each service and its peak. Compare with a fresh profile.
+| Service | Everyday now | Everyday median, Dec 4 to 15 | `just mem-quick` |
+| --- | --- | --- | --- |
+| Network | 32 MB | 25 MB | 11 to 12 MB |
+| Video capture | 12 MB | 11 MB | not running |
+| Storage | 10 MB | 8 MB | 6 MB |
+| Audio | 9 MB | 11 MB | not running |
+
+The medians come from the `top` list in the memory history, 15,330 samples, with 4 utilities in 99% of them.
+
+- Audio and video capture, about 20 MB, start on the first `enumerateDevices()`, which Google pages call. See "Utilities and fixed per-process cost" in `docs/performance.md`. `TANDEM_RELEASE_VIDEO_CAPTURE` frees video capture only after a `devicechange` listener goes, and a page that only enumerates never starts its timer. CEF patch 0018 with `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` starts it on an enumeration too, and frees the 12 MB about 20 s after the page goes, 2 runs. The audio service, about 10 MB, still has no idle exit that keeps playback working.
+- Network, about 20 MB, is the size of the real web, not of the profile. In a background test instance on a fresh profile, 12 real sites open in tabs took it to 30 to 33 MB in 4 runs. Utilities came to about 60 MB, as in the everyday app. The extra is PartitionAlloc heap, about 20 MB dirty. The bench's local fixtures never make these connections.
+
+What did not help the network service, one or two runs each:
+
+| Try | Network | Verdict |
+| --- | --- | --- |
+| The everyday HTTP cache cloned in, 1.5 GB and 60,000 entries, one page | 14 MB against 12 MB, 2 runs each | The cache index is 2 MB |
+| The moderate pressure relief, after 12 sites | 33 to 29 MB | Frees 4 MB. The rest is live state |
+| `--disable-quic`, 12 sites | 36 then 31 MB, against 33 then 29 MB | Noise. QUIC is not it |
+| 12 sites, then every tab but one unloaded within 46 s (`TANDEM_BENCH_TIME_SCALE=6`), 3 reliefs | 32 MB at 46 s, 29 MB at 171 s | Stays. Open connections are not it either |
+
+Network keeps what it grew to after the pages that made it are gone. A critical pressure level, rather than moderate, was not tried, since it needs a build. So the utility floor of 21 MB holds only for local pages. With real sites, about 32 MB of network and 6 to 10 MB of storage is the floor. With the flag on, the default, the gap left is the audio service, about 10 MB.
 
 ### 4. GPU after heavy pages, 40 to 60 MB on average
 

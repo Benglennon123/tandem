@@ -315,6 +315,7 @@ fn append_browser_switches(command_line: &mut CommandLine) {
     // Lets the video capture process exit once no page needs it.
     extra.extend(crate::video_capture_release::switches(
         tandem_core::flags::RELEASE_VIDEO_CAPTURE.is_on(),
+        tandem_core::flags::RELEASE_VIDEO_AFTER_ENUMERATION.is_on(),
     ));
     // Starts each shared worker in its own renderer, with tandem's CEF patch 0019.
     extra.extend(crate::shared_worker_process::switches(

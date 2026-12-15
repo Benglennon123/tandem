@@ -823,6 +823,8 @@ Keep in mind:
 
 To put the results on the website, run `pnpm bench:import` in `site/`. It copies the newest session's medians at each mark, and each browser's viewport, into `site/src/data/membench.json`, and the home page's performance section draws them: memory against tabs open, one line per browser, then the totals at each idle point. With no such file, the section does not render. Use 3 runs per browser on a quiet Mac. Keep the full results file in `apps/tandem-memstat/bench/results/` with a row in its README, and import from there, so the numbers on the site can be checked against the run that made them.
 
+The same data draws a share card for posts: `site/scripts/social/render-memory.sh out.png` screenshots `memory-card.html` with headless Chrome, 1200 by 630. It claims a gap in its headline only when tandem's worst run beats Chrome's best at the most tabs measured, as the site does, and its footnote gives the runs, machine, date and any viewport difference.
+
 To compare a change to tandem, use the quick loop below. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
 
 ### The quick loop
@@ -1422,10 +1424,18 @@ Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderI
 
 The cost: the next enumeration after an exit relaunches the process. No page in the probe waited visibly for it.
 
-What would free the rest, in a CEF patch, not written since it touches the shared CEF tree:
+CEF patch 0018 adds `--tandem-release-video-after-enumeration`: an enumeration starts the same timer, so a page that only enumerates releases video capture as well. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it, on by default since December 15 2026. Measured December 15 2026 on a background instance, a localhost page that enumerates, leaves after 3 s, and enumerates again from the next page 35 s later. 2 runs each:
 
-- Run the timer's check after an enumeration too, so a page that only enumerates releases video capture as well. One call in `MediaDevicesManager`.
-- Give the audio service an idle exit like video capture's, about 10 MB.
+| Time | Flag off | Flag on |
+| --- | --- | --- |
+| 8 s | video capture 12 MB | video capture 12 MB |
+| 30 s | video capture 12 MB | gone, -12 MB |
+| 42 s, after the second enumeration | video capture 12 MB | back, 12 MB, the same 9 devices listed |
+| 75 s | video capture 11 MB | gone again |
+
+An `AudioContext` played as before with the flag on, and again after video capture had exited. No camera capture was tried, since it asks macOS for access on the human's screen. Chromium starts the timer only when nothing captures and no page listens for `devicechange`, so neither changes.
+
+The audio service, about 10 MB, still stays. Tried in the same patch and dropped: a mojo idle handler on the browser's audio service connection, as video capture has, with the service's ML model pipe left out of the idle count. Both services then exited and came back. But with idle tracking on, even with a timeout of 100,000 s, no `AudioContext` ever started: `resume()` never settled. Something in the stream path does not work with idle tracking. Finding it needs a build that logs.
 
 Also checked:
 
