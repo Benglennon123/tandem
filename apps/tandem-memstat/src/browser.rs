@@ -13,8 +13,11 @@ use crate::schedule::Schedule;
 pub enum Kind {
     /// A tandem bundle.
     Tandem,
-    /// Chrome, Brave, Edge, Vivaldi and other Chromium browsers.
+    /// Chrome, Brave, Edge, Vivaldi, Helium and other Chromium browsers.
     Chromium,
+    /// Ardia: Chromium inside a window and tabs of its own, driven through its
+    /// `ardia` command.
+    Ardia,
     /// Firefox and Zen.
     Gecko,
 }
@@ -90,12 +93,14 @@ impl Launch {
 }
 
 /// Names the benchmark knows, with their bundle in /Applications.
-const PRESETS: [(&str, Kind, &str); 7] = [
+const PRESETS: [(&str, Kind, &str); 9] = [
     ("chrome", Kind::Chromium, "Google Chrome.app"),
     ("brave", Kind::Chromium, "Brave Browser.app"),
     ("edge", Kind::Chromium, "Microsoft Edge.app"),
     ("vivaldi", Kind::Chromium, "Vivaldi.app"),
     ("chromium", Kind::Chromium, "Chromium.app"),
+    ("helium", Kind::Chromium, "Helium.app"),
+    ("ardia", Kind::Ardia, "Ardia.app"),
     ("firefox", Kind::Gecko, "Firefox.app"),
     ("zen", Kind::Gecko, "Zen.app"),
 ];
@@ -187,7 +192,7 @@ impl Browser {
         dir: &Path,
         urls: &[String],
         schedule: &Schedule,
-        driver: Option<Driver>,
+        driver: Option<&Driver>,
     ) -> anyhow::Result<Launch> {
         let mut launch = Launch::default();
         match self.kind {
@@ -260,6 +265,23 @@ impl Browser {
                 }
                 launch.args.extend(urls.first().cloned());
             }
+            Kind::Ardia => {
+                // Ardia keeps everything in its data folder, and ignores
+                // `--user-data-dir`. A folder other than its own counts as
+                // scratch, which uses a mock keychain. It gets no URL: Ardia
+                // puts a launch URL in Little Ardia, so [`crate::open`] opens the
+                // first in the main window too. It also gets no
+                // `OCCLUDED_SWITCH`: Ardia hides a tab behind the front one by
+                // covering it, so with the switch every tab stays visible.
+                // Without it, only the front tab is visible, even when its window
+                // is covered or hidden. Ardia sizes its own window, so
+                // [`crate::open`] sets it to `WINDOW` once it answers.
+                launch.args = vec![
+                    "--data-dir".into(),
+                    dir.display().to_string(),
+                    "--no-onboarding".into(),
+                ];
+            }
             Kind::Gecko => {
                 std::fs::write(dir.join("user.js"), GECKO_PREFS).context("writing user.js")?;
                 std::fs::write(dir.join("xulstore.json"), gecko_window())
@@ -292,7 +314,7 @@ fn tandem_settings(urls: &[String]) -> &'static str {
 
 /// Every browser's window, in points. tandem gets it as `TANDEM_BENCH_WINDOW`,
 /// Chromium browsers as `--window-size`, Firefox and Zen through
-/// `xulstore.json`. Window size sets how much each page paints, so all get the
+/// `xulstore.json`, Ardia through its `windows.setFrame`. Window size sets how much each page paints, so all get the
 /// same. It fits the smallest MacBook screen.
 pub const WINDOW: (u32, u32) = (1280, 820);
 
@@ -320,13 +342,15 @@ user_pref("remote.prefs.recommended", false);
 user_pref("termsofuse.bypassNotification", true);
 "#;
 
-/// tandem bundles carry `tandem-mcp` and Gecko bundles `plugin-container.app`.
-/// Everything else is Chromium.
+/// tandem bundles carry `tandem-mcp`, Gecko bundles `plugin-container.app` and
+/// Ardia its AppleScript dictionary. Everything else is Chromium.
 fn detect(app: &Path) -> Kind {
     if app.join("Contents/MacOS/tandem-mcp").exists() {
         Kind::Tandem
     } else if app.join("Contents/MacOS/plugin-container.app").exists() {
         Kind::Gecko
+    } else if app.join("Contents/Resources/Ardia.sdef").exists() {
+        Kind::Ardia
     } else {
         Kind::Chromium
     }
@@ -400,7 +424,7 @@ mod tests {
             dir.path(),
             &urls,
             &schedule,
-            Some(Driver::Devtools(9)),
+            Some(&Driver::Devtools(9)),
         )?;
         assert!(chrome.args.contains(&"--window-size=1280,820".to_owned()));
         assert!(
@@ -415,7 +439,7 @@ mod tests {
         );
         assert_eq!(chrome.args.last(), urls.first());
         let firefox =
-            browser(Kind::Gecko).launch(dir.path(), &urls, &schedule, Some(Driver::Bidi(8)))?;
+            browser(Kind::Gecko).launch(dir.path(), &urls, &schedule, Some(&Driver::Bidi(8)))?;
         let xul: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(dir.path().join("xulstore.json"))?)?;
         assert_eq!(
@@ -431,6 +455,55 @@ mod tests {
         let prefs = std::fs::read_to_string(dir.path().join("user.js"))?;
         assert!(prefs.contains("remote.prefs.recommended"));
         assert!(prefs.contains(r#"user_pref("termsofuse.bypassNotification", true);"#));
+        Ok(())
+    }
+
+    #[test]
+    fn ardia_starts_on_its_own_data_folder_without_a_url() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let ardia = Browser {
+            name: "ardia".into(),
+            kind: Kind::Ardia,
+            app: "/Ardia.app".into(),
+            version: "1".into(),
+            switches: None,
+            env: Vec::new(),
+        };
+        let schedule = Schedule {
+            dwell: Duration::from_secs(1),
+            steps: vec![1],
+            hold: Duration::from_secs(1),
+            idle: Vec::new(),
+            interval: Duration::from_secs(1),
+        };
+        let urls = ["http://a.localhost:1/".to_owned()];
+        let driver = Driver::Ardia(dir.path().to_path_buf());
+        let launch = ardia.launch(dir.path(), &urls, &schedule, Some(&driver))?;
+        assert_eq!(
+            launch.args,
+            [
+                "--data-dir".to_owned(),
+                dir.path().display().to_string(),
+                "--no-onboarding".to_owned()
+            ]
+        );
+        assert!(!launch.args.iter().any(|a| a == OCCLUDED_SWITCH));
+        Ok(())
+    }
+
+    #[test]
+    fn ardia_and_helium_are_presets_and_ardia_is_found_by_path() -> anyhow::Result<()> {
+        for (name, kind, bundle) in [
+            ("ardia", Kind::Ardia, "Ardia.app"),
+            ("helium", Kind::Chromium, "Helium.app"),
+        ] {
+            assert!(PRESETS.contains(&(name, kind, bundle)));
+        }
+        let dir = tempfile::tempdir()?;
+        let app = dir.path().join("Ardia Nightly.app");
+        std::fs::create_dir_all(app.join("Contents/Resources"))?;
+        std::fs::write(app.join("Contents/Resources/Ardia.sdef"), "")?;
+        assert_eq!(detect(&app), Kind::Ardia);
         Ok(())
     }
 

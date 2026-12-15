@@ -229,6 +229,7 @@ pub(crate) fn start(
         }
         Kind::Chromium => driver = Some(Driver::Devtools(port)),
         Kind::Gecko => bail!("{} is not a Chromium browser", browser.name),
+        Kind::Ardia => bail!("{} runs only in tandem-membench", browser.name),
     }
     let schedule = Schedule {
         dwell: Duration::ZERO,
@@ -237,7 +238,8 @@ pub(crate) fn start(
         idle: Vec::new(),
         interval: Duration::from_secs(60),
     };
-    let mut launch_with = browser.launch(dir.path(), &[url.to_owned()], &schedule, driver)?;
+    let mut launch_with =
+        browser.launch(dir.path(), &[url.to_owned()], &schedule, driver.as_ref())?;
     launch_with.env.retain(|v| !v.ends_with('='));
     if let (Kind::Tandem, Some(from)) = (browser.kind, seed_history) {
         let visits = tandem_history::sequence::copy_into(from, &dir.path().join("profile"))

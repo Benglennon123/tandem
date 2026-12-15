@@ -28,9 +28,9 @@ const OFF_SCREEN_DWELL_MS: u64 = 1500;
 #[derive(Debug, Parser)]
 #[command(version, about, args_override_self = true)]
 pub(crate) struct Args {
-    /// A browser to run: tandem, chrome, brave, edge, vivaldi, chromium, firefox, zen,
-    /// or a path to an .app, such as another tandem build. Repeat for each. The first
-    /// is the baseline. Defaults to tandem and chrome, or tandem alone with --quick
+    /// A browser to run: tandem, chrome, brave, edge, vivaldi, chromium, helium,
+    /// ardia, firefox, zen, or a path to an .app, such as another tandem build.
+    /// Repeat for each. The first is the baseline. Defaults to tandem and chrome, or tandem alone with --quick
     /// or --variant.
     #[arg(long = "browser", value_name = "NAME")]
     browsers: Vec<String>,

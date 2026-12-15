@@ -128,10 +128,16 @@ pub(crate) fn run_once(
         Kind::Tandem => None,
         Kind::Chromium => Some(Driver::Devtools(crate::open::free_port()?)),
         Kind::Gecko => Some(Driver::Bidi(crate::open::free_port()?)),
+        Kind::Ardia => Some(Driver::Ardia(dir.path().to_path_buf())),
     };
     let gaps = schedule.gaps();
     let name = browser.process_name()?;
-    let mut launch = browser.launch(dir.path(), urls, schedule, driver)?;
+    let mut launch = browser.launch(dir.path(), urls, schedule, driver.as_ref())?;
+    if off_screen && browser.kind == Kind::Ardia {
+        // Ardia keeps its window on a display, so off screen it runs hidden. Its
+        // front tab stays visible and painting while hidden.
+        launch.show = crate::browser::Show::Hidden;
+    }
     if off_screen && browser.kind == Kind::Chromium {
         let (x, y) = crate::open::OFF_SCREEN;
         let at = launch
@@ -152,12 +158,17 @@ pub(crate) fn run_once(
     // Tabs open beside the sampling, so their peak is measured too.
     let stop = Arc::new(AtomicBool::new(false));
     let opener = driver.map(|driver| {
-        let (rest, stop) = (urls[1..].to_vec(), Arc::clone(&stop));
-        let gaps = gaps.clone();
+        let stop = Arc::clone(&stop);
+        let (rest, gaps) = if driver.opens_first_tab() {
+            let first = std::iter::once(Duration::ZERO);
+            (urls.to_vec(), first.chain(gaps.iter().copied()).collect())
+        } else {
+            (urls[1..].to_vec(), gaps.clone())
+        };
         std::thread::spawn(move || {
-            if off_screen {
+            if off_screen && !driver.opens_first_tab() {
                 // Chrome may clamp `--window-position` on screen. Move it away.
-                match crate::open::keep_off_screen(driver, &stop) {
+                match crate::open::keep_off_screen(&driver, &stop) {
                     Ok(at) => tracing::info!(?at, "window kept off screen"),
                     Err(error) => {
                         tracing::warn!(error = format!("{error:#}"), "window not moved");
@@ -166,7 +177,7 @@ pub(crate) fn run_once(
             }
             // Off screen, new tabs come to the front of the window without
             // activating it, so the browser never comes in front of the human's.
-            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop, !off_screen);
+            let opened = crate::open::open_tabs(&driver, &rest, &gaps, &stop, !off_screen);
             // Say so now: the run itself only fails once its schedule ends.
             if let Err(error) = &opened {
                 tracing::error!(error = format!("{error:#}"), "tabs stopped opening");
