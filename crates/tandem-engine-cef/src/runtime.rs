@@ -316,6 +316,10 @@ fn append_browser_switches(command_line: &mut CommandLine) {
     extra.extend(crate::video_capture_release::switches(
         tandem_core::flags::RELEASE_VIDEO_CAPTURE.is_on(),
     ));
+    // Starts each shared worker in its own renderer, with tandem's CEF patch 0019.
+    extra.extend(crate::shared_worker_process::switches(
+        tandem_core::flags::SHARED_WORKER_PROCESS.is_on(),
+    ));
     extra.extend(crate::switches::from_env());
     extra.extend(crate::link_ahead::prerender::switches(
         tandem_core::flags::PRERENDER_EARLY_PAINT.is_on(),
