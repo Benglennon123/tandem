@@ -1027,8 +1027,22 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 - The system log shows why. On the first exec of new code, `syspolicyd` runs a Gatekeeper policy scan of the bundle, 370 ms. The ad-hoc signature matches no allowed policy, so it then runs "an XProtect scan b/c not exempt", a malware and dylib scan of the whole bundle, 1.5 s. The exec waits for both. The result is cached for that build.
 - It is not dyld. A copy of the 80 MB executable run straight away spent 17 ms before `main`.
 - A signed and notarized install is still scanned the first time new code runs, once per update. Telemetry from December 2026 shows it: the first launch after each update put the window at 2.3 to 3.8 s from process start, against 0.33 to 0.47 s on the launches after. On the 0.2.0 update the system log had 1.9 s between the exec and tandem's first line.
-- The scan covers the whole bundle, whichever of its executables runs first. Its result is kept per file: on a freshly signed copy of 0.2.0, the first exec spent 1660 ms before `main` and the second 16 ms. After the bundle was renamed into another folder it was still 16 ms. A plain copy paid again, 2492 ms. Running the plain helper first, 1.5 s, left `main` at 28 ms.
-- Sparkle 2 installs by moving and swapping the staged bundle, never by copying it (`SUPlainInstaller`). So once an update is staged, tandem runs the staged bundle's plain helper once with no arguments (`updater/warm.rs`). It stops at its first line with no sandbox policy, the scan happens then in the background, and the relaunch into the update skips it.
+- The scan covers the whole bundle, whichever of its executables runs first. Its result is kept per file: on a freshly signed copy of 0.2.0, the first exec spent 1660 ms before `main` and the second 16 ms. After the bundle was renamed into another folder it was still 16 ms. A plain copy paid again, 2492 ms. Running the plain helper first, 1.5 s, left `main` at 28 ms in that test, but at 590 to 690 ms on copies of 0.2.5 in later runs.
+- Sparkle 2 installs by moving and swapping the staged bundle, never by copying it (`SUPlainInstaller`). It removes quarantine only where it is set, and tandem's downloads carry none. So once an update is extracted, tandem runs the staged bundle's main executable once with `--warm-up`, which exits before `main` does anything (`updater/warm.rs`). The scan happens then, in the background. A relaunch into the update, from tandem's restart or Sparkle's own window, waits for it through Sparkle's `shouldPostponeRelaunch` hook, up to 10 s.
+- Warm the main executable, not a helper. Up to 0.2.5 tandem ran the plain helper, and only once the update was staged for quit. In December 2026 every release launch was the first of a new version, and all spent 1.8 to 2.2 s to `launch cef`. The system log for the relaunch into 0.2.5 had 1.7 s between the exec and tandem's first line. Measured on copies of the 0.2.5 bundle, see [the first launch after an update](#the-first-launch-after-an-update).
+- Anything that changes a file's metadata clears its result. Renaming the bundle or touching its folder kept it. Adding and removing an extended attribute on every file brought the helper back to 1.5 s.
+
+#### The first launch after an update
+
+Measured December 15 2026 on fresh copies of the signed 0.2.5 bundle, as `just launch-test` launches them: `open -g`, a temp profile, 6 tabs. Each run was a new copy's first launch, warmed or not just before. Three rounds, the modes interleaved, 15 s apart, with other builds on the Mac (load average 5.5 to 8.7). Medians, with the range:
+
+| Warmed with | Before `main` | `launch cef` | `launch window` | First page |
+| --- | --- | --- | --- | --- |
+| Nothing | 2979 ms (2968 to 3249) | 3147 ms | 3520 ms | 3691 ms |
+| The plain helper, as up to 0.2.5 | 572 ms (569 to 592) | 715 ms | 1150 ms | 1232 ms |
+| The main executable, `--warm-up` | 48 ms (44 to 52) | 199 ms | 560 ms | 741 ms |
+
+The last row matches a warm launch of the same build, which put the window at 550 to 620 ms. The warm-up itself took 2.9 to 3.2 s, in the background while the old version still runs.
 
 #### Warm launches alternated between 310 ms and 730 ms
 

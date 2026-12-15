@@ -132,6 +132,11 @@ fn run() -> anyhow::Result<()> {
 fn run() -> anyhow::Result<()> {
     use anyhow::Context as _;
 
+    // An earlier tandem runs a staged update this way, so macOS checks the new bundle
+    // before the relaunch. See `updater/warm.rs` in tandem-ui-mac.
+    if std::env::args().nth(1).as_deref() == Some(tandem_ui_mac::mac::WARM_UP_ARG) {
+        return Ok(());
+    }
     let _ = launch::start();
     launch::main_reached();
     // CEF passes its own `--switches` to the browser process. URLs are the

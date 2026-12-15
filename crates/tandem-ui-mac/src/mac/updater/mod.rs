@@ -16,6 +16,7 @@ mod warm;
 
 use self::ready::UpdaterDelegate;
 pub use self::ready::{on_update_ready, restart_to_update};
+pub use self::warm::WARM_UP_ARG;
 
 use std::cell::RefCell;
 

@@ -85,8 +85,8 @@ pub use self::settings::{
 };
 pub use self::swipe_veil::SwipeVeil;
 pub use self::updater::{
-    app_version, check_for_updates, on_update_ready, restart_to_update, set_automatic_updates,
-    start_updater, updates_available,
+    WARM_UP_ARG, app_version, check_for_updates, on_update_ready, restart_to_update,
+    set_automatic_updates, start_updater, updates_available,
 };
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
