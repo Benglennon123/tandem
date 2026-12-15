@@ -1,0 +1,49 @@
+Adds --tandem-release-video-after-enumeration. Without it nothing changes.
+
+The first enumerateDevices() starts device monitoring. On macOS that keeps a
+devices changed observer on the video capture service. Chromium's
+ReleaseVideoSourceProviderIfNotInUse drops it a while after the last
+devicechange listener goes and nothing captures, and the service then exits
+5 s later. Its timer starts only when a listener or a capture goes, so after
+a page that only enumerated, as Google pages do, the process, about 12 MB,
+stays until quit.
+
+With the switch, an enumeration starts the same timer. The next enumeration
+connects to the service again. It needs ReleaseVideoSourceProviderIfNotInUse
+on, and is read in the browser process, from its command line.
+
+diff --git a/content/browser/renderer_host/media/media_devices_manager.cc b/content/browser/renderer_host/media/media_devices_manager.cc
+index da86c44a2a..b4e9249967 100644
+--- a/content/browser/renderer_host/media/media_devices_manager.cc
++++ b/content/browser/renderer_host/media/media_devices_manager.cc
+@@ -69,6 +69,17 @@ BASE_FEATURE(kReleaseVideoSourceProviderIfNotInUse,
+ const base::FeatureParam<base::TimeDelta> kReleaseVideoSourceProviderTimeout{
+     &kReleaseVideoSourceProviderIfNotInUse,
+     "release_video_source_provider_timeout", base::Seconds(60)};
++
++// tandem: with --tandem-release-video-after-enumeration, an enumeration
++// starts the release timer as a devicechange listener going does, so the
++// video capture service can exit after a page that only enumerated. The next
++// enumeration connects again.
++namespace {
++bool TandemReleaseAfterEnumeration() {
++  return base::CommandLine::ForCurrentProcess()->HasSwitch(
++      "tandem-release-video-after-enumeration");
++}
++}  // namespace
+ #endif
+ 
+ BASE_FEATURE(kEnumerateDevicesRelaxedCache,
+@@ -634,6 +645,12 @@ void MediaDevicesManager::EnumerateDevices(
+     start_mode = DeviceStartMonitoringMode::kStartVideo;
+   }
+   StartMonitoringAndPopulateCache(request_id, start_mode);
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++  if (TandemReleaseAfterEnumeration() &&
++      base::FeatureList::IsEnabled(kReleaseVideoSourceProviderIfNotInUse)) {
++    MaybeScheduleDisconnectVideoSourceProviderTimer();
++  }
++#endif
+ 
+   client_requests_.emplace_back(requested_types, std::move(callback));
+   bool all_results_cached = true;
