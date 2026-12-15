@@ -272,6 +272,7 @@ impl TandemServer {
             params: Some(args.params),
             tab: Some(args.tab),
         };
+        let before = super::approval::before(self.broker(), agent);
         let (outcome, trace, bytes, _) =
             run(self.broker(), agent, &recipe.code, globals, mode).await?;
         let calls = trace.calls();
@@ -281,7 +282,7 @@ impl TandemServer {
             tracing::warn!(%error, "could not count the recipe run");
         }
         let mut extra = Map::new();
-        super::approval::wait(self.broker(), agent, &context, &mut extra).await;
+        super::approval::wait(self.broker(), agent, &before, &context, &mut extra).await;
         extra.extend(site_rule_fields(self.broker(), agent));
         extra.insert("recipe".into(), json!(recipe.name));
         extra.insert("calls".into(), json!(calls));

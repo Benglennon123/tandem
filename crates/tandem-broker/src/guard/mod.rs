@@ -266,11 +266,17 @@ impl Broker {
             (_, None) => {
                 if answer == Answer::Always {
                     self.remember_script(tab, Decision::Allow);
+                    format!("the human allowed scripts on {}. Run it again", ask.site)
                 } else {
                     let key = (held.agent, self.tab_origin(tab));
                     self.state().allowed.script_once.insert(key);
+                    // Once lets one evaluate run. A rerun with two would ask again.
+                    format!(
+                        "the human allowed one script on {}. Run it again with one evaluate, \
+                         since a second one asks again",
+                        ask.site
+                    )
                 }
-                format!("the human allowed scripts on {}. Run it again", ask.site)
             }
         };
         let mut state = self.state();
