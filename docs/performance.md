@@ -643,6 +643,7 @@ The summary shows, for each app:
 
 - Median, 95th percentile and maximum of the total and each role, with the median process count.
 - Open and loaded tabs, and renderer memory per loaded tab.
+- Each role against the [memory floor](research/memory-floor.md), over minutes with one page loaded under normal pressure: the floor, the quiet lowest tenth, the typical median and the gap.
 - Medians over time, in up to 24 rows.
 - Each session, by root process: when it started, how long it ran, its first, last and highest total, and its growth in MB per hour. Steady growth over hours with steady tabs points to a leak.
 - The largest processes seen, by peak, with the sites each last hosted. A process that once grew large often keeps that memory, so a high peak next to a lower now is worth a look.
