@@ -266,6 +266,14 @@ pub const RELEASE_VIDEO_CAPTURE: Flag = flag(
     Unset::On,
     "crates/tandem-engine-cef/src/video_capture_release.rs",
 );
+/// Lets the video capture process exit after a page that only enumerated devices.
+pub const RELEASE_VIDEO_AFTER_ENUMERATION: Flag = flag(
+    "TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION",
+    Kind::Product,
+    "With `TANDEM_RELEASE_VIDEO_CAPTURE` on, an `enumerateDevices()` also starts its timer, so the video capture process, about 12 MB, exits about 15 s after a page that only listed devices, as Google pages do. Needs CEF patch 0018.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/video_capture_release.rs",
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -560,6 +568,7 @@ pub const ALL: &[Flag] = &[
     LIVE_TAB_FRAME,
     SHARE_RENDERERS,
     RELEASE_VIDEO_CAPTURE,
+    RELEASE_VIDEO_AFTER_ENUMERATION,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

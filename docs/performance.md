@@ -1422,10 +1422,18 @@ Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderI
 
 The cost: the next enumeration after an exit relaunches the process. No page in the probe waited visibly for it.
 
-What would free the rest, in a CEF patch, not written since it touches the shared CEF tree:
+CEF patch 0018 adds `--tandem-release-video-after-enumeration`: an enumeration starts the same timer, so a page that only enumerates releases video capture as well. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it, off by default. Measured December 15 2026 on a background instance, a localhost page that enumerates, leaves after 3 s, and enumerates again from the next page 35 s later. 2 runs each:
 
-- Run the timer's check after an enumeration too, so a page that only enumerates releases video capture as well. One call in `MediaDevicesManager`.
-- Give the audio service an idle exit like video capture's, about 10 MB.
+| Time | Flag off | Flag on |
+| --- | --- | --- |
+| 8 s | video capture 12 MB | video capture 12 MB |
+| 30 s | video capture 12 MB | gone, -12 MB |
+| 42 s, after the second enumeration | video capture 12 MB | back, 12 MB, the same 9 devices listed |
+| 75 s | video capture 11 MB | gone again |
+
+An `AudioContext` played as before with the flag on, and again after video capture had exited. No camera capture was tried, since it asks macOS for access on the human's screen. Chromium starts the timer only when nothing captures and no page listens for `devicechange`, so neither changes.
+
+The audio service, about 10 MB, still stays. Tried in the same patch and dropped: a mojo idle handler on the browser's audio service connection, as video capture has, with the service's ML model pipe left out of the idle count. Both services then exited and came back. But with idle tracking on, even with a timeout of 100,000 s, no `AudioContext` ever started: `resume()` never settled. Something in the stream path does not work with idle tracking. Finding it needs a build that logs.
 
 Also checked:
 
