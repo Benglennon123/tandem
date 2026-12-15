@@ -275,6 +275,61 @@ async fn execute_waits_for_the_humans_answer_before_it_returns() {
         "{out}"
     );
     let answered = out["approval"]["answered"][0].as_str().unwrap();
-    assert!(answered.contains("allowed scripts"), "{out}");
+    assert!(answered.contains("allowed one script"), "{out}");
     assert!(out["approval"].get("still_waiting").is_none(), "{out}");
+}
+
+#[cfg(feature = "code-mode")]
+#[tokio::test]
+async fn an_ask_from_an_earlier_call_does_not_stall_the_next() {
+    let (broker, _) = support::broker(support::sign_in());
+    let server = TandemServer::new(std::sync::Arc::clone(&broker));
+    // An earlier call asked to run a script and waited its limit unanswered.
+    let tab = broker.open_tab(server.agent()).await.unwrap();
+    let script = tandem_core::Evaluate::new(
+        tandem_core::Script::Expression("document.title".into()),
+        vec![],
+    )
+    .unwrap();
+    assert!(broker.evaluate(server.agent(), tab, script).await.is_err());
+    let (client, server_io) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(async move {
+        let running = server.serve(server_io).await.unwrap();
+        let _ = running.waiting().await;
+    });
+    let (rd, mut wr) = tokio::io::split(client);
+    let mut rd = BufReader::new(rd);
+    send(
+        &mut wr,
+        json!({
+            "jsonrpc": "2.0", "id": 0, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": { "name": "test", "version": "0" }
+            }
+        }),
+    )
+    .await;
+    recv(&mut rd).await;
+    send(
+        &mut wr,
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+    )
+    .await;
+
+    // A call that asks nothing returns at once, and says what still waits.
+    let code = "return tandem.listTabs().length;";
+    let resp = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        call(&mut rd, &mut wr, 1, "execute", json!({ "code": code })),
+    )
+    .await
+    .expect("the call waited on the earlier ask");
+    let out = body(&resp);
+    assert_eq!(out["result"], 1, "{out}");
+    assert_eq!(
+        out["approval"]["still_waiting"][0], "run a script on this page",
+        "{out}"
+    );
 }

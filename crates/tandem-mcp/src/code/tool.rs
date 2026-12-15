@@ -100,6 +100,7 @@ impl TandemServer {
         };
         let code_bytes = args.code.len();
         let began = std::time::Instant::now();
+        let before = super::approval::before(self.broker(), agent);
         let (outcome, trace, bytes, ops) =
             run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
         let calls = trace.calls();
@@ -120,7 +121,7 @@ impl TandemServer {
         // A held action waits for the human here, so the agent hears the answer in
         // this call instead of ending its turn.
         let mut extra = Map::new();
-        super::approval::wait(self.broker(), agent, &context, &mut extra).await;
+        super::approval::wait(self.broker(), agent, &before, &context, &mut extra).await;
         extra.extend(site_rule_fields(self.broker(), agent));
         let result = render(outcome, extra);
         super::bytes::log(
