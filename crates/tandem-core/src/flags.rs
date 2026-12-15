@@ -274,6 +274,14 @@ pub const RELEASE_VIDEO_AFTER_ENUMERATION: Flag = flag(
     Unset::On,
     "crates/tandem-engine-cef/src/video_capture_release.rs",
 );
+/// Starts each shared worker in a renderer of its own.
+pub const SHARED_WORKER_PROCESS: Flag = flag(
+    "TANDEM_SHARED_WORKER_PROCESS",
+    Kind::Product,
+    "Starts each shared worker in a renderer of its own, so closing the tab that created it ends that tab's renderer, rather than the worker keeping it and the closed page's memory alive. Needs tandem's CEF patch 0019. Set it to 0 to start workers in their creator's renderer, as Chromium does.",
+    Unset::On,
+    "crates/tandem-engine-cef/src/shared_worker_process.rs",
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -569,6 +577,7 @@ pub const ALL: &[Flag] = &[
     SHARE_RENDERERS,
     RELEASE_VIDEO_CAPTURE,
     RELEASE_VIDEO_AFTER_ENUMERATION,
+    SHARED_WORKER_PROCESS,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

@@ -122,6 +122,8 @@ mod screen_reader;
 pub(crate) mod scroll_timing;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod share_renderers;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod shared_worker_process;
 pub(crate) mod shutdown_watch;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod sign_in_guard;

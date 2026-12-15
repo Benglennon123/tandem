@@ -81,6 +81,17 @@ A page renderer beyond the loaded tabs shows in about 30% of minutes, 38 MB on a
 
 Next: a background run that names it, then close or share it.
 
+Finding, December 15 2026. Most of it is a closed or unloaded tab's renderer that a shared worker keeps alive.
+
+- In the history, renderers of 20 MB or more with no site recorded made up the extra in nearly every minute it showed. 60% of those minutes were processes that last ran a github.com page: 14 episodes, 129 MB mean, the longest 48 hours. GitHub runs its live updates in a `SharedWorker`. 39% were renderers never seen with a site: 223 episodes, 59 MB mean, mostly short. One has lived 24 hours at 166 to 184 MB and is still running.
+- A background run reproduced it with the release app and a fixture: two tabs of one site share a `SharedWorker`, then the tab that started it closes. Its renderer stayed alive with no frames, at 518 MB before the close, 190 MB 10 s after and 92 MB 23 s after (RSS, one run). A tab of the same page without the worker, closed at the same time, ended its renderer within 3 s.
+- The process ends only when the site's last tab goes. Ending it sooner would break the worker for the other tabs.
+- With a dev bundle and DevTools, the leftover held only the `shared_worker`. Its footprint fell from 376 MB to 30 MB within 20 s by itself, one run. Neither a moderate nor a critical memory pressure notification moved it after that. So the fixture's leftover is cheap, and pressure is not the fix.
+- Signed out, github.com starts no shared worker, and a closed GitHub tab's renderer ended at once. The everyday leftovers at about 130 MB come from signed-in GitHub. That run can't be done on a temp profile. What holds the extra 100 MB, the worker's heap or the closed page's leftover, is still open. Measured next in the everyday app through agent tabs, signed in, one run each. GitHub's own worker script was started under a probe name from a GitHub page, with a second GitHub tab connected, and then the first tab was closed. Its renderer stayed alive at 132 MB, then 100 MB after 40 s, and held there. With `github.com/robots.txt` as the creator instead, the same worker left 39 MB. So the worker costs about 25 MB over an empty renderer, and about 60 MB is the closed GitHub page's memory, which never comes back while the worker lives.
+- Chromium starts a shared worker in its creator's renderer, through the creator's SiteInstance. CEF patch 0019 adds `--tandem-shared-worker-process`, which gives the worker a SiteInstance of its own, as Chromium already does for a cross-origin-isolated creator. `TANDEM_SHARED_WORKER_PROCESS`, on by default, passes it.
+- Fixture A/B on a dev bundle, one run each, footprint. Off: the closed tab's renderer stayed alive at 33 MB with the worker in it. On: the closed tab's renderer ended within 2 s, the worker ran in its own 14 MB renderer and still answered the other tab. While both tabs were open, on cost one more renderer of about 15 MB.
+- Signed-in GitHub on a dev bundle with the patch, one run each, footprint: two GitHub tabs, then the first closed. Off: the closed tab's renderer stayed alive, 158 MB falling to 108 MB after 45 s. On: it ended within 2 s, and GitHub's worker ran in its own 15 MB renderer and was still there after the close. Renderers after the close came to 272 MB off and 179 MB on, about 93 MB back per closed GitHub tab, at 15 MB more while both tabs were open.
+
 ### 3. Utility services, about 40 MB
 
 61 MB everyday against 21 MB in the bench. Broken down on December 15 2026, release 0.2.5.
