@@ -6,7 +6,8 @@
 //! mail or a one-time code. It lives in memory only, never on disk, and goes at
 //! the first of: the tab shows live again or closes, the space moves to another
 //! profile, history is cleared, memory runs short, a sign-out on its site, or
-//! [`MAX_AGE`] after it was taken. Only the [`MAX_FRAMES`] newest are kept.
+//! [`max_age_for`] the unload time after it was taken. Only the [`MAX_FRAMES`]
+//! newest are kept.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -18,10 +19,24 @@ use url::Url;
 /// them near a megabyte, and it bounds how many old pictures sit in memory.
 pub const MAX_FRAMES: usize = 12;
 
-/// How long a frame is kept after its tab left the screen. Three times the
-/// default time before a hidden tab unloads, so the frame is there for the
-/// usual return, and a picture hours old never shows.
+/// How long a frame is kept after its tab left the screen, at the default
+/// unload time. Three times the default time before a hidden tab unloads, so
+/// the frame is there for the usual return. See [`max_age_for`].
 pub const MAX_AGE: Duration = Duration::from_secs(30 * 60);
+
+/// The longest a frame is kept, whatever the unload time, so a picture hours
+/// old never shows.
+pub const LONGEST_AGE: Duration = Duration::from_secs(2 * 60 * 60);
+
+/// How long a frame is kept when hidden tabs unload `after` off screen: three
+/// times that, between [`MAX_AGE`] and [`LONGEST_AGE`]. A frame kept for less
+/// than the unload time would be gone before its tab unloads, and never show.
+#[must_use]
+pub fn max_age_for(after: Option<Duration>) -> Duration {
+    after.map_or(MAX_AGE, |after| {
+        after.saturating_mul(3).clamp(MAX_AGE, LONGEST_AGE)
+    })
+}
 
 /// How long the picture shows as it was before it dims, so it cannot pass for
 /// the live page when the page is slow.
@@ -67,12 +82,29 @@ struct Kept {
 }
 
 /// The kept frames, one per tab at most.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct LastFrames {
     frames: HashMap<TabId, Kept>,
+    /// How long a frame is kept after its tab left the screen.
+    max_age: Duration,
+}
+
+impl Default for LastFrames {
+    fn default() -> Self {
+        Self {
+            frames: HashMap::new(),
+            max_age: MAX_AGE,
+        }
+    }
 }
 
 impl LastFrames {
+    /// Keeps frames for as long as hidden tabs that unload `after` off screen
+    /// need, see [`max_age_for`].
+    pub fn set_unload_after(&mut self, after: Option<Duration>) {
+        self.max_age = max_age_for(after);
+    }
+
     /// Keeps `jpeg` as `tab`'s frame, taken from a page at `url` at `now`. Drops
     /// the oldest frames past [`MAX_FRAMES`].
     pub fn keep(&mut self, tab: TabId, jpeg: Vec<u8>, url: &str, now: Instant) {
@@ -96,13 +128,13 @@ impl LastFrames {
         }
     }
 
-    /// `tab`'s frame, unless it is older than [`MAX_AGE`], kept until the tab
+    /// `tab`'s frame, unless it is older than the keep time, kept until the tab
     /// shows live.
     /// A tab loaded ahead on hover may unload again unopened and needs it then.
     #[must_use]
     pub fn peek(&self, tab: TabId, now: Instant) -> Option<Vec<u8>> {
         let kept = self.frames.get(&tab)?;
-        (now.saturating_duration_since(kept.at) < MAX_AGE).then(|| kept.jpeg.clone())
+        (now.saturating_duration_since(kept.at) < self.max_age).then(|| kept.jpeg.clone())
     }
 
     /// True when `tab` has a frame young enough to show, as [`Self::peek`] would.
@@ -110,7 +142,7 @@ impl LastFrames {
     pub fn has(&self, tab: TabId, now: Instant) -> bool {
         self.frames
             .get(&tab)
-            .is_some_and(|kept| now.saturating_duration_since(kept.at) < MAX_AGE)
+            .is_some_and(|kept| now.saturating_duration_since(kept.at) < self.max_age)
     }
 
     /// Drops `tab`'s frame: it shows live again, closed, or moved profile.
@@ -137,11 +169,12 @@ impl LastFrames {
         before - self.frames.len()
     }
 
-    /// Drops frames older than [`MAX_AGE`]. Returns how many went.
+    /// Drops frames older than the keep time. Returns how many went.
     pub fn expire(&mut self, now: Instant) -> usize {
         let before = self.frames.len();
+        let max_age = self.max_age;
         self.frames
-            .retain(|_, kept| now.saturating_duration_since(kept.at) < MAX_AGE);
+            .retain(|_, kept| now.saturating_duration_since(kept.at) < max_age);
         before - self.frames.len()
     }
 
@@ -246,6 +279,29 @@ mod tests {
         );
         assert_eq!(frames.expire(now + MAX_AGE), 1);
         assert_eq!(frames.len(), 1);
+    }
+
+    #[test]
+    fn frames_outlive_the_unload_time() {
+        let min = |m: u64| Duration::from_secs(m * 60);
+        assert_eq!(max_age_for(None), MAX_AGE);
+        assert_eq!(max_age_for(Some(min(10))), min(30));
+        assert_eq!(max_age_for(Some(min(5))), MAX_AGE);
+        assert_eq!(max_age_for(Some(min(30))), min(90));
+        assert_eq!(max_age_for(Some(min(240))), LONGEST_AGE);
+    }
+
+    #[test]
+    fn a_tab_that_unloads_at_thirty_minutes_still_shows_its_frame() {
+        let now = Instant::now();
+        let t = tabs(1);
+        let mut frames = LastFrames::default();
+        frames.set_unload_after(Some(Duration::from_secs(30 * 60)));
+        frames.keep(t[0], vec![1], "https://a.example/", now);
+        let back = now + Duration::from_secs(45 * 60);
+        assert_eq!(frames.expire(back), 0);
+        assert_eq!(frames.peek(t[0], back), Some(vec![1]));
+        assert_eq!(frames.peek(t[0], now + Duration::from_secs(90 * 60)), None);
     }
 
     #[test]
