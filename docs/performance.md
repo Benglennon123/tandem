@@ -823,6 +823,8 @@ Keep in mind:
 
 To put the results on the website, run `pnpm bench:import` in `site/`. It copies the newest session's medians at each mark, and each browser's viewport, into `site/src/data/membench.json`, and the home page's performance section draws them: memory against tabs open, one line per browser, then the totals at each idle point. With no such file, the section does not render. Use 3 runs per browser on a quiet Mac. Keep the full results file in `apps/tandem-memstat/bench/results/` with a row in its README, and import from there, so the numbers on the site can be checked against the run that made them.
 
+The same data draws a share card for posts: `site/scripts/social/render-memory.sh out.png` screenshots `memory-card.html` with headless Chrome, 1200 by 630. It claims a gap in its headline only when tandem's worst run beats Chrome's best at the most tabs measured, as the site does, and its footnote gives the runs, machine, date and any viewport difference.
+
 To compare a change to tandem, use the quick loop below. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
 
 ### The quick loop

@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- The memory share card: tandem's memory next to other browsers at the most tabs measured,
+     from src/data/membench.json. render-memory.sh fills in the data and screenshots it. It
+     claims a gap only when tandem's worst run beats the other browser's best, as the site does. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Newsreader"; src: url("../../src/fonts/newsreader-400.woff2") format("woff2"); }
+  @font-face { font-family: "Geist"; font-weight: 400; src: url("../../src/fonts/geist-400.woff2") format("woff2"); }
+  @font-face { font-family: "Geist"; font-weight: 500; src: url("../../src/fonts/geist-500.woff2") format("woff2"); }
+  @font-face { font-family: "Geist Mono"; src: url("../../src/fonts/geist-mono-400.woff2") format("woff2"); }
+  :root {
+    --paper: #F4F1EA;
+    --wash: #ECE8DF;
+    --rule: #E2DDD2;
+    --ink: #22201C;
+    --ink-2: #6B665D;
+    --ink-3: #857F74;
+  }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; }
+  body { background: var(--paper); color: var(--ink); font-family: "Geist", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { box-sizing: border-box; height: 100%; padding: 64px 80px 56px; display: flex; flex-direction: column; }
+  .brand { font-size: 30px; font-weight: 500; letter-spacing: -0.01em; }
+  h1 { margin: 36px 0 8px; font: 400 64px/1.05 "Newsreader", serif; letter-spacing: -0.015em; }
+  .sub { font-size: 24px; color: var(--ink-2); }
+  .bars { margin-top: 40px; display: grid; grid-template-columns: 140px 1fr 110px; gap: 18px 20px; align-items: center; }
+  .name { font-size: 26px; }
+  .track { height: 34px; background: var(--wash); border-radius: 4px; }
+  .bar { height: 100%; border-radius: 4px; background: var(--ink-3); }
+  .tandem .bar { background: var(--ink); }
+  .tandem .name, .tandem.value { font-weight: 500; }
+  .value { font: 400 24px "Geist Mono", monospace; text-align: right; }
+  footer { margin-top: auto; font: 400 17px/1.45 "Geist Mono", monospace; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">tandem</div>
+  <h1 id="headline"></h1>
+  <div class="sub" id="sub"></div>
+  <div class="bars" id="bars"></div>
+  <footer id="note"></footer>
+</main>
+<script>
+  // DATA is set by render-memory.sh, the shape import-bench.mjs writes.
+  const names = { tandem: 'tandem', chrome: 'Chrome', zen: 'Zen', firefox: 'Firefox', ardia: 'Ardia',
+    helium: 'Helium', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium' };
+  const name = (b) => names[b] ?? b;
+  const gb = (mb) => `${(mb / 1024).toFixed(1)} GB`;
+
+  const tabs = Math.max(...DATA.browsers[0].steps.map((s) => s.tabs));
+  const at = (b) => b.steps.find((s) => s.tabs === tabs);
+  const rows = DATA.browsers.map((b) => ({ browser: b.browser, step: at(b), runs: b.runs, viewport: b.viewport }))
+    .filter((r) => r.step)
+    .sort((a, b) => a.step.mb - b.step.mb);
+  const tandem = rows.find((r) => r.browser === 'tandem');
+  const chrome = rows.find((r) => r.browser === 'chrome');
+
+  // A gap is claimed only when tandem's worst run beats Chrome's best.
+  let headline = `Light on memory, ${tabs} tabs open`;
+  if (tandem && chrome && tandem.step.maxMb < chrome.step.minMb) {
+    const less = Math.round((1 - tandem.step.mb / chrome.step.mb) * 100);
+    headline = `${less}% less memory than Chrome at ${tabs} tabs`;
+  } else if (tandem && chrome) {
+    headline = `About the same memory as Chrome at ${tabs} tabs`;
+  }
+  document.getElementById('headline').textContent = headline;
+  document.getElementById('sub').textContent = 'A Mac browser that feels instant and stays light.';
+
+  const most = Math.max(...rows.map((r) => r.step.mb));
+  document.getElementById('bars').innerHTML = rows.map((r) => {
+    const cls = r.browser === 'tandem' ? 'tandem' : '';
+    const width = (r.step.mb / most) * 100;
+    return `<div class="name ${cls}">${name(r.browser)}</div>`
+      + `<div class="track ${cls}"><div class="bar" style="width:${width}%"></div></div>`
+      + `<div class="value ${cls}">${gb(r.step.mb)}</div>`;
+  }).join('');
+
+  const runs = Math.min(...rows.map((r) => r.runs));
+  const areas = rows.filter((r) => r.viewport).map((r) => r.viewport.width * r.viewport.height);
+  const viewports = areas.length && Math.max(...areas) > Math.min(...areas) * 1.05
+    ? ' Browsers’ toolbars give pages different areas.' : '';
+  const m = DATA.machine;
+  document.getElementById('note').textContent =
+    `Median of ${runs} runs, whole process tree, ${tabs} local test pages opened one by one, `
+    + `fresh profiles. ${m.chip}, ${m.memory_gb} GB, ${DATA.date}.${viewports} Method: tandem-browser.com`;
+</script>
+</body>
+</html>

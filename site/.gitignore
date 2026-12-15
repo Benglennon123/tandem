@@ -23,3 +23,7 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 .vercel/
+
+# The memory share card and its filled-in page, made by scripts/social/render-memory.sh.
+scripts/social/memory-card.png
+scripts/social/.memory-card.*.html
