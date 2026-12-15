@@ -19,34 +19,22 @@ jobs:
           brew install --cask arc 2>&1 | tail -1
           brew install cliclick 2>&1 | tail -1
           sudo xattr -dr com.apple.quarantine /Applications/Arc.app
-      - name: Look for an onboarding setting
-        run: |
-          exe=/Applications/Arc.app/Contents/Frameworks/ArcCore.framework/ArcCore
-          ls /Applications/Arc.app/Contents/Frameworks/ | head
-          for f in /Applications/Arc.app/Contents/MacOS/Arc "$exe"; do
-            [ -f "$f" ] && strings "$f" | grep -iE "onboard|hasCompleted|didComplete|firstLaunch|signIn|login|skip" | sort -u | head -80
-          done
-      - name: Click through onboarding
+      - name: Launch with onboarding forced complete
         run: |
           mkdir -p probe
-          open -a /Applications/Arc.app --args --remote-debugging-port=9333
+          open -g -n -a /Applications/Arc.app --args --onboarding-force-complete --onboarding-skip-wizard \
+            --remote-debugging-port=9333 --no-first-run --use-mock-keychain --window-size=1280,820 http://example.com/
           sleep 25
-          screencapture -x probe/00.png
-          # The first screen's button sits at the centre, a little below the middle.
-          for i in 1 2 3 4 5 6 7 8; do
-            cliclick c:512,410 || true
-            sleep 4
-            osascript -e 'tell application "System Events" to key code 36' 2>&1 || true
-            sleep 4
-            screencapture -x "probe/0$i.png"
-          done
-          echo "== defaults"
-          defaults read company.thebrowser.Browser 2>&1 | grep -iE "onboard|complete|sign|account|first" | head -40
-          echo "== all default keys"
-          defaults read company.thebrowser.Browser 2>&1 | grep -oE '^ *"?[A-Za-z_.]+"? =' | head -80
+          screencapture -x probe/forced.png
           echo "== tabs"
           curl -s -m 5 http://127.0.0.1:9333/json/list | grep -E '"(type|url)"' | head -20
-          ls ~/Library/Application\ Support/Arc
+          echo "== new tab"
+          curl -s -m 10 -X PUT "http://127.0.0.1:9333/json/new?http://example.org/" | grep -E '"(type|url|id)"' || echo "no answer"
+          sleep 5
+          curl -s -m 5 http://127.0.0.1:9333/json/list | grep -E '"(type|url)"' | head -20
+          screencapture -x probe/forced-after.png
+          echo "== visibility"
+          ps -axo pid,command | grep "Arc.app/Contents/MacOS/Arc" | grep -v grep | cut -c1-200
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
