@@ -1422,7 +1422,7 @@ Chromium already has half of a fix, off by default: `ReleaseVideoSourceProviderI
 
 The cost: the next enumeration after an exit relaunches the process. No page in the probe waited visibly for it.
 
-CEF patch 0018 adds `--tandem-release-video-after-enumeration`: an enumeration starts the same timer, so a page that only enumerates releases video capture as well. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it, off by default. Measured December 15 2026 on a background instance, a localhost page that enumerates, leaves after 3 s, and enumerates again from the next page 35 s later. 2 runs each:
+CEF patch 0018 adds `--tandem-release-video-after-enumeration`: an enumeration starts the same timer, so a page that only enumerates releases video capture as well. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it, on by default since December 15 2026. Measured December 15 2026 on a background instance, a localhost page that enumerates, leaves after 3 s, and enumerates again from the next page 35 s later. 2 runs each:
 
 | Time | Flag off | Flag on |
 | --- | --- | --- |

@@ -270,8 +270,8 @@ pub const RELEASE_VIDEO_CAPTURE: Flag = flag(
 pub const RELEASE_VIDEO_AFTER_ENUMERATION: Flag = flag(
     "TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION",
     Kind::Product,
-    "With `TANDEM_RELEASE_VIDEO_CAPTURE` on, an `enumerateDevices()` also starts its timer, so the video capture process, about 12 MB, exits about 15 s after a page that only listed devices, as Google pages do. Needs CEF patch 0018.",
-    Unset::Off,
+    "With `TANDEM_RELEASE_VIDEO_CAPTURE` on, an `enumerateDevices()` also starts its timer, so the video capture process, about 12 MB, exits about 15 s after a page that only listed devices, as Google pages do. Needs CEF patch 0018. Set it to 0 to start the timer only when a `devicechange` listener goes.",
+    Unset::On,
     "crates/tandem-engine-cef/src/video_capture_release.rs",
 );
 /// Forces the passkey bridge on without the entitlement.

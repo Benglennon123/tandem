@@ -91,7 +91,7 @@ What did not help the network service, one or two runs each:
 | `--disable-quic`, 12 sites | 36 then 31 MB, against 33 then 29 MB | Noise. QUIC is not it |
 | 12 sites, then every tab but one unloaded within 46 s (`TANDEM_BENCH_TIME_SCALE=6`), 3 reliefs | 32 MB at 46 s, 29 MB at 171 s | Stays. Open connections are not it either |
 
-Network keeps what it grew to after the pages that made it are gone. A critical pressure level, rather than moderate, was not tried, since it needs a build. So the utility floor of 21 MB holds only for local pages. With real sites, about 32 MB of network and 6 to 10 MB of storage is the floor. With the flag on, the gap left is the audio service, about 10 MB.
+Network keeps what it grew to after the pages that made it are gone. A critical pressure level, rather than moderate, was not tried, since it needs a build. So the utility floor of 21 MB holds only for local pages. With real sites, about 32 MB of network and 6 to 10 MB of storage is the floor. With the flag on, the default, the gap left is the audio service, about 10 MB.
 
 ### 4. GPU after heavy pages, 40 to 60 MB on average
 

@@ -6,8 +6,8 @@
 //! `TANDEM_RELEASE_VIDEO_CAPTURE` on, the default, Chromium drops it 10 s after the last page stops
 //! listening for `devicechange` and nothing captures, and the service exits 5 s later.
 //! It starts again on the next enumeration. A page that only enumerated and never
-//! listened does not start the timer, unless `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION`
-//! is on: then CEF patch 0018's switch starts it on each enumeration too. See
+//! listened starts it too while `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` is on, the
+//! default: CEF patch 0018's switch starts it on each enumeration. See
 //! "Utilities and fixed per-process cost" in `docs/performance.md`.
 
 use crate::switches::Switch;
@@ -47,7 +47,7 @@ mod tests {
     #[test]
     fn the_flag_is_on_unless_set() {
         assert_eq!(RELEASE_VIDEO_CAPTURE.unset, Unset::On);
-        assert_eq!(RELEASE_VIDEO_AFTER_ENUMERATION.unset, Unset::Off);
+        assert_eq!(RELEASE_VIDEO_AFTER_ENUMERATION.unset, Unset::On);
     }
 
     #[test]
