@@ -138,15 +138,6 @@ pub(crate) fn run_once(
         // front tab stays visible and painting while hidden.
         launch.show = crate::browser::Show::Hidden;
     }
-    if off_screen && browser.kind == Kind::Chromium {
-        let (x, y) = crate::open::OFF_SCREEN;
-        let at = launch
-            .args
-            .iter()
-            .position(|a| !a.starts_with("--"))
-            .unwrap_or(launch.args.len());
-        launch.args.insert(at, format!("--window-position={x},{y}"));
-    }
     // Only this run's pages report their viewport and visibility.
     tandem_memstat::fixtures::take_viewports();
     tandem_memstat::fixtures::take_reports();
@@ -166,18 +157,14 @@ pub(crate) fn run_once(
             (urls[1..].to_vec(), gaps.clone())
         };
         std::thread::spawn(move || {
-            if off_screen && !driver.opens_first_tab() {
-                // Chrome may clamp `--window-position` on screen. Move it away.
-                match crate::open::keep_off_screen(&driver, &stop) {
-                    Ok(at) => tracing::info!(?at, "window kept off screen"),
-                    Err(error) => {
-                        tracing::warn!(error = format!("{error:#}"), "window not moved");
-                    }
-                }
-            }
             // Off screen, new tabs come to the front of the window without
             // activating it, so the browser never comes in front of the human's.
-            let opened = crate::open::open_tabs(&driver, &rest, &gaps, &stop, !off_screen);
+            let place = if off_screen {
+                crate::open::Place::OffScreen
+            } else {
+                crate::open::Place::Front
+            };
+            let opened = crate::open::open_tabs(&driver, &rest, &gaps, &stop, place);
             // Say so now: the run itself only fails once its schedule ends.
             if let Err(error) = &opened {
                 tracing::error!(error = format!("{error:#}"), "tabs stopped opening");

@@ -10,7 +10,6 @@ use anyhow::{Context as _, bail};
 use tandem_memstat::browser::{Browser, Kind};
 use tandem_memstat::cdp::{self, Page};
 use tandem_memstat::launch;
-use tandem_memstat::open::Driver;
 use tandem_memstat::schedule::Schedule;
 
 use crate::hands::{Chrome, Hands, Tandem};
@@ -214,7 +213,6 @@ pub(crate) fn start(
     let mut extra: Vec<String> = SWITCHES.iter().map(|s| (*s).to_owned()).collect();
     extra.extend(switches.iter().cloned());
     let mut browser = browser.clone();
-    let mut driver = None;
     match browser.kind {
         Kind::Tandem => {
             let socket = dir.path().join(DRIVER_SOCKET);
@@ -227,7 +225,9 @@ pub(crate) fn start(
             extra.push("--remote-allow-origins=*".into());
             browser.switches = Some(extra.join(" "));
         }
-        Kind::Chromium => driver = Some(Driver::Devtools(port)),
+        // Its window opens with `url` at launch, so the browser gets its port
+        // here, not through a driver that would open the window itself.
+        Kind::Chromium => extra.push(format!("--remote-debugging-port={port}")),
         Kind::Gecko => bail!("{} is not a Chromium browser", browser.name),
         Kind::Ardia => bail!("{} runs only in tandem-membench", browser.name),
     }
@@ -238,8 +238,7 @@ pub(crate) fn start(
         idle: Vec::new(),
         interval: Duration::from_secs(60),
     };
-    let mut launch_with =
-        browser.launch(dir.path(), &[url.to_owned()], &schedule, driver.as_ref())?;
+    let mut launch_with = browser.launch(dir.path(), &[url.to_owned()], &schedule, None)?;
     launch_with.env.retain(|v| !v.ends_with('='));
     if let (Kind::Tandem, Some(from)) = (browser.kind, seed_history) {
         let visits = tandem_history::sequence::copy_into(from, &dir.path().join("profile"))

@@ -186,7 +186,8 @@ impl Browser {
     /// How to start the browser on a fresh profile in `dir`. tandem gets every
     /// URL and paces the tabs after the first by the schedule itself. Other browsers get
     /// the first URL and their remote control on `driver`'s port, and
-    /// [`crate::open`] opens the rest.
+    /// [`crate::open`] opens the rest. A Chromium browser driven over DevTools and
+    /// Ardia get no URL: [`crate::open`] opens every tab.
     pub fn launch(
         &self,
         dir: &Path,
@@ -260,10 +261,17 @@ impl Browser {
                     // front tab to Chromium, so this makes the two alike.
                     OCCLUDED_SWITCH.into(),
                 ];
-                if let Some(Driver::Devtools(port)) = driver {
-                    launch.args.push(format!("--remote-debugging-port={port}"));
+                match driver {
+                    // Chromium activates itself as it shows its first window, even
+                    // when `open -g -j` starts it, and takes focus from the human.
+                    // So it starts with no window, and [`crate::open`] opens one
+                    // over DevTools that shows without activating.
+                    Some(Driver::Devtools(port)) => launch.args.extend([
+                        format!("--remote-debugging-port={port}"),
+                        "--no-startup-window".into(),
+                    ]),
+                    _ => launch.args.extend(urls.first().cloned()),
                 }
-                launch.args.extend(urls.first().cloned());
             }
             Kind::Ardia => {
                 // Ardia keeps everything in its data folder, and ignores
@@ -437,7 +445,9 @@ mod tests {
                 .args
                 .contains(&"--remote-debugging-port=9".to_owned())
         );
-        assert_eq!(chrome.args.last(), urls.first());
+        // Driven over DevTools, Chrome starts with no window and no URL.
+        assert!(chrome.args.contains(&"--no-startup-window".to_owned()));
+        assert!(!chrome.args.iter().any(|a| urls.contains(a)));
         let firefox =
             browser(Kind::Gecko).launch(dir.path(), &urls, &schedule, Some(&Driver::Bidi(8)))?;
         let xul: serde_json::Value =
