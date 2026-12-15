@@ -108,6 +108,7 @@ pub(crate) fn run_once(
         Kind::Tandem => None,
         Kind::Chromium => Some(Driver::Devtools(open::free_port()?)),
         Kind::Gecko => Some(Driver::Bidi(open::free_port()?)),
+        Kind::Ardia => bail!("{} runs only in tandem-membench", browser.name),
     };
     if scenario.window == WindowState::Minimized && browser.kind == Kind::Gecko {
         bail!("Firefox and Zen cannot be minimized from outside, so they skip it");
@@ -129,7 +130,7 @@ pub(crate) fn run_once(
         ));
     }
     let name = browser.process_name()?;
-    let mut launch = browser.launch(dir.path(), urls, &schedule, driver)?;
+    let mut launch = browser.launch(dir.path(), urls, &schedule, driver.as_ref())?;
     match (scenario.window, browser.kind) {
         (WindowState::Shown, kind) => add_switches(&mut launch, kind, SHOWN_SWITCHES),
         // Minimized, each browser runs as a person's would. Chrome keeps the
@@ -227,20 +228,20 @@ fn drive(
     driver: Option<Driver>,
     (started, opened_at, timing): (Instant, Duration, Timing),
 ) -> anyhow::Result<(Window, bool)> {
-    let opener = driver.map(|driver| {
+    let opener = driver.clone().map(|driver| {
         let rest = urls[1..].to_vec();
         let gaps = vec![DWELL; rest.len()];
         // Never stopped: the run waits for every tab.
         let stop = Arc::new(AtomicBool::new(false));
         std::thread::spawn(move || {
             // Chrome may clamp `--window-position` on screen. Move it away first.
-            match open::keep_off_screen(driver, &stop) {
+            match open::keep_off_screen(&driver, &stop) {
                 Ok(at) => tracing::info!(?at, "window kept off screen"),
                 Err(error) => tracing::warn!(error = format!("{error:#}"), "window not moved"),
             }
             // New tabs come to the front of the window without activating it,
             // so the browser never comes in front of the human's work.
-            open::open_tabs(driver, &rest, &gaps, &stop, false)
+            open::open_tabs(&driver, &rest, &gaps, &stop, false)
         })
     });
     wait(started + opened_at, pid, name)?;
@@ -256,7 +257,7 @@ fn drive(
         }
     }
     if scenario.window == WindowState::Minimized
-        && let Some(driver) = driver
+        && let Some(driver) = &driver
     {
         open::minimize(driver).context("minimizing")?;
     }
@@ -309,7 +310,7 @@ fn add_switches(launch: &mut Launch, kind: Kind, switches: &[&str]) {
                 launch.args.insert(at + i, (*s).to_owned());
             }
         }
-        Kind::Gecko => {}
+        Kind::Gecko | Kind::Ardia => {}
     }
 }
 

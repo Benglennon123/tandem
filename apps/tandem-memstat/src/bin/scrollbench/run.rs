@@ -99,6 +99,7 @@ pub(crate) fn run_once(
             }
             (Some(Driver::Bidi(open::free_port()?)), None)
         }
+        Kind::Ardia => bail!("{} runs only in tandem-membench", browser.name),
     };
     let browser = &browser;
     let schedule = Schedule {
@@ -109,7 +110,7 @@ pub(crate) fn run_once(
         interval: Duration::from_secs(60),
     };
     let name = browser.process_name()?;
-    let mut launch = browser.launch(dir.path(), urls, &schedule, driver)?;
+    let mut launch = browser.launch(dir.path(), urls, &schedule, driver.as_ref())?;
     launch.show = show;
     fixtures::take_reports();
     let log = dir.path().join("browser.log");
@@ -124,7 +125,7 @@ pub(crate) fn run_once(
         let stop = Arc::clone(&stop);
         // Each tab comes to the front of the window without activating the
         // browser, so it never takes focus from the human.
-        std::thread::spawn(move || open::open_tabs(driver, &rest, &gaps, &stop, false))
+        std::thread::spawn(move || open::open_tabs(&driver, &rest, &gaps, &stop, false))
     });
     let deadline = Instant::now() + dwell * u32::try_from(urls.len()).unwrap_or(u32::MAX) + SLACK;
     let collected = collect(urls, devtools, deadline, pid, &name);

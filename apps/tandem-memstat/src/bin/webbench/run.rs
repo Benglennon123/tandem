@@ -188,6 +188,7 @@ fn launch_for(
             "{} is not Chromium, so its scores are not comparable here",
             who.name
         ),
+        Kind::Ardia => bail!("{} runs only in tandem-membench", who.name),
     }
     Ok(launch)
 }
