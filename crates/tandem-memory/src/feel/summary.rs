@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+use super::relief::ReliefRow;
 use super::{Note, Reason};
 use crate::Pressure;
 use crate::history::Sample;
@@ -110,6 +111,8 @@ pub struct Feel {
     pub steps: u64,
     /// The wait on each step the back/forward cache missed.
     pub step_misses: Waits,
+    /// Cache reliefs, by [`super::Relief::index`].
+    pub reliefs: [ReliefRow; 2],
     /// The Mac's memory.
     pub mac: MacRow,
 }
@@ -156,8 +159,10 @@ impl Feel {
                         misses.push(done_ms);
                     }
                 }
+                Note::Relief { .. } => {}
             }
         }
+        feel.reliefs = ReliefRow::of(notes);
         for reason in Reason::ALL {
             let i = reason.index();
             let row = &mut feel.reasons[i];
@@ -267,6 +272,7 @@ impl Feel {
                 wait(m.p90, m.count),
             );
         }
+        out.push_str(&ReliefRow::text(&self.reliefs));
         self.mac_text(&mut out);
         out
     }

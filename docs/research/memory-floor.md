@@ -58,7 +58,22 @@ Ranked by what each could give back in everyday use. Estimates, from the gaps ab
 
 149 MB quiet against 77 MB in the bench once front relief runs. Relief has been on since 0.2.5, yet everyday readings stay at 150 to 195 MB. Either relief does not fire in real use, or the everyday profile holds what fixtures do not: history, passwords, extensions, icons and the session.
 
-Next: log each relief to the memory history with the browser's size before and after. Then compare `vmmap -summary` of the everyday browser process with a fresh profile's.
+Each relief, front or background, now leaves a note in the memory history with the browser's and the total size just before and 5 s after. `just mem-history` prints their medians under "cache reliefs".
+
+What we found on December 15 2026, 1 run per variant, the shipped 0.2.5 app in the background on a temp profile with one data: page:
+
+| Profile | Browser before relief | 5 s after the background relief |
+| --- | --- | --- |
+| Fresh | 60 MB | 55 MB |
+| Lived-in, without the session | 96 MB | 90 MB |
+| Only the everyday Chromium folder | 95 MB | 88 MB |
+
+- Relief frees about 5 MB of the browser process. In the everyday history the browser almost never drops between minutes: one drop of 20 MB or more in about 5,200 minutes, December 12 to 15. Whether or not relief fires there, it cannot close a 70 MB gap.
+- The lived-in profile adds about 35 MB, all of it in PartitionAlloc (`vmmap` region "App-Specific Tag 14"). Chromium's malloc shim sends Rust allocations there too, so `vmmap` cannot tell them apart. The bisect can: the everyday Chromium folder on its own adds 33 MB, and tandem's own files (history, icons, site rules, extensions) about 2 MB.
+- That folder holds 235 MB of service worker data, 41 MB of shared dictionaries, 41 MB of blob storage, 35 MB of IndexedDB, a 106 KB `Preferences` and Chromium's own `History`, next to tandem's. Which of them the browser process keeps in memory is not yet known.
+- The rest of the everyday gap, about 55 MB over the lived-in run's 90 MB, is the session and the pages people use.
+
+Next: bisect the Chromium folder, service workers first, then shared dictionaries and Chromium's history. Then run the lived-in profile with its session to measure the session's share.
 
 ### 2. The extra renderer, about 40 MB on average
 

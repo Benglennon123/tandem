@@ -84,6 +84,7 @@ pub(crate) fn read(profile: &Path) -> Option<DayFeel> {
                     feel.miss_ms.push(done_ms);
                 }
             }
+            Note::Relief { .. } => {}
         }
     }
     Some(feel)

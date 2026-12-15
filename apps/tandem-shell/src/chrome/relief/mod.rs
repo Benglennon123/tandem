@@ -54,6 +54,20 @@ pub(super) fn check(minute: u64) {
     let active = held_in_front(minute, front)
         || objc2_app_kit::NSRunningApplication::currentApplication().isActive();
     if AWAY.with(|a| a.borrow_mut().observe(active)) {
+        relieve(tandem_memory::feel::Relief::Background);
+    }
+}
+
+/// Frees Chromium's caches and notes in the memory history what that gave back,
+/// sampling just before and a few seconds after on a thread of its own.
+fn relieve(relief: tandem_memory::feel::Relief) {
+    let sent = tandem_memory::log_relief(relief, tandem_memory::RELIEF_SETTLE, || {
+        tandem_engine_cef::embed::post_to_ui(|| {
+            tandem_engine_cef::pressure::relieve_memory();
+        });
+    });
+    if let Err(error) = sent {
+        tracing::debug!(%error, "freeing caches without noting what it gave back");
         tandem_engine_cef::pressure::relieve_memory();
     }
 }
