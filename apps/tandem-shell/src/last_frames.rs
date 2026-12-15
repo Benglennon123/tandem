@@ -9,13 +9,18 @@
 //! [`crate::veils`]. Everything here runs on the main thread.
 
 use std::cell::RefCell;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use tandem_core::TabId;
 use tandem_ui_mac::model::last_frame::LastFrames;
 
 thread_local! {
     static FRAMES: RefCell<LastFrames> = RefCell::new(LastFrames::default());
+}
+
+/// Keeps frames long enough for tabs that unload `after` off screen.
+pub(crate) fn set_unload_after(after: Option<Duration>) {
+    FRAMES.with(|f| f.borrow_mut().set_unload_after(after));
 }
 
 /// Keeps `jpeg`, taken from the page at `url`, as `tab`'s last frame.
