@@ -115,7 +115,7 @@ Sent while "Send crash reports" is on.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `$exception` | type, message, stack frames, `process`, `crate`, `error_kind`, `$exception_fingerprint` | tandem crashed, sent on the next launch. See below for how reports are grouped. |
+| `$exception` | type, message, stack frames with each native frame's `image_offset`, `process`, `crate`, `error_kind`, `$exception_fingerprint`, `crashed_version`, `image_uuids` (each binary's name and UUID) | tandem crashed, sent on the next launch. A release sends only crashes of release builds and a dev build only those of dev builds. See below for how reports are grouped. |
 | `error_logged` | `target`, such as `tandem_shell::agents`, `crate`, such as `tandem_shell`, and `at`, a source file and line | Code logged an error. Each place once per launch. Not the message. |
 | `store_recovered` | `store`: `session`, `settings` or `permissions`, and `outcome`: `backup` or `fresh` | A saved file was damaged at launch. `backup`: the copy from the write before was used. `fresh`: nothing could be used, so that file started empty. Not the file's path or what it held. |
 

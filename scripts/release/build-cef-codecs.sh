@@ -451,11 +451,34 @@ JSON
   rm -rf "$dest"
   mv "$tree" "$dest"
   rm -rf "$staging"
+  keep_symbols "$dest/Chromium Embedded Framework.framework/Chromium Embedded Framework"
 
   local plist="$dest/Chromium Embedded Framework.framework/Resources/Info.plist"
   log "installed $dest"
   log "framework version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null || echo unknown)"
   log "dev builds use it through the justfile's CEF_PATH. Run just bundle-shell."
+}
+
+# Keeps the unstripped framework of the install on the work disk, by UUID, so a crash
+# report from a build that shipped it can be symbolicated with `atos` after the out
+# dir is rebuilt. symbol_level=0 still keeps every function name. See "Symbolicating
+# crashes" in docs/cef-codecs.md.
+keep_symbols() {
+  local shipped="$1"
+  local unstripped="$src/out/$release_config/Chromium Embedded Framework.unstripped"
+  [[ -f "$unstripped" ]] || { log "no unstripped framework to keep"; return 0; }
+  local uuid
+  uuid="$(dwarfdump --uuid "$shipped" | awk '{print $2}')"
+  # ld gives the unstripped and stripped files one UUID. A mismatch means the out
+  # dir moved on since the archive was made.
+  if [[ "$(dwarfdump --uuid "$unstripped" | awk '{print $2}')" != "$uuid" ]]; then
+    log "the unstripped framework is from another build. symbols not kept"
+    return 0
+  fi
+  local keep="$work/symbols/$uuid"
+  mkdir -p "$keep"
+  cp "$unstripped" "$keep/Chromium Embedded Framework"
+  log "kept symbols in $keep"
 }
 
 # The development install: the release install's headers, wrapper sources and CMake

@@ -15,6 +15,8 @@ pub(crate) use ips::native_reports;
 pub use panic::install_panic_hook;
 pub(crate) use panic::take_panic_reports;
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -32,6 +34,9 @@ pub(crate) struct Frame {
     pub(crate) line: Option<u32>,
     /// The binary or library it is in, for native frames.
     pub(crate) module: Option<String>,
+    /// Where in that binary, for native frames, so `atos` can name it later.
+    #[serde(default)]
+    pub(crate) offset: Option<u64>,
 }
 
 /// One crash, ready to become an `$exception` event.
@@ -47,6 +52,9 @@ pub(crate) struct Crash {
     pub(crate) version: String,
     /// Innermost first.
     pub(crate) frames: Vec<Frame>,
+    /// The UUID of each binary the frames are in, by name, to find its symbols.
+    #[serde(default)]
+    pub(crate) images: BTreeMap<String, String>,
 }
 
 impl Crash {
@@ -65,6 +73,7 @@ impl Crash {
                     "filename": f.file,
                     "lineno": f.line,
                     "module": f.module,
+                    "image_offset": f.offset.map(|o| format!("0x{o:x}")),
                     "in_app": f.function.starts_with("tandem") || f.file.as_deref().is_some_and(|p| p.starts_with("crates/") || p.starts_with("apps/")),
                     "resolved": true,
                 })
@@ -82,6 +91,7 @@ impl Crash {
             }],
             "process": self.process,
             "crashed_version": self.version,
+            "image_uuids": self.images,
         });
         match value {
             Value::Object(map) => map,
@@ -196,18 +206,21 @@ mod tests {
             message: "boom".into(),
             process: "tandem-shell".into(),
             version: "0.0.0".into(),
+            images: BTreeMap::new(),
             frames: vec![
                 Frame {
                     function: "tandem_broker::inner".into(),
                     file: Some("crates/tandem-broker/src/lib.rs".into()),
                     line: Some(3),
                     module: None,
+                    offset: None,
                 },
                 Frame {
                     function: "std::rt::main".into(),
                     file: None,
                     line: None,
                     module: None,
+                    offset: None,
                 },
             ],
         };
@@ -230,6 +243,7 @@ mod tests {
             message: "SIGSEGV".into(),
             process: "tandem-shell".into(),
             version: "0.1.0".into(),
+            images: BTreeMap::new(),
             frames: functions
                 .iter()
                 .map(|f| Frame {
@@ -237,6 +251,7 @@ mod tests {
                     file: None,
                     line: None,
                     module: Some(module.into()),
+                    offset: None,
                 })
                 .collect(),
         }

@@ -178,6 +178,8 @@ fn run() -> anyhow::Result<()> {
         // The last writes go before `CefShutdown`, which a slow disk can stretch
         // past Chromium's 10 s teardown watchdog. See docs/performance.md.
         tandem_engine_cef::runtime::before_shutdown(move || {
+            // Declines open prompts while CEF still runs. See `prompts::close_all`.
+            prompts::close_all();
             chrome::flush_session();
             tandem_engine_cef::keychain::check::note_use_now(&key_root);
             tracing::info!(

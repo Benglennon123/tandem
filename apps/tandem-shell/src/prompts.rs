@@ -23,6 +23,16 @@ thread_local! {
     static OPEN: RefCell<HashMap<PromptId, (i32, TabPrompt)>> = RefCell::new(HashMap::new());
 }
 
+/// Removes every prompt still on screen, declining each. Call before `CefShutdown`:
+/// a prompt left in `OPEN` would otherwise drop with the thread's locals at exit and
+/// answer CEF after it has shut down.
+pub(crate) fn close_all() {
+    let open: Vec<_> = OPEN.with(|open| open.borrow_mut().drain().collect());
+    for (_, (_, prompt)) in open {
+        prompt.dismiss();
+    }
+}
+
 /// The profile's site permissions, opened once and shared by page prompts and the
 /// broker's approvals.
 pub(crate) fn store() -> Arc<SitePermissions> {

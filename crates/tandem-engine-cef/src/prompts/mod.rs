@@ -368,8 +368,13 @@ pub(crate) fn has_dialog(browser: i32) -> bool {
 }
 
 /// Removes a pending prompt. Returns its callback, after letting the agent resume.
+/// Returns `None` once the thread's locals are being torn down, as at exit, when a
+/// [`Reply`] held in another thread local can drop after `PENDING` is gone.
 fn take(id: PromptId) -> Option<Callback> {
-    let entry = PENDING.with(|p| p.borrow_mut().remove(&id))?;
+    let entry = PENDING
+        .try_with(|p| p.borrow_mut().remove(&id))
+        .ok()
+        .flatten()?;
     if let Some(attention) = entry.attention {
         attention(Attention::Resolved);
     }
