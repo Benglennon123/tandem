@@ -15,6 +15,7 @@
 //!
 //! No URL, title or path is kept.
 
+pub mod relief;
 pub mod returns;
 pub mod summary;
 
@@ -22,6 +23,7 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+pub use relief::Relief;
 pub use returns::{Return, Returns, Shown};
 
 use crate::Pressure;
@@ -112,6 +114,24 @@ pub enum Note {
         /// Milliseconds until the load ended.
         done_ms: u64,
     },
+    /// tandem asked Chromium to free its caches, and what the browser process and
+    /// the whole tree measured just before and a few seconds after.
+    Relief {
+        /// When it was sent.
+        at: u64,
+        /// The browser.
+        pid: i32,
+        /// In front while the human was idle, or in the background.
+        relief: Relief,
+        /// Megabytes the browser process held just before.
+        browser_before_mb: u64,
+        /// Megabytes the browser process held a few seconds after.
+        browser_after_mb: u64,
+        /// Megabytes the whole tree held just before.
+        total_before_mb: u64,
+        /// Megabytes the whole tree held a few seconds after.
+        total_after_mb: u64,
+    },
 }
 
 impl Note {
@@ -119,7 +139,10 @@ impl Note {
     #[must_use]
     pub fn at(&self) -> u64 {
         match self {
-            Note::Unload { at, .. } | Note::Return { at, .. } | Note::Step { at, .. } => *at,
+            Note::Unload { at, .. }
+            | Note::Return { at, .. }
+            | Note::Step { at, .. }
+            | Note::Relief { at, .. } => *at,
         }
     }
 
@@ -279,6 +302,7 @@ impl Totals {
                     }
                 }
             }
+            Note::Relief { .. } => {}
         }
     }
 
