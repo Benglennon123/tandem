@@ -1,5 +1,5 @@
 //! What a stretch of memory history says: typical and worst sizes by role, how
-//! they moved over time, which sessions grew, the largest processes seen, the
+//! they moved over time, how far they sit above the floor, which sessions grew, the largest processes seen, the
 //! sites whose renderers were largest, and what the savings cost in reloads.
 
 use std::collections::BTreeMap;
@@ -105,6 +105,9 @@ fn app_summary(out: &mut String, app: &str, samples: &[&Sample], now: u64) {
             "  tabs: {} open, {} loaded (medians), {} MB of renderer per loaded tab",
             open.median, views.median, per_view.median
         );
+    }
+    if let Some(floor) = super::floor::text(samples) {
+        out.push_str(&floor);
     }
 
     over_time(out, samples, now);

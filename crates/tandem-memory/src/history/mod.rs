@@ -7,6 +7,7 @@
 //! large renderer hosts, as registrable domains such as `github.com`. Never a URL,
 //! path or title.
 
+pub(crate) mod floor;
 pub(crate) mod sites;
 pub mod summary;
 pub(crate) mod tabs;
