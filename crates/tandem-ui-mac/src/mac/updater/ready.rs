@@ -47,6 +47,27 @@ define_class!(
             staged(&item_version(item), install.copy());
             Bool::YES
         }
+
+        /// An update is extracted, in every path: staged for quit, or about to
+        /// install from Sparkle's own window. Starts warming it at once.
+        #[unsafe(method(updater:didExtractUpdate:))]
+        fn did_extract(&self, _updater: &AnyObject, _item: &AnyObject) {
+            super::warm::warm_staged();
+        }
+
+        /// Sparkle is about to install and relaunch, from tandem's restart or its own
+        /// window. Holds the install until the staged bundle is warm, so the relaunch
+        /// does not wait on macOS's first check of it before `main`.
+        #[unsafe(method(updater:shouldPostponeRelaunchForUpdate:untilInvokingBlock:))]
+        fn postpone_relaunch(
+            &self,
+            _updater: &AnyObject,
+            _item: &AnyObject,
+            install: &DynBlock<dyn Fn()>,
+        ) -> Bool {
+            super::warm::after_warm(install.copy());
+            Bool::YES
+        }
     }
 
     unsafe impl NSObjectProtocol for UpdaterDelegate {}
