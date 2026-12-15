@@ -71,7 +71,8 @@ Finding, December 15 2026. Most of it is a closed or unloaded tab's renderer tha
 - In the history, renderers of 20 MB or more with no site recorded made up the extra in nearly every minute it showed. 60% of those minutes were processes that last ran a github.com page: 14 episodes, 129 MB mean, the longest 48 hours. GitHub runs its live updates in a `SharedWorker`. 39% were renderers never seen with a site: 223 episodes, 59 MB mean, mostly short. One has lived 24 hours at 166 to 184 MB and is still running.
 - A background run reproduced it with the release app and a fixture: two tabs of one site share a `SharedWorker`, then the tab that started it closes. Its renderer stayed alive with no frames, at 518 MB before the close, 190 MB 10 s after and 92 MB 23 s after (RSS, one run). A tab of the same page without the worker, closed at the same time, ended its renderer within 3 s.
 - The process ends only when the site's last tab goes. Ending it sooner would break the worker for the other tabs.
-- Not yet tried: a critical memory pressure notification on the leftover process, and whether `Target.getTargets` shows only a `shared_worker` in it. Both need a dev bundle, since the signed app ignores `TANDEM_CHROMIUM_SWITCHES`.
+- With a dev bundle and DevTools, the leftover held only the `shared_worker`. Its footprint fell from 376 MB to 30 MB within 20 s by itself, one run. Neither a moderate nor a critical memory pressure notification moved it after that. So the fixture's leftover is cheap, and pressure is not the fix.
+- Signed out, github.com starts no shared worker, and a closed GitHub tab's renderer ended at once. The everyday leftovers at about 130 MB come from signed-in GitHub. That run can't be done on a temp profile. What holds the extra 100 MB, the worker's heap or the closed page's leftover, is still open.
 
 ### 3. Utility services, about 40 MB
 
