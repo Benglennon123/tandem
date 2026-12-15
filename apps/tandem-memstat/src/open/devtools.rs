@@ -15,13 +15,34 @@ struct Target {
     kind: String,
 }
 
-/// Ok once the browser lists its first page.
+/// Ok once the browser answers. It starts with no window, so it lists no page
+/// until [`open_window`].
 pub(super) fn ready(port: u16) -> anyhow::Result<()> {
-    let targets: Vec<Target> =
-        serde_json::from_str(&request(port, "GET", "/json/list")?).context("reading targets")?;
-    if !targets.iter().any(|t| t.kind == "page") {
-        bail!("no page yet");
+    request(port, "GET", "/json/version").map(|_| ())
+}
+
+/// Opens `url` in a new window of `size`, at `at` if given. With `activate`, the
+/// window and the app come in front of the human's. Without, the window shows
+/// behind theirs and the app is never activated.
+pub(super) fn open_window(
+    port: u16,
+    url: &str,
+    size: (u32, u32),
+    at: Option<(i64, i64)>,
+    activate: bool,
+) -> anyhow::Result<()> {
+    let mut params = serde_json::json!({
+        "url": url,
+        "newWindow": true,
+        "background": !activate,
+        "width": size.0,
+        "height": size.1,
+    });
+    if let Some((left, top)) = at {
+        params["left"] = left.into();
+        params["top"] = top.into();
     }
+    call(&mut browser_socket(port)?, 1, "Target.createTarget", params)?;
     Ok(())
 }
 
@@ -47,7 +68,7 @@ pub(super) fn minimize(port: u16) -> anyhow::Result<()> {
 }
 
 /// Moves the window of the browser's first page to `left`, `top` unless it is
-/// there already. Chrome may clamp `--window-position` back on screen.
+/// there already. macOS keeps part of a window it opens on screen.
 /// Returns where the window was.
 pub(super) fn move_to(port: u16, left: i64, top: i64) -> anyhow::Result<(i64, i64)> {
     let (mut socket, window_id) = browser_window(port)?;
@@ -93,10 +114,7 @@ fn browser_window(port: u16) -> anyhow::Result<(crate::ws::Socket, i64)> {
         .iter()
         .find(|t| t.kind == "page")
         .context("no page yet")?;
-    let version: Version =
-        serde_json::from_str(&request(port, "GET", "/json/version")?).context("reading version")?;
-    let path = browser_path(&version.socket).context("no browser socket")?;
-    let mut socket = crate::ws::Socket::connect(port, path)?;
+    let mut socket = browser_socket(port)?;
     let window = call(
         &mut socket,
         1,
@@ -105,6 +123,14 @@ fn browser_window(port: u16) -> anyhow::Result<(crate::ws::Socket, i64)> {
     )?;
     let window_id = window["windowId"].as_i64().context("no window id")?;
     Ok((socket, window_id))
+}
+
+/// The browser's own DevTools session, which attaches to no page.
+fn browser_socket(port: u16) -> anyhow::Result<crate::ws::Socket> {
+    let version: Version =
+        serde_json::from_str(&request(port, "GET", "/json/version")?).context("reading version")?;
+    let path = browser_path(&version.socket).context("no browser socket")?;
+    crate::ws::Socket::connect(port, path)
 }
 
 #[derive(Debug, Deserialize)]

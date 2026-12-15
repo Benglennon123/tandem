@@ -142,14 +142,6 @@ pub(crate) fn run_once(
         (WindowState::Minimized, Kind::Tandem) => launch.let_windows_hide(),
         (WindowState::Minimized, _) => {}
     }
-    if browser.kind == Kind::Chromium {
-        let (x, y) = open::OFF_SCREEN;
-        add_switches(
-            &mut launch,
-            browser.kind,
-            &[&format!("--window-position={x},{y}")],
-        );
-    }
     fixtures::take_reports();
     let log = dir.path().join("browser.log");
     let pid = tandem_memstat::launch::start(&browser, &launch, &log)
@@ -229,19 +221,18 @@ fn drive(
     (started, opened_at, timing): (Instant, Duration, Timing),
 ) -> anyhow::Result<(Window, bool)> {
     let opener = driver.clone().map(|driver| {
-        let rest = urls[1..].to_vec();
-        let gaps = vec![DWELL; rest.len()];
+        let first = usize::from(!driver.opens_first_tab());
+        let rest = urls[first..].to_vec();
+        let mut gaps = vec![DWELL; rest.len()];
+        if let Some(gap) = gaps.first_mut().filter(|_| first == 0) {
+            *gap = Duration::ZERO;
+        }
         // Never stopped: the run waits for every tab.
         let stop = Arc::new(AtomicBool::new(false));
         std::thread::spawn(move || {
-            // Chrome may clamp `--window-position` on screen. Move it away first.
-            match open::keep_off_screen(&driver, &stop) {
-                Ok(at) => tracing::info!(?at, "window kept off screen"),
-                Err(error) => tracing::warn!(error = format!("{error:#}"), "window not moved"),
-            }
-            // New tabs come to the front of the window without activating it,
-            // so the browser never comes in front of the human's work.
-            open::open_tabs(&driver, &rest, &gaps, &stop, false)
+            // The window opens off screen and new tabs come to its front without
+            // activating it, so the browser never comes in front of the human's.
+            open::open_tabs(&driver, &rest, &gaps, &stop, open::Place::OffScreen)
         })
     });
     wait(started + opened_at, pid, name)?;

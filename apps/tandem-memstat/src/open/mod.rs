@@ -30,11 +30,24 @@ pub enum Driver {
 }
 
 impl Driver {
-    /// Whether the driver opens the first tab too. Every other browser gets the
-    /// first URL at launch, but Ardia puts a launch URL in Little Ardia.
+    /// Whether the driver opens the first tab too. Firefox and Zen get the first
+    /// URL at launch. Ardia puts a launch URL in Little Ardia, and a Chromium
+    /// browser starts with no window, so it never activates itself.
     pub fn opens_first_tab(&self) -> bool {
-        matches!(self, Driver::Ardia(_))
+        matches!(self, Driver::Devtools(_) | Driver::Ardia(_))
     }
+}
+
+/// Where a driven browser's window goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// On screen, with the browser activated for every tab, in front of the
+    /// human's work. Only the human runs it.
+    Front,
+    /// On screen behind the human's windows. The browser is never activated.
+    Behind,
+    /// Off screen. The browser is never activated.
+    OffScreen,
 }
 
 /// A free local port for a browser's remote control.
@@ -44,18 +57,22 @@ pub fn free_port() -> anyhow::Result<u16> {
 }
 
 /// Opens `urls` in order, waiting `gaps[i]` before the `i`th, timed from when the
-/// browser answers. Stops early when `stop` is set.
+/// browser answers, with the window at `place`. Stops early when `stop` is set.
 pub fn open_tabs(
     driver: &Driver,
     urls: &[String],
     gaps: &[Duration],
     stop: &Arc<AtomicBool>,
-    activate: bool,
+    place: Place,
 ) -> anyhow::Result<()> {
     let mut opener = match driver {
         Driver::Devtools(port) => {
             ready(stop, || devtools::ready(*port))?;
-            Opener::Devtools(*port, activate)
+            Opener::Devtools {
+                port: *port,
+                place,
+                window: false,
+            }
         }
         Driver::Bidi(port) => Opener::Bidi(ready(stop, || bidi::Session::connect(*port))?),
         // Ardia shows a tab in front of its window without activating the app.
@@ -83,27 +100,17 @@ pub fn minimize(driver: &Driver) -> anyhow::Result<()> {
     }
 }
 
-/// Where an off screen window goes, as `--window-position` puts it.
+/// Where an off screen window goes.
 pub const OFF_SCREEN: (i64, i64) = (-32000, -32000);
-
-/// Waits for a Chromium browser's remote control, then moves its window to
-/// [`OFF_SCREEN`] if the browser clamped it back on screen. Returns where it
-/// was. Firefox and Zen cannot be moved from outside, and Ardia keeps its
-/// window on a display.
-pub fn keep_off_screen(driver: &Driver, stop: &AtomicBool) -> anyhow::Result<(i64, i64)> {
-    match driver {
-        Driver::Devtools(port) => {
-            ready(stop, || devtools::ready(*port))?;
-            devtools::move_to(*port, OFF_SCREEN.0, OFF_SCREEN.1)
-        }
-        Driver::Bidi(_) => bail!("Firefox and Zen cannot be moved from outside"),
-        Driver::Ardia(_) => bail!("Ardia keeps its window on a display, so it runs hidden"),
-    }
-}
 
 /// A browser ready to take tabs.
 enum Opener {
-    Devtools(u16, bool),
+    /// A Chromium browser, which has a window once it opened its first tab.
+    Devtools {
+        port: u16,
+        place: Place,
+        window: bool,
+    },
     Bidi(bidi::Session),
     Ardia(ardia::Ardia),
 }
@@ -111,7 +118,29 @@ enum Opener {
 impl Opener {
     fn open(&mut self, url: &str) -> anyhow::Result<()> {
         match self {
-            Opener::Devtools(port, activate) => devtools::open(*port, url, *activate),
+            Opener::Devtools {
+                port,
+                place,
+                window: window @ false,
+            } => {
+                let at = (*place == Place::OffScreen).then_some(OFF_SCREEN);
+                let activate = *place == Place::Front;
+                devtools::open_window(*port, url, crate::browser::WINDOW, at, activate)?;
+                *window = true;
+                if at.is_some() {
+                    // macOS keeps part of a window on screen. Move it away.
+                    match devtools::move_to(*port, OFF_SCREEN.0, OFF_SCREEN.1) {
+                        Ok(at) => tracing::info!(?at, "window kept off screen"),
+                        Err(error) => {
+                            tracing::warn!(error = format!("{error:#}"), "window not moved");
+                        }
+                    }
+                }
+                Ok(())
+            }
+            Opener::Devtools { port, place, .. } => {
+                devtools::open(*port, url, *place == Place::Front)
+            }
             Opener::Bidi(session) => session.open(url),
             Opener::Ardia(ardia) => ardia.open(url),
         }
