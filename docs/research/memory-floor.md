@@ -68,9 +68,29 @@ Next: a background run that names it, then close or share it.
 
 ### 3. Utility services, about 40 MB
 
-61 MB everyday against 21 MB in the bench. Nobody has broken it down yet.
+61 MB everyday against 21 MB in the bench. Broken down on December 15 2026, release 0.2.5.
 
-Next: `just mem -p` on the everyday app names each service and its peak. Compare with a fresh profile.
+| Service | Everyday now | Everyday median, Dec 4 to 15 | `just mem-quick` |
+| --- | --- | --- | --- |
+| Network | 32 MB | 25 MB | 11 to 12 MB |
+| Video capture | 12 MB | 11 MB | not running |
+| Storage | 10 MB | 8 MB | 6 MB |
+| Audio | 9 MB | 11 MB | not running |
+
+The medians come from the `top` list in the memory history, 15,330 samples, with 4 utilities in 99% of them.
+
+- Audio and video capture, about 20 MB, start on the first `enumerateDevices()`, which Google pages call. See "Utilities and fixed per-process cost" in `docs/performance.md`. `TANDEM_RELEASE_VIDEO_CAPTURE` frees video capture only after a `devicechange` listener goes, and a page that only enumerates never starts its timer. The rest needs the CEF patch described there.
+- Network, about 20 MB, is the size of the real web, not of the profile. In a background test instance on a fresh profile, 12 real sites open in tabs took it to 30 to 33 MB in 4 runs. Utilities came to about 60 MB, as in the everyday app. The extra is PartitionAlloc heap, about 20 MB dirty. The bench's local fixtures never make these connections.
+
+What did not help the network service, one or two runs each:
+
+| Try | Network | Verdict |
+| --- | --- | --- |
+| The everyday HTTP cache cloned in, 1.5 GB and 60,000 entries, one page | 14 MB against 12 MB, 2 runs each | The cache index is 2 MB |
+| The moderate pressure relief, after 12 sites | 33 to 29 MB | Frees 4 MB. The rest is live state |
+| `--disable-quic`, 12 sites | 36 then 31 MB, against 33 then 29 MB | Noise. QUIC is not it |
+
+So the utility floor of 21 MB holds only for local pages. With real sites, about 32 MB of network and 6 to 10 MB of storage is the floor. The gap left to win is audio and video capture, about 20 MB, and only through a CEF patch.
 
 ### 4. GPU after heavy pages, 40 to 60 MB on average
 
