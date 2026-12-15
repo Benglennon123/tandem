@@ -792,7 +792,7 @@ Fixtures load the same bytes every run and need no network, accounts or ad netwo
 just mem-bench --pages apps/tandem-memstat/bench/pages.txt --steps 10 --idle 0
 ```
 
-Supported: tandem, Chrome, Brave, Edge, Vivaldi, Chromium, Helium, Ardia, Firefox and Zen, or any Chromium browser by `.app` path. Ardia needs its `ardia` command, which its Command Line setting installs. The benchmark looks on `PATH`, then in `~/.local/bin` and `~/Library/Application Support/Ardia/CLI/current/bin`. Ardia lets its own signed command in without asking, and asks the human about any other program, so the benchmark runs that command. Ardia runs only in `just mem-bench`, `just mem-quick` and `just mem-tabs`. Not Safari, Orion or Arc: the first two run pages outside their own process tree, and Arc cannot start a second profile next to the one in use.
+Supported: tandem, Chrome, Brave, Edge, Vivaldi, Chromium, Helium, Ardia, Firefox and Zen, or any Chromium browser by `.app` path. Ardia needs its `ardia` command, which its Command Line setting installs. The benchmark looks on `PATH`, then in `~/.local/bin` and `~/Library/Application Support/Ardia/CLI/current/bin`. Ardia lets its own signed command in without asking, and asks the human about any other program, so the benchmark runs that command. Ardia runs only in `just mem-bench`, `just mem-quick` and `just mem-tabs`. Not Safari, Orion or Arc: the first two run pages outside their own process tree. Arc, on a fresh profile, opens only its onboarding and no tab over DevTools until someone goes through it, and it keeps its data in its own folder whatever `--user-data-dir` says, so no run of it starts fresh. Checked on GitHub's runner in December 2026.
 
 #### Fairness
 
@@ -826,6 +826,21 @@ To put the results on the website, run `pnpm bench:import` in `site/`. It copies
 The same data draws a share card for posts: `site/scripts/social/render-memory.sh out.png` screenshots `memory-card.html` with headless Chrome, 1200 by 630. It claims a gap in its headline only when tandem's worst run beats Chrome's best at the most tabs measured, as the site does, and its footnote gives the runs, machine, date and any viewport difference.
 
 To compare a change to tandem, use the quick loop below. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
+
+### Memory on GitHub's runner
+
+The `membench` workflow runs the comparison on GitHub's free macOS runner, so it costs nothing and anyone can open the run, its logs and its JSON. Start it from the Actions tab. It takes a tandem release, by default the latest, installs the browsers asked for, and runs `tandem-membench --quick --off-screen` with a 90 s hold at 10 tabs, 3 runs a browser taking turns. It also runs tandem with front relief off, as `relief-off`. Results go to the run's artifacts, one JSON a runner.
+
+The runner is not a Mac on a desk, so read its numbers this way:
+
+- It is an M1 VM with 3 cores, 7 GB of memory, a virtual GPU and a 1x screen of 1024 by 768. Totals come out about 40% below a real Mac's for every browser, mostly the GPU and the browser process. Compare browsers within one run, never with a number from a Mac.
+- 7 GB holds about 20 tabs before memory pressure. Keep `steps` at 20 or less.
+- Windows are 1024 by 768 at most, so pages get about 1024 by 681 in tandem and 1004 by 577 in Chrome. The summary warns about it. tandem paints more, so it counts against tandem.
+- The image installs browsers with Homebrew, so each would wait on Gatekeeper's first-open prompt. The workflow clears the quarantine flag first, as a person clicks Open once.
+- The image's Chrome can lag the newest by a version. The summary prints each version.
+- Memory is still falling at a 30 s hold, by 200 to 250 MB in a few seconds, and when it falls differs by a few seconds between browsers. A mark that lands in the fall reads high for one browser and not the other, so the workflow holds 90 s.
+- tandem's front relief frees caches after 10 s with no input, load or switch. The runner has no input, so it always fires by the mark. It is tandem's default, so it counts, but say so next to the numbers and show `relief-off` beside it. On a Mac in use the human's own typing resets it, so a local run depends on what the human did.
+- On the runner, Chrome used about 25% more than tandem at 10 tabs, where a Mac in use showed 22% at a 30 s hold and 54% at 90 s. The runner shows less of tandem's lead than a Mac, never more.
 
 ### The quick loop
 

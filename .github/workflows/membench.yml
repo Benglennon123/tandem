@@ -1,0 +1,137 @@
+name: membench
+
+# Memory of tandem and other browsers at a few tabs, on GitHub's free macOS runner, run by
+# hand. Each runner takes a tandem release and runs every browser in turn, as
+# `just mem-tabs` does, so browsers on one runner compare. The runner is an M1 VM with
+# 7 GB of memory, a virtual GPU and a 1024 by 768 screen, so it holds about 20 tabs
+# before memory pressure skews the numbers, and its totals sit below a real Mac's. See
+# "Memory on GitHub's runner" in docs/performance.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose tandem zip to measure, or latest
+        default: latest
+      browsers:
+        description: Browsers to run in turn, space separated. tandem first, as the baseline
+        default: tandem chrome edge brave firefox zen
+      steps:
+        description: Tab counts to measure at, comma separated. 20 at most
+        default: "10"
+      runs:
+        description: Runs per browser on each runner. Runs take turns, each round starting with the next browser
+        default: "3"
+      runners:
+        description: Runners to repeat the session on
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
+      relief_off:
+        description: Also run tandem with front relief off, which frees caches after 10 s without input
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(format('[{0}]', inputs.runners == '1' && '1' || inputs.runners == '2' && '1,2' || '1,2,3')) }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.99.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: membench
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the benchmark
+        run: cargo build -q --release -p tandem-memstat --bin tandem-membench
+      - name: Download the tandem release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/tandem"
+          if [ "$TAG" = latest ]; then TAG=$(gh release view --json tagName -q .tagName); fi
+          gh release download "$TAG" -p 'tandem-*.zip' -D "$RUNNER_TEMP/tandem"
+          ditto -x -k "$RUNNER_TEMP"/tandem/tandem-*.zip "$RUNNER_TEMP/tandem"
+          app=$(find "$RUNNER_TEMP/tandem" -maxdepth 1 -name '*.app' | head -1)
+          echo "TANDEM_APP=$app" >> "$GITHUB_ENV"
+          echo "tandem $TAG at $app"
+      - name: Install the browsers
+        # Chrome, Edge and Firefox come with the image. The rest install from Homebrew.
+        env:
+          BROWSERS: ${{ inputs.browsers }}
+        run: |
+          brew upgrade --cask google-chrome 2>&1 | tail -2 || true
+          for b in $BROWSERS; do
+            case "$b" in
+              brave) cask=brave-browser app="Brave Browser" ;;
+              zen) cask=zen app=Zen ;;
+              vivaldi) cask=vivaldi app=Vivaldi ;;
+              *) continue ;;
+            esac
+            [ -d "/Applications/$app.app" ] || brew install --cask "$cask" 2>&1 | tail -2
+          done
+      - name: Clear the browsers' quarantine
+        # The image installs browsers with Homebrew, so each carries the quarantine flag,
+        # and its first launch waits on Gatekeeper's "downloaded from the Internet"
+        # prompt, which nobody answers. A person clicks Open once.
+        run: |
+          for app in /Applications/*.app; do
+            if xattr -p com.apple.quarantine "$app" >/dev/null 2>&1; then
+              sudo xattr -dr com.apple.quarantine "$app" && echo "cleared $app"
+            fi
+          done
+      - name: The machine
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          sw_vers
+          system_profiler SPDisplaysDataType | grep -i "resolution\|display type"
+          memory_pressure -Q
+      - name: Measure
+        # Each run holds 90 s at a step, since memory is still falling at 30 s.
+        timeout-minutes: 90
+        env:
+          BROWSERS: ${{ inputs.browsers }}
+          STEPS: ${{ inputs.steps }}
+          RUNS: ${{ inputs.runs }}
+          RELIEF_OFF: ${{ inputs.relief_off }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p membench-out
+          args=()
+          for b in $BROWSERS; do args+=(--browser "$b"); done
+          if [ "$RELIEF_OFF" = true ]; then
+            args+=(--variant relief-off= --variant-env relief-off=TANDEM_FRONT_RELIEF_SECS=0)
+          fi
+          caffeinate -dimsu target/release/tandem-membench --quick --off-screen --yes \
+            --tandem-app "$TANDEM_APP" \
+            --pages apps/tandem-memstat/bench/fixtures/session.txt \
+            --steps "$STEPS" --hold 90 --runs "$RUNS" "${args[@]}" \
+            --out "membench-out/runner-$SHARD.json"
+          memory_pressure -Q
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          mkdir -p membench-out/crashes
+          cp ~/Library/Logs/DiagnosticReports/*.ips membench-out/crashes/ 2>/dev/null || true
+          ls membench-out/crashes
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: membench-runner-${{ matrix.shard }}
+          path: membench-out/
+          if-no-files-found: warn

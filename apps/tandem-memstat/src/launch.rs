@@ -15,6 +15,8 @@ use anyhow::{Context as _, bail};
 
 use crate::browser::{Browser, Launch, Show};
 
+/// How long `open` gets to return, which it does once the app has launched.
+const OPEN_WAIT: Duration = Duration::from_secs(60);
 /// How long the browser's process gets to appear after `open` returns.
 const APPEAR_WAIT: Duration = Duration::from_secs(15);
 /// How long a browser gets to quit before it is killed.
@@ -25,13 +27,30 @@ const QUIT_WAIT: Duration = Duration::from_secs(15);
 pub fn start(browser: &Browser, launch: &Launch, log: &Path) -> anyhow::Result<i32> {
     let name = browser.process_name()?;
     let before: HashSet<i32> = running(&name)?.into_iter().collect();
-    let status = Command::new("open")
+    let mut open = Command::new("open")
         .args(open_args(&browser.app, launch, log))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()
+        .spawn()
         .context("running open")?;
+    // `open` returns once the app has finished launching. A dialog that holds the
+    // launch, such as Gatekeeper's first open, would otherwise hang the benchmark.
+    let open_deadline = Instant::now() + OPEN_WAIT;
+    let status = loop {
+        if let Some(status) = open.try_wait().context("waiting for open")? {
+            break status;
+        }
+        if Instant::now() >= open_deadline {
+            let _ = open.kill();
+            bail!(
+                "{name} did not finish launching in {} s, often a dialog holding it{}",
+                OPEN_WAIT.as_secs(),
+                log_tail(log)
+            );
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
     if !status.success() {
         bail!("open failed with {status}");
     }
