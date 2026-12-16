@@ -285,7 +285,14 @@ impl Browser {
                 // covering it, so with the switch every tab stays visible.
                 // Without it, only the front tab is visible, even when its window
                 // is covered or hidden. Ardia sizes its own window, so
-                // [`crate::open`] sets it to `WINDOW` once it answers.
+                // [`crate::open`] sets it to `WINDOW` once it answers. Its
+                // control socket, which the `ardia` command needs, opens only
+                // with "Let programs control Ardia" on, off on a fresh data folder
+                // since 0.2.50. A person turns it on to use the command.
+                let config = dir.join("config");
+                std::fs::create_dir_all(&config).context("creating Ardia's config folder")?;
+                std::fs::write(config.join("config.json"), ARDIA_CONFIG)
+                    .context("writing Ardia's config.json")?;
                 launch.args = vec![
                     "--data-dir".into(),
                     dir.display().to_string(),
@@ -321,6 +328,10 @@ fn tandem_settings(urls: &[String]) -> &'static str {
         r#"{"version":1,"welcome":{"shown":true}}"#
     }
 }
+
+/// Ardia's settings for a fresh data folder: programs such as the `ardia`
+/// command may control it.
+const ARDIA_CONFIG: &str = r#"{"cliControl":true}"#;
 
 /// Every browser's window, in points. tandem gets it as `TANDEM_BENCH_WINDOW`,
 /// Chromium browsers as `--window-size`, Firefox and Zen through
