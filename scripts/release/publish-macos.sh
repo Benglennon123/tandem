@@ -2,8 +2,9 @@
 # Publishes a release made by release-macos.sh on this repo's GitHub Releases. See
 # releasing.md in the private tandem-notes repo.
 #
-# The release goes up as a draft under the tag v<version>, its files are uploaded, and
-# only then is it published and marked latest. So the site's /appcast.xml never points
+# The release goes up as a draft under the tag v<version>, its files are uploaded, the
+# launch-check workflow launches it on GitHub's macOS runners, and only then is it
+# published and marked latest. So the site's /appcast.xml never points
 # at a release that is missing a file. Running it again uploads only the files that are
 # missing or differ, so a failed run can simply be repeated.
 #
@@ -98,8 +99,35 @@ upload_missing() {
   done
 }
 
-# The feed goes last, once every file it names is up.
 upload_missing "${files[@]}"
+
+# The draft's tandem must launch on macOS 15 and the newest before anyone gets it.
+# The launch-check workflow on GitHub's runners takes about 5 minutes. A failure leaves
+# the release a draft. See "Launch check" in docs/performance.md.
+echo "checking $tag launches on GitHub's macOS runners" >&2
+started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+run_url="$(gh workflow run launch-check.yml --repo "$repo" --ref main -f tag="$tag" 2>&1 |
+  grep -Eo 'https://[^ ]+/actions/runs/[0-9]+' | tail -n 1 || true)"
+run_id="${run_url##*/}"
+# An older gh prints no URL, so find the run it started.
+for _ in $(seq 1 30); do
+  [[ -n "$run_id" ]] && break
+  sleep 2
+  run_id="$(gh run list --repo "$repo" --workflow launch-check.yml --event workflow_dispatch \
+    --created ">=$started" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+done
+if [[ -z "$run_id" ]]; then
+  echo "the launch check did not start. $tag stays a draft." >&2
+  exit 1
+fi
+if ! gh run watch "$run_id" --repo "$repo" --exit-status >/dev/null; then
+  echo "$tag failed the launch check, so it stays a draft:" >&2
+  gh run view "$run_id" --repo "$repo" --json url --jq .url >&2
+  exit 1
+fi
+echo "$tag launched on every runner" >&2
+
+# The feed goes last, once every file it names is up and the build launches.
 upload_missing "$appcast"
 gh release edit "$tag" --repo "$repo" --notes-file "$body" --draft=false --latest >/dev/null
 echo "published $tag on $repo" >&2

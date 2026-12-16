@@ -76,6 +76,12 @@ It launches through Launch Services without activating, as `open -g` does, with 
 
 Every run ends with SIGTERM, which quits the way Cmd+Q does. Killing the app instead leaves a crash behind, and the next launch then pays for AppKit's crash recovery.
 
+#### Launch check
+
+`just publish` checks the release launches before anyone gets it. With the files on the draft release, it starts the `launch-check` workflow on the tag and waits, about 5 minutes. The workflow runs the launch test with 3 tabs and 2 runs on GitHub's `macos-15` and `macos-latest` runners, and fails on any tandem crash report. Only when every runner passes does the appcast go up and the release go out. A failure leaves it a draft, with the logs and crash reports in the run's artifacts.
+
+It exists because the releases up to 0.2.5 crashed on launch on macOS 15 and older, through the system SQLite, and nobody saw it for 10 days. The app dies before telemetry sends anything. GitHub has no runner older than macOS 15, since it retired macOS 14's in December 2026, so 11 to 14 go unchecked. Start it by hand from the Actions tab with any tag, published or draft. Its times come from a VM with no real display, so read only pass or fail.
+
 ### Input
 
 Every click, key, scroll and trackpad gesture passes through the browser process's main thread on its way to Chromium or the chrome. `sendEvent:` times each one:

@@ -1,0 +1,81 @@
+name: launch-check
+
+# Launches a release's tandem on the oldest macOS GitHub has, and the newest, before it
+# is published. scripts/release/publish-macos.sh starts it on the draft and publishes
+# only once it passes, so a build that crashes on launch on an older macOS never ships,
+# as the releases up to 0.2.5 did on macOS 15. Telemetry can't see that crash,
+# since the app dies before it sends anything. See "Launch check" in docs/performance.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check, published or draft, such as v0.2.6
+        required: true
+
+permissions: {}
+
+jobs:
+  launch:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      # A draft release is visible only with write access. Only the download step
+      # holds the token, so the app never sees it.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/tandem"
+          # The list holds drafts too, which a lookup by tag does not.
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .assets[] | select(.name | test(\"^tandem-.*\\\\.zip$\")) | .id" | head -1)
+          if [ -z "$asset" ]; then
+            echo "::error::no tandem zip in the release $TAG"
+            exit 1
+          fi
+          gh api -H 'Accept: application/octet-stream' \
+            "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/tandem/tandem.zip"
+      - name: Unpack
+        run: |
+          ditto -x -k "$RUNNER_TEMP/tandem/tandem.zip" "$RUNNER_TEMP/tandem"
+          app="$RUNNER_TEMP/tandem/tandem.app"
+          echo "TANDEM_APP=$app" >> "$GITHUB_ENV"
+          plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist"
+          sw_vers -productVersion
+      - name: Launch
+        # A seed launch and two restores, each checked for its launch phases, restored
+        # tabs, a first page, a background launch, MCP tools and a clean quit.
+        run: scripts/dev/launch-test.sh --app "$TANDEM_APP" --tabs 3 --runs 2 --keep
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p launch-out
+          for dir in /tmp/tandem-launch.*; do cp -R "$dir/logs" "launch-out/${dir##*.}" 2>/dev/null || true; done
+          shopt -s nullglob
+          # macOS writes a crash report a few seconds after the crash.
+          for _ in $(seq 1 10); do
+            crashes=(~/Library/Logs/DiagnosticReports/tandem*.ips)
+            [ ${#crashes[@]} -gt 0 ] && break
+            sleep 1
+          done
+          if [ ${#crashes[@]} -gt 0 ]; then
+            cp "${crashes[@]}" launch-out/
+            echo "::error::tandem crashed: ${crashes[*]##*/}"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: launch-${{ matrix.os }}
+          path: launch-out/
+          if-no-files-found: ignore
