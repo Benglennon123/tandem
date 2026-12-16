@@ -203,12 +203,14 @@ fn run_tandem(args: &Args, urls: &[String], run: usize) -> anyhow::Result<RunRes
     ) {
         failures.push("the scripted session did not finish".into());
     }
-    launch::quit(pid)?;
+    // Keep the log before a failed quit returns, since a crash is when it is needed.
+    let quit = launch::quit(pid);
+    keep_log(&log, run);
+    quit?;
     let app = daily::read(&daily::dir_in(&profile), 0)?;
     if app.is_empty() {
         failures.push("tandem kept no responsiveness file".into());
     }
-    keep_log(&log, run);
     Ok(RunResult {
         browser: "tandem".into(),
         run,
