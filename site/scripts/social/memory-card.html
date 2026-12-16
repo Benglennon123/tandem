@@ -39,7 +39,12 @@
   .dense .name, .dense .value { font-size: 20px; }
   .dense .track { height: 22px; }
   .dense footer { font-size: 15px; }
-  footer { margin-top: auto; font: 400 17px/1.45 "Geist Mono", monospace; color: var(--ink-3); }
+  /* Seven or more: tighter still. */
+  main.denser { padding-top: 40px; padding-bottom: 36px; }
+  .denser h1 { margin-top: 16px; }
+  .denser .bars { margin-top: 18px; gap: 7px 20px; }
+  .denser .track { height: 18px; }
+  footer { margin-top: auto; padding-top: 18px; font: 400 17px/1.45 "Geist Mono", monospace; color: var(--ink-3); }
 </style>
 </head>
 <body>
@@ -55,7 +60,8 @@
   const names = { tandem: 'tandem', chrome: 'Chrome', zen: 'Zen', firefox: 'Firefox', ardia: 'Ardia',
     helium: 'Helium', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', 'relief-off': 'tandem, relief off' };
   const name = (b) => names[b] ?? b;
-  const gb = (mb) => `${(mb / 1024).toFixed(1)} GB`;
+  // Megabytes below 3 GB, so close browsers don't round to the same figure.
+  const size = (mb, most) => most < 3072 ? `${mb.toLocaleString('en-US')} MB` : `${(mb / 1024).toFixed(1)} GB`;
 
   const tabs = Math.max(...DATA.browsers[0].steps.map((s) => s.tabs));
   const at = (b) => b.steps.find((s) => s.tabs === tabs);
@@ -63,7 +69,11 @@
     .filter((r) => r.step)
     .sort((a, b) => a.step.mb - b.step.mb);
   if (rows.length > 4) document.querySelector('main').classList.add('dense');
-  const tandem = rows.find((r) => r.browser === 'tandem');
+  if (rows.length > 6) document.querySelector('main').classList.add('denser');
+  // With a relief-off row, the claim uses it: front relief fires on a machine left alone,
+  // as a benchmark is, more than in a person's use, so it is the cautious figure.
+  const relief = rows.find((r) => r.browser === 'relief-off');
+  const tandem = relief ?? rows.find((r) => r.browser === 'tandem');
   const chrome = rows.find((r) => r.browser === 'chrome');
 
   // A gap is claimed only when tandem's worst run beats Chrome's best.
@@ -83,20 +93,27 @@
     const width = (r.step.mb / most) * 100;
     return `<div class="name ${cls}">${name(r.browser)}</div>`
       + `<div class="track ${cls}"><div class="bar" style="width:${width}%"></div></div>`
-      + `<div class="value ${cls}">${gb(r.step.mb)}</div>`;
+      + `<div class="value ${cls}">${size(r.step.mb, most)}</div>`;
   }).join('');
 
   const runs = Math.max(...rows.map((r) => r.runs));
   const fewer = rows.filter((r) => r.runs < runs).map((r) => name(r.browser));
   const fewerNote = fewer.length ? ` (${rows.find((r) => r.runs < runs).runs} for ${fewer.join(' and ')})` : '';
-  const brave = rows.some((r) => r.browser === 'brave') ? ' Local pages, so Brave’s ad blocking does not show.' : '';
+  const blockers = rows.filter((r) => ['brave', 'ardia', 'helium'].includes(r.browser)).map((r) => name(r.browser));
+  const blocking = blockers.length
+    ? ` ${blockers.join(' and ')} block${blockers.length === 1 ? 's' : ''} the test pages’ ads, with tandem’s blocking off.` : '';
+  const reliefNote = relief ? ' Headline uses tandem with front relief off.' : '';
   const areas = rows.filter((r) => r.viewport).map((r) => r.viewport.width * r.viewport.height);
   const viewports = areas.length && Math.max(...areas) > Math.min(...areas) * 1.05
     ? ' Browsers’ toolbars give pages different areas.' : '';
   const m = DATA.machine;
+  // GitHub's runner is a small virtual Mac, so say so, and that real Mac numbers follow.
+  const where = m.model?.startsWith('VirtualMac')
+    ? `GitHub’s macOS runner, an ${m.chip.replace('Apple ', '').replace(' (Virtual)', ' VM')} with ${m.memory_gb} GB, ${DATA.date}. Real Mac numbers to follow.`
+    : `${m.chip}, ${m.memory_gb} GB, ${DATA.date}.`;
   document.getElementById('note').textContent =
     `Median of ${runs} runs${fewerNote}, whole process tree, ${tabs} local test pages opened one by one, `
-    + `fresh profiles. ${m.chip}, ${m.memory_gb} GB, ${DATA.date}.${viewports}${brave} Method: tandem-browser.com`;
+    + `fresh profiles. ${where}${reliefNote}${viewports}${blocking} Method: tandem-browser.com`;
 </script>
 </body>
 </html>
