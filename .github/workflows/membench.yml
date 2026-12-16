@@ -78,6 +78,9 @@ jobs:
           BROWSERS: ${{ inputs.browsers }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The image's Homebrew index lags, so it would install old versions: Chrome a
+          # version behind, Ardia without --no-onboarding.
+          brew update --quiet 2>&1 | tail -2 || true
           brew upgrade --cask google-chrome 2>&1 | tail -2 || true
           for b in $BROWSERS; do
             case "$b" in
@@ -94,13 +97,11 @@ jobs:
             version=${tag#cli-v}
             cli="$HOME/Library/Application Support/Ardia/CLI"
             mkdir -p "$cli"
-            # The Command Line plugin, which is always on once installed, so Ardia opens
-            # its control socket. Its own installer puts it here.
+            # Ardia's official Command Line plugin, where its own installer puts it. Ardia
+            # accepts it only there.
             gh release download "$tag" -R ardia-browser/plugins -p "cli-plugin-$version-macos-arm64.tar.gz" -O - | tar -xz -C "$cli"
             mv "$cli/cli" "$cli/$version"
             ln -sfn "$version" "$cli/current"
-            mkdir -p "$HOME/.config/ardia/plugins"
-            cp -R "$cli/$version" "$HOME/.config/ardia/plugins/cli"
             "$cli/current/bin/ardia" --version || true
           fi
       - name: Clear the browsers' quarantine
