@@ -99,7 +99,7 @@ jobs:
         run: |
           sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           sw_vers
-          system_profiler SPDisplaysDataType | grep -i "resolution\|display type"
+          system_profiler SPDisplaysDataType | grep -i "resolution\|display type" || echo "no display listed"
           memory_pressure -Q
       - name: Measure
         # Each run holds 90 s at a step, since memory is still falling at 30 s.

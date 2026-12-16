@@ -12,6 +12,7 @@ type Away = Point & { minutes: number };
 type Row = { browser: string; version: string; runs: number; steps: Point[]; idle: Away[]; peakMb: number; renderers: number; viewport: { width: number; height: number } | null };
 type Bench = {
   date: string;
+  run: string | null;
   machine: { model: string; chip: string; memory_gb: number; macos: string };
   fixtures: boolean;
   pages: number;
@@ -22,7 +23,7 @@ type Bench = {
 };
 
 const bench = found[0] as Bench | undefined;
-const names: Record<string, string> = { tandem: 'tandem', chrome: 'Chrome', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', firefox: 'Firefox', zen: 'Zen' };
+const names: Record<string, string> = { tandem: 'tandem', chrome: 'Chrome', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', firefox: 'Firefox', zen: 'Zen', 'relief-off': 'tandem, relief off' };
 const label = (b: string) => names[b.toLowerCase()] ?? b;
 const gb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
 
@@ -51,8 +52,14 @@ const areas = rows.flatMap((r) => (r.viewport ? [r.viewport.width * r.viewport.h
 const uneven = areas.length > 1 && Math.max(...areas) > Math.min(...areas) * 1.05;
 const viewports = rows.filter((r) => r.viewport).map((r) => `${label(r.browser)} ${r.viewport!.width} by ${r.viewport!.height}`).join(', ');
 const brave = rows.some((r) => r.browser === 'brave');
+const reliefOff = rows.some((r) => r.browser === 'relief-off');
+// Name any browser with fewer runs than tandem, such as one whose run failed.
+const fewer = rows.filter((r) => ours && r.runs < ours.runs).map((r) => `${r.runs} for ${label(r.browser)}`).join(', ');
+const runner = bench?.run ?? null;
 // The command that made these numbers, so a rerun measures the same thing.
-const command = `just mem-bench ${rows.map((r) => `--browser ${r.browser}`).join(' ')}${hasIdle ? '' : ' --idle 0'}`;
+const command = runner
+  ? `gh workflow run membench.yml -f browsers="${rows.filter((r) => r.browser !== 'relief-off').map((r) => r.browser).join(' ')}" -f steps=${steps.join(',')}`
+  : `just mem-bench ${rows.map((r) => `--browser ${r.browser}`).join(' ')}${hasIdle ? '' : ' --idle 0'}`;
 const results = `${repo}/tree/main/apps/tandem-memstat/bench/results`;
 ---
 {bench && ours ? (
@@ -86,14 +93,13 @@ const results = `${repo}/tree/main/apps/tandem-memstat/bench/results`;
       </tbody>
     </table>
 
-    <p class="fine">Median of {ours.runs} runs each. {bench.fixtures ? `The pages are ${bench.pages} local copies of the kinds of sites people keep open, so every browser loads the same bytes. They are not live sites.` : `${bench.pages} live sites.`} Fresh profiles, default settings, every window 1280 by 820 points{viewports ? ` (pages get ${viewports})` : ''}.{uneven ? ' Each browser\'s own toolbars take a different share of the window, so pages paint different areas.' : ''}{hasIdle ? ' While idle, each browser does what it does when you are in another app. tandem frees its caches then.' : ''}{brave ? ' The ads on these pages are local, so Brave\'s ad blocking does not show here.' : ''} {rows.map((r) => `${label(r.browser)} ${r.version}`).join(', ')}. {bench.machine.model}, {bench.machine.chip}, {bench.machine.memory_gb} GB, macOS {bench.machine.macos}, {month}. Physical footprint of the whole process tree, as Activity Monitor shows it.</p>
+    <p class="fine">Median of {ours.runs} runs each{fewer ? `, ${fewer}` : ''}.{runner ? ' Measured on GitHub\'s free macOS runner, a virtual Mac with 7 GB, so anyone can open the run. Totals there sit below a real Mac\'s, so compare browsers within the run.' : ''} {bench.fixtures ? `The pages are ${bench.pages} local copies of the kinds of sites people keep open, so every browser loads the same bytes. They are not live sites.` : `${bench.pages} live sites.`} Fresh profiles, default settings, {runner ? 'every window as large as the runner\'s 1024 by 768 screen allows' : 'every window 1280 by 820 points'}{viewports ? ` (pages get ${viewports})` : ''}.{uneven ? ' Each browser\'s own toolbars take a different share of the window, so pages paint different areas.' : ''}{hasIdle ? ' While idle, each browser does what it does when you are in another app. tandem frees its caches then.' : ''}{reliefOff ? ' tandem frees its caches after 10 seconds with no input, and the runner gives none, so tandem, relief off is the same build with that turned off.' : ''}{brave ? ' The ads on these pages are local, so Brave\'s ad blocking does not show here.' : ''} {rows.map((r) => `${label(r.browser)} ${r.version}`).join(', ')}. {bench.machine.model}, {bench.machine.chip}, {bench.machine.memory_gb} GB, macOS {bench.machine.macos}, {month}. Physical footprint of the whole process tree, as Activity Monitor shows it.</p>
 
     <div class="card yours">
       <h3>Run it yourself</h3>
       <p>The benchmark, its pages and every kept result are in the repo, with every sample of every run. It uses a fresh profile for every browser and never touches the ones you use.</p>
-      <pre><code>just bundle-shell --release
-{command}</code></pre>
-      <p><a href={results}>The results and how they were made</a></p>
+      <pre><code>{runner ? command : `just bundle-shell --release\n${command}`}</code></pre>
+      <p>{runner && <><a href={runner}>This run on GitHub</a>, </>}<a href={results}>the results and how they were made</a></p>
     </div>
   </div>
 </section>
