@@ -1,0 +1,85 @@
+---
+// For people looking for a Chrome alternative on the Mac that uses less memory: the same
+// engine, the measured memory figure, how to switch and what Chrome still does better.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Points from '../components/Points.astro';
+import MemoryFact from '../components/MemoryFact.astro';
+import Related from '../components/Related.astro';
+import Closing from '../components/Closing.astro';
+import Footer from '../components/Footer.astro';
+
+const same = [
+  { title: 'The same engine', text: 'Every page is drawn by Chromium, the engine inside Chrome, so sites look and work the same.' },
+  { title: 'Chrome extensions', text: 'Install them from the Chrome Web Store. Toolbar buttons and popups for them are still to come.' },
+  { title: 'Your bookmarks and history', text: 'tandem imports them from Chrome, and from Safari, Arc, Brave, Firefox and Zen.' },
+  { title: 'Passkeys from your phone', text: 'Sign in with a passkey on your phone by QR code, as in Chrome.' },
+];
+
+const adds = [
+  { title: 'Ads and trackers blocked', text: 'Every tab blocks them out of the box, with EasyList and EasyPrivacy. Turn it off for a site from the tab menu.' },
+  { title: 'Pages ready before you click', text: 'Rest the pointer on a link and the page renders out of sight, so it is there when you click. <a href="/lightweight-browser">More on speed and memory</a>.' },
+  { title: 'Sidebar, spaces and a command bar', text: 'Tabs down the side, spaces with their own logins, and one bar for tabs, history and search, in native AppKit.' },
+  { title: 'Room for your agents', text: 'Claude Code, Codex or Cursor can work in their own tabs beside yours, in plain view. <a href="/agents">How agents use tandem</a>.' },
+];
+
+const chromeBetter = [
+  { title: 'Sync to your phone', text: 'Chrome syncs everywhere. tandem is Mac only.' },
+  { title: 'Saved passwords', text: 'Chrome fills them. tandem doesn’t yet, so copy them from the Passwords app.' },
+  { title: 'Netflix and Spotify', text: 'Protected video and music don’t play in tandem yet.' },
+  { title: 'Translate a page', text: 'Chrome translates pages. tandem doesn’t yet.' },
+  { title: 'Polish', text: 'Chrome is mature. tandem is an early alpha made by one person, and things will break.' },
+];
+---
+<Base
+  title="tandem, a Chrome alternative for Mac that uses less memory"
+  description="tandem runs the same Chromium engine and Chrome extensions as Chrome, imports your bookmarks and history, and uses less memory in a published benchmark. A free, open source Mac browser."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="Chrome alternative"
+      title="Chrome’s engine, with less memory."
+      intro="tandem is a Mac browser built on Chromium, the engine inside Chrome, so your sites and Chrome extensions work. It uses less memory than Chrome in a benchmark you can rerun, unloads tabs you leave alone and blocks ads. It is free, open source and an early alpha."
+      download={{ href: '/benchmarks', text: 'See the benchmarks' }}
+    />
+    <section id="memory">
+      <div class="wrap">
+        <p class="eyebrow chapter">Memory</p>
+        <h2>Measured against Chrome.</h2>
+        <p class="intro">Both browsers get the same pages, a fresh profile and the same window. Memory is the whole process tree, as Activity Monitor shows it.</p>
+        <MemoryFact />
+      </div>
+    </section>
+    <Points
+      id="same"
+      eyebrow="What stays the same"
+      title="Your sites and extensions come with you."
+      points={same}
+    />
+    <Points
+      id="adds"
+      eyebrow="What tandem adds"
+      title="More than Chrome with a new coat."
+      points={adds}
+    />
+    <Points
+      id="chrome-better"
+      eyebrow="Where Chrome wins"
+      title="What Chrome still does better."
+      intro="Worth knowing before you switch."
+      points={chromeBetter}
+    >
+      <p class="more"><a href="/compare">See tandem next to Chrome, Zen and Arc, feature by feature</a></p>
+    </Points>
+    <Related />
+    <Closing />
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .more { margin: 32px 0 0; font-size: 15px; }
+  .more a { color: var(--ink); }
+</style>

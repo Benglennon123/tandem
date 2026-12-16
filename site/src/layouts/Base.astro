@@ -46,6 +46,10 @@ const card = new URL('/og.png', Astro.site);
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="The tandem mark and wordmark over the line: The browser I wish I had." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={card} />
+    <meta name="twitter:image:alt" content="The tandem mark and wordmark over the line: The browser I wish I had." />
     <!-- The hero headline and body text. The rest load as the page needs them. -->
     <link rel="preload" href={serif} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={sans} as="font" type="font/woff2" crossorigin />
