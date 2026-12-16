@@ -13,7 +13,7 @@ on:
         description: Release tag whose tandem zip to measure, or latest
         default: latest
       browsers:
-        description: Browsers to run in turn, space separated. tandem first, as the baseline
+        description: Browsers to run in turn, space separated, tandem first as the baseline. Also vivaldi, ardia
         default: tandem chrome edge brave firefox zen
       steps:
         description: Tab counts to measure at, comma separated. 20 at most
@@ -72,8 +72,11 @@ jobs:
           echo "tandem $TAG at $app"
       - name: Install the browsers
         # Chrome, Edge and Firefox come with the image. The rest install from Homebrew.
+        # Ardia is driven through its own team-signed `ardia` command, which its Command
+        # Line setting installs. Here it comes from the same release, into the same place.
         env:
           BROWSERS: ${{ inputs.browsers }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           brew upgrade --cask google-chrome 2>&1 | tail -2 || true
           for b in $BROWSERS; do
@@ -81,10 +84,21 @@ jobs:
               brave) cask=brave-browser app="Brave Browser" ;;
               zen) cask=zen app=Zen ;;
               vivaldi) cask=vivaldi app=Vivaldi ;;
+              ardia) cask=ardia app=Ardia ;;
               *) continue ;;
             esac
             [ -d "/Applications/$app.app" ] || brew install --cask "$cask" 2>&1 | tail -2
           done
+          if [[ " $BROWSERS " == *" ardia "* ]]; then
+            tag=$(gh release view -R ardia-browser/plugins --json tagName -q .tagName)
+            version=${tag#cli-v}
+            cli="$HOME/Library/Application Support/Ardia/CLI"
+            mkdir -p "$cli"
+            gh release download "$tag" -R ardia-browser/plugins -p "ardia-cli-$version-macos-arm64.tar.gz" -O - | tar -xz -C "$cli"
+            mv "$cli/ardia-cli-$version" "$cli/$version"
+            ln -sfn "$version" "$cli/current"
+            "$cli/current/bin/ardia" --version || true
+          fi
       - name: Clear the browsers' quarantine
         # The image installs browsers with Homebrew, so each carries the quarantine flag,
         # and its first launch waits on Gatekeeper's "downloaded from the Internet"

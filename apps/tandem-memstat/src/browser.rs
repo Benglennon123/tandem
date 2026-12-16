@@ -113,9 +113,9 @@ const UNSUPPORTED: [(&str, &str); 3] = [
     ),
     (
         "arc",
-        "on a fresh profile Arc opens only its onboarding, opens no tab over DevTools until \
-         someone goes through it, and keeps its data in its own folder whatever \
-         --user-data-dir says. Checked on GitHub's runner in December 2026",
+        "Arc no longer takes new signups, so a fresh profile stops at its sign in and opens \
+         no tab, even with --onboarding-force-complete. It also keeps its data in its own \
+         folder whatever --user-data-dir says. Checked on GitHub's runner in December 2026",
     ),
     (
         "orion",
