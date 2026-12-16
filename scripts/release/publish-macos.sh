@@ -3,8 +3,8 @@
 # releasing.md in the private tandem-notes repo.
 #
 # The release goes up as a draft under the tag v<version>, its files are uploaded, the
-# launch-check workflow launches it on GitHub's macOS runners, and only then is it
-# published and marked latest. So the site's /appcast.xml never points
+# launch-check and release-smoke workflows check it on GitHub's macOS runners, and only
+# then is it published and marked latest. So the site's /appcast.xml never points
 # at a release that is missing a file. Running it again uploads only the files that are
 # missing or differ, so a failed run can simply be repeated.
 #
@@ -101,36 +101,55 @@ upload_missing() {
 
 upload_missing "${files[@]}"
 
-# The draft's tandem must launch on macOS 15 and the newest before anyone gets it.
-# The launch-check workflow on GitHub's runners takes about 5 minutes. A failure leaves
-# the release a draft. See "Launch check" in docs/performance.md.
-echo "checking $tag launches on GitHub's macOS runners" >&2
-started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-run_url="$(gh workflow run launch-check.yml --repo "$repo" --ref main -f tag="$tag" 2>&1 |
-  grep -Eo 'https://[^ ]+/actions/runs/[0-9]+' | tail -n 1 || true)"
-run_id="${run_url##*/}"
-# An older gh prints no URL, so find the run it started.
-for _ in $(seq 1 30); do
-  [[ -n "$run_id" ]] && break
-  sleep 2
-  run_id="$(gh run list --repo "$repo" --workflow launch-check.yml --event workflow_dispatch \
-    --created ">=$started" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+# The draft's tandem must launch on macOS 15 and the newest, and pass every release
+# check a machine can do, before anyone gets it. launch-check and release-smoke run on
+# GitHub's runners side by side, in about 10 minutes. A failure leaves the release a
+# draft. See "Launch check" in docs/performance.md and docs/smoke-test.md.
+
+# Starts workflow $1 on the tag and prints its run ID.
+start_workflow() {
+  local workflow=$1 started run_url run_id
+  started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  run_url="$(gh workflow run "$workflow" --repo "$repo" --ref main -f tag="$tag" 2>&1 |
+    grep -Eo 'https://[^ ]+/actions/runs/[0-9]+' | tail -n 1 || true)"
+  run_id="${run_url##*/}"
+  # An older gh prints no URL, so find the run it started.
+  for _ in $(seq 1 30); do
+    [[ -n "$run_id" ]] && break
+    sleep 2
+    run_id="$(gh run list --repo "$repo" --workflow "$workflow" --event workflow_dispatch \
+      --created ">=$started" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+  done
+  echo "$run_id"
+}
+
+echo "checking $tag on GitHub's macOS runners" >&2
+launch_run="$(start_workflow launch-check.yml)"
+smoke_run="$(start_workflow release-smoke.yml)"
+if [[ -z "$launch_run" || -z "$smoke_run" ]]; then
+  echo "the launch check or release smoke did not start. $tag stays a draft." >&2
+  exit 1
+fi
+failed=0
+for run_id in "$launch_run" "$smoke_run"; do
+  if ! gh run watch "$run_id" --repo "$repo" --exit-status >/dev/null; then
+    echo "$tag failed a check on the runners, so it stays a draft:" >&2
+    gh run view "$run_id" --repo "$repo" --json url --jq .url >&2
+    failed=1
+  fi
 done
-if [[ -z "$run_id" ]]; then
-  echo "the launch check did not start. $tag stays a draft." >&2
-  exit 1
-fi
-if ! gh run watch "$run_id" --repo "$repo" --exit-status >/dev/null; then
-  echo "$tag failed the launch check, so it stays a draft:" >&2
-  gh run view "$run_id" --repo "$repo" --json url --jq .url >&2
-  exit 1
-fi
-echo "$tag launched on every runner" >&2
+[[ $failed == 0 ]] || exit 1
+echo "$tag launched and passed release-smoke on every runner" >&2
 
 # The feed goes last, once every file it names is up and the build launches.
 upload_missing "$appcast"
 gh release edit "$tag" --repo "$repo" --notes-file "$body" --draft=false --latest >/dev/null
 echo "published $tag on $repo" >&2
+
+# Now the site's update URLs lead to this release, so a second release-smoke run follows
+# them too. Nothing waits on it. Look at it before you announce the release.
+smoke_live="$(start_workflow release-smoke.yml)"
+echo "release-smoke checks the published release and its site URLs in run $smoke_live" >&2
 
 # Last, so Homebrew never names a disk image that is not up yet. If this fails, run
 # scripts/release/bump-cask.sh "$version" "$dmg" by hand.
