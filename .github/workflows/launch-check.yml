@@ -6,8 +6,6 @@ name: launch-check
 # as the releases up to 0.2.5 did on macOS 15. Telemetry can't see that crash,
 # since the app dies before it sends anything. See "Launch check" in docs/performance.md.
 on:
-  push:
-    branches: [t3/release-launch-check]
   workflow_dispatch:
     inputs:
       tag:
@@ -35,7 +33,7 @@ jobs:
       - name: Download the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || 'launch-check-trial' }}
+          TAG: ${{ inputs.tag }}
         run: |
           mkdir -p "$RUNNER_TEMP/tandem"
           # The list holds drafts too, which a lookup by tag does not.
