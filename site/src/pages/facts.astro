@@ -1,0 +1,28 @@
+---
+// Plain facts about tandem that people and agents can quote: what it is, platform, price,
+// license, how it differs from other browsers, agents, known gaps and the name.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Facts from '../components/Facts.astro';
+import StructuredData from '../components/StructuredData.astro';
+import Footer from '../components/Footer.astro';
+import { tagline } from '../lib/facts';
+import { siteFacts } from '../lib/site-facts';
+import { appGraph, faqPage } from '../lib/structured-data';
+
+const { facts, version } = await siteFacts();
+---
+<Base
+  title="tandem facts"
+  description="Plain facts about tandem, a Mac browser that feels instant: platform, price, license, memory, agents, known gaps, and how it differs from Arc, Zen, Chrome and Safari."
+>
+  <Nav />
+  <main>
+    <PageHead eyebrow="Facts" title="tandem in plain facts." intro={`${tagline}. One fact per sentence, with links to the detail.`} />
+    <Facts facts={facts} />
+    <StructuredData data={appGraph(version)} />
+    <StructuredData data={faqPage(facts)} />
+  </main>
+  <Footer />
+</Base>
