@@ -43,3 +43,24 @@ Physical footprint of the whole process tree, median of 3 runs, in GB of 1024 MB
 - The fix: Chromium browsers now get `--disable-backgrounding-occluded-windows`, so a covered window counts as on screen, as tandem's does. Chrome then shows its front tab and hides the rest. Its GPU process at 60 tabs fell to 1.2 GB, level with tandem's.
 - One clean run each after the fix, same schedule: tandem 1.49 / 3.56 / 6.31 GB, Chrome 1.25 / 2.95 / 5.26 GB. Chrome was 16 to 17% lower at every step. GPU 1.16 GB against 1.20 GB, renderers 4.00 GB against 3.09 GB, browser about 1.0 GB each. One run is not a kept result, so rerun with 3 runs before the site shows anything.
 - No idle phase. Firefox was not installed, so it is not in this run.
+
+## On GitHub's runner
+
+Results from the `membench` workflow, on GitHub's free macOS runner: a virtual M1 with 3 cores, 7 GB and a 1024 by 768 screen. `--quick --off-screen`, 10 tabs, 90 s hold, tandem from the release zip. Totals sit about 40% below a real Mac's, so compare browsers within one run only. See "Memory on GitHub's runner" in [`docs/performance.md`](../../../../docs/performance.md#memory-on-githubs-runner). Import one with its run URL: `pnpm bench:import <file> <run URL>`.
+
+Median at 10 tabs, in MB, with the range over runs.
+
+| Date | File | Run | tandem | relief off | Chrome | Edge | Brave | Firefox | Zen |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-16 | [2026-12-16-runner-six-browsers.json](2026-12-16-runner-six-browsers.json) | [49682514450](https://github.com/Benglennon123/tandem/actions/runs/49682514450) | 843 (822-861) | 957 (940-969) | 1094 (1074-1098) | 1024 (990-1032) | 981 (964-989) | 1848 (1814-1883), 2 runs | 2002 (1991-2012), 2 runs |
+
+### 2026-12-16
+
+- tandem 0.2.6, the release zip. Chrome 158.0.8127.108, Edge 158.0.4370.61, Brave 158.1.100.62, Firefox 161.0.1, Zen 1.25.1b. macOS 15.8.3, so tandem 0.2.6 launching here also checks the macOS 15 launch fix.
+- tandem's worst run was below every other browser's best: Brave by about 100 MB, Firefox and Zen by about 1 GB.
+- Firefox and Zen each lost run 2 ("exited early"), so they have 2 runs. Every other browser has 3.
+- tandem's front relief frees caches after 10 s with no input, and the runner gives none. With it off, tandem measured 957 MB, still below Brave's best.
+- Pages got 1024 by 681 in tandem, 1280 by 597 in Chrome, 1272 by 602 in Edge, 1280 by 605 in Brave, 1024 by 615 in Firefox and 1024 by 642 in Zen. Chromium browsers' pages are wider than the screen and shorter, about 9% more area than tandem's.
+- The fixture ads are local. Brave's own blocking may block them, as tandem's lists did before they were turned off on fixtures. Its 981 MB was not checked against the same page without blocking.
+- Memory stayed clean: 69% free at the end.
+- The first attempt, run 49681617786, failed before measuring: the machine step's `grep` found no display line on this image. The workflow now goes on.

@@ -31,6 +31,14 @@
   .tandem .bar { background: var(--ink); }
   .tandem .name, .tandem.value { font-weight: 500; }
   .value { font: 400 24px "Geist Mono", monospace; text-align: right; }
+  /* More than four browsers: smaller type and bars, so every row and the note fit. */
+  main.dense { padding: 52px 80px 44px; }
+  .dense h1 { margin-top: 24px; font-size: 48px; }
+  .dense .sub { font-size: 20px; }
+  .dense .bars { margin-top: 24px; gap: 9px 20px; grid-template-columns: 200px 1fr 110px; }
+  .dense .name, .dense .value { font-size: 20px; }
+  .dense .track { height: 22px; }
+  .dense footer { font-size: 15px; }
   footer { margin-top: auto; font: 400 17px/1.45 "Geist Mono", monospace; color: var(--ink-3); }
 </style>
 </head>
@@ -45,7 +53,7 @@
 <script>
   // DATA is set by render-memory.sh, the shape import-bench.mjs writes.
   const names = { tandem: 'tandem', chrome: 'Chrome', zen: 'Zen', firefox: 'Firefox', ardia: 'Ardia',
-    helium: 'Helium', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium' };
+    helium: 'Helium', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', 'relief-off': 'tandem, relief off' };
   const name = (b) => names[b] ?? b;
   const gb = (mb) => `${(mb / 1024).toFixed(1)} GB`;
 
@@ -54,6 +62,7 @@
   const rows = DATA.browsers.map((b) => ({ browser: b.browser, step: at(b), runs: b.runs, viewport: b.viewport }))
     .filter((r) => r.step)
     .sort((a, b) => a.step.mb - b.step.mb);
+  if (rows.length > 4) document.querySelector('main').classList.add('dense');
   const tandem = rows.find((r) => r.browser === 'tandem');
   const chrome = rows.find((r) => r.browser === 'chrome');
 
@@ -77,14 +86,17 @@
       + `<div class="value ${cls}">${gb(r.step.mb)}</div>`;
   }).join('');
 
-  const runs = Math.min(...rows.map((r) => r.runs));
+  const runs = Math.max(...rows.map((r) => r.runs));
+  const fewer = rows.filter((r) => r.runs < runs).map((r) => name(r.browser));
+  const fewerNote = fewer.length ? ` (${rows.find((r) => r.runs < runs).runs} for ${fewer.join(' and ')})` : '';
+  const brave = rows.some((r) => r.browser === 'brave') ? ' Local pages, so Brave’s ad blocking does not show.' : '';
   const areas = rows.filter((r) => r.viewport).map((r) => r.viewport.width * r.viewport.height);
   const viewports = areas.length && Math.max(...areas) > Math.min(...areas) * 1.05
     ? ' Browsers’ toolbars give pages different areas.' : '';
   const m = DATA.machine;
   document.getElementById('note').textContent =
-    `Median of ${runs} runs, whole process tree, ${tabs} local test pages opened one by one, `
-    + `fresh profiles. ${m.chip}, ${m.memory_gb} GB, ${DATA.date}.${viewports} Method: tandem-browser.com`;
+    `Median of ${runs} runs${fewerNote}, whole process tree, ${tabs} local test pages opened one by one, `
+    + `fresh profiles. ${m.chip}, ${m.memory_gb} GB, ${DATA.date}.${viewports}${brave} Method: tandem-browser.com`;
 </script>
 </body>
 </html>

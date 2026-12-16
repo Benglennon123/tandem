@@ -836,6 +836,7 @@ The runner is not a Mac on a desk, so read its numbers this way:
 - It is an M1 VM with 3 cores, 7 GB of memory, a virtual GPU and a 1x screen of 1024 by 768. Totals come out about 40% below a real Mac's for every browser, mostly the GPU and the browser process. Compare browsers within one run, never with a number from a Mac.
 - 7 GB holds about 20 tabs before memory pressure. Keep `steps` at 20 or less.
 - Windows are 1024 by 768 at most, so pages get about 1024 by 681 in tandem and 1004 by 577 in Chrome. The summary warns about it. tandem paints more, so it counts against tandem.
+- Keep a run in `apps/tandem-memstat/bench/results/` with a README row. The site imports it with the run URL, `pnpm bench:import <file> <run URL>`, and then says it came from the runner and links the run.
 - The image installs browsers with Homebrew, so each would wait on Gatekeeper's first-open prompt. The workflow clears the quarantine flag first, as a person clicks Open once.
 - The image's Chrome can lag the newest by a version. The summary prints each version.
 - Memory is still falling at a 30 s hold, by 200 to 250 MB in a few seconds, and when it falls differs by a few seconds between browsers. A mark that lands in the fall reads high for one browser and not the other, so the workflow holds 90 s.

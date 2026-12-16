@@ -1,6 +1,7 @@
 // Copies the numbers the site shows out of a `just mem-bench` results file.
-// Usage: pnpm bench:import [path/to/results.json]
-// With no path it takes the newest file in ../target/membench/.
+// Usage: pnpm bench:import [path/to/results.json] [run URL]
+// With no path it takes the newest file in ../target/membench/. Give the run URL for a
+// result from the membench workflow on GitHub's runner, so the site links the run.
 // Writes src/data/membench.json, which the Performance section reads.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -17,7 +18,9 @@ function newest() {
 
 const source = process.argv[2] ?? newest();
 const results = JSON.parse(readFileSync(source, 'utf8'));
-if (results.mode !== 'session') throw new Error(`${source} is not a session, run just mem-bench without --quick`);
+const run = process.argv[3] ?? null;
+// A quick run is kept only from GitHub's runner, where the workflow makes one.
+if (results.mode !== 'session' && !run) throw new Error(`${source} is not a session, run just mem-bench without --quick, or give the workflow run URL`);
 const mb = (bytes) => Math.round(bytes / (1024 * 1024));
 const point = (m) => ({ tabs: m.tabs, mb: mb(m.median), minMb: mb(m.min), maxMb: mb(m.max) });
 const away = (m) => ({ ...point(m), minutes: Number(m.label.match(/\d+/)[0]) });
@@ -46,6 +49,7 @@ if (results.failures?.length) console.warn(`warning: ${results.failures.length} 
 
 const out = {
   date: new Date(results.started * 1000).toISOString().slice(0, 10),
+  run,
   machine: results.machine,
   fixtures: results.fixtures,
   pages: results.pages.length,

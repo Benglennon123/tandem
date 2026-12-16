@@ -1,0 +1,158 @@
+{
+  "date": "2026-12-16",
+  "run": "https://github.com/Benglennon123/tandem/actions/runs/49682514450",
+  "machine": {
+    "model": "VirtualMac2,1",
+    "chip": "Apple M1 (Virtual)",
+    "memory_gb": 7,
+    "macos": "15.8.3",
+    "on_battery": false
+  },
+  "fixtures": true,
+  "pages": 10,
+  "dwellSecs": 1.5,
+  "holdSecs": 90,
+  "idleMinutes": [],
+  "browsers": [
+    {
+      "browser": "tandem",
+      "version": "0.2.6",
+      "runs": 3,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 843,
+          "minMb": 822,
+          "maxMb": 861
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1024,
+        "height": 681
+      },
+      "peakMb": 1612,
+      "renderers": 13
+    },
+    {
+      "browser": "chrome",
+      "version": "158.0.8127.108",
+      "runs": 3,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 1094,
+          "minMb": 1074,
+          "maxMb": 1098
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1280,
+        "height": 597
+      },
+      "peakMb": 1739,
+      "renderers": 14
+    },
+    {
+      "browser": "edge",
+      "version": "158.0.4370.61",
+      "runs": 3,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 1024,
+          "minMb": 990,
+          "maxMb": 1032
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1272,
+        "height": 602
+      },
+      "peakMb": 1589,
+      "renderers": 13
+    },
+    {
+      "browser": "brave",
+      "version": "158.1.100.62",
+      "runs": 3,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 981,
+          "minMb": 964,
+          "maxMb": 989
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1280,
+        "height": 605
+      },
+      "peakMb": 1644,
+      "renderers": 13
+    },
+    {
+      "browser": "firefox",
+      "version": "161.0.1",
+      "runs": 2,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 1848,
+          "minMb": 1814,
+          "maxMb": 1883
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1024,
+        "height": 615
+      },
+      "peakMb": 2312,
+      "renderers": 0
+    },
+    {
+      "browser": "zen",
+      "version": "1.25.1b",
+      "runs": 2,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 2002,
+          "minMb": 1991,
+          "maxMb": 2012
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1024,
+        "height": 642
+      },
+      "peakMb": 2466,
+      "renderers": 0
+    },
+    {
+      "browser": "relief-off",
+      "version": "0.2.6",
+      "runs": 3,
+      "steps": [
+        {
+          "tabs": 10,
+          "mb": 957,
+          "minMb": 940,
+          "maxMb": 969
+        }
+      ],
+      "idle": [],
+      "viewport": {
+        "width": 1024,
+        "height": 688
+      },
+      "peakMb": 1745,
+      "renderers": 13
+    }
+  ]
+}
