@@ -1,0 +1,30 @@
+---
+// The memory figure for a landing page: the same cautious claim as /benchmarks, from
+// src/data/membench.json through lib/memory, with a link to the method. Without a clear
+// gap it says only where the measurements are.
+import { memoryClaim, memorySentence, type Bench } from '../lib/memory';
+
+const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
+const claim = memoryClaim(found[0] as Bench | undefined);
+const sentence = memorySentence(claim);
+---
+<div class="fact">
+  {sentence && claim ? (
+    <>
+      <p class="figure">{claim.less}%<span>less memory than Chrome</span></p>
+      <p class="line">{sentence.charAt(0).toUpperCase() + sentence.slice(1)} Same pages and fresh profiles in every browser, median of {claim.runs} runs.{claim.reliefOff ? ' This is the cautious figure, with tandem’s idle cache release turned off.' : ''}</p>
+    </>
+  ) : (
+    <p class="line">tandem is measured next to Chrome and other browsers under the same load.</p>
+  )}
+  <p class="line"><a href="/benchmarks">See every browser, the method and how to rerun it</a></p>
+</div>
+
+<style>
+  .fact { max-width: 620px; padding: 24px; background: var(--sheet); border-radius: var(--r-sheet); }
+  .figure { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; font: 400 clamp(40px, 6vw, 56px)/1 var(--serif); }
+  .figure span { font: 500 16px/1.3 var(--sans); color: var(--ink-2); }
+  .line { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .line + .line { margin-top: 12px; }
+  a { color: var(--ink); }
+</style>

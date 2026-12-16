@@ -1,0 +1,30 @@
+---
+// Links between the pages that answer what people search for, so each one leads to the
+// others and to the full comparison. Leaves out the page it sits on.
+const pages = [
+  ['/arc-alternative', 'An Arc alternative for Mac', 'Sidebar tabs, spaces and Essentials, still being built.'],
+  ['/chrome-alternative', 'A Chrome alternative for Mac', 'The same engine and extensions, with less memory.'],
+  ['/safari-alternative', 'A Safari alternative with Chrome extensions', 'A native Mac interface around Chromium.'],
+  ['/lightweight-browser', 'A lightweight browser for Mac', 'Light on memory, pages ready before you click, ads blocked.'],
+  ['/agents', 'A browser for Claude Code, Codex and Cursor', 'Your agents work in their own tabs, in plain view.'],
+  ['/compare', 'tandem next to Zen, Arc and Chrome', 'Feature by feature, with what is missing.'],
+];
+const here = Astro.url.pathname.replace(/(.)\/$/, '$1');
+---
+<section class="related">
+  <div class="wrap">
+    <p class="eyebrow chapter">More</p>
+    <ul class="links">
+      {pages.filter(([href]) => href !== here).map(([href, title, text]) => (
+        <li><a href={href}>{title}</a><p>{text}</p></li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 48px; margin: 0; padding: 0; list-style: none; }
+  a { color: var(--ink); font-weight: 500; }
+  p { margin: 4px 0 0; color: var(--ink-2); font-size: 15px; }
+  @media (max-width: 860px) { .links { grid-template-columns: 1fr; } }
+</style>

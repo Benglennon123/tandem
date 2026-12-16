@@ -1,0 +1,60 @@
+---
+// For Safari users who want Chrome extensions or Chromium without leaving a Mac-like
+// browser. Also the page for "Chromium browser with a native Mac interface" and
+// "open source Mac browser". Honest that Safari is not in the memory benchmark.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Points from '../components/Points.astro';
+import Related from '../components/Related.astro';
+import Closing from '../components/Closing.astro';
+import Footer from '../components/Footer.astro';
+import { repo } from '../lib/links';
+
+const why = [
+  { title: 'Chrome extensions', text: 'Install them from the Chrome Web Store, no Safari version needed. Toolbar buttons and popups for them are still to come.' },
+  { title: 'Sites built for Chrome', text: 'Chromium draws every page, the engine inside Chrome, Edge and Arc, so a site that says it needs Chrome works.' },
+  { title: 'A native Mac interface', text: 'The window, sidebar, menus and command bar are AppKit, not a web page or a cross-platform toolkit, so it feels at home next to Safari.' },
+  { title: 'Spaces and vertical tabs', text: 'Tabs down the side, spaces with their own logins, Essentials and split view. <a href="/arc-alternative">More on tabs and spaces</a>.' },
+];
+
+const moving = [
+  { title: 'Bring your bookmarks and history', text: 'tandem imports them from Safari. <a href="/start">Get started</a> walks through it.' },
+  { title: 'Your passwords stay where they are', text: 'Safari keeps them in Apple’s Passwords app, and they stay there. tandem doesn’t fill them yet, so copy them from Passwords for now.' },
+  { title: 'Open source', text: `All of tandem is on <a href="${repo}">GitHub</a> under Apache 2.0, so you can read how it handles your browsing.` },
+  { title: 'Your browsing stays on your Mac', text: 'History, cookies and settings stay in your profile. Anonymous usage and crash reports are on by default, never with URLs or what you type, and one switch turns them off. <a href="/privacy">The privacy policy</a>.' },
+];
+
+const safariBetter = [
+  { title: 'iCloud Keychain', text: 'Safari fills passwords and uses passkeys with Touch ID. tandem does neither yet. Passkeys work from your phone by QR code.' },
+  { title: 'Your iPhone and iPad', text: 'Safari syncs tabs and bookmarks with them. tandem is Mac only.' },
+  { title: 'Netflix and Spotify', text: 'Protected video and music don’t play in tandem yet.' },
+  { title: 'Battery and memory', text: 'Safari is known for being efficient. We haven’t measured tandem against it: Safari runs pages outside its own process tree, so the benchmark can’t count it fairly yet.' },
+];
+---
+<Base
+  title="tandem, a Safari alternative for Mac with Chrome extensions"
+  description="tandem is an open source Mac browser with a native AppKit interface around Chromium, so Chrome extensions and sites built for Chrome work. It imports your Safari bookmarks and history."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="Safari alternative"
+      title="Feels like a Mac app, runs Chrome extensions."
+      intro="tandem is a Mac browser with a native AppKit interface around Chromium, the engine inside Chrome. You get Chrome extensions and sites built for Chrome in a browser that feels at home on macOS. It imports your Safari bookmarks and history, and it is free, open source and an early alpha."
+      download={{ href: '/compare', text: 'See the comparison' }}
+    />
+    <Points id="why" eyebrow="Why switch" title="What tandem adds to a Mac browser." points={why} />
+    <Points id="moving" eyebrow="Moving from Safari" title="What comes with you." points={moving} />
+    <Points
+      id="safari-better"
+      eyebrow="Where Safari wins"
+      title="What Safari still does better."
+      intro="Safari is a good browser. Here is what you’d give up today."
+      points={safariBetter}
+    />
+    <Related />
+    <Closing />
+  </main>
+  <Footer />
+</Base>

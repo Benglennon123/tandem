@@ -33,6 +33,12 @@ Screenshots of the chrome come from `just snapshot`, which draws the real window
 
 The benchmarks page shows memory next to other browsers from `just mem-bench`. After a run, `pnpm bench:import` writes `src/data/membench.json` from the newest results in `../target/membench/`, or from a path you pass. Until that file exists the section shows only the method. The agent benchmark section states the method only, until a release run (`just bench-release`) gives numbers to publish. See `docs/performance.md` at the repo root.
 
+Every page that states a memory figure takes it from `src/lib/memory.ts`, so the benchmarks page, the landing pages and the share card agree. It uses tandem with front relief off when the run has it, and states a gap only when tandem's worst run beats Chrome's best.
+
+## Search
+
+Canonical, Open Graph and Twitter tags come from `Base.astro` for every page. The sitemap lists every page file, with the date in `src/data/updated.ts` as its lastmod. Change a page's date there when you change what it says. The landing pages (`arc-alternative`, `chrome-alternative`, `safari-alternative`, `lightweight-browser`) build from `Points.astro`, `MemoryFact.astro` and `Related.astro`. Each gives a plain answer at the top, the trade-offs, and links to the others. Add a page there only when it can carry real content of its own, and add it to `Related.astro` and the footer.
+
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.

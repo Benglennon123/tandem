@@ -1,7 +1,9 @@
 // Runs with `pnpm test`, on Node's own test runner.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readdirSync } from 'node:fs';
 import { pagePath, robots, sitemap } from './sitemap.ts';
+import { updated } from '../data/updated.ts';
 
 const site = new URL('https://tandem-browser.com');
 
@@ -25,4 +27,23 @@ test('the sitemap lists absolute URLs in order', () => {
 
 test('robots.txt points at the sitemap', () => {
   assert.match(robots(site), /Sitemap: https:\/\/tandem-browser\.com\/sitemap\.xml/);
+});
+
+test('a known date becomes lastmod', () => {
+  const xml = sitemap(site, ['/', '/start'], { '/start': '2026-12-16' });
+  assert.match(xml, /<loc>https:\/\/tandem-browser\.com\/start<\/loc><lastmod>2026-12-16<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/tandem-browser\.com\/<\/loc><\/url>/);
+});
+
+test('every lastmod is a real date, not in the future, for a page that exists', () => {
+  const pages = new Set(
+    readdirSync(new URL('../pages/', import.meta.url), { recursive: true })
+      .map((file) => pagePath(`./${String(file)}`))
+      .filter((path): path is string => path !== null && !path.includes('.')),
+  );
+  for (const [path, date] of Object.entries(updated)) {
+    assert.match(date, /^\d{4}-\d{2}-\d{2}$/, path);
+    assert.ok(new Date(date) <= new Date(), `${path} is dated in the future`);
+    assert.ok(pages.has(path), `${path} has a date but no page`);
+  }
 });

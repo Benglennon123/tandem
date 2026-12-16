@@ -1,0 +1,30 @@
+---
+// A section of short points under one heading, two columns on wide screens. The landing
+// pages build from it. Point text is trusted HTML, so it can link.
+interface Props {
+  eyebrow: string;
+  title: string;
+  intro?: string;
+  points: { title: string; text: string }[];
+  id?: string;
+}
+const { eyebrow, title, intro, points, id } = Astro.props;
+---
+<section id={id}>
+  <div class="wrap">
+    <p class="eyebrow chapter">{eyebrow}</p>
+    <h2>{title}</h2>
+    {intro && <p class="intro">{intro}</p>}
+    <ul class="reasons">
+      {points.map((p) => (
+        <li><h3>{p.title}</h3><p set:html={p.text} /></li>
+      ))}
+    </ul>
+    <slot />
+  </div>
+</section>
+
+<style>
+  h2 + .reasons { margin-top: 32px; }
+  .reasons :global(a) { color: var(--ink); }
+</style>

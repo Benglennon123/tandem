@@ -7,24 +7,26 @@ import Agents from '../components/Agents.astro';
 import GuardRails from '../components/GuardRails.astro';
 import Connect from '../components/Connect.astro';
 import Compare from '../components/Compare.astro';
+import Related from '../components/Related.astro';
 import Closing from '../components/Closing.astro';
 import Footer from '../components/Footer.astro';
 ---
 <Base
-  title="Agents in tandem"
-  description="Your agents work in tabs beside yours, signed in as you and in plain view. They ask before they send, delete or pay, and you can take over any tab with one click."
+  title="tandem, a browser for Claude Code, Codex and Cursor over MCP"
+  description="tandem is a Mac browser your AI agents can use over MCP. Claude Code, Codex, Cursor and Claude Desktop work in their own tabs beside yours, signed in as you and in plain view, and ask before they send, delete or pay."
 >
   <Nav />
   <main>
     <PageHead
       eyebrow="Agents"
       title="Your agents browse beside you, signed in as you."
-      intro="Coding agents usually get a hidden browser that starts logged out and gets stuck where you can't see. In tandem they work in their own tabs in your browser, in plain view, and hand back to you when they need you."
+      intro="tandem is a Mac browser that speaks MCP, with setup built in for Claude Code, Codex, Cursor and Claude Desktop. Coding agents usually get a hidden browser that starts logged out and gets stuck where you can't see. In tandem they work in their own tabs in your browser, in plain view, and hand back to you when they need you."
     />
     <Agents />
     <GuardRails />
     <Connect />
     <Compare />
+    <Related />
     <Closing />
   </main>
   <Footer />
