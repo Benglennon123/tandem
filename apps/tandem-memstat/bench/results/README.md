@@ -50,9 +50,10 @@ Results from the `membench` workflow, on GitHub's free macOS runner: a virtual M
 
 Median at 10 tabs, in MB, with the range over runs.
 
-| Date | File | Run | tandem | relief off | Chrome | Edge | Brave | Firefox | Zen |
-|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-16 | [2026-12-16-runner-six-browsers.json](2026-12-16-runner-six-browsers.json) | [49682514450](https://github.com/Benglennon123/tandem/actions/runs/49682514450) | 843 (822-861) | 957 (940-969) | 1094 (1074-1098) | 1024 (990-1032) | 981 (964-989) | 1848 (1814-1883), 2 runs | 2002 (1991-2012), 2 runs |
+| Date | File | Run | tandem | relief off | Chrome | Edge | Brave | Firefox | Zen | Ardia |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-16 | [2026-12-16-runner-six-browsers.json](2026-12-16-runner-six-browsers.json) | [49682514450](https://github.com/Benglennon123/tandem/actions/runs/49682514450) | 843 (822-861) | 957 (940-969) | 1094 (1074-1098) | 1024 (990-1032) | 981 (964-989) | 1848 (1814-1883), 2 runs | 2002 (1991-2012), 2 runs | | not run |
+| 2026-12-16 | [runner 1](2026-12-16-github-runner-1.json), [runner 2](2026-12-16-github-runner-2.json) | [49686373975](https://github.com/Benglennon123/tandem/actions/runs/49686373975) | 878 (848-954) | 970 (951-988) | 1135 (1093-1166) | 1015 (975-1049) | 1034 (1024-1080) | 1870 (1758-1959) | 2008 (1900-2074) | 1232 (1159-1288) |
 
 ### 2026-12-16
 
@@ -64,3 +65,12 @@ Median at 10 tabs, in MB, with the range over runs.
 - The fixture ads are local. Brave's own blocking may block them, as tandem's lists did before they were turned off on fixtures. Its 981 MB was not checked against the same page without blocking.
 - Memory stayed clean: 69% free at the end.
 - The first attempt, run 49681617786, failed before measuring: the machine step's `grep` found no display line on this image. The workflow now goes on.
+
+### 2026-12-16, with Ardia, two runners
+
+- The same tandem 0.2.6 zip, 3 runs a browser on each of 2 runners, so 6 runs. Chrome 159.0.8154.108, Edge 158.0.4370.61, Brave 159.1.101.63, Firefox 161.0.1, Zen 1.26b, Ardia 0.2.51. The workflow now runs `brew update` first, so Chrome and Brave are a version newer than in the run above.
+- tandem's worst run was below every other browser's best. With front relief off, tandem's worst run, 988 MB, was above Edge's best, 975 MB, so relief off and Edge overlap.
+- Firefox lost run 2 on both runners, so it has 4 runs.
+- Ardia's window is clamped to the screen and its sidebar takes part of it, so its pages were 825 by 629, about 25% less area than tandem's. Ardia blocks the fixture ad frames with its own uBlock.
+- Arc is not here. It takes no new signups, so a fresh profile stops at its sign in.
+
