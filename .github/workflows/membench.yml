@@ -94,9 +94,13 @@ jobs:
             version=${tag#cli-v}
             cli="$HOME/Library/Application Support/Ardia/CLI"
             mkdir -p "$cli"
-            gh release download "$tag" -R ardia-browser/plugins -p "ardia-cli-$version-macos-arm64.tar.gz" -O - | tar -xz -C "$cli"
-            mv "$cli/ardia-cli-$version" "$cli/$version"
+            # The Command Line plugin, which is always on once installed, so Ardia opens
+            # its control socket. Its own installer puts it here.
+            gh release download "$tag" -R ardia-browser/plugins -p "cli-plugin-$version-macos-arm64.tar.gz" -O - | tar -xz -C "$cli"
+            mv "$cli/cli" "$cli/$version"
             ln -sfn "$version" "$cli/current"
+            mkdir -p "$HOME/.config/ardia/plugins"
+            cp -R "$cli/$version" "$HOME/.config/ardia/plugins/cli"
             "$cli/current/bin/ardia" --version || true
           fi
       - name: Clear the browsers' quarantine
