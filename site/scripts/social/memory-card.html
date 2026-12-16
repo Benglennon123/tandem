@@ -58,22 +58,27 @@
 <script>
   // DATA is set by render-memory.sh, the shape import-bench.mjs writes.
   const names = { tandem: 'tandem', chrome: 'Chrome', zen: 'Zen', firefox: 'Firefox', ardia: 'Ardia',
-    helium: 'Helium', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', 'relief-off': 'tandem, relief off' };
+    helium: 'Helium', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium' };
   const name = (b) => names[b] ?? b;
   // Megabytes below 3 GB, so close browsers don't round to the same figure.
   const size = (mb, most) => most < 3072 ? `${mb.toLocaleString('en-US')} MB` : `${(mb / 1024).toFixed(1)} GB`;
 
   const tabs = Math.max(...DATA.browsers[0].steps.map((s) => s.tabs));
   const at = (b) => b.steps.find((s) => s.tabs === tabs);
-  const rows = DATA.browsers.map((b) => ({ browser: b.browser, step: at(b), runs: b.runs, viewport: b.viewport }))
+  // With a relief-off run, tandem's one bar shows it: front relief fires on a machine left
+  // alone, as a benchmark is, more than in a person's use, so it is the cautious figure.
+  // One tandem bar, so the chart and the headline agree.
+  const reliefRun = DATA.browsers.find((b) => b.browser === 'relief-off');
+  const relief = Boolean(reliefRun && at(reliefRun));
+  const rows = DATA.browsers
+    .filter((b) => b.browser !== 'relief-off')
+    .map((b) => (b.browser === 'tandem' && relief ? { ...b, steps: reliefRun.steps, runs: reliefRun.runs, viewport: reliefRun.viewport } : b))
+    .map((b) => ({ browser: b.browser, step: at(b), runs: b.runs, viewport: b.viewport }))
     .filter((r) => r.step)
     .sort((a, b) => a.step.mb - b.step.mb);
   if (rows.length > 4) document.querySelector('main').classList.add('dense');
   if (rows.length > 6) document.querySelector('main').classList.add('denser');
-  // With a relief-off row, the claim uses it: front relief fires on a machine left alone,
-  // as a benchmark is, more than in a person's use, so it is the cautious figure.
-  const relief = rows.find((r) => r.browser === 'relief-off');
-  const tandem = relief ?? rows.find((r) => r.browser === 'tandem');
+  const tandem = rows.find((r) => r.browser === 'tandem');
   const chrome = rows.find((r) => r.browser === 'chrome');
 
   // A gap is claimed only when tandem's worst run beats Chrome's best.
@@ -102,7 +107,10 @@
   const blockers = rows.filter((r) => ['brave', 'ardia', 'helium'].includes(r.browser)).map((r) => name(r.browser));
   const blocking = blockers.length
     ? ` ${blockers.join(' and ')} block${blockers.length === 1 ? 's' : ''} the test pages’ ads, with tandem’s blocking off.` : '';
-  const reliefNote = relief ? ' Headline uses tandem with front relief off.' : '';
+  const shipped = DATA.browsers.find((b) => b.browser === 'tandem');
+  const shippedMb = shipped && at(shipped) ? at(shipped).mb : null;
+  const reliefNote = relief && shippedMb
+    ? ` tandem shown with front relief off, the cautious figure. As shipped it used ${shippedMb.toLocaleString('en-US')} MB.` : '';
   const areas = rows.filter((r) => r.viewport).map((r) => r.viewport.width * r.viewport.height);
   const viewports = areas.length && Math.max(...areas) > Math.min(...areas) * 1.05
     ? ' Browsers’ toolbars give pages different areas.' : '';
