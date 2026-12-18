@@ -1,0 +1,29 @@
+---
+// The facts page body: one question per heading, one fact per sentence, numbers linked to
+// /benchmarks. Plain HTML, so agents and search engines read it without running anything.
+// The words live in src/lib/facts.ts, shared with llms.txt and the structured data.
+import { toHtml, type Fact } from '../lib/facts';
+interface Props { facts: Fact[] }
+const { facts } = Astro.props;
+---
+<section id="facts">
+  <div class="wrap">
+    <div class="facts">
+      {facts.map((fact) => (
+        <section id={fact.id}>
+          <h2>{fact.question}</h2>
+          <p set:html={fact.answer.map(toHtml).join(' ')} />
+        </section>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  #facts { padding-bottom: 88px; }
+  .facts { max-width: 680px; }
+  h2 { margin: 40px 0 8px; font: 500 18px/1.4 var(--sans); max-width: none; }
+  section:first-child h2 { margin-top: 0; }
+  p { margin: 0; color: var(--ink-2); }
+  p :global(code) { font: 15px var(--mono); color: var(--ink); }
+</style>

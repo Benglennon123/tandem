@@ -7,14 +7,14 @@
 
 # tandem
 
-**The browser I wish I had.**
+**tandem, a Mac browser that feels instant.**
 
 A Mac browser for me and my agents, built to make the web feel instant without eating all my memory.<br>
 It's early, and every change is measured to make it faster, lighter and cheaper.
 
 [Download the alpha](https://tandem-browser.com/download) · [For agents](#for-agents) · [Website](https://tandem-browser.com) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
-![macOS](https://img.shields.io/badge/macOS-11%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
+![macOS](https://img.shields.io/badge/macOS-13%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
 ![Chromium](https://img.shields.io/badge/engine-Chromium-22201C?style=flat-square&labelColor=F4F1EA)
 ![MCP](https://img.shields.io/badge/agents-MCP-3A5BB8?style=flat-square&labelColor=F4F1EA)
 [![License](https://img.shields.io/badge/license-Apache%202.0-22201C?style=flat-square&labelColor=F4F1EA)](LICENSE)
@@ -28,7 +28,9 @@ It's early, and every change is measured to make it faster, lighter and cheaper.
 
 </div>
 
-tandem is an early alpha for macOS 11 or later on Apple silicon. [Download it](https://tandem-browser.com/download) from [tandem-browser.com](https://tandem-browser.com). Some things will break, so please [tell us what does](https://github.com/Benglennon123/tandem/issues). It keeps itself up to date. To point an agent at it, see [for agents](#for-agents).
+tandem is an early alpha for macOS 13 or later on Apple silicon. It is free and open source under Apache 2.0. [Download it](https://tandem-browser.com/download) from [tandem-browser.com](https://tandem-browser.com). Some things will break, so please [tell us what does](https://github.com/Benglennon123/tandem/issues). It keeps itself up to date. To point an agent at it, see [for agents](#for-agents). Plain facts, known gaps and comparisons are at [tandem-browser.com/facts](https://tandem-browser.com/facts).
+
+This is the tandem at tandem-browser.com. It is not [hydro13/tandem-browser](https://github.com/hydro13/tandem-browser), a different project with the same name.
 
 <br>
 
@@ -101,7 +103,7 @@ Native AppKit around Chromium. It feels like a Mac app, and the sites I use beha
 
 ## Get started
 
-**1. Install.** [Download the alpha](https://tandem-browser.com/download) and drag it to Applications. It needs macOS 11 or later on Apple silicon. To build it yourself, see [build from source](#build-from-source).
+**1. Install.** [Download the alpha](https://tandem-browser.com/download) and drag it to Applications. It needs macOS 13 or later on Apple silicon. To build it yourself, see [build from source](#build-from-source).
 
 **2. Connect an agent.** tandem speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and `print` gives you a config for anything else.
 

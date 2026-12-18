@@ -26,3 +26,11 @@ test('the sitemap lists absolute URLs in order', () => {
 test('robots.txt points at the sitemap', () => {
   assert.match(robots(site), /Sitemap: https:\/\/tandem-browser\.com\/sitemap\.xml/);
 });
+
+test('robots.txt lets AI search crawlers in', () => {
+  const text = robots(site);
+  for (const bot of ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'Claude-User', 'Bingbot']) {
+    assert.match(text, new RegExp(`^User-agent: ${bot}$`, 'm'));
+  }
+  assert.doesNotMatch(text, /Disallow/);
+});
