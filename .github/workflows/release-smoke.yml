@@ -1,0 +1,114 @@
+name: release-smoke
+
+# Runs every release check a machine can do on a release, published or draft, on GitHub's
+# macOS runner. scripts/release/publish-macos.sh starts it with launch-check and publishes
+# only once both pass. Prints a PASS, FAIL or SKIP line per check, numbered as in
+# docs/smoke-test.md, and the job summary lists them. What is left for a person is
+# "Release, by hand" in docs/smoke-test.md.
+#
+# checks: signing, notarization, Gatekeeper, entitlements and the appcast
+# (scripts/release/release-check.py), a launch (scripts/dev/launch-test.sh) and the smoke
+# items over MCP (scripts/check/release-smoke.py).
+# update: the release before updates to this one through Sparkle
+# (scripts/release/update-check.sh).
+#
+# Telemetry stays off in every run, so runner installs never count as outside users.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check, published or draft, such as v0.2.6
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    # -eo pipefail, so a check piped through tee still fails its step.
+    shell: bash
+
+jobs:
+  checks:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    permissions:
+      # A draft release is visible only with write access. Only the download step
+      # holds the token, so the app never sees it.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: scripts/release/download-release.sh "$TAG" "$RUNNER_TEMP/release" >> "$GITHUB_ENV"
+      - name: Release files
+        run: |
+          live=()
+          [ "$RELEASE_IS_LATEST" = 1 ] && live=(--live)
+          scripts/release/release-check.py "$RUNNER_TEMP/release" "$TAG" "${live[@]}" | tee -a "$RUNNER_TEMP/results.txt"
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Unpack
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        run: |
+          ditto -x -k "$RUNNER_TEMP/release/tandem-${TAG#v}.zip" "$RUNNER_TEMP/app"
+          sw_vers -productVersion
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Launch
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        run: |
+          if scripts/dev/launch-test.sh --app "$RUNNER_TEMP/app/tandem.app" --tabs 3 --runs 1 | tee "$RUNNER_TEMP/launch.txt"; then
+            echo "PASS launch  launches hidden, restores 3 tabs, answers MCP, quits cleanly" >> "$RUNNER_TEMP/results.txt"
+          else
+            echo "FAIL launch  $(grep FAIL "$RUNNER_TEMP/launch.txt" | head -3 | tr '\n' ' ')" >> "$RUNNER_TEMP/results.txt"
+            exit 1
+          fi
+      - name: Smoke items
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        run: |
+          status=0
+          scripts/check/release-smoke.py --app "$RUNNER_TEMP/app/tandem.app" | tee "$RUNNER_TEMP/smoke.txt" || status=$?
+          grep -E '^(PASS|FAIL|SKIP) ' "$RUNNER_TEMP/smoke.txt" >> "$RUNNER_TEMP/results.txt" || true
+          exit $status
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: scripts/release/smoke-summary.sh "checks on $(sw_vers -productVersion)" "$RUNNER_TEMP/results.txt" >> "$GITHUB_STEP_SUMMARY"
+
+  update:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download this release and the one before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          scripts/release/download-release.sh "$TAG" "$RUNNER_TEMP/release" >> "$GITHUB_ENV"
+          scripts/release/download-release.sh --previous "$TAG" "$RUNNER_TEMP/previous" >> "$GITHUB_ENV"
+      - name: Update through Sparkle
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          scripts/release/update-check.sh "$RUNNER_TEMP/previous/tandem-${PREVIOUS_VERSION}.zip" \
+            "$RUNNER_TEMP/release" "${TAG#v}" | tee "$RUNNER_TEMP/update.txt"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          grep -E '^(PASS|FAIL|INFO) ' "$RUNNER_TEMP/update.txt" > "$RUNNER_TEMP/results.txt" || true
+          scripts/release/smoke-summary.sh "update from ${PREVIOUS_VERSION:-the release before}" "$RUNNER_TEMP/results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: update-logs
+          path: /tmp/tandem-update.*/logs/
+          if-no-files-found: ignore
