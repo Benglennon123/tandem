@@ -128,7 +128,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       answer: [
         'tandem uses the same engine as Chrome, so sites work the same.',
         'tandem has tabs in a sidebar, spaces with their own logins, and a native Mac window.',
-        'Chrome syncs to your phone, plays Netflix and Spotify, and fills saved passwords, and tandem does none of these yet.',
+        'Chrome syncs to your phone and plays Netflix and Spotify, and tandem does neither yet.',
         'The [comparison](/compare) lists each feature.',
       ],
     },
