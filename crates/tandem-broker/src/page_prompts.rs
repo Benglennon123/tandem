@@ -26,6 +26,15 @@ impl Broker {
             .insert(agent, name);
     }
 
+    /// Whether the agent has given a name.
+    #[must_use]
+    pub fn is_named(&self, agent: AgentId) -> bool {
+        self.names
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(&agent)
+    }
+
     /// The agent's name, or a plain stand-in if it never gave one.
     #[must_use]
     pub fn agent_name(&self, agent: AgentId) -> String {

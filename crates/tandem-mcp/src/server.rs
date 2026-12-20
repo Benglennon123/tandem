@@ -89,6 +89,25 @@ impl TandemServer {
         }
     }
 
+    /// Names the agent from a request's own client info, once. A client on the
+    /// stateless lifecycle, such as Claude Code since 2.1.330, asks `server/discover`
+    /// and never sends `initialize`, so it introduces itself on every request.
+    fn name_from_request(&self, meta: &rmcp::model::RequestMetaObject) {
+        if self.broker.is_named(self.agent) {
+            return;
+        }
+        let Some(client) = meta.client_info() else {
+            return;
+        };
+        let name = client.title.clone().unwrap_or_else(|| client.name.clone());
+        tracing::info!(agent = %self.agent, %name, client = %client.name, "agent named by its requests");
+        self.broker.agent_connected(self.agent, name);
+        tandem_telemetry::record(tandem_telemetry::Event::AgentConnected {
+            client: client.name,
+            session: self.session.to_string(),
+        });
+    }
+
     /// The broker this connection drives.
     pub(crate) fn broker(&self) -> &Broker {
         &self.broker
@@ -114,6 +133,7 @@ impl ServerHandler for TandemServer {
         request: rmcp::model::CallToolRequestParams,
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::CallToolResponse, McpError> {
+        self.name_from_request(&context.meta);
         let tool = request.name.to_string();
         let call = self.calls.fetch_add(1, Ordering::Relaxed) + 1;
         if let Some(tab) = tab_of(request.arguments.as_ref()) {
@@ -289,6 +309,28 @@ mod tests {
             error_kind(&McpError::invalid_params("bad", None)),
             "invalid_params"
         );
+    }
+
+    #[test]
+    fn a_client_without_initialize_is_named_by_its_requests() {
+        let broker = Arc::new(Broker::new());
+        let server = TandemServer::new(Arc::clone(&broker));
+        let agent = server.agent();
+        server.name_from_request(&rmcp::model::RequestMetaObject::default());
+        assert!(!broker.is_named(agent));
+
+        let mut meta = rmcp::model::RequestMetaObject::default();
+        meta.set_client_info(
+            Implementation::new("claude-code", "2.1.333").with_title("Claude Code"),
+        );
+        server.name_from_request(&meta);
+        assert_eq!(broker.agent_name(agent), "Claude Code");
+
+        // The first name stays.
+        let mut other = rmcp::model::RequestMetaObject::default();
+        other.set_client_info(Implementation::new("someone-else", "1"));
+        server.name_from_request(&other);
+        assert_eq!(broker.agent_name(agent), "Claude Code");
     }
 
     #[test]
