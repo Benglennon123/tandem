@@ -11,6 +11,7 @@ tandem can tell us how it is used and how it fails, so we can make it better. Th
 - Every event is written to `<profile>/telemetry/sent.jsonl` as well, so you can read exactly what was sent. Settings, Privacy, "Show what was sent" opens it in Finder. The log is kept under 1 MB.
 - Only a release build made with `TANDEM_TELEMETRY_KEY` sends anything. A debug build, or a build from source without the key, writes the log and sends nothing. A fork never reports to us by accident.
 - Every event says which kind of build sent it, in `channel`: `release` for a build `just release` made for people to use, `dev` for any other. The dashboard counts `release` only, so our own builds never mix with the numbers from people trying tandem.
+- Every event also says whose install it is, in `install_kind`: `person`, `maker` or `automation`. The dashboard counts `person` only, so the maker's own Macs, test runs and CI runners never pass for people. See [People, not installs](#people-not-installs).
 - Strings are names from closed lists, or names the code chose, such as a command's. A test, `every_string_an_event_sends_is_on_the_allowlist` in `src/event/allowlist.rs`, builds one of every event and fails on any string property not on its list. Another fails if an event has no row on this page.
 
 Both switches are on by default. The first step of the welcome says so and shows both switches, so either can be turned off before anything else. Settings, Privacy has them too.
@@ -44,6 +45,17 @@ Each event asks PostHog to keep no person profile (`$process_person_profile: fal
 | `arch` | `aarch64` | The chip. |
 | `channel` | `release` or `dev` | Which kind of build sent it. Set by `TANDEM_TELEMETRY_CHANNEL=release` when `just release` builds. Any other build, and every debug build, says `dev`. |
 | `install_week` | `3` | Whole weeks since this install began, from the install ID file's age. For retention by week since install. |
+| `install_kind` | `person`, `maker` or `automation` | Whose install this is, worked out on the Mac. See [People, not installs](#people-not-installs). |
+
+## People, not installs
+
+One install ID is one profile on one Mac. To count people, the dashboard counts install IDs with `channel` `release` and `install_kind` `person`. The kind is worked out on the Mac at each launch, from facts that say nothing about who you are:
+
+- `automation` when `CI` or `GITHUB_ACTIONS` is set, a script chose the profile with `TANDEM_PROFILE`, or the Mac is virtual (`kern.hv_vmm_present`). Hosted CI runners are all virtual Macs, and every test script sets `TANDEM_PROFILE`. Someone who runs tandem in a virtual Mac counts here too.
+- `maker` when `~/Library/Application Support/tandem/maker` exists. Run `just telemetry-maker` once on each Mac of ours. It covers every profile on that Mac.
+- `person` otherwise.
+
+`update_check` is not a count of people. Sparkle checks every hour, and each check has a fresh random ID. Events sent before `install_kind` existed have none, and the dashboard counts them as people.
 
 ## Usage events
 

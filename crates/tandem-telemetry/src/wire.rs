@@ -1,9 +1,10 @@
 //! The shape events take on the way out: PostHog's batch format.
 //!
 //! Every event carries the same few context properties: tandem's version, the
-//! macOS version and the chip, a random install ID and a random ID for this
-//! launch. Person profiles and GeoIP lookups are switched off per event, so
-//! PostHog keeps no profile of anyone and does not place them on a map.
+//! macOS version and the chip, a random install ID, whose install it is and a
+//! random ID for this launch. Person profiles and GeoIP lookups are switched off
+//! per event, so PostHog keeps no profile of anyone and does not place them on a
+//! map.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -36,6 +37,8 @@ pub(crate) struct Context {
     pub(crate) os_version: String,
     /// Whole weeks since this install began, for retention by install week.
     pub(crate) install_week: u64,
+    /// Whose install this is: `person`, `maker` or `automation`.
+    pub(crate) install_kind: &'static str,
 }
 
 impl Context {
@@ -50,6 +53,7 @@ impl Context {
             ("arch", Value::from(std::env::consts::ARCH)),
             ("channel", Value::from(crate::consent::channel())),
             ("install_week", Value::from(self.install_week)),
+            ("install_kind", Value::from(self.install_kind)),
             ("$process_person_profile", Value::from(false)),
             ("$geoip_disable", Value::from(true)),
         ];
@@ -112,6 +116,7 @@ mod tests {
             version: "0.0.0".into(),
             os_version: "15.2".into(),
             install_week: 3,
+            install_kind: "person",
         }
     }
 
@@ -132,6 +137,7 @@ mod tests {
         assert_eq!(r.properties["$geoip_disable"], true);
         assert_eq!(r.properties["$session_id"], "s");
         assert_eq!(r.properties["install_week"], 3);
+        assert_eq!(r.properties["install_kind"], "person");
         // Tests are debug builds, which never send, so they read as dev.
         assert_eq!(r.properties["channel"], "dev");
     }

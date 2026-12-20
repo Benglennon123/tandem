@@ -153,6 +153,7 @@ impl Worker {
                 version: self.version.clone(),
                 os_version: os_version(),
                 install_week: self.folder.install_week(),
+                install_kind: crate::install_kind::InstallKind::detect().name(),
             });
         }
         self.context.as_ref()

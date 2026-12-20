@@ -86,6 +86,13 @@ check-v8: seed
     cargo test -q -p tandem-codemode --features v8
     cargo test -q -p tandem-mcp --features code-mode
 
+# Mark this Mac as the maker's, so its tandem events say install_kind maker and
+# stay out of the count of people. Once per Mac. See docs/telemetry.md.
+telemetry-maker:
+    mkdir -p "$HOME/Library/Application Support/tandem"
+    touch "$HOME/Library/Application Support/tandem/maker"
+    @echo "This Mac now reports as install_kind maker."
+
 # Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs.
 flags-doc: seed
     cargo test -q -p tandem-core --lib flags::tests::write_doc -- --ignored --exact
