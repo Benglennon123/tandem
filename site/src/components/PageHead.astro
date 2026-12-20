@@ -1,13 +1,20 @@
 ---
 // The top of a page other than home: its name, a headline and what the page covers.
-interface Props { eyebrow: string; title: string; intro: string }
-const { eyebrow, title, intro } = Astro.props;
+// With `download`, a download button and a second link follow, for the landing pages.
+interface Props { eyebrow: string; title: string; intro: string; download?: { href: string; text: string } }
+const { eyebrow, title, intro, download } = Astro.props;
 ---
 <section class="head">
   <div class="wrap">
     <p class="eyebrow">{eyebrow}</p>
     <h1>{title}</h1>
     <p class="intro">{intro}</p>
+    {download && (
+      <div class="actions start">
+        <a class="button" href="/download">Download for Mac</a>
+        <a class="button quiet" href={download.href}>{download.text}</a>
+      </div>
+    )}
     <slot />
   </div>
 </section>
@@ -21,6 +28,7 @@ const { eyebrow, title, intro } = Astro.props;
     letter-spacing: -0.01em;
   }
   .intro { margin-bottom: 0; font-size: 18px; }
+  .start { justify-content: flex-start; margin-top: 32px; }
   @media (max-width: 860px) {
     .head { padding: 64px 0 32px; }
   }

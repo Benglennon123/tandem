@@ -1,0 +1,35 @@
+---
+// The memory figure for a landing page: the same cautious claim as /benchmarks and
+// /facts, from src/data/membench.json through lib/facts, with a link to the method.
+// Without a clear gap it says only where the measurements are.
+import { memoryClaim, memorySentence, toHtml, type Bench } from '../lib/facts';
+
+const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
+const bench = found[0] as Bench | undefined;
+const claim = memoryClaim(bench);
+// The facts type leaves out runs, which only this card shows.
+const rows = (bench?.browsers ?? []) as { browser: string; runs?: number }[];
+const reliefOff = rows.some((b) => b.browser === 'relief-off');
+const runs = Math.min(...rows.filter((b) => ['tandem', 'relief-off', 'chrome'].includes(b.browser)).map((b) => b.runs ?? 0));
+---
+<div class="fact">
+  {claim ? (
+    <>
+      <p class="figure">{claim.percent}%<span>less memory than Chrome</span></p>
+      <p class="line" set:html={toHtml(memorySentence(claim))} />
+      <p class="line">Same pages and fresh profiles in every browser, median of {runs} runs.{reliefOff ? ' This is the cautious figure, with tandem’s idle cache release turned off.' : ''}</p>
+    </>
+  ) : (
+    <p class="line">tandem is measured next to Chrome and other browsers under the same load.</p>
+  )}
+  <p class="line"><a href="/benchmarks">See every browser, the method and how to rerun it</a></p>
+</div>
+
+<style>
+  .fact { max-width: 620px; padding: 24px; background: var(--sheet); border-radius: var(--r-sheet); }
+  .figure { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; font: 400 clamp(40px, 6vw, 56px)/1 var(--serif); }
+  .figure span { font: 500 16px/1.3 var(--sans); color: var(--ink-2); }
+  .line { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .line + .line { margin-top: 12px; }
+  a, .line :global(a) { color: var(--ink); }
+</style>

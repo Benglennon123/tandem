@@ -1,19 +1,50 @@
 ---
-// tandem next to Zen, Arc and Chrome, feature by feature.
+// tandem next to Zen, Arc and Chrome, feature by feature, then what switching from Zen
+// means. Arc, Chrome and Safari each have a page of their own, linked below.
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
 import Browsers from '../components/Browsers.astro';
+import Points from '../components/Points.astro';
+import Related from '../components/Related.astro';
 import Closing from '../components/Closing.astro';
 import Footer from '../components/Footer.astro';
+
+const zen = [
+  { title: 'The same shape', text: 'Zen and tandem both have tabs in a sidebar, spaces, Essentials, split view and Glance.' },
+  { title: 'Chromium, not Firefox', text: 'Zen is built on Firefox and runs Firefox add-ons. tandem is built on Chromium and installs Chrome extensions from the Web Store.' },
+  { title: 'Mac only, on purpose', text: 'Zen runs on Mac, Windows and Linux. tandem is Mac only, with a native AppKit interface.' },
+  { title: 'Bring your history', text: 'tandem imports bookmarks and history from Zen. Zen translates pages on your Mac, and tandem doesn’t translate yet.' },
+];
 ---
 <Base
   title="tandem compared with Zen, Arc and Chrome"
-  description="What tandem has next to Zen, Arc and Chrome, feature by feature, and what it doesn't have yet."
+  description="tandem next to Zen, Arc and Chrome on the Mac, feature by feature: sidebar tabs, spaces, extensions, passwords and agents, and what tandem doesn't have yet."
 >
   <Nav />
   <main>
+    <PageHead
+      eyebrow="Compare"
+      title="tandem next to Zen, Arc and Chrome."
+      intro="The sidebar, spaces and calm you liked in Zen and Arc, on Chromium, with room for your agents. And a plain list of what isn't there yet."
+    />
     <Browsers />
+    <Points
+      id="zen"
+      eyebrow="Coming from Zen"
+      title="A Zen alternative on Chromium."
+      intro="Zen and tandem share an idea of what a calm browser looks like. The difference is mostly the engine underneath."
+      points={zen}
+    >
+      <p class="more">Zen is in the same memory run as tandem and Chrome. <a href="/benchmarks">See the benchmarks</a>.</p>
+    </Points>
+    <Related />
     <Closing />
   </main>
   <Footer />
 </Base>
+
+<style>
+  .more { margin: 32px 0 0; font-size: 15px; color: var(--ink-2); }
+  .more a { color: var(--ink); }
+</style>

@@ -9,11 +9,14 @@ export function pagePath(file: string): string | null {
   return `/${name.replace(/\/index$/, '')}`;
 }
 
-/** A sitemap listing every path under `site`. */
-export function sitemap(site: URL, paths: string[]): string {
+/** A sitemap listing every path under `site`, with the date each last changed where known. */
+export function sitemap(site: URL, paths: string[], updated: Record<string, string> = {}): string {
   const urls = [...paths]
     .sort()
-    .map((path) => `  <url><loc>${new URL(path, site).href}</loc></url>`)
+    .map((path) => {
+      const lastmod = updated[path] ? `<lastmod>${updated[path]}</lastmod>` : '';
+      return `  <url><loc>${new URL(path, site).href}</loc>${lastmod}</url>`;
+    })
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }

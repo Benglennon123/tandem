@@ -1,0 +1,69 @@
+---
+// For people looking for a lightweight, low-memory or fast browser for the Mac, or one
+// that blocks ads. The memory figure comes from lib/facts, the speed points from the
+// shipped features listed in components/Speed.astro.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Points from '../components/Points.astro';
+import MemoryFact from '../components/MemoryFact.astro';
+import Related from '../components/Related.astro';
+import Closing from '../components/Closing.astro';
+import Footer from '../components/Footer.astro';
+
+const light = [
+  { title: 'Idle tabs give their memory back', text: 'A tab you haven’t looked at for 10 minutes unloads. Switch back and you see it as you left it straight away, while it wakes.' },
+  { title: 'Caches freed when you step away', text: 'After 10 seconds with no typing, clicking or loading, tandem hands back memory it was holding for speed.' },
+  { title: 'Ads and trackers blocked', text: 'Every tab blocks them out of the box, so pages fetch and run less.' },
+  { title: 'Native chrome', text: 'The window, sidebar and menus are AppKit. Only your pages run in Chromium.' },
+];
+
+const fast = [
+  { title: 'Links render while you point at them', text: 'Rest the pointer on a link and tandem renders the page out of sight. By the time you click, it is there.' },
+  { title: 'Searches load as you type', text: 'When the search engine suggests what you are typing, the results start loading before you press Return.' },
+  { title: 'The command bar works ahead', text: 'Type the start of a site you visit often and it loads behind the bar, so Return just shows it.' },
+  { title: 'Tabs come back at once', text: 'Hover a sidebar row and the tab gets ready before you press.' },
+];
+
+const blocking = [
+  { title: 'On in every tab', text: 'Ads and trackers are blocked in every tab and popup, with the EasyList and EasyPrivacy lists. Nothing to install.' },
+  { title: 'Off for one site when you need it', text: 'If a site breaks, turn blocking off for it from the tab menu or the command bar.' },
+  { title: 'Private windows', text: 'Nothing in a private window is saved, and agents can’t see it.' },
+  { title: 'What tandem sends', text: 'Anonymous usage and crash reports, never with URLs or what you type. Turn them off in Settings, Privacy. <a href="/privacy">The privacy policy</a>.' },
+];
+
+const tradeoffs = [
+  { title: 'Rendering ahead costs a little', text: 'A page loaded while you point at a link uses memory and data, and is thrown away if you don’t click.' },
+  { title: 'Measured at 10 tabs so far', text: 'The published run stops at 10 tabs. A longer run on a real Mac comes next, and the benchmarks page will show it.' },
+  { title: 'An early alpha', text: 'Fast and light is the aim, and things will still break. <a href="/compare">See what isn’t there yet</a>.' },
+];
+---
+<Base
+  title="tandem, a lightweight and fast browser for Mac"
+  description="tandem is a Mac browser that stays light on memory and gets pages ready before you click. It unloads idle tabs and blocks ads and trackers. Measured against Chrome, free and open source."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="Lightweight browser"
+      title="A Mac browser that stays light and feels instant."
+      intro="tandem uses less memory than Chrome in a benchmark you can rerun. It unloads tabs you leave alone, frees its caches when you step away and blocks ads and trackers in every tab. Pages you are about to open render before you click. It is free, open source and an early alpha."
+      download={{ href: '/benchmarks', text: 'See the benchmarks' }}
+    />
+    <section id="memory">
+      <div class="wrap">
+        <p class="eyebrow chapter">Memory</p>
+        <h2>Light on memory, with the numbers.</h2>
+        <p class="intro">Every browser gets the same pages, a fresh profile and the same window. Chrome, Edge, Brave, Firefox and Zen are in the same run.</p>
+        <MemoryFact />
+      </div>
+    </section>
+    <Points id="light" eyebrow="How it stays light" title="Memory you get back." points={light} />
+    <Points id="fast" eyebrow="Speed" title="Pages ready before you ask." points={fast} />
+    <Points id="ad-blocker" eyebrow="Ad blocker" title="Ads and trackers blocked, built in." points={blocking} />
+    <Points id="tradeoffs" eyebrow="Trade-offs" title="What to know." points={tradeoffs} />
+    <Related />
+    <Closing />
+  </main>
+  <Footer />
+</Base>

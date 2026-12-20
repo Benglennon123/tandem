@@ -7,11 +7,20 @@ import { repo } from '../lib/links';
     <span>tandem</span>
     <span>A fast, light browser for your Mac.</span>
     <span class="links"><a href={repo}>GitHub</a><a href="/facts">Facts</a><a href="/privacy">Privacy</a></span>
+    <nav class="links more" aria-label="More about tandem">
+      <a href="/compare">Compare</a>
+      <a href="/arc-alternative">Arc alternative</a>
+      <a href="/chrome-alternative">Chrome alternative</a>
+      <a href="/safari-alternative">Safari alternative</a>
+      <a href="/lightweight-browser">Lightweight browser</a>
+      <a href="/benchmarks">Benchmarks</a>
+    </nav>
   </div>
 </footer>
 
 <style>
   footer { padding: 32px 0 48px; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 13px; }
   .links { display: flex; gap: 20px; }
+  .more { flex-basis: 100%; flex-wrap: wrap; gap: 8px 20px; }
   .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 </style>

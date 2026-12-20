@@ -1,5 +1,5 @@
 ---
-// tandem next to the browsers people switch from: Zen, Arc and Chrome. Honest about what tandem lacks.
+// The feature table: tandem next to the browsers people switch from: Zen, Arc and Chrome. Honest about what tandem lacks.
 // tandem cells come from the app (crates/tandem-ui-mac, docs/media.md). Others were checked in November 2026.
 const columns = ['tandem', 'Zen', 'Arc', 'Chrome'];
 
@@ -26,7 +26,7 @@ const groups: Group[] = [
   {
     title: 'Still to come in tandem',
     rows: [
-      { label: 'Extensions', cells: ['Not yet', 'Firefox add-ons', 'Chrome Web Store', 'Chrome Web Store'], gap: true },
+      { label: 'Extensions', cells: ['Chrome Web Store, no buttons or popups yet', 'Firefox add-ons', 'Chrome Web Store', 'Chrome Web Store'], gap: true },
       { label: 'Passkeys from your Mac', cells: ['Not yet, waiting on Apple', 'iCloud Keychain', 'iCloud Keychain', 'iCloud Keychain'], gap: true },
       { label: 'Fills saved passwords', cells: ['Not yet. Paste from Passwords', 'Yes', 'Yes', 'Yes'], gap: true },
       { label: 'Netflix and Spotify', cells: ['Not yet', 'Yes', 'Yes', 'Yes'], gap: true },
@@ -47,9 +47,8 @@ const groups: Group[] = [
 ---
 <section id="browsers">
   <div class="wrap">
-    <p class="eyebrow">Compare</p>
-    <h2>tandem next to Zen, Arc and Chrome.</h2>
-    <p class="intro">The sidebar, spaces and calm you liked in Zen and Arc, on Chromium, with room for your agents. And a plain list of what isn't there yet.</p>
+    <p class="eyebrow chapter">Feature by feature</p>
+    <h2>What each browser has.</h2>
     <div class="scroll">
       <table>
         <thead><tr><th></th>{columns.map((c, i) => <th scope="col" class={i === 0 ? 'us' : undefined}>{c}</th>)}</tr></thead>
