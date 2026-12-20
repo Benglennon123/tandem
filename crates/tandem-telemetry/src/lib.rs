@@ -23,6 +23,7 @@ mod errors;
 mod event;
 mod exit;
 pub mod feedback;
+mod install_kind;
 mod perf;
 mod scrub;
 mod sender;

@@ -19,8 +19,13 @@ import urllib.request
 HOST = os.environ.get("POSTHOG_HOST", "https://eu.posthog.com")
 PROJECT = os.environ.get("POSTHOG_PROJECT")
 
-# Every query counts release builds only. Swap to 'dev' to see our own.
-RELEASE = "properties.channel = 'release'"
+# Every query counts people on release builds only: not the maker's Macs, test
+# runs or CI runners. Events from before install_kind existed count as people.
+# Swap channel to 'dev', or install_kind to 'maker', to see our own.
+RELEASE = (
+    "properties.channel = 'release'"
+    " AND coalesce(properties.install_kind, 'person') = 'person'"
+)
 
 INSIGHTS = [
     (
