@@ -1,0 +1,35 @@
+---
+// One real run, as a video: Claude Code tests a sign-up form in its own tab while
+// you review a pull request. Made by scripts/demo/ in the repo, from one take at
+// real speed. Click to play: it never autoplays and loads nothing until then.
+import { getImage } from 'astro:assets';
+import poster from '../assets/screens/demo-poster.png';
+
+const still = await getImage({ src: poster, width: 1280, format: 'webp' });
+---
+<section id="demo">
+  <div class="wrap">
+    <p class="eyebrow chapter">One real run</p>
+    <h2>Claude works. You keep working.</h2>
+    <p class="intro">You ask Claude Code to check sign-up on your local app, then go back to a pull request. Claude tests it in its own tab and asks before it creates the account. One take, at real speed.</p>
+    <figure class="card">
+      <video
+        controls
+        muted
+        playsinline
+        preload="none"
+        poster={still.src}
+        width="1280"
+        height="1128"
+        aria-label="Claude Code in a terminal is asked to check sign-up on localhost. In tandem below, Claude opens its own tab while you review a pull request. You click Claude's tab, allow each Create account click, and Claude reports back in the terminal."
+      >
+        <source src="/demo/claude-tests-sign-up.mp4" type="video/mp4" />
+      </video>
+    </figure>
+  </div>
+</section>
+
+<style>
+  figure { margin: 40px 0 0; padding: 0; overflow: hidden; }
+  video { display: block; width: 100%; height: auto; }
+</style>
