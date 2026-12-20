@@ -44,7 +44,7 @@ These need a person: a real account, a macOS sheet or panel, a device, or an eye
 
 It also checks the release itself: the code signature, Gatekeeper and the notarization staple on the app and the disk image, that the disk image holds the update's app, the team and hardened runtime on every part, each process's entitlements, Info.plist's version, feed and update key, and the appcast's newest entry, lengths and EdDSA signatures. Once the release is published and latest, it follows the site's update and download URLs too. The launch line is `scripts/dev/launch-test.sh` on 3 tabs.
 
-Run the parts on this Mac with `scripts/release/release-check.py`, `scripts/check/release-smoke.py --app <tandem.app>` and `scripts/release/update-check.sh`. The update check changes the shared `com.tandem-browser.tandem` defaults for its run and puts them back, so run it only on a runner unless you mean to.
+Run the parts on this Mac with `scripts/release/release-check.py`, `scripts/check/release-smoke.py --app <tandem.app>` and `scripts/release/update-check.sh`. The update check changes the shared `com.tandem-browser.tandem` defaults for its run and puts them back. An installed tandem checks for updates every hour and would read the test feed, so the check refuses to start while tandem runs. Run it on a runner unless you mean to.
 
 ## Before you start
 
