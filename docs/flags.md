@@ -72,7 +72,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_KEY_TEST_DROP` | `this-mac` or `all`: deletes those copies of the test key at launch, for `password-key-check.py --icloud`. Only in a build made with `TANDEM_KEY_TEST`. It never touches another item. | Deletes nothing | `crates/tandem-engine-cef/src/keychain/test_key.rs` |
 | `TANDEM_PROBE_DIR` | Writes each window as a PNG, and `probe.json`, to this folder after launch. | No probe | `crates/tandem-ui-mac/src/mac/probe.rs` |
 | `TANDEM_TYPE_SCRIPT` | Types each line of this file into the command bar and presses Return. | No probe | `crates/tandem-ui-mac/src/mac/controller/type_probe.rs` |
-| `TANDEM_INSTANT_DRIVER` | Listens on this socket for the instant benchmark's acts: the command bar and switching tabs. | No driver | `crates/tandem-ui-mac/src/mac/controller/instant_driver.rs` |
+| `TANDEM_INSTANT_DRIVER` | Listens on this socket for the instant benchmark's and the README demo's acts: the command bar, switching tabs and the pointer on the chrome. | No driver | `crates/tandem-ui-mac/src/mac/controller/instant_driver/mod.rs` |
 | `TANDEM_BENCH_WINDOW` | Fixes the first window's size, such as `1280x820`, and keeps it out of the saved frame. | The saved frame | `crates/tandem-ui-mac/src/model/windows.rs` |
 | `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief/mod.rs` |
 | `TANDEM_BENCH_OFF_SCREEN` | With a background launch, puts the first window far off screen instead of in front of other apps. | Off | `apps/tandem-shell/src/unattended.rs` |

@@ -95,7 +95,7 @@ pub(crate) fn click(view: &NSView, at: NSPoint, secondary: bool) -> bool {
 }
 
 /// The nearest [`EventView`] at or above `view`.
-fn event_view_above(view: &NSView) -> Option<Retained<EventView>> {
+pub(crate) fn event_view_above(view: &NSView) -> Option<Retained<EventView>> {
     let mut at: Option<Retained<NSView>> = Some(view.retain());
     while let Some(v) = at {
         // SAFETY: reads the view's own superview on the main thread.

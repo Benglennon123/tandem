@@ -29,6 +29,13 @@
 //! as the toolbar buttons and their shortcuts do. A select of a tab that loaded
 //! again under the resting pointer replies `ok <epoch ms>
 //! ahead <frame epoch ms>`.
+//!
+//! The demo recording (`scripts/demo/`) also works the chrome as a pointer
+//! would. See [`pointer`]: `where <text>` replies `ok <epoch ms> at <x> <y>` with
+//! the middle of the first tab row whose URL contains `<text>`, or of the
+//! approval's Allow button for `where allow`. `move <x> <y>`, `down <x> <y>` and
+//! `up <x> <y>` send a pointer event to the chrome view under that window point.
+//! Window points start at the top left of the window's content.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -41,6 +48,8 @@ use tandem_responsiveness::recorder;
 use crate::model::UnloadReason;
 
 use super::*;
+
+mod pointer;
 
 /// The variable naming the socket.
 const DRIVER_VAR: &str = "TANDEM_INSTANT_DRIVER";
@@ -59,6 +68,8 @@ enum Act {
     Back,
     Forward,
     Covered(f64),
+    Where(String),
+    Pointer(Pointer, f64, f64),
 }
 
 /// Reads one line of the protocol. None for a line it does not know.
@@ -78,6 +89,10 @@ fn parse(line: &str) -> Option<Act> {
         "back" => Act::Back,
         "forward" => Act::Forward,
         "covered" => Act::Covered(rest.trim().parse().ok()?),
+        "where" => Act::Where(needs(rest)?),
+        "move" => pointer::parse(Pointer::Moved, rest)?,
+        "down" => pointer::parse(Pointer::Down, rest)?,
+        "up" => pointer::parse(Pointer::Up, rest)?,
         _ => return None,
     })
 }
@@ -243,6 +258,9 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
     if let Act::Covered(since) = act {
         return (covered_since(*since, at, uptime), None);
     }
+    if let Some(reply) = pointer::run(this, act) {
+        return (reply.replace("{at}", &format!("{at:.3}")), None);
+    }
     let covers = crate::mac::page_veil::frame_covers();
     let done = recorder::with_input(uptime, || {
         this.with_state(|s| match act {
@@ -305,7 +323,7 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 }
                 Ok("")
             }
-            Act::Covered(_) => Ok(""),
+            Act::Covered(_) | Act::Where(_) | Act::Pointer(..) => Ok(""),
         })
     });
     this.flush_requests();
@@ -390,6 +408,16 @@ mod tests {
         assert_eq!(parse("covered 12.5"), Some(Act::Covered(12.5)));
         assert_eq!(parse("back"), Some(Act::Back));
         assert_eq!(parse("forward\n"), Some(Act::Forward));
+        assert_eq!(
+            parse("where github.com"),
+            Some(Act::Where("github.com".into()))
+        );
+        assert_eq!(
+            parse("down 120 345.5\n"),
+            Some(Act::Pointer(Pointer::Down, 120.0, 345.5))
+        );
+        assert_eq!(parse("move 1"), None);
+        assert_eq!(parse("where"), None);
         assert_eq!(parse("covered x"), None);
         assert_eq!(parse("select"), None);
         assert_eq!(parse("jump"), None);
