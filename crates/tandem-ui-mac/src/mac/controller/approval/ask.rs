@@ -89,6 +89,15 @@ impl AskViews {
             .collect()
     }
 
+    /// Where `choice`'s button sits in the steps, if the ask shows it.
+    pub(in crate::mac::controller) fn spot(&self, choice: Choice) -> Option<Rect> {
+        self.spots
+            .borrow()
+            .iter()
+            .find(|(part, _)| *part == Part::Ask(choice))
+            .map(|(_, rect)| *rect)
+    }
+
     /// The ask's height across `width`, with the gap under it. Call after
     /// [`AskViews::set`].
     pub(in crate::mac::controller) fn height(&self, width: f64) -> f64 {

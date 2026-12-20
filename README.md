@@ -7,24 +7,20 @@
 
 # tandem
 
-**tandem, a Mac browser that feels instant.**
+**A Mac browser for you and your agents. Fast, light, and shared in plain view.**
 
-A Mac browser for me and my agents, built to make the web feel instant without eating all my memory.<br>
-It's early, and every change is measured to make it faster, lighter and cheaper.
+Your coding agent works in its own tab beside yours, with your logins. You see every step, it asks before anything it can't undo, and you can take over in one click.
+
+<img src="docs/readme/demo.gif" alt="Claude Code in a terminal is asked to check sign-up on localhost. In tandem below, Claude opens its own tab while the human keeps reviewing a pull request, then the human clicks Claude's tab, allows each Create account click, and Claude reports back in the terminal." width="100%">
 
 [Download the alpha](https://tandem-browser.com/download) · [For agents](#for-agents) · [Website](https://tandem-browser.com) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+
+If tandem is useful to you, a star helps other people find it.
 
 ![macOS](https://img.shields.io/badge/macOS-13%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
 ![Chromium](https://img.shields.io/badge/engine-Chromium-22201C?style=flat-square&labelColor=F4F1EA)
 ![MCP](https://img.shields.io/badge/agents-MCP-3A5BB8?style=flat-square&labelColor=F4F1EA)
 [![License](https://img.shields.io/badge/license-Apache%202.0-22201C?style=flat-square&labelColor=F4F1EA)](LICENSE)
-
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/hero-working-dark.28af71cf.webp">
-  <img src="site/src/assets/screens/hero-working-light.3dfc435a.webp" alt="tandem with Claude booking a table in its own tab. The sidebar shows the agent's tab under mine, and a panel lists each step it took, with a Take over button." width="100%">
-</picture>
 
 </div>
 

@@ -1,0 +1,101 @@
+---
+// One real run, as a video: Claude Code tests a sign-up form in its own tab while
+// you review a pull request. Made by scripts/demo/ in the repo, from one take at
+// real speed. It never autoplays and loads nothing until the play button is
+// pressed. A few lines of script start it, since a button over a video can't play
+// it without them.
+import { getImage } from 'astro:assets';
+import poster from '../assets/screens/demo-poster.png';
+
+const still = await getImage({ src: poster, width: 1280, format: 'webp' });
+---
+<section id="demo">
+  <div class="wrap">
+    <p class="eyebrow chapter">One real run</p>
+    <h2>Claude works. You keep working.</h2>
+    <p class="intro">You ask Claude Code to check sign-up on your local app, then go back to a pull request. Claude tests it in its own tab and asks before it creates the account. One take, at real speed.</p>
+    <figure class="player">
+      <div class="screen">
+        <video
+          muted
+          playsinline
+          preload="none"
+          poster={still.src}
+          width="1280"
+          height="1128"
+          aria-label="Claude Code in a terminal is asked to check sign-up on localhost. In tandem below, Claude opens its own tab while you review a pull request. You click Claude's tab, allow each Create account click, and Claude reports back in the terminal."
+        >
+          <source src="/demo/claude-tests-sign-up.mp4" type="video/mp4" />
+        </video>
+        <button class="play" type="button" aria-label="Play the run, 45 seconds">
+          <span class="pill">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor" /></svg>
+            <span class="label">Watch the run</span>
+            <span class="length">0:45</span>
+          </span>
+        </button>
+      </div>
+      <figcaption>Terminal on top, tandem below. No cuts, nothing sped up.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const player = document.querySelector('#demo .player');
+    const video = player.querySelector('video');
+    const play = player.querySelector('.play');
+    play.addEventListener('click', () => {
+      player.classList.add('playing');
+      video.controls = true;
+      video.play();
+    });
+    video.addEventListener('ended', () => {
+      player.classList.remove('playing');
+      video.controls = false;
+      play.querySelector('.label').textContent = 'Watch again';
+    });
+  })();
+</script>
+
+<style>
+  .player { max-width: 840px; margin: 40px auto 0; padding: 0; }
+  .screen {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sheet);
+    background: var(--bezel);
+    box-shadow: var(--shadow);
+  }
+  video { display: block; width: 100%; height: auto; }
+  .play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: color-mix(in srgb, var(--bezel) 45%, transparent);
+    cursor: pointer;
+    transition: background var(--base) var(--ease-out), opacity var(--base) var(--ease-out);
+  }
+  .play:hover { background: color-mix(in srgb, var(--bezel) 30%, transparent); }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 22px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 500 17px var(--sans);
+  }
+  .play:focus-visible .pill { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .length { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .playing .play { opacity: 0; pointer-events: none; }
+  figcaption { margin-top: 12px; color: var(--ink-3); font-size: 14px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) {
+    .play { transition: none; }
+  }
+</style>

@@ -384,9 +384,9 @@ pub const TYPE_SCRIPT: Flag = flag(
 pub const INSTANT_DRIVER: Flag = flag(
     "TANDEM_INSTANT_DRIVER",
     Kind::Hook,
-    "Listens on this socket for the instant benchmark's acts: the command bar and switching tabs.",
+    "Listens on this socket for the instant benchmark's and the README demo's acts: the command bar, switching tabs and the pointer on the chrome.",
     Unset::Means("No driver"),
-    "crates/tandem-ui-mac/src/mac/controller/instant_driver.rs",
+    "crates/tandem-ui-mac/src/mac/controller/instant_driver/mod.rs",
 );
 /// The memory benchmark's window size.
 pub const BENCH_WINDOW: Flag = flag(
