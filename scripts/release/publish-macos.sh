@@ -99,7 +99,9 @@ upload_missing() {
   done
 }
 
-upload_missing "${files[@]}"
+# The feed goes up with the rest: release-smoke checks it in the draft. A draft is never
+# latest, and the site serves the feed from latest, so no copy sees it before publishing.
+upload_missing "${files[@]}" "$appcast"
 
 # The draft's tandem must launch on macOS 15 and the newest, and pass every release
 # check a machine can do, before anyone gets it. launch-check and release-smoke run on
@@ -141,8 +143,6 @@ done
 [[ $failed == 0 ]] || exit 1
 echo "$tag launched and passed release-smoke on every runner" >&2
 
-# The feed goes last, once every file it names is up and the build launches.
-upload_missing "$appcast"
 gh release edit "$tag" --repo "$repo" --notes-file "$body" --draft=false --latest >/dev/null
 echo "published $tag on $repo" >&2
 
