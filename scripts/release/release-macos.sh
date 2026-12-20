@@ -140,6 +140,11 @@ if [[ ! -s "$marker" ]] || ! grep -q 'ffmpeg_branding=Chromium' "$marker" \
   echo "H.264 or AAC decoders." >&2
   exit 1
 fi
+# A real release carries every patch in this checkout. 0.2.6 shipped a CEF built
+# before patches 0017 to 0020, so its Bluetooth fix never reached anyone.
+if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
+  scripts/release/check-cef-patches.sh "$cef_root/$cef_version/cef_macos_aarch64"
+fi
 dmg="$(CEF_PATH="$cef_root" TANDEM_VERSION="$version" TANDEM_UPDATES="$updates" TANDEM_RELEASE_SIGN="$sign" \
   scripts/release/make-dmg-macos.sh "$out")"
 app="$out/dmg-app/tandem-shell.app"
