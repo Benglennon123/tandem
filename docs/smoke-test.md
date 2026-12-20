@@ -4,6 +4,48 @@ A 10 minute check of a new build on real sites, before you dogfood it. It covers
 
 Agents never run this. They build, then ask the human to run it, or the items a change touches.
 
+For a release, the `release-smoke` workflow checks on a GitHub macOS runner what a machine can, and a person checks only [Release, by hand](#release-by-hand). Run the whole list for a big change to the shell, the engine or the session.
+
+## Release, by hand
+
+These need a person: a real account, a macOS sheet or panel, a device, or an eye on the screen. Run them on the release build after `release-smoke` is green.
+
+- 1, Google sign-in. Needs a real account, and Google challenges a datacenter address.
+- 3, Sign in with Apple. Needs an Apple Account.
+- 4, Passkey. The macOS passkey sheet and Bluetooth.
+- 6, Camera and mic. Devices and the macOS prompt.
+- 7, Location. The macOS location prompt.
+- 8, Notifications. The prompt and a macOS notification.
+- 10, Upload. The macOS open panel.
+- 14, Print. The macOS print dialog.
+- 17, Agent tab and takeover. The click that takes over and Hand back. The runner checks the agent tab.
+- 22, Quit and relaunch. Cmd+Q, zoom and a second space's sign-in. The runner checks the tabs and a sign-in come back.
+
+## On the runner
+
+`release-smoke` runs on the release, published or draft, with `gh workflow run release-smoke.yml -f tag=v<version>`. `just publish` starts it with `launch-check` and publishes only once both pass. It drives the app only through its agent tools, its log and its files, since a release has no debugging port and nothing may press keys or click on the desktop. Pages come from a local server unless an item says real site. A real-site item never fails the run, and skips when the site treats a runner's address differently.
+
+| Item | The runner checks | Left for the full list |
+| --- | --- | --- |
+| 5 | VP9, AV1, AAC and MP3 clips play, muted. H.264 too, but it never plays in GitHub's VM, so there it can't fail the run. Real site: a YouTube video plays. YouTube asks a runner to sign in first, so there it skips | Sound, the tab's speaker, full screen, YouTube itself |
+| 9 | Real site. A consent banner draws, accepts and stays gone on reload, on Le Monde, else the BBC or Cookiebot. Banners follow the visitor's country, so on a US runner it may skip | The banner on Le Monde |
+| 12 | A download lands in Downloads with no dialog. An agent's download reads back | The toast, the downloads card and its ring |
+| 13 | A PDF opens in the tab, not as a download, locally and on w3.org | Scroll and zoom |
+| 16d, Ads and trackers | Tracker requests are cancelled by the blocker by default | The welcome step, the per-site switch, private windows |
+| 16f | The licenses page names every part | The Settings row and its links |
+| 16g | The release before updates to this one through Sparkle, from the delta, and keeps its tabs | The shelf button and Restart to update |
+| 17 | The agent's tab opens and the human's shown tab stays | Takeover, by hand |
+| 18 | `requestHuman` puts the tab in the needs-you state with its reason | The panel's look and Hand back |
+| 19 | The agent's tab gets the human's cookies, set by a local page | A real sign-in |
+| 20 | The agent takes the human's tab, scrolls it and gives it back | The panel |
+| 20e | A finished agent's tabs go to the human and stay open. A new session closes its own tab | The done look and replay |
+| 21 | `chrome://crash` shows "This page stopped working", tandem lives on and other tabs load | Try again |
+| 22 | After SIGTERM, a relaunch restores the human's tabs and the sign-in cookie, without agent tabs | Cmd+Q, zoom, spaces, by hand |
+
+It also checks the release itself: the code signature, Gatekeeper and the notarization staple on the app and the disk image, that the disk image holds the update's app, the team and hardened runtime on every part, each process's entitlements, Info.plist's version, feed and update key, and the appcast's newest entry, lengths and EdDSA signatures. Once the release is published and latest, it follows the site's update and download URLs too. The launch line is `scripts/dev/launch-test.sh` on 3 tabs.
+
+Run the parts on this Mac with `scripts/release/release-check.py`, `scripts/check/release-smoke.py --app <tandem.app>` and `scripts/release/update-check.sh`. The update check changes the shared `com.tandem-browser.tandem` defaults for its run and puts them back, so run it only on a runner unless you mean to.
+
 ## Before you start
 
 - Before a release, run `just site-everyday` and `just site-compat --mode on --mode chrome`, and read "Worse than Chrome" and "What sites ask of the browser" in each summary. See [site-compat.md](site-compat.md).

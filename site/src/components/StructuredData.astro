@@ -1,0 +1,7 @@
+---
+// schema.org JSON-LD for search engines and agents. Built by src/lib/structured-data.ts.
+import { jsonLd } from '../lib/structured-data';
+interface Props { data: object }
+const { data } = Astro.props;
+---
+<script is:inline type="application/ld+json" set:html={jsonLd(data)} />

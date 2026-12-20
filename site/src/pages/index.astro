@@ -9,6 +9,11 @@ import Features from '../components/Features.astro';
 import Faq from '../components/Faq.astro';
 import Closing from '../components/Closing.astro';
 import Footer from '../components/Footer.astro';
+import StructuredData from '../components/StructuredData.astro';
+import { siteFacts } from '../lib/site-facts';
+import { appGraph } from '../lib/structured-data';
+
+const { version } = await siteFacts();
 ---
 <Base
   title="tandem, an open source Mac browser that feels instant"
@@ -22,6 +27,7 @@ import Footer from '../components/Footer.astro';
     <Features />
     <Faq />
     <Closing />
+    <StructuredData data={appGraph(version)} />
   </main>
   <Footer />
 </Base>

@@ -47,3 +47,11 @@ test('every lastmod is a real date, not in the future, for a page that exists', 
     assert.ok(pages.has(path), `${path} has a date but no page`);
   }
 });
+
+test('robots.txt lets AI search crawlers in', () => {
+  const text = robots(site);
+  for (const bot of ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'Claude-User', 'Bingbot']) {
+    assert.match(text, new RegExp(`^User-agent: ${bot}$`, 'm'));
+  }
+  assert.doesNotMatch(text, /Disallow/);
+});

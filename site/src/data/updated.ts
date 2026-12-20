@@ -8,6 +8,7 @@ export const updated: Record<string, string> = {
   '/benchmarks': '2026-12-16',
   '/chrome-alternative': '2026-12-16',
   '/compare': '2026-12-16',
+  '/facts': '2026-12-16',
   '/how-it-works': '2026-12-13',
   '/lightweight-browser': '2026-12-16',
   '/privacy': '2026-12-13',

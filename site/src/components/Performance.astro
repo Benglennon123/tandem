@@ -5,7 +5,7 @@
 import LoadChart from './LoadChart.astro';
 
 import { repo } from '../lib/links';
-import { memoryClaim } from '../lib/memory';
+import { memoryClaim } from '../lib/facts';
 const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
 
 type Point = { tabs: number; mb: number; minMb: number; maxMb: number };
@@ -32,9 +32,9 @@ const rows = bench?.browsers ?? [];
 const ours = rows.find((r) => r.browser === 'tandem');
 const steps = ours?.steps.map((p) => p.tabs) ?? [];
 const at = (r: Row | undefined, tabs: number) => r?.steps.find((p) => p.tabs === tabs)?.mb;
-// The headline is the same cautious claim every page makes, from lib/memory.
+// The headline is the same cautious claim every page makes, from lib/facts.
 const claim = memoryClaim(bench);
-const less = claim?.less ?? 0;
+const less = claim?.percent ?? 0;
 const month = bench ? new Date(`${bench.date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 const sorted = [...rows].sort((a, b) => Number(b.browser === 'tandem') - Number(a.browser === 'tandem'));
 const idle = bench?.idleMinutes ?? [];
