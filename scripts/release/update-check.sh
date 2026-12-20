@@ -28,6 +28,14 @@ version="${3:?version}"
 keep="${4:-}"
 domain=com.tandem-browser.tandem
 
+# The feed override goes in the defaults every tandem.app shares. An installed tandem
+# checks every hour, so while this runs it could take the test feed and install the
+# build on trial. On a runner nothing else runs. On a Mac, quit tandem first.
+if pgrep -f '/tandem\.app/Contents/MacOS/tandem-shell( |$)' >/dev/null; then
+  echo "tandem is running and would read the test feed. Quit it first." >&2
+  exit 1
+fi
+
 dir="$(mktemp -d /tmp/tandem-update.XXXXXX)"
 mkdir -p "$dir/serve" "$dir/logs" "$dir/install"
 failures=0
@@ -43,11 +51,12 @@ cleanup() {
   [[ -n "$app_pid" ]] && kill -KILL "$app_pid" 2>/dev/null || true
   [[ -n "$server_pid" ]] && kill "$server_pid" 2>/dev/null || true
   [[ -n "$log_pid" ]] && kill "$log_pid" 2>/dev/null || true
-  # Puts back the human's update defaults, shared with an installed tandem.
+  # Puts back the human's update defaults, shared with an installed tandem. Import
+  # merges, so the domain is cleared first, or the test SUFeedURL would stay and the
+  # installed tandem would check a dead local feed from then on.
+  defaults delete "$domain" 2>/dev/null || true
   if [[ $had_defaults == 1 ]]; then
     defaults import "$domain" "$dir/defaults.plist"
-  else
-    defaults delete "$domain" 2>/dev/null || true
   fi
   if [[ -n "$keep" || $failures -gt 0 ]]; then echo "kept $dir"; else rm -rf "$dir"; fi
 }
