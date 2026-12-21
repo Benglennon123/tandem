@@ -39,7 +39,12 @@ thread_local! {
 /// thread, once the history writer exists.
 pub(crate) fn install(mtm: MainThreadMarker, reporter: ControlReporter) {
     let profile = tandem_core::paths::default_profile_dir();
-    let page = AgentsPage::new(mtm, profile, move |action| act(&reporter, action));
+    let page = AgentsPage::new(
+        mtm,
+        profile,
+        crate::agents::connect_setup(),
+        move |action| act(&reporter, action),
+    );
     PAGE.with(|p| *p.borrow_mut() = Some(page));
     // Every window's agents button shows whether an agent waits, new ones too.
     crate::chrome::with_every_window(|chrome| chrome.set_agents_need_you(NEEDS_YOU.get()));

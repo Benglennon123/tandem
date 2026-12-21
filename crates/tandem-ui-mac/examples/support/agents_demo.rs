@@ -4,6 +4,7 @@
 
 use std::time::{Duration, SystemTime};
 
+use crate::connect_demo;
 use tandem_core::agents::{AgentEvent, AgentNews};
 use tandem_core::trail::{Step, Target};
 use tandem_core::{AgentId, Control, TabId};
@@ -19,7 +20,25 @@ pub(crate) fn show(
 ) -> anyhow::Result<AgentsPage> {
     // Site rules go to a scratch profile, never the human's.
     let profile = std::env::temp_dir().join("tandem-agents-demo");
-    show_in(mtm, chrome, profile, false)
+    show_in(mtm, chrome, profile, None)
+}
+
+/// The page on Connect an agent, on a scratch Mac: `--demo connect`. Keep both while the
+/// page shows.
+pub(crate) fn connect(
+    mtm: objc2::MainThreadMarker,
+    chrome: &BrowserChrome,
+) -> anyhow::Result<(AgentsPage, tempfile::TempDir)> {
+    let dir = tempfile::tempdir()?;
+    let setup = connect_demo::setup(dir.path())?;
+    let page = AgentsPage::new(mtm, dir.path().to_owned(), setup, |_| {});
+    let view = AgentsView {
+        center: &AgentCenter::default(),
+        tab: &|_| None,
+        rules: &[],
+    };
+    page.show(chrome.cover_host(), &view);
+    Ok((page, dir))
 }
 
 /// The page on its Site rules, with two sample rules: `--demo site-rules`. Keep
@@ -40,7 +59,7 @@ pub(crate) fn site_rules(
         "Export is in the Download menu",
         RuleAuthor::Agent("claude".into()),
     )?;
-    let page = show_in(mtm, chrome, profile.path().to_owned(), true)?;
+    let page = show_in(mtm, chrome, profile.path().to_owned(), Some(Pick::Rules))?;
     Ok((page, profile))
 }
 
@@ -48,7 +67,7 @@ fn show_in(
     mtm: objc2::MainThreadMarker,
     chrome: &BrowserChrome,
     profile: std::path::PathBuf,
-    on_rules: bool,
+    pick: Option<Pick>,
 ) -> anyhow::Result<AgentsPage> {
     use anyhow::Context as _;
     let browser = chrome.browser().context("the chrome has no browser")?;
@@ -58,10 +77,13 @@ fn show_in(
         _ => anyhow::bail!("the demo has no agent tabs"),
     };
     let mut center = center(shop, login);
-    if on_rules {
-        center.choose(Pick::Rules);
+    if let Some(pick) = pick {
+        center.choose(pick);
     }
-    let page = AgentsPage::new(mtm, profile, |action| tracing::info!(?action, "pressed"));
+    let setup = connect_demo::setup(&profile)?;
+    let page = AgentsPage::new(mtm, profile, setup, |action| {
+        tracing::info!(?action, "pressed");
+    });
     let label = move |tab: TabId| {
         let t = browser.tab(tab)?;
         Some(TabLabel {

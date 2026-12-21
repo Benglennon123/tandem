@@ -13,11 +13,13 @@ use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{NSScrollView, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSSize};
+use tandem_connect::Setup;
 
 use super::super::pill::mark::MarkView;
 use super::super::rows::STATUS_DOT;
 use super::body::{Column, fill_body, rect};
 use super::chip::{Chip, ChipLook};
+use super::connect::Connect;
 use super::list::fill_list;
 use super::rules::Rules;
 use super::{AgentsAction, AgentsView};
@@ -65,12 +67,14 @@ pub(super) struct Page {
     done: ButtonViews,
     scroll: Retained<NSScrollView>,
     document: Retained<Flipped>,
-    empty: Retained<NSTextField>,
-    empty_line: Retained<NSTextField>,
     /// The site rules, in place of an agent's column while picked.
     rules: Rc<Rules>,
     /// The site rules show.
     on_rules: Cell<bool>,
+    /// Connecting agent apps, in place of an agent's column while picked.
+    connect: Rc<Connect>,
+    /// Connect an agent shows.
+    on_connect: Cell<bool>,
     /// What each row target does, from [`FIRST_ROW`].
     pub(super) presses: RefCell<Vec<AgentsAction>>,
     header: RefCell<Option<AgentHeader>>,
@@ -83,11 +87,14 @@ impl Page {
         mtm: MainThreadMarker,
         host: CoverHost,
         profile: &Path,
+        setup: Setup,
         on_action: Rc<dyn Fn(AgentsAction)>,
     ) -> Rc<Self> {
         let stage = Stage::new(mtm, Fill::Page);
         let rules = Rules::new(mtm, profile, &stage);
         stage.scroll_with(rules.scroll());
+        let connect = Connect::new(mtm, setup, &stage);
+        stage.scroll_with(connect.scroll());
         let ui = |s: &str, style, tint| label(mtm, s, style, Face::Ui, tint);
         let chip = |words: &str, look| Chip::new(mtm, &stage, words, look, false);
         let this = Rc::new(Self {
@@ -110,20 +117,10 @@ impl Page {
             done: stage.button(mtm, DONE, ButtonLook::Quiet, &stage),
             scroll: scroll_view(mtm),
             document: Flipped::new(mtm),
-            empty: label(
-                mtm,
-                "No agents yet",
-                text::DISPLAY,
-                Face::Display,
-                Color::Ink,
-            ),
-            empty_line: ui(
-                "When an agent connects to tandem, you see here what it does.",
-                text::BODY,
-                Color::Ink2,
-            ),
             rules,
             on_rules: Cell::new(false),
+            connect,
+            on_connect: Cell::new(false),
             presses: RefCell::new(Vec::new()),
             header: RefCell::new(None),
             confirming: Cell::new(false),
@@ -149,8 +146,6 @@ impl Page {
             &*this.facts,
             &*this.rule,
             &*this.ask,
-            &*this.empty,
-            &*this.empty_line,
         ] {
             this.stage.addSubview(view);
         }
@@ -244,6 +239,12 @@ impl Page {
             self.rules.refresh();
         }
         self.on_rules.set(on_rules);
+        let on_connect = view.center.on_connect();
+        // Read the apps' configs again each time it is picked, not on every redraw.
+        if on_connect && !self.on_connect.get() {
+            self.connect.refresh();
+        }
+        self.on_connect.set(on_connect);
         let (_, width) = self.columns();
         let body = body_rows(view.center, view.rules, SystemTime::now());
         let list_height = fill_list(&Column::new(self, &self.list, NAV), &rows);
@@ -263,10 +264,6 @@ impl Page {
         if let Some(head) = &header {
             self.show_head(head);
         }
-        let empty =
-            !on_rules && view.center.agents().is_empty() && view.center.earlier().is_empty();
-        self.empty.setHidden(!empty);
-        self.empty_line.setHidden(!empty);
         *self.header.borrow_mut() = header;
         self.layout();
     }
@@ -372,9 +369,11 @@ impl Page {
         ] {
             v.setHidden(!shown);
         }
-        let rules = (self.on_rules.get() && !shown)
-            .then(|| rect(x, top, w + space::S16, (size.height - top).max(0.0)));
-        self.rules.place(rules, w);
+        let pane = |on: bool| {
+            (on && !shown).then(|| rect(x, top, w + space::S16, (size.height - top).max(0.0)))
+        };
+        self.rules.place(pane(self.on_rules.get()), w);
+        self.connect.place(pane(self.on_connect.get()), w);
         let Some(head) = head else {
             self.mark.hide();
             for chip in [&self.halt, &self.stop, &self.confirm, &self.cancel] {
@@ -382,7 +381,7 @@ impl Page {
             }
             self.ask.setHidden(true);
             self.dot.setHidden(true);
-            return self.place_empty(x, w, size.height);
+            return;
         };
         self.mark
             .show(self.stage.mtm(), mark_for(&head.name), x, top, MARK);
@@ -450,17 +449,6 @@ impl Page {
                 text::SMALL.line,
             ));
         }
-    }
-
-    fn place_empty(&self, x: f64, w: f64, height: f64) {
-        let y = (height / 3.0).round();
-        self.empty.setFrame(rect(x, y, w, text::DISPLAY.line));
-        self.empty_line.setFrame(rect(
-            x,
-            y + text::DISPLAY.line + space::S8,
-            w,
-            text::BODY.line,
-        ));
     }
 }
 

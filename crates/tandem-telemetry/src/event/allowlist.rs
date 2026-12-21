@@ -57,6 +57,9 @@ pub(crate) fn strings_allowed() -> Vec<(&'static str, &'static str, Allowed)> {
             ]),
         ),
         ("agent_connected", "client", words(&CLIENTS)),
+        ("agent_setup", "client", words(&CLIENTS)),
+        ("agent_setup", "outcome", words(&super::SETUP_OUTCOMES)),
+        ("agent_setup", "place", words(&["welcome", "agents_page"])),
         ("agent_connected", "agent_session", Allowed::RandomId),
         ("agent_tool_called", "tool", Allowed::CodeName),
         ("agent_tool_called", "error", Allowed::CodeName),
@@ -294,6 +297,11 @@ mod tests {
             },
             Event::SettingChanged {
                 section: "appearance",
+            },
+            Event::AgentSetup {
+                client: "claude-code",
+                outcome: "connected",
+                place: "welcome",
             },
             Event::TailorSaved {
                 made_by: "you",

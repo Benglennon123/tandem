@@ -53,6 +53,7 @@ use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{NSButton, NSControl, NSTextField, NSView};
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
+use tandem_connect::Setup;
 use tandem_settings::{Settings, SettingsStore};
 
 use super::CoverHost;
@@ -90,6 +91,8 @@ pub(super) struct Prefs {
     on_open: RefCell<Option<OpenHook>>,
     /// Adds imported passwords to tandem's password store.
     on_passwords: RefCell<Option<PasswordsHook>>,
+    /// Where agent apps are and what connects them, once the app said.
+    agent_setup: RefCell<Option<Setup>>,
 }
 
 /// Adds imported passwords to tandem's password store and returns how many it took
@@ -136,6 +139,14 @@ impl Prefs {
     /// The hook that adds imported passwords, once the app set one.
     pub(super) fn passwords_hook(&self) -> Option<PasswordsHook> {
         self.on_passwords.borrow().clone()
+    }
+
+    /// How to connect agent apps. Before the app said, there is no command to give them.
+    pub(super) fn agent_setup(&self, home: &std::path::Path) -> Setup {
+        self.agent_setup.borrow().clone().unwrap_or_else(|| Setup {
+            env: tandem_connect::Env::new(home.to_owned()),
+            bridge: Err(tandem_connect::BridgeProblem::Missing),
+        })
     }
 
     /// Opens `url` in a tab. Opens nothing before the app set a hook.
@@ -476,6 +487,7 @@ impl SettingsUi {
             on_import: RefCell::new(None),
             on_open: RefCell::new(None),
             on_passwords: RefCell::new(None),
+            agent_setup: RefCell::new(None),
         });
         Self {
             cx: Cx::new(mtm, prefs, home, profile, None),
@@ -554,6 +566,11 @@ impl SettingsUi {
         + 'static,
     ) {
         *self.cx.prefs.on_passwords.borrow_mut() = Some(std::sync::Arc::new(hook));
+    }
+
+    /// Sets how the welcome connects agent apps.
+    pub fn set_agent_setup(&self, setup: Setup) {
+        *self.cx.prefs.agent_setup.borrow_mut() = Some(setup);
     }
 
     /// Sets how settings open a page in a tab, such as the open source licenses.

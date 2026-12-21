@@ -32,7 +32,15 @@ sequenceDiagram
 4. The shell checks that no other tandem owns the socket, starts CEF, and on CEF's ready hook starts the broker and the MCP server.
 5. When the browser quits, the socket goes away and agents disconnect.
 
-`tandem-mcp setup claude-code | claude-desktop | cursor | codex | print` points an agent tool at the bundled `tandem-mcp`. `just connect <client>` builds the bundle and runs it.
+### Connecting an agent app
+
+The welcome's last step and the agents page have a Connect button for Claude Code, Claude Desktop, Cursor and Codex. `tandem-mcp setup claude-code | claude-desktop | cursor | codex | print` does the same from a terminal, and `just connect <client>` builds the bundle and runs that. All of them use `tandem-connect`.
+
+- It changes only tandem's own entry in the app's config, and only on a press. The file keeps its other bytes, its permissions and any symlink to it. If the app writes the file at the same moment, tandem starts over from the new contents. A file that does not parse is left alone.
+- What a row says is read from the config each time. "Connected" means the entry runs this copy's `tandem-mcp`, on this app's socket, and the command is there. An entry for another copy, or for one that has moved, says so and offers to connect again.
+- The entry holds the app's path, wherever the app is. If tandem moves later, the agents page offers "Connect again". An update keeps the path.
+- From a disk image, or the read-only copy macOS runs of an app opened straight from Downloads, the path would soon be gone. tandem then says to drag it to Applications, and offers no button.
+- Claude Desktop and Cursor count as installed when their app is in `/Applications` or `~/Applications`. Claude Code and Codex can sit anywhere, so they count once they have left their own files: `~/.claude.json` and `~/.codex`.
 
 ## Code mode
 
