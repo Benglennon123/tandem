@@ -174,7 +174,7 @@ Anything in `TANDEM_CHROMIUM_SWITCHES` is added on top, except in a build with t
 | `blocking` | `ads_and_trackers` | On |
 | `replay` | `frames` | On |
 | `agents` | `keep_history` | On |
-| `links` | `from_other_apps` | Quick window |
+| `links` | `from_other_apps`, `rules` | Quick window, no rules |
 
 One flag hides in here. `PanelSettings::enabled` is `#[serde(skip)]` and set at launch from `TANDEM_WEB_PANELS`. It is never saved.
 

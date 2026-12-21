@@ -52,6 +52,41 @@ pub(super) fn updates(
     Ok(ui)
 }
 
+// Settings on the General pane with link rules, one of them for a space that is gone.
+pub(super) fn link_rules(
+    mtm: MainThreadMarker,
+    chrome: &BrowserChrome,
+) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
+    use tandem_settings::LinkSite;
+    use tandem_ui_mac::mac::SettingsUi;
+    use tandem_ui_mac::model::settings_page::SettingsPane;
+
+    let dir = std::env::temp_dir().join("tandem-link-rules-demo");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
+    let spaces = chrome.link_spaces();
+    let gone = tandem_core::SpaceKey::new();
+    let key = |i: usize| spaces.get(i).map_or(gone, |s| s.key);
+    let rules = [
+        ("github.com/work", key(1)),
+        ("mail.google.com", key(0)),
+        ("example.com", gone),
+    ]
+    .map(|(site, space)| LinkSite::parse(site).map(|site| (site, space)));
+    let mut store = tandem_settings::SettingsStore::open(&dir);
+    store
+        .update(|s| {
+            for (site, space) in rules.into_iter().flatten() {
+                s.links.rules.set(site, space);
+            }
+        })
+        .context("could not write the demo settings")?;
+    let ui = SettingsUi::new(mtm, store, dir.clone(), dir, |_| {});
+    ui.set_spaces_hook(move || spaces.clone());
+    ui.show_pane(chrome.cover_host(), SettingsPane::General);
+    Ok(ui)
+}
+
 // The welcome on its agents step, on a scratch Mac: `--demo welcome-agents`.
 pub(super) fn welcome_agents(
     mtm: MainThreadMarker,

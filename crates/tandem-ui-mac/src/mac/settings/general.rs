@@ -1,5 +1,5 @@
 //! The General pane: the default browser, the search engine, and where links
-//! from other apps open. The first two are sections the welcome shows too.
+//! from other apps open, with their rules. The first two are sections the welcome shows too.
 
 use std::rc::Rc;
 
@@ -9,6 +9,7 @@ use tandem_settings::OtherAppLinks;
 
 use super::default_browser::DefaultBrowserSection;
 use super::form::{Form, menu, select};
+use super::link_rules::LinkRulesSection;
 use super::search::SearchSection;
 use super::stack::Stack;
 use super::{Cx, Section};
@@ -24,11 +25,12 @@ pub(super) fn general(cx: &Rc<Cx>) -> Rc<dyn Section> {
             (None, DefaultBrowserSection::new(cx) as Rc<dyn Section>),
             (Some("Search"), SearchSection::new(cx)),
             (Some("Links"), LinksSection::new(cx)),
+            (None, LinkRulesSection::new(cx)),
         ],
     )
 }
 
-/// Where a link from another app opens.
+/// Where a link from another app opens when no rule covers it.
 struct LinksSection {
     cx: Rc<Cx>,
     form: Form,

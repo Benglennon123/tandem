@@ -21,6 +21,7 @@ mod appearance;
 mod archive;
 mod blocking;
 mod closed;
+mod link_rules;
 mod links;
 mod panels;
 mod replay;
@@ -39,6 +40,7 @@ pub use appearance::{
 pub use archive::AutoArchive;
 pub use blocking::BlockingSettings;
 pub use closed::KeepClosed;
+pub use link_rules::{LinkRule, LinkRules, LinkSite, NotASite};
 pub use links::{LinkSettings, OtherAppLinks};
 pub use panels::{
     DEFAULT_WIDTH as PANEL_DEFAULT_WIDTH, FLAG as PANELS_FLAG, MAX_PANELS,
@@ -79,7 +81,7 @@ pub struct Settings {
     pub uploads: UploadSettings,
     /// Whether agent tabs keep a replay.
     pub replay: ReplaySettings,
-    /// Where links from other apps open.
+    /// Where links from other apps open, and the rules that send some to a space.
     pub links: LinkSettings,
     /// Keyboard shortcuts moved from their defaults.
     pub shortcuts: ShortcutSettings,

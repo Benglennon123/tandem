@@ -463,6 +463,22 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.open_tab(url))
     }
 
+    /// Opens a link from another app as a tab in the space `key` names, and shows that
+    /// space. `None` when this window does not have it.
+    pub fn open_in_space(&self, key: tandem_core::SpaceKey, url: &str) -> Option<TabId> {
+        self.controller
+            .with_state(|s| s.open_in_space(key, url))
+            .flatten()
+    }
+
+    /// The window's spaces, for a link rule to name.
+    #[must_use]
+    pub fn link_spaces(&self) -> Vec<crate::model::link_rules::LinkSpace> {
+        self.controller
+            .with_state(|s| s.link_spaces())
+            .unwrap_or_default()
+    }
+
     /// Opens a link from another app in a quick window of its own, which can move
     /// into the active space as a tab. `front` shows it now, in front of other
     /// apps. Returns its window.

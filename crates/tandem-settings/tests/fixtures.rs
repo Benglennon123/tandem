@@ -10,6 +10,7 @@
 //!   auto-archive.
 //! - `04`: imports from every browser and `add_to_sidebar`.
 //! - `05`: adds telemetry, with usage turned off.
+//! - `06`: links from other apps as tabs, before link rules.
 //!
 //! A new section or version adds a fixture here.
 
@@ -19,8 +20,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tandem_settings::{
-    AgentAccent, AgentActivity, AutoArchive, Density, FILE_NAME, SearchEngine, Settings,
-    SettingsStore, SidebarSide, TelemetrySettings, Theme, VERSION,
+    AgentAccent, AgentActivity, AutoArchive, Density, FILE_NAME, OtherAppLinks, SearchEngine,
+    Settings, SettingsStore, SidebarSide, TelemetrySettings, Theme, VERSION,
 };
 
 fn fixtures() -> PathBuf {
@@ -62,6 +63,7 @@ fn every_fixture_is_tested() {
             "03-appearance-paper-and-ink.json",
             "04-all-browsers-imported.json",
             "05-telemetry-usage-off.json",
+            "06-links-as-tabs.json",
         ]
     );
 }
@@ -153,5 +155,15 @@ fn telemetry_switches_are_kept() {
     assert!(!s.telemetry.usage);
     assert!(s.telemetry.crash_reports);
     assert!(s.welcome.shown);
+    assert_eq!(resave(dir.path(), &mut store), s);
+}
+
+#[test]
+fn links_from_before_rules_keep_their_choice() {
+    let (dir, mut store) = open("06-links-as-tabs.json");
+    let s = store.get().clone();
+    assert_eq!(s.links.from_other_apps, OtherAppLinks::Tab);
+    assert!(s.links.rules.list().is_empty());
+    assert!(!s.blocking.ads_and_trackers);
     assert_eq!(resave(dir.path(), &mut store), s);
 }
