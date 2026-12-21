@@ -1,0 +1,551 @@
+Lets Chromium keep passkeys on this Mac with Touch ID, and only where the
+human asks for one.
+
+Chromium's Touch ID authenticator needs a keychain access group fixed at build
+time from Chrome's own team and bundle ID, which no other app can hold. It now
+uses the group the running app is signed with, the one ending in ".webauthn".
+An app signed without one, such as a dev build, has no Touch ID as before.
+This leaves Chromium's branding alone, so no other path or keychain item moves.
+
+Chromium starts a sign-in even in a hidden tab, so an agent's or a background
+tab could raise its dialog, and now a Touch ID prompt. Before a request starts,
+//content asks a hook. CEF sets it on the first "Tandem.setPasskeys". Passkeys
+are off in a tab until the embedder turns them on, and each request in a tab
+that is on is put to the embedder as "Tandem.passkeyAsked", answered before the
+event returns. No answer is a no. A refused page gets NotAllowedError at once.
+Turning a tab off ends the request it has. OnCancelRequest() does that directly:
+CancelAuthenticatorRequest() would start passkey autofill again.
+
+A passkey made in a private window outlives it. The secret that reads it was
+kept in the private profile when the main one had none yet, and was lost with
+the window. It now always comes from the main profile.
+
+The dialog says "This device" where it said "Your Chrome profile".
+
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+--- a/cef/BUILD.gn
++++ b/cef/BUILD.gn
+@@ -642,6 +642,8 @@ source_set("libcef_static") {
+     "libcef/browser/devtools/tandem_password_channel.h",
+     "libcef/browser/devtools/tandem_fedcm.cc",
+     "libcef/browser/devtools/tandem_fedcm.h",
++    "libcef/browser/devtools/tandem_webauthn.cc",
++    "libcef/browser/devtools/tandem_webauthn.h",
+     "libcef/browser/devtools/devtools_controller.h",
+     "libcef/browser/devtools/devtools_protocol_manager.cc",
+     "libcef/browser/devtools/devtools_protocol_manager.h",
+diff --git a/cef/libcef/browser/devtools/devtools_controller.h b/cef/libcef/browser/devtools/devtools_controller.h
+--- a/cef/libcef/browser/devtools/devtools_controller.h
++++ b/cef/libcef/browser/devtools/devtools_controller.h
+@@ -24,6 +24,8 @@ class CefDevToolsController : public content::DevToolsAgentHostClient {
+   friend class TandemPasswordChannel;
+   // tandem: answers the FedCM methods the same way.
+   friend class TandemFedCmChannel;
++  // tandem: and the passkey methods.
++  friend class TandemWebAuthnChannel;
+ 
+  public:
+   class Observer : public base::CheckedObserver {
+diff --git a/cef/libcef/browser/devtools/devtools_protocol_manager.cc b/cef/libcef/browser/devtools/devtools_protocol_manager.cc
+--- a/cef/libcef/browser/devtools/devtools_protocol_manager.cc
++++ b/cef/libcef/browser/devtools/devtools_protocol_manager.cc
+@@ -9,6 +9,7 @@
+ #include "cef/libcef/browser/devtools/devtools_controller.h"
+ #include "cef/libcef/browser/devtools/tandem_fedcm.h"
+ #include "cef/libcef/browser/devtools/tandem_password_channel.h"
++#include "cef/libcef/browser/devtools/tandem_webauthn.h"
+ #include "cef/libcef/browser/thread_util.h"
+ #include "content/public/browser/web_contents.h"
+ 
+@@ -134,6 +135,13 @@ bool CefDevToolsProtocolManager::SendDevToolsMessage(const void* message,
+     return true;
+   }
+ 
++  // tandem: the passkey methods, answered the same way.
++  if (TandemWebAuthnChannel::Handle(
++          devtools_controller_.get(), inspected_browser_->GetWebContents(),
++          std::string_view(static_cast<const char*>(message), message_size))) {
++    return true;
++  }
++
+   return devtools_controller_->SendDevToolsMessage(
+       std::string_view(static_cast<const char*>(message), message_size));
+ }
+diff --git a/cef/libcef/browser/devtools/tandem_webauthn.cc b/cef/libcef/browser/devtools/tandem_webauthn.cc
+new file mode 100644
+--- /dev/null
++++ b/cef/libcef/browser/devtools/tandem_webauthn.cc
+@@ -0,0 +1,157 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#include "cef/libcef/browser/devtools/tandem_webauthn.h"
++
++#include <optional>
++#include <utility>
++
++#include "base/functional/bind.h"
++#include "base/functional/callback.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/values.h"
++#include "cef/libcef/browser/devtools/devtools_controller.h"
++#include "chrome/browser/webauthn/authenticator_request_scheduler.h"
++#include "chrome/browser/webauthn/chrome_authenticator_request_delegate.h"
++#include "content/public/browser/tandem_webauthn_hook.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_user_data.h"
++
++namespace {
++
++// Whether a tab may use passkeys, and the question it is asking now.
++class PasskeyTab : public content::WebContentsUserData<PasskeyTab> {
++ public:
++  ~PasskeyTab() override = default;
++
++  bool enabled = false;
++  base::RepeatingCallback<void(const std::string&)> sink;
++  // The request being asked about. 0 for none.
++  int asking = 0;
++  bool allowed = false;
++
++ private:
++  friend class content::WebContentsUserData<PasskeyTab>;
++  explicit PasskeyTab(content::WebContents* contents)
++      : content::WebContentsUserData<PasskeyTab>(*contents) {}
++
++  WEB_CONTENTS_USER_DATA_KEY_DECL();
++};
++
++WEB_CONTENTS_USER_DATA_KEY_IMPL(PasskeyTab);
++
++int g_next_request = 1;
++
++std::string Json(const base::DictValue& value) {
++  std::string json;
++  base::JSONWriter::Write(value, &json);
++  return json;
++}
++
++// A protocol reply to |message_id|: |result|, or an error without one.
++std::string Reply(int message_id, std::optional<base::DictValue> result) {
++  base::DictValue message;
++  message.Set("id", message_id);
++  if (result) {
++    message.Set("result", std::move(*result));
++  } else {
++    base::DictValue error;
++    error.Set("code", -32000);
++    error.Set("message", "passkey call failed");
++    message.Set("error", std::move(error));
++  }
++  return Json(message);
++}
++
++// The hook //content asks before it starts a request.
++bool MayStart(content::WebContents* contents, bool quiet) {
++  PasskeyTab* tab = contents ? PasskeyTab::FromWebContents(contents) : nullptr;
++  if (!tab || !tab->enabled || !tab->sink) {
++    return false;
++  }
++  if (quiet) {
++    return true;
++  }
++  const int request = g_next_request++;
++  tab->asking = request;
++  tab->allowed = false;
++  base::DictValue params;
++  params.Set("request", request);
++  base::DictValue message;
++  message.Set("method", "Tandem.passkeyAsked");
++  message.Set("params", std::move(params));
++  // The embedder answers inside this call. A copy, since it may turn the tab
++  // off in the same breath.
++  auto sink = tab->sink;
++  sink.Run(Json(message));
++  const bool allowed =
++      tab->enabled && tab->allowed && tab->asking == request;
++  tab->asking = 0;
++  tab->allowed = false;
++  return allowed;
++}
++
++}  // namespace
++
++// static
++bool TandemWebAuthnChannel::Handle(CefDevToolsController* controller,
++                                   content::WebContents* contents,
++                                   std::string_view message) {
++  if (!controller || !contents ||
++      (message.find("\"Tandem.setPasskeys\"") == std::string_view::npos &&
++       message.find("\"Tandem.answerPasskey\"") == std::string_view::npos)) {
++    return false;
++  }
++  auto parsed = base::JSONReader::ReadDict(message, base::JSON_PARSE_RFC);
++  if (!parsed) {
++    return false;
++  }
++  const std::string* method = parsed->FindString("method");
++  if (!method) {
++    return false;
++  }
++  const int id = parsed->FindInt("id").value_or(0);
++  const base::DictValue* params = parsed->FindDict("params");
++  auto weak = controller->GetWeakPtr();
++
++  if (*method == "Tandem.setPasskeys") {
++    tandem_webauthn::MayStartHook() = &MayStart;
++    const bool enabled = params && params->FindBool("enabled").value_or(false);
++    PasskeyTab::CreateForWebContents(contents);
++    PasskeyTab* tab = PasskeyTab::FromWebContents(contents);
++    tab->enabled = enabled;
++    tab->sink = base::BindRepeating(&TandemWebAuthnChannel::Deliver, weak);
++    if (!enabled) {
++      if (ChromeAuthenticatorRequestDelegate* running =
++              AuthenticatorRequestScheduler::GetRequestDelegate(contents)) {
++        running->CancelForEmbedder();
++      }
++    }
++    base::DictValue result;
++    result.Set("passkeys", enabled);
++    Deliver(weak, Reply(id, std::move(result)));
++    return true;
++  }
++  if (*method == "Tandem.answerPasskey") {
++    PasskeyTab* tab = PasskeyTab::FromWebContents(contents);
++    const int request = params ? params->FindInt("request").value_or(0) : 0;
++    const bool ours = tab && request != 0 && tab->asking == request;
++    if (ours) {
++      tab->allowed = params->FindBool("allow").value_or(false);
++    }
++    Deliver(weak, Reply(id, ours ? std::make_optional(base::DictValue())
++                                 : std::nullopt));
++    return true;
++  }
++  return false;
++}
++
++// static
++void TandemWebAuthnChannel::Deliver(
++    base::WeakPtr<CefDevToolsController> controller,
++    const std::string& message) {
++  if (controller) {
++    controller->DeliverMessage(message);
++  }
++}
+diff --git a/cef/libcef/browser/devtools/tandem_webauthn.h b/cef/libcef/browser/devtools/tandem_webauthn.h
+new file mode 100644
+--- /dev/null
++++ b/cef/libcef/browser/devtools/tandem_webauthn.h
+@@ -0,0 +1,46 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#ifndef CEF_LIBCEF_BROWSER_DEVTOOLS_TANDEM_WEBAUTHN_H_
++#define CEF_LIBCEF_BROWSER_DEVTOOLS_TANDEM_WEBAUTHN_H_
++
++#include <string>
++#include <string_view>
++
++#include "base/memory/weak_ptr.h"
++
++class CefDevToolsController;
++
++namespace content {
++class WebContents;
++}
++
++// tandem: where a page may use passkeys, decided by the embedder. Chromium
++// starts a request in any visible tab, and a sign-in in a hidden one too, so
++// an agent's tab could raise its dialog or a Touch ID prompt. "Tandem."
++// methods are no protocol methods, and these are answered here without a
++// DevTools session, as patch 0016 answers the FedCM methods.
++//
++// Tandem.setPasskeys {enabled} turns passkeys on or off in the tab and answers
++// {passkeys}. They are off until it is sent. In a tab that is off every
++// request fails at once with NotAllowedError, and turning a tab off ends the
++// request it has, with its dialog or Touch ID prompt.
++//
++// In a tab that is on, each request that would show something first sends the
++// tab's controller observers Tandem.passkeyAsked {request}. The embedder must
++// answer with Tandem.answerPasskey {request, allow} before its observer
++// returns. No answer in that time is a no, so a page never waits on one.
++class TandemWebAuthnChannel {
++ public:
++  // Handles |message| if it calls one of the methods above. Returns false for
++  // any other message.
++  static bool Handle(CefDevToolsController* controller,
++                     content::WebContents* contents,
++                     std::string_view message);
++
++ private:
++  static void Deliver(base::WeakPtr<CefDevToolsController> controller,
++                      const std::string& message);
++};
++
++#endif  // CEF_LIBCEF_BROWSER_DEVTOOLS_TANDEM_WEBAUTHN_H_
+diff --git a/chrome/browser/webauthn/authenticator_request_dialog_controller.cc b/chrome/browser/webauthn/authenticator_request_dialog_controller.cc
+--- a/chrome/browser/webauthn/authenticator_request_dialog_controller.cc
++++ b/chrome/browser/webauthn/authenticator_request_dialog_controller.cc
+@@ -124,11 +124,8 @@ constexpr int GetMessageIdForTransportDescription(
+     case AuthenticatorTransport::kUsbHumanInterfaceDevice:
+       return IDS_WEBAUTHN_TRANSPORT_USB;
+     case AuthenticatorTransport::kInternal:
+-#if BUILDFLAG(IS_MAC)
+-      return IDS_WEBAUTHN_YOUR_CHROME_PROFILE;
+-#else
++      // tandem: "This device", not "Your Chrome profile".
+       return IDS_WEBAUTHN_TRANSPORT_INTERNAL;
+-#endif
+     case AuthenticatorTransport::kHybrid:
+       return IDS_WEBAUTHN_TRANSPORT_CABLE;
+     case AuthenticatorTransport::kDeprecatedAoa:
+diff --git a/chrome/browser/webauthn/authenticator_request_dialog_model.cc b/chrome/browser/webauthn/authenticator_request_dialog_model.cc
+--- a/chrome/browser/webauthn/authenticator_request_dialog_model.cc
++++ b/chrome/browser/webauthn/authenticator_request_dialog_model.cc
+@@ -109,9 +109,8 @@ std::u16string AuthenticatorRequestDialogModel::GetMechanismDescription(
+                                : IDS_WEBAUTHN_SOURCE_WINDOWS_HELLO;
+       break;
+     case device::AuthenticatorType::kTouchID:
+-      message = immediate_mode
+-                    ? IDS_PASSWORD_MANAGER_PASSKEY_FROM_CHROME_PROFILE
+-                    : IDS_WEBAUTHN_SOURCE_CHROME_PROFILE;
++      // tandem: "This device", not "Your Chrome profile".
++      message = IDS_WEBAUTHN_TRANSPORT_INTERNAL;
+       break;
+     case device::AuthenticatorType::kICloudKeychain:
+       message = immediate_mode
+diff --git a/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc b/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc
+--- a/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc
++++ b/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc
+@@ -70,6 +70,7 @@
+ #include "components/trusted_vault/frontend_trusted_vault_connection.h"
+ #include "components/user_prefs/user_prefs.h"
+ #include "components/webauthn/content/browser/immediate_request_rate_limiter.h"
++#include "content/public/browser/tandem_webauthn_hook.h"
+ #include "components/webauthn/core/browser/passkey_model.h"
+ #include "content/public/browser/authenticator_request_client_delegate.h"
+ #include "content/public/browser/browser_context.h"
+@@ -674,6 +675,17 @@ void ChromeAuthenticatorRequestDelegate::RegisterActionCallbacks(
+         &ChromeAuthenticatorRequestDelegate::OnPasswordSelected,
+         weak_ptr_factory_.GetWeakPtr()));
+   }
++  // tandem: the embedder turned passkeys off in this tab as the request was
++  // starting, before there was anything to cancel. The caller still uses
++  // |this|, so end it after.
++  if (tandem_webauthn::IsRefused(
++          content::WebContents::FromRenderFrameHost(GetRenderFrameHost()),
++          /*quiet=*/true)) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE,
++        base::BindOnce(&ChromeAuthenticatorRequestDelegate::CancelForEmbedder,
++                       weak_ptr_factory_.GetWeakPtr()));
++  }
+ }
+ 
+ void ChromeAuthenticatorRequestDelegate::ConfigureDiscoveries(
+@@ -1065,6 +1077,12 @@ void ChromeAuthenticatorRequestDelegate::OnCancelRequest() {
+   std::move(cancel_callback_).Run();
+ }
+ 
++void ChromeAuthenticatorRequestDelegate::CancelForEmbedder() {
++  if (cancel_callback_) {
++    OnCancelRequest();
++  }
++}
++
+ void ChromeAuthenticatorRequestDelegate::SetPasswordUIControllerForTesting(
+     std::unique_ptr<PasswordCredentialUIController> controller) {
+   password_ui_controller_ = std::move(controller);
+diff --git a/chrome/browser/webauthn/chrome_authenticator_request_delegate.h b/chrome/browser/webauthn/chrome_authenticator_request_delegate.h
+--- a/chrome/browser/webauthn/chrome_authenticator_request_delegate.h
++++ b/chrome/browser/webauthn/chrome_authenticator_request_delegate.h
+@@ -241,6 +241,11 @@ class ChromeAuthenticatorRequestDelegate
+   void OnStepTransition() override;
+   void OnCancelRequest() override;
+ 
++  // tandem: ends the request, and any dialog or Touch ID prompt it shows, when
++  // the embedder turns passkeys off in its tab. Destroys |this|, unless the
++  // request is still starting. RegisterActionCallbacks() then ends it.
++  void CancelForEmbedder();
++
+   // UiReadinessBarrier::Delegate:
+   void ShowUI(
+       device::FidoRequestHandlerBase::TransportAvailabilityInfo tai,
+diff --git a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
+--- a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
++++ b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
+@@ -81,6 +81,12 @@
+ #endif
+ 
+ #if BUILDFLAG(IS_MAC)
++#include <CoreFoundation/CoreFoundation.h>
++#include <Security/Security.h>
++
++#include "base/apple/foundation_util.h"
++#include "base/apple/scoped_cftyperef.h"
++#include "base/strings/sys_string_conversions.h"
+ #include "device/fido/mac/credential_metadata.h"
+ #endif
+ 
+@@ -192,6 +198,32 @@ void HideAndRestorePasskeys(
+   }
+ }
+ 
++#if BUILDFLAG(IS_MAC)
++// tandem: the keychain access group this app is signed with for passkeys, the
++// one ending in ".webauthn". Empty for an app signed without one.
++std::string SignedPasskeyKeychainGroup() {
++  base::apple::ScopedCFTypeRef<SecTaskRef> task(SecTaskCreateFromSelf(nullptr));
++  if (!task) {
++    return std::string();
++  }
++  base::apple::ScopedCFTypeRef<CFTypeRef> value(SecTaskCopyValueForEntitlement(
++      task.get(), CFSTR("keychain-access-groups"), nullptr));
++  CFArrayRef groups = base::apple::CFCast<CFArrayRef>(value.get());
++  if (!groups) {
++    return std::string();
++  }
++  for (CFIndex i = 0; i < CFArrayGetCount(groups); ++i) {
++    CFStringRef group =
++        base::apple::CFCast<CFStringRef>(
++            static_cast<CFTypeRef>(CFArrayGetValueAtIndex(groups, i)));
++    if (group && CFStringHasSuffix(group, CFSTR(".webauthn"))) {
++      return base::SysCFStringRefToUTF8(group);
++    }
++  }
++  return std::string();
++}
++#endif  // BUILDFLAG(IS_MAC)
++
+ }  // namespace
+ 
+ ChromeWebAuthenticationDelegate::ChromeWebAuthenticationDelegate() = default;
+@@ -393,6 +425,16 @@ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
+     Profile* profile) {
+   constexpr char kKeychainAccessGroup[] =
+       MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING ".webauthn";
++  // tandem: the embedder signs the app, so its group is known only at run time.
++  // Without one Chromium's own stays, which the app does not hold, so Touch ID
++  // is unavailable.
++  std::string keychain_access_group = SignedPasskeyKeychainGroup();
++  if (keychain_access_group.empty()) {
++    keychain_access_group = kKeychainAccessGroup;
++  }
++  // tandem: a passkey made in a private window outlives it, so the secret that
++  // reads it must too. An off the record profile forgets a secret it makes.
++  profile = profile->GetOriginalProfile();
+ 
+   std::string metadata_secret = profile->GetPrefs()->GetString(
+       webauthn::pref_names::kWebAuthnTouchIdMetadataSecretPrefName);
+@@ -405,7 +447,7 @@ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
+   }
+ 
+   return TouchIdAuthenticatorConfig{
+-      .keychain_access_group = kKeychainAccessGroup,
++      .keychain_access_group = std::move(keychain_access_group),
+       .metadata_secret = std::move(metadata_secret)};
+ }
+ 
+diff --git a/content/browser/webauth/authenticator_common_impl.cc b/content/browser/webauth/authenticator_common_impl.cc
+--- a/content/browser/webauth/authenticator_common_impl.cc
++++ b/content/browser/webauth/authenticator_common_impl.cc
+@@ -64,6 +64,7 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/content_browser_client.h"
+ #include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/tandem_webauthn_hook.h"
+ #include "content/public/browser/web_authentication_delegate.h"
+ #include "content/public/browser/web_authentication_request_proxy.h"
+ #include "content/public/browser/web_contents.h"
+@@ -1169,9 +1170,13 @@ void AuthenticatorCommonImpl::MakeCredential(
+     return;
+   }
+ 
+-  if (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
+-      GetContentClient()->browser()->ShouldDisallowCredentialRequest(
+-          WebContents::FromRenderFrameHost(GetRenderFrameHost()))) {
++  // tandem: only where the embedder says the human asked.
++  if (tandem_webauthn::IsRefused(
++          WebContents::FromRenderFrameHost(GetRenderFrameHost()),
++          /*quiet=*/false) ||
++      (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
++       GetContentClient()->browser()->ShouldDisallowCredentialRequest(
++           WebContents::FromRenderFrameHost(GetRenderFrameHost())))) {
+     req_state_->request_outcome = MakeCredentialOutcome::kBlockedByEmbedder;
+     CompleteMakeCredentialRequest(
+         blink::mojom::AuthenticatorStatus::NOT_ALLOWED_ERROR);
+@@ -1713,9 +1718,15 @@ void AuthenticatorCommonImpl::GetCredential(
+     return;
+   }
+ 
+-  if (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
+-      GetContentClient()->browser()->ShouldDisallowCredentialRequest(
+-          WebContents::FromRenderFrameHost(GetRenderFrameHost()))) {
++  // tandem: only where the embedder says the human asked. Passkey
++  // autofill shows nothing until the human picks one, so it only needs a tab
++  // that is on.
++  if (tandem_webauthn::IsRefused(
++          WebContents::FromRenderFrameHost(GetRenderFrameHost()),
++          /*quiet=*/options->mediation == Mediation::CONDITIONAL) ||
++      (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
++       GetContentClient()->browser()->ShouldDisallowCredentialRequest(
++           WebContents::FromRenderFrameHost(GetRenderFrameHost())))) {
+     req_state_->request_outcome = GetAssertionOutcome::kBlockedByEmbedder;
+     CompleteGetAssertionRequest(
+         blink::mojom::AuthenticatorStatus::NOT_ALLOWED_ERROR);
+@@ -1806,9 +1817,13 @@ void AuthenticatorCommonImpl::GetPasswordOnlyCredential(
+     return;
+   }
+ 
+-  if (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
+-      GetContentClient()->browser()->ShouldDisallowCredentialRequest(
+-          WebContents::FromRenderFrameHost(GetRenderFrameHost()))) {
++  // tandem: only where the embedder says the human asked.
++  if (tandem_webauthn::IsRefused(
++          WebContents::FromRenderFrameHost(GetRenderFrameHost()),
++          /*quiet=*/false) ||
++      (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
++       GetContentClient()->browser()->ShouldDisallowCredentialRequest(
++           WebContents::FromRenderFrameHost(GetRenderFrameHost())))) {
+     req_state_->request_outcome = GetAssertionOutcome::kBlockedByEmbedder;
+     CompleteGetAssertionRequest(
+         blink::mojom::AuthenticatorStatus::NOT_ALLOWED_ERROR);
+diff --git a/content/public/browser/tandem_webauthn_hook.h b/content/public/browser/tandem_webauthn_hook.h
+new file mode 100644
+--- /dev/null
++++ b/content/public/browser/tandem_webauthn_hook.h
+@@ -0,0 +1,33 @@
++// Copyright 2026 tandem. Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++#ifndef CONTENT_PUBLIC_BROWSER_TANDEM_WEBAUTHN_HOOK_H_
++#define CONTENT_PUBLIC_BROWSER_TANDEM_WEBAUTHN_HOOK_H_
++
++namespace content {
++class WebContents;
++}
++
++// tandem: where a page may use passkeys. Set by CEF once the embedder first
++// turns them on or off in a tab. Header only, so it adds no dependency between
++// the targets that read it.
++namespace tandem_webauthn {
++
++// Whether a request may start in a tab now. A quiet request is passkey
++// autofill, which shows nothing until the human picks a passkey.
++using MayStart = bool (*)(content::WebContents*, bool quiet);
++
++inline MayStart& MayStartHook() {
++  static MayStart hook = nullptr;
++  return hook;
++}
++
++// True unless the embedder allows the request. Refuses until the hook is set.
++inline bool IsRefused(content::WebContents* contents, bool quiet) {
++  MayStart hook = MayStartHook();
++  return !hook || !hook(contents, quiet);
++}
++
++}  // namespace tandem_webauthn
++
++#endif  // CONTENT_PUBLIC_BROWSER_TANDEM_WEBAUTHN_HOOK_H_

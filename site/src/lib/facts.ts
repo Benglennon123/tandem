@@ -159,7 +159,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       question: 'What does it not do yet?',
       answer: [
         'There is no Widevine, so Netflix, Spotify and other protected video and music do not play.',
-        'Passkeys work from your phone by QR code, and passkeys from your Mac are waiting on Apple.',
+        'Passkeys work from your phone by QR code. Passkeys with Touch ID come in an update.',
         `It needs macOS ${minMacOS} or later on Apple silicon.`,
         'It is an alpha, so expect things to break, and [report what does](https://github.com/Benglennon123/tandem/issues).',
       ],

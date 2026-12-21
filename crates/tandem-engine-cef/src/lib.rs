@@ -34,6 +34,7 @@ mod browser_slot;
 #[cfg(feature = "cef")]
 mod browsers;
 mod cdp;
+mod cef_patches;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -84,6 +85,8 @@ mod notify;
 pub mod page_timing;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod page_transitions;
+#[cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
+pub mod passkey_gate;
 #[cfg(feature = "cef")]
 pub mod passkeys;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]

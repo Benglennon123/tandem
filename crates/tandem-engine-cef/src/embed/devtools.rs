@@ -279,6 +279,7 @@ pub(crate) fn release(browser: &BrowserHandle) {
     crate::link_ahead::browser::hold(browser, false);
     crate::passwords::follow_owner(browser);
     crate::fedcm::follow_owner(browser);
+    crate::passkey_gate::follow_owner(browser);
     let slot = browser.slot.clone();
     post_to_ui(move || {
         slot.run(|live| {

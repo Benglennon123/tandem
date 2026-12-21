@@ -331,6 +331,12 @@ crash-test *ARGS:
 sandbox-check *ARGS:
     python3 scripts/check/sandbox-check.py {{ARGS}}
 
+# Check that a page in the background, or in an agent's tab, can't start a passkey request.
+# Hidden, on a temp profile, about 20 seconds. Build first with `just bundle-shell`, against
+# a CEF with patch 0030. Pass --app PATH, --keep.
+passkey-check *ARGS:
+    python3 scripts/check/passkey-check.py {{ARGS}}
+
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
 # See docs/visual-checks.md.

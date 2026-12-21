@@ -713,14 +713,14 @@ pub const ALL: &[Flag] = &[
     flag(
         "TANDEM_PASSKEYS_ENTITLED",
         Kind::Build,
-        "`1` signs with the passkey entitlement and embeds the provisioning profile.",
+        "`1` signs with the passkey entitlement and embeds the provisioning profile. It turns the passkey bridge on, which hides Touch ID passkeys saved before.",
         Unset::Off,
         "scripts/release/bundle-shell-macos.sh",
     ),
     flag(
         "TANDEM_PROVISIONING_PROFILE",
         Kind::Build,
-        "The Developer ID provisioning profile. It grants the keychain access group, and the passkey entitlement.",
+        "The Developer ID provisioning profile. It grants the keychain access groups, for Chromium's key and Touch ID passkeys, and the passkey entitlement.",
         Unset::Means("Mock keychain. Required for a release and for passkeys"),
         "scripts/release/sign-macos.sh",
     ),
