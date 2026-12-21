@@ -87,6 +87,32 @@ pub(super) fn link_rules(
     Ok(ui)
 }
 
+// The welcome on its agents step, on a scratch Mac: `--demo welcome-agents`.
+pub(super) fn welcome_agents(
+    mtm: MainThreadMarker,
+    chrome: &BrowserChrome,
+) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
+    use tandem_ui_mac::mac::SettingsUi;
+
+    let dir = std::env::temp_dir().join("tandem-welcome-demo");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
+    let mut store = tandem_settings::SettingsStore::open(&dir);
+    store
+        .update(|s| {
+            s.welcome.resume = Some(tandem_settings::WelcomeResume {
+                step: "agents".into(),
+                essentials: Vec::new(),
+            });
+        })
+        .context("could not write the demo settings")?;
+    let setup = crate::connect_demo::setup(&dir)?;
+    let ui = SettingsUi::new(mtm, store, dir.clone(), dir, |_| {});
+    ui.set_agent_setup(setup);
+    ui.resume_welcome(chrome.cover_host());
+    Ok(ui)
+}
+
 // Settings on any pane by its name, such as `settings-privacy`, on an empty
 // settings file of its own.
 pub(super) fn pane(

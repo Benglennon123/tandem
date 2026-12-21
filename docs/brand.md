@@ -427,7 +427,9 @@ Every agent in one place, on the page sheet like settings.
 - A tab card is a hairline outline in `rule` with the `row` radius, `needs-you` while the tab waits. It holds the site icon, the title in medium `body` with the host in `small` `ink-3`, and under them the agent's voice in mono: the latest step in the accent with a breathing dot while it works, the reason in `needs-you` while it waits.
 - An empty section shows one quiet `small` line in `ink-3` on a `wash` panel.
 - The history is a timeline, as in the agent panel: times in mono `caption` down the left, a hairline through the markers, a square for a page and a dot for a step. The latest step is the accent, breathing while the agent works. Each run is headed by a "Run 2" tag on `wash`, then how it went in mono, in the accent while it runs.
-- With no agents yet, the page says "No agents yet" in the display serif, as an empty state.
+- "Connect an agent" is second in the list, after "Site rules", with a `link` symbol in `ink-2` and "On this Mac" in `caption` `ink-3`. With no agents yet, the page opens on it.
+- Connect an agent shows the same in the welcome and here. A `wash` card has a row per agent app, `agents-list-row` high at least and split by `rule` hairlines: its mark at `agents-list-mark`, its name in `body` `ink`, and at the right either a native button ("Connect", "Use this one", "Connect again", "Try again") or one `small` `ink-2` word ("Connected", "Not installed"). A `small` line under the name says more: `ink-2`, or `danger` for a problem with what to do next. The word comes from the app's config, never from the press. Apps not on this Mac go last.
+- Once an app is connected, a second `wash` card says "Try a first task", with what to do first in `small` `ink-2`, the task in `body` `ink`, since you are the one who says it, and a Copy button that then reads "Copied". Never the accent: no agent is at work yet.
 - While it shows, the address bar reads "Agents" with the `brain`, the symbol on the tool shelf's agents button.
 
 ## Prompts

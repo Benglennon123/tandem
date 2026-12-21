@@ -17,6 +17,7 @@ pub mod browser;
 pub mod closed_panel;
 pub(crate) mod closed_rows;
 pub mod command;
+pub mod connect;
 pub mod devtools_dock;
 pub mod downloads;
 pub mod feedback;

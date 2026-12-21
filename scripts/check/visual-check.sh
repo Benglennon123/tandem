@@ -15,7 +15,7 @@ set -euo pipefail
 
 app=target/bundle/tandem-shell.app
 out=target/visual
-steps=hello,import,essentials,search,permissions,default_browser
+steps=hello,import,essentials,search,permissions,default_browser,agents
 seed=""
 while [[ $# -gt 0 ]]; do
   case "$1" in

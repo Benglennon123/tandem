@@ -58,6 +58,19 @@ pub fn default_socket_path() -> PathBuf {
     if let Some(p) = std::env::var_os(SOCKET_ENV) {
         return PathBuf::from(p);
     }
+    usual_socket_path()
+}
+
+/// The socket path to name in an agent's config: `None` when this process serves on the
+/// usual one, which `tandem-mcp` finds by itself.
+#[must_use]
+pub fn own_socket_path() -> Option<PathBuf> {
+    let path = default_socket_path();
+    (path != usual_socket_path()).then_some(path)
+}
+
+/// The socket path when `$TANDEM_SOCKET` names no other.
+fn usual_socket_path() -> PathBuf {
     if cfg!(target_os = "macos")
         && let Some(home) = std::env::var_os("HOME")
     {
