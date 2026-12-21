@@ -1181,7 +1181,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 | `--disable-features=SkiaGraphite` | -99 MB, peak -420 MB | GPU 568 to 275 MB, but every renderer grew 20 to 90 MB | Off. Memory moves into renderers, likely as raster on the CPU instead of the GPU. Chrome ships Graphite for speed. |
 | `--js-flags=--max-semi-space-size=4` | -157 MB | All in the app page's renderer, 285 to 120 MB, and only while that tab is hidden | Off. A node run of an allocation heavy loop took 880 to 1340 ms instead of 450 to 530 ms. 8 and 16 MB fall in between. |
 | `--js-flags=--optimize-for-size` | -136 MB | The app page's renderer | Off. It trades V8 speed for size everywhere. |
-| `--enable-low-end-device-mode` | -202 MB | Renderers, one fewer process | Off. It turns off features and costs speed. It is a ceiling, not a candidate. |
+| `--enable-low-end-device-mode` | -202 MB | Renderers, one fewer process | Off. Taken apart in December 2026: nothing in it is a free win. See [low-end mode, part by part](#low-end-mode-part-by-part). |
 | `--force-gpu-mem-discardable-limit-mb=64` | -8 MB | Nothing | Noise. |
 | `--gpu-rasterization-msaa-sample-count=0` | -14 MB | Nothing | Noise. |
 | `--num-raster-threads=1` | -4 MB | Nothing | Noise. |
@@ -1244,6 +1244,47 @@ Memory-infra dumps of the six quick pages, 85 s after the last tab opened, count
 | Tiles kept by each hidden tab | 20 to 48 MB | 18 to 45 MB |
 
 The blobs are the fixtures' own pictures, made with `toBlob`. Both browsers keep the tiles of a recently hidden tab for a while.
+
+#### Low-end mode, part by part
+
+Measured on December 21 2026, CEF 158, with `just mem-quick`, 3 runs each against a baseline in the same batch. To give one helper type the mode alone, a local branch passed the switch through CEF's `on_before_child_process_launch` for the types in a test flag. Chromium copies the browser's own switch to every renderer and the GPU process, so browser-only low-end needs a CEF patch.
+
+The switch does two things. `base::SysInfo::IsLowEndDevice()` turns true, and `AmountOfTotalPhysicalMemory()` reports 512 MB, with available memory near 0. Much of what changes follows the second, not the first.
+
+| Part | Process | What it trades | Alone |
+| --- | --- | --- | --- |
+| V8 `--optimize-for-size` | Renderer | Script speed. -136 MB alone, rejected above | `--js-flags` |
+| V8 heap sized for a 512 MB device, small semi-space and old space | Renderer | Script speed, and heavy apps may run out of heap | `--js-flags` |
+| Fewer saved frames, from 512 MB | Browser | Hidden tabs redraw on return | `--tandem-saved-frames` |
+| No spare renderer, likely from available memory near 0 | Browser | The next new page starts its process cold | Needs a CEF patch |
+| Decoded image budget 32 MB, staging buffers 8 MB, paint cache 256 KB, canvas fonts 5 | Renderer | Decodes and uploads again | Needs a CEF patch |
+| RGBA4444 tiles, from 512 MB | Renderer | Banding | `--enable-rgba-4444-textures` |
+| Tile memory capped at 128 MB, from 512 MB | Renderer | Blank tiles on big windows | `--force-gpu-mem-available-mb` |
+| Discardable limit 64 MB | Browser | Images purged sooner. -1 MB alone, above | `--tandem-discardable-limit-mb` |
+| Skia Ganesh cache 48 MB, smaller program cache | GPU | Ganesh only. tandem runs Graphite | |
+| localStorage keys only, session storage purge, no SlopBucket, no NoStatePrefetch or history clusters | Storage, network, browser | Small | |
+| `PartialLowEndMode*` features, thread cache multiplier | All | Android and ChromeOS only | |
+
+At the 6 tab mark, 36 s after the last tab opened, and at the last sample, 4 s later:
+
+| Variant | Mark | Last sample | GPU, last |
+| --- | --- | --- | --- |
+| Baseline | 1366 MB | 999 MB | 570 MB |
+| Full low-end mode | 1169 MB, -197 | 958 MB, -41 | 535 MB |
+| Renderers only, without `--optimize-for-size` | 1190 MB, -176 | 984 MB, -15 | 565 MB |
+| Same, V8 heap set back to 16 MB semi-space and 4 GB old space | 1195 MB, -171 | 991 MB, -8 | 566 MB |
+| Same, and `--disable-rgba-4444-textures` | 1207 MB, -159 | 996 MB, -3 | 569 MB |
+| GPU process only, other batch | -7 MB | -3 MB | 570 MB |
+| Utility only, other batch | -14 MB | -9 MB | 569 MB |
+| `--force-gpu-mem-available-mb=128`, other batch | +6 MB | +5 MB | |
+| `--enable-rgba-4444-textures`, other batch | +2 MB | +5 MB | |
+
+- Most of the -202 MB is timing. The hidden app page's renderer grows to about 270 MB and falls to about 100 MB 28 to 36 s after the last tab opened, so the mark lands on a cliff. With V8's heap sized for 512 MB it falls at about 9 s and stays. That is the small semi-space trade already rejected above, with a heap cap on top. With V8's heap set back, the growth came back in all three runs, but it fell at 22 to 31 s, before the mark, which is why that row still reads low at the mark.
+- What lasts is 41 MB, and only with the whole mode. 35 MB of it is the GPU process. That is fewer saved frames: Chromium keeps `min(5, 2 + RAM / 256 MB)` frames, scaled by free memory. `--tandem-saved-frames` already gives that trade, -102 MB at 1. The rest is one renderer fewer, likely the spare. The renderer parts that do not touch V8 add up to under 10 MB.
+- RGBA4444 tiles and the tile cap move nothing on these pages, alone or together. So no visual check was needed.
+- Pages likely see the 512 MB too, through `navigator.deviceMemory`, so sites may serve lite pages and tandem would look less like Chrome. Not checked.
+
+Verdict: no part is a new win of 20 MB or more without a speed cost. The lasting share is saved frames, which has its own switch. A follow-up, if ever: a CEF patch to keep the spare renderer off, measured against tab open time.
 
 #### Tab lifecycle and process model, December 2026
 
