@@ -1201,6 +1201,31 @@ What the numbers show:
 - The GPU process holds about 540 MB, nearly all for the photos and map pages. No GPU switch that costs nothing moved it.
 - Chromium feature names in the framework's strings start with `k`, as in `kSkiaGraphite`. The name to pass drops the `k`. A misspelled feature is ignored without a word, so a variant that changes nothing may be a typo.
 
+#### Against WebKit
+
+Does Chromium cost tandem its memory? `just mem-webkit` loads the `just mem-quick` fixture pages in a bare WebKit host, `apps/tandem-memstat/bench/webkit/`, on the schedule of `just mem-quick --off-screen`. Each page gets its own `WKWebView`, the newest in front, in a 1280 by 820 window off screen. The host adds up its own footprint and that of the `com.apple.WebKit` processes that start with it. It has no chrome, no blocking and no extensions, so it flatters WebKit a little.
+
+Measured on December 21 2026, 3 runs each, one after the other, main at 0f8c5592:
+
+| | WebKit | tandem | Difference |
+| --- | --- | --- | --- |
+| At 6 tabs | 856 MB (836 to 874) | 1130 MB (1111 to 1193) | -24% |
+| Last sample | 870 MB | 1006 MB | -13% |
+| Peak | 940 MB | 1691 MB | -44% |
+
+| Role | WebKit | tandem |
+| --- | --- | --- |
+| Pages | 690 MB, 6 processes | 338 MB, 9 renderers |
+| GPU | 133 MB | 639 MB |
+| Host, network and other services | 33 MB | 95 MB |
+
+- WebKit is lighter, but not by half. Memory alone does not justify a change of engine, since the agent tools, site compatibility and extensions rest on Chromium.
+- tandem's pages are half the size of WebKit's. The gap is the GPU process, about 500 MB more, mostly for the photos and map pages. WebKit keeps far less for the same pages.
+- The fixed base is about 60 MB smaller in WebKit.
+- tandem's mark falls as the hidden app page's renderer shrinks, which is why its last sample sits closer to WebKit's. See "Low-end mode, part by part".
+
+So the GPU process is the lever worth chasing in Chromium, not the fixed cost.
+
 #### The framework's fixups in every process
 
 Until December 2026 every tandem process held about 12.5 MB that the same process in Chrome did not. A renderer on `about:blank` took 28.1 MB in tandem and 14.0 MB in Chrome. Memory-infra dumps of the same pages counted the same allocators in both, within 1.5 MB, so the extra sat outside Chromium's own accounting.

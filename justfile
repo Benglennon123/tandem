@@ -204,6 +204,14 @@ mem-bench *ARGS:
 mem-quick *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --quick {{ARGS}}
 
+# The quick memory loop's six fixture pages in a bare WebKit host, on the schedule of
+# `just mem-quick --off-screen`, for a side by side with tandem. Off screen, never
+# activated, so agents may run it. Quit Safari and Mail first. See docs/performance.md.
+mem-webkit RUNS="3":
+    mkdir -p target/membench/webkit
+    swiftc -O -o target/membench/webkit/WKBench apps/tandem-memstat/bench/webkit/WKBench.swift
+    python3 -I apps/tandem-memstat/bench/webkit/run.py target/membench/webkit/WKBench apps/tandem-memstat/bench/fixtures {{RUNS}} target/membench/webkit/$(date +%s).json
+
 # A quick memory check at many tabs, in about a minute a browser: the first N session
 # fixtures, 1.5 s each, then 30 s to settle, every window off screen and none activated, so
 # agents may run it with Chrome too. Holds the measurement lock. Pass --browser tandem
