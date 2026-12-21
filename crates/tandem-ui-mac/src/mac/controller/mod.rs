@@ -17,6 +17,7 @@
 //! - `folders`: folder rows in the Pinned section, and the rename prompt.
 //! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
 //!   and dragging a tile or a folder.
+//! - `split_card`: the card a dragged tab becomes, and the empty pane it opens.
 //! - `split_drag`: holding a dragged tab over the page to open it in split view.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
 //! - `profiles`: the space menu, the profile sheet, and reloading pages whose
@@ -108,6 +109,7 @@ mod site_icons;
 mod space_name;
 mod spaces;
 mod split;
+mod split_card;
 mod split_drag;
 mod strip;
 mod tab_ahead;
@@ -522,6 +524,7 @@ impl State {
         self.sync_approval();
         self.sync_replay(&chrome);
         self.sync_split(&chrome);
+        self.sync_split_drag();
         self.sync_web_panel();
         self.sync_find(&chrome);
         self.sync_glance(&chrome);

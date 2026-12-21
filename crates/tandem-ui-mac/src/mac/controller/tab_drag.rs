@@ -13,8 +13,8 @@
 //! unpinning its tabs when it crosses. A press on a folder that never becomes a
 //! drag folds it.
 //!
-//! Past the sidebar a tab's row or tile leaves the list and comes with the
-//! pointer. Over the page it opens in split view, see `split_drag`. Nothing in
+//! Past the sidebar a tab leaves the list and comes with the pointer as a card.
+//! Near a side of the page it opens in split view, see `split_drag`. Nothing in
 //! the list is aimed at from there. Escape ends any drag with nothing changed.
 
 use super::*;
@@ -78,23 +78,25 @@ impl State {
             self.drag = Some(drag);
             return true;
         };
-        let was_out = self.row_is_out();
         let (wx, wy) = self.page_origin_in_window();
         self.aim_split(drag.item, x + wx, y + wy);
-        let out = self.row_is_out();
-        if out != was_out {
-            self.carry(drag.item, out);
+        if self.row_is_out() {
+            drag.target = None;
+            drag.space = None;
+            self.drag = Some(drag);
+            self.show_drop(&drag);
+            return true;
         }
         let tile = drag.item.is_tile();
-        // A row follows the pointer down the sidebar, or along the strip's row.
-        // A tile, and anything out of the list, follows it both ways.
+        // A row follows the pointer down the sidebar, or along the strip's
+        // row. A tile follows it both ways.
         let across = layout.is_across();
-        let left = if tile || across || out {
+        let left = if tile || across {
             x - drag.grab.0
         } else {
             rect.x
         };
-        let top = if across && !tile && !out {
+        let top = if across && !tile {
             rect.y
         } else {
             y - drag.grab.1
@@ -105,12 +107,6 @@ impl State {
         }
         let (cx, cy) = frame.center();
         drag.space = None;
-        if out {
-            drag.target = None;
-            self.drag = Some(drag);
-            self.show_drop(&drag);
-            return true;
-        }
         drag.target = match drag.item {
             SidebarItem::Folder(folder) => {
                 let space = self.browser.active_space();
@@ -141,36 +137,27 @@ impl State {
         true
     }
 
-    /// The dragged row or tile left the list, `out` over the page, or came back.
-    fn carry(&mut self, item: SidebarItem, out: bool) {
-        if let Some((view, parent, _)) = self.lifted_view(item) {
-            view.removeFromSuperview();
-            parent.addSubview(&view);
-            view.set_shadow(out);
+    /// Hides the held row or tile while a card stands in for it.
+    pub(super) fn hide_held(&self, item: SidebarItem, hidden: bool) {
+        if let Some((view, ..)) = self.lifted_view(item) {
+            view.setHidden(hidden);
         }
-        self.end_hold();
-        self.update_fills();
     }
 
-    /// True for the row or tile in hand while it is out of the list.
-    pub(super) fn is_carried(&self, item: SidebarItem) -> bool {
-        self.row_is_out() && self.drag.is_some_and(|d| d.active && d.item == item)
+    /// The icon the held row or tile shows, if it has one.
+    pub(super) fn held_icon(&self, item: SidebarItem) -> Option<Retained<NSImage>> {
+        let (icon, _) = match item {
+            SidebarItem::Essential(tab) => &self.ui.tiles.get(&tab)?.favicon,
+            _ => self.active_row(item)?.favicon.as_ref()?,
+        };
+        icon.image()
     }
 
     /// The view a drag moves, the view it sits in while lifted, and where page
     /// coordinates start in that view. A tile stays in the Essentials view. A
     /// row lifts out of its page into the sidebar, so the list's clip under the
-    /// grid never hides it. Out of the list, either sits over the whole window.
-    /// [`State::set_down`] puts it back.
+    /// grid never hides it. [`State::set_down`] puts it back.
     fn lifted_view(&self, item: SidebarItem) -> Option<Lifted> {
-        if self.row_is_out() {
-            let view = match item {
-                SidebarItem::Essential(tab) => &self.ui.tiles.get(&tab)?.root,
-                _ => &self.active_row(item)?.root,
-            };
-            let window = Retained::into_super(self.ui.root.clone());
-            return Some((view.clone(), window, self.page_origin_in_window()));
-        }
         match item {
             SidebarItem::Essential(tab) => {
                 let tile = self.ui.tiles.get(&tab)?;
@@ -188,24 +175,15 @@ impl State {
         }
     }
 
-    /// Puts a lifted row back in the active page, or a tile back in the grid,
-    /// where it is on screen. The next render settles it into its place.
+    /// Puts a lifted row back in the active page, where the next render frames it.
     pub(super) fn set_down(&self, item: SidebarItem) {
-        if item.is_tile() && !self.row_is_out() {
+        self.hide_held(item, false);
+        if item.is_tile() {
             return;
         }
-        let home = if item.is_tile() {
-            Some(self.ui.essentials.clone())
-        } else {
-            self.active_page_view()
-        };
-        if let (Some((view, _, (ox, oy))), Some(home)) = (self.lifted_view(item), home) {
-            let r = view.frame();
-            let at = Rect::new(r.origin.x, r.origin.y, r.size.width, r.size.height);
-            view.set_shadow(false);
-            view.removeFromSuperview();
-            home.addSubview(&view);
-            view.setFrame(ns_rect(at.offset(-ox, -oy)));
+        if let (Some(row), Some(page)) = (self.active_row(item), self.active_page_view()) {
+            row.root.removeFromSuperview();
+            page.addSubview(&row.root);
         }
     }
 
@@ -253,7 +231,7 @@ impl State {
         if self.drag_released(tab, x + wx, y + wy) {
             // Left the window: the coordinator moves it to another one.
         } else if self.drop_on_page() {
-            // Over the page: it is in its pane already, and stays.
+            // Near a side of the page: it takes the pane that opened.
         } else if let Some(space) = drag.space.and_then(|i| self.browser.spaces().get(i)) {
             let id = space.id();
             if self.browser.move_to_space(tab, id).is_ok() {

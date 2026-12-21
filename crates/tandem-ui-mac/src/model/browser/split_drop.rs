@@ -2,8 +2,8 @@
 //!
 //! Pressing a row shows its tab at once, so by the time a drag reaches the page
 //! the tab to split with is no longer the active one. [`Shown`] remembers it
-//! from before the press. Until the tab is let go, only which tab is active
-//! moves, and [`Browser::show_again`] puts that back.
+//! from before the press, and [`Browser::show_again`] puts it back once the tab
+//! leaves the list. Nothing else changes until the tab is let go.
 
 use tandem_core::TabId;
 
@@ -44,7 +44,7 @@ impl Browser {
         self.space(shown.space)?.split_of(shown.tab)
     }
 
-    /// What dropping `tab` on `pane` of the page `shown` was of shows. `None`
+    /// What dropping `tab` on `pane` of the page `shown` was of makes. `None`
     /// when that changes nothing or the tab cannot go there:
     ///
     /// - The tab that filled the page has nothing to sit beside.
@@ -80,14 +80,6 @@ impl Browser {
             pane,
             fresh: split.is_none(),
         })
-    }
-
-    /// Makes the tab that stays on the page the active one while a drop is only
-    /// looked at. Nothing counts as used, and no split changes.
-    pub fn look_at_drop(&mut self, shown: &Shown, drop: &SplitDrop) {
-        if self.show_again(shown) {
-            self.spaces[self.active_space].active = Some(drop.kept());
-        }
     }
 
     /// Shows what `shown` was of again, as if the row was never pressed. False
@@ -153,9 +145,6 @@ mod tests {
             let drop = b.split_drop(y, &shown, pane).unwrap();
             assert!(drop.fresh);
             assert_eq!((drop.tab(), drop.kept()), (y, x));
-            b.look_at_drop(&shown, &drop);
-            assert_eq!(active(&b), x);
-            assert_eq!(b.active_split(), None, "looking splits nothing");
             b.drop_split(&shown, &drop).unwrap();
             let want = if left_is_new { [y, x] } else { [x, y] };
             assert_eq!(b.active_split().unwrap().tabs(), want);
@@ -168,8 +157,7 @@ mod tests {
         let (mut b, x, y, z) = three();
         let before = b.shown();
         let shown = press(&mut b, z);
-        let drop = b.split_drop(z, &shown, Right).unwrap();
-        b.look_at_drop(&shown, &drop);
+        assert!(b.split_drop(z, &shown, Right).is_some());
         assert!(b.show_again(&shown));
         assert_eq!(b.shown(), before);
         assert_eq!(active(&b), x);
@@ -199,8 +187,6 @@ mod tests {
         assert!(!drop.fresh);
         assert_eq!(drop.pair.tabs(), [z, y]);
         assert!((drop.pair.ratio() - 0.3).abs() < 1e-9);
-        b.look_at_drop(&shown, &drop);
-        assert_eq!(active(&b), y);
         b.drop_split(&shown, &drop).unwrap();
         assert_eq!(b.active_split(), Some(drop.pair));
         assert_eq!(active(&b), z);
@@ -230,7 +216,6 @@ mod tests {
         let shown = press(&mut b, y);
         let drop = b.split_drop(y, &shown, Right).unwrap();
         assert!(drop.fresh);
-        b.look_at_drop(&shown, &drop);
         assert!(b.split_of(z).is_some(), "kept until the drop");
         b.drop_split(&shown, &drop).unwrap();
         assert_eq!(b.split_of(z), None);

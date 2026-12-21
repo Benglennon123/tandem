@@ -386,8 +386,12 @@ pub mod split {
     pub const PANE_MIN: f64 = 320.0;
     /// `split-reach`: how far past the sidebar a dragged tab leaves the list.
     pub const REACH: f64 = 24.0;
-    /// `split-slack`: how far past the rule a held tab changes sides.
+    /// `split-edge`: how much of the page's width at each side opens a pane.
+    pub const EDGE: f64 = 0.25;
+    /// `split-slack`: how far past its side a held tab keeps the pane open.
     pub const SLACK: f64 = 24.0;
+    /// `split-card`: width and height of a held tab once it is out of the list.
+    pub const CARD: (f64, f64) = (168.0, 112.0);
 }
 
 /// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.

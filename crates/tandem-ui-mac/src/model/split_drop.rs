@@ -1,14 +1,14 @@
-//! Dragging a tab onto the page: which pane it aims at, what letting go would
-//! show, and where the panes sit while they slide.
+//! Dragging a tab onto the page: which side it aims at, what letting go would
+//! make, and where the page and the empty pane sit while they slide.
 //!
 //! [`SplitAim`] follows the pointer. The [`Browser`](super::Browser) turns a pane
 //! into a [`SplitDrop`], or into nothing when the tab cannot go there. The AppKit
-//! layer shows the drop's pair on the sheet while the tab is held, sliding the
-//! pages through the frames of [`SplitPhase`].
+//! layer opens an empty pane where the tab would land, sliding the page through
+//! the frames of [`SplitPhase`].
 
 use super::layout::Rect;
 use super::split::{SPLIT_DIVIDER, SplitLayout, SplitPair, SplitPane};
-use crate::tokens::split::{PANE_MIN, REACH, SLACK};
+use crate::tokens::split::{EDGE, PANE_MIN, REACH, SLACK};
 use tandem_core::TabId;
 
 /// What a held tab is over, in window points.
@@ -18,8 +18,46 @@ pub struct DropArea {
     pub page: Rect,
     /// The sidebar, or the tab strip. It may float over the page.
     pub sidebar: Rect,
-    /// Where the rule between the panes is, or would be.
-    pub rule: f64,
+    /// Where the rule between the panes is, on a page already split.
+    pub rule: Option<f64>,
+}
+
+impl DropArea {
+    /// The left and right ends of the page, without what a floating sidebar covers.
+    fn open_page(&self) -> (f64, f64) {
+        let (p, s) = (self.page, self.sidebar);
+        if s.width >= p.width {
+            // The tab strip lies across the top.
+            (p.x, p.max_x())
+        } else if s.x <= p.x {
+            (p.x.max(s.max_x()), p.max_x())
+        } else {
+            (p.x, p.max_x().min(s.x))
+        }
+    }
+
+    /// The pane at `x`, given the one that is `held` open. A whole page opens
+    /// only near its sides. A split page is all panes.
+    fn pane_at(&self, x: f64, held: Option<SplitPane>) -> Option<SplitPane> {
+        let slack = |pane| if held == Some(pane) { SLACK } else { 0.0 };
+        if let Some(rule) = self.rule {
+            let rule = rule + slack(SplitPane::Left) - slack(SplitPane::Right);
+            return Some(if x < rule {
+                SplitPane::Left
+            } else {
+                SplitPane::Right
+            });
+        }
+        let (left, right) = self.open_page();
+        let band = self.page.width * EDGE;
+        if x < left + band + slack(SplitPane::Left) {
+            Some(SplitPane::Left)
+        } else if x > right - band - slack(SplitPane::Right) {
+            Some(SplitPane::Right)
+        } else {
+            None
+        }
+    }
 }
 
 /// Where a held tab aims, from one pointer move to the next.
@@ -45,19 +83,9 @@ impl SplitAim {
         } else {
             !near.contains(x, y)
         };
-        self.pane = (self.out && area.page.contains(x, y)).then(|| {
-            // The pane it aims at holds on a little past the rule.
-            let rule = match self.pane {
-                Some(SplitPane::Left) => area.rule + SLACK,
-                Some(SplitPane::Right) => area.rule - SLACK,
-                None => area.rule,
-            };
-            if x < rule {
-                SplitPane::Left
-            } else {
-                SplitPane::Right
-            }
-        });
+        self.pane = (self.out && area.page.contains(x, y))
+            .then(|| area.pane_at(x, self.pane))
+            .flatten();
     }
 
     /// True while the tab is out of the list, over the page or past it.
@@ -66,14 +94,14 @@ impl SplitAim {
         self.out
     }
 
-    /// The pane under the pointer, if it is over the page.
+    /// The pane the pointer opens, if it is over one side of the page.
     #[must_use]
     pub fn pane(&self) -> Option<SplitPane> {
         self.pane
     }
 }
 
-/// What letting go of a tab over the page shows.
+/// What letting go of a tab over the page makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SplitDrop {
     /// Both tabs, with the held one in `pane`.
@@ -119,16 +147,6 @@ pub enum SplitPhase {
 }
 
 impl SplitPhase {
-    /// Where the panes' outlines sit in this phase. As [`SplitPhase::frames`], but
-    /// they take their pane's size as the slide starts, since nothing lays out.
-    #[must_use]
-    pub fn outlines(self, open: SplitLayout, opening: SplitPane) -> SplitLayout {
-        match self {
-            Self::Shut => self.frames(open, opening),
-            Self::Wide | Self::Open => open,
-        }
-    }
-
     /// Where the panes sit in this phase, with the new pane on the `opening`
     /// side of a sheet that `open` lays out.
     #[must_use]
@@ -177,7 +195,7 @@ mod tests {
         DropArea {
             page: Rect::new(240.0, 8.0, 1000.0, 784.0),
             sidebar: Rect::new(0.0, 0.0, 240.0, 800.0),
-            rule: 740.0,
+            rule: None,
         }
     }
 
@@ -203,16 +221,32 @@ mod tests {
     }
 
     #[test]
-    fn a_side_holds_on_a_little_past_the_rule() {
+    fn only_the_sides_of_a_whole_page_open_a_pane() {
         let (mut aim, a) = (SplitAim::default(), area());
-        assert_eq!(at(&mut aim, &a, 739.0, 300.0), Some(SplitPane::Left));
-        assert_eq!(at(&mut aim, &a, 750.0, 300.0), Some(SplitPane::Left));
-        assert_eq!(at(&mut aim, &a, 765.0, 300.0), Some(SplitPane::Right));
-        assert_eq!(at(&mut aim, &a, 730.0, 300.0), Some(SplitPane::Right));
-        assert_eq!(at(&mut aim, &a, 715.0, 300.0), Some(SplitPane::Left));
-        // Coming in fresh, the rule alone decides.
+        assert_eq!(at(&mut aim, &a, 489.0, 300.0), Some(SplitPane::Left));
+        // It holds on a little, then the middle opens nothing.
+        assert_eq!(at(&mut aim, &a, 510.0, 300.0), Some(SplitPane::Left));
+        assert_eq!(at(&mut aim, &a, 515.0, 300.0), None);
+        assert_eq!(at(&mut aim, &a, 510.0, 300.0), None);
+        assert!(aim.is_out());
+        assert_eq!(at(&mut aim, &a, 989.0, 300.0), None);
+        assert_eq!(at(&mut aim, &a, 991.0, 300.0), Some(SplitPane::Right));
+        assert_eq!(at(&mut aim, &a, 970.0, 300.0), Some(SplitPane::Right));
+        assert_eq!(at(&mut aim, &a, 960.0, 300.0), None);
+    }
+
+    #[test]
+    fn a_split_page_is_all_panes() {
+        let split = DropArea {
+            rule: Some(740.0),
+            ..area()
+        };
         let mut aim = SplitAim::default();
-        assert_eq!(at(&mut aim, &a, 741.0, 300.0), Some(SplitPane::Right));
+        assert_eq!(at(&mut aim, &split, 739.0, 300.0), Some(SplitPane::Left));
+        assert_eq!(at(&mut aim, &split, 750.0, 300.0), Some(SplitPane::Left));
+        assert_eq!(at(&mut aim, &split, 765.0, 300.0), Some(SplitPane::Right));
+        assert_eq!(at(&mut aim, &split, 730.0, 300.0), Some(SplitPane::Right));
+        assert_eq!(at(&mut aim, &split, 715.0, 300.0), Some(SplitPane::Left));
     }
 
     #[test]
@@ -222,8 +256,8 @@ mod tests {
         // Out of the window, where letting go tears the tab off.
         assert_eq!(at(&mut aim, &a, 1300.0, 300.0), None);
         assert!(aim.is_out());
-        assert_eq!(at(&mut aim, &a, 900.0, 900.0), None);
-        assert_eq!(at(&mut aim, &a, 900.0, 300.0), Some(SplitPane::Right));
+        assert_eq!(at(&mut aim, &a, 1100.0, 900.0), None);
+        assert_eq!(at(&mut aim, &a, 1100.0, 300.0), Some(SplitPane::Right));
     }
 
     #[test]
@@ -231,7 +265,7 @@ mod tests {
         let right = DropArea {
             page: Rect::new(8.0, 36.0, 1000.0, 700.0),
             sidebar: Rect::new(1008.0, 0.0, 240.0, 800.0),
-            rule: 508.0,
+            rule: None,
         };
         let mut aim = SplitAim::default();
         assert_eq!(at(&mut aim, &right, 1000.0, 300.0), None);
@@ -239,7 +273,7 @@ mod tests {
         let top = DropArea {
             page: Rect::new(8.0, 82.0, 1000.0, 700.0),
             sidebar: Rect::new(0.0, 0.0, 1016.0, 82.0),
-            rule: 508.0,
+            rule: None,
         };
         let mut aim = SplitAim::default();
         assert_eq!(at(&mut aim, &top, 200.0, 100.0), None);
@@ -251,11 +285,13 @@ mod tests {
         let floats = DropArea {
             page: Rect::new(0.0, 0.0, 1240.0, 800.0),
             sidebar: Rect::new(0.0, 0.0, 240.0, 800.0),
-            rule: 620.0,
+            rule: None,
         };
         let mut aim = SplitAim::default();
         assert_eq!(at(&mut aim, &floats, 100.0, 300.0), None);
         assert_eq!(at(&mut aim, &floats, 300.0, 300.0), Some(SplitPane::Left));
+        // The left side is measured from the sidebar's edge, so it stays easy to hit.
+        assert_eq!(at(&mut aim, &floats, 540.0, 300.0), Some(SplitPane::Left));
         assert_eq!(at(&mut aim, &floats, 100.0, 300.0), None);
     }
 
@@ -294,9 +330,6 @@ mod tests {
             assert!(new.max_x() <= 0.0 || new.x >= 1001.0);
             assert_eq!(new.width, open.frame(side).width);
             assert_eq!(SplitPhase::Open.frames(open, side), open);
-            // An outline never runs over the new pane.
-            assert_eq!(SplitPhase::Shut.outlines(open, side), shut);
-            assert_eq!(SplitPhase::Wide.outlines(open, side), open);
         }
     }
 }

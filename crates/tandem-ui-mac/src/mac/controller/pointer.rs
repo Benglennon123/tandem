@@ -38,7 +38,8 @@ impl State {
         ));
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         let split = self
-            .sheet_split()
+            .browser
+            .active_split()
             .filter(|_| self.ui.split.mate.is_some() && self.fullscreen_tab().is_none());
         let sheet = match (split, mounted) {
             (Some(pair), _) => Sheet::Split(pair),

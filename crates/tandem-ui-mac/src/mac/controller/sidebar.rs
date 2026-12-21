@@ -216,15 +216,10 @@ impl State {
                 // A dragged tab held over this row: letting go makes a folder.
                 let held = self.is_held(*item);
                 let hovered = hovered || held;
-                // Out over the page, the row in hand is a card of its own.
-                let card = selected || self.is_carried(*item);
                 row.root.set_fill(match item {
                     // The hairline never fills. Its "Clear" answers the pointer.
                     SidebarItem::Header(_) => Fill::Clear,
-                    _ => Fill::Row {
-                        selected: card,
-                        hovered,
-                    },
+                    _ => Fill::Row { selected, hovered },
                 });
                 if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
                     // "Clear" shows at the hairline's end while it is hovered, and

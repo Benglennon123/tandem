@@ -1,31 +1,38 @@
-//! A tab held over the page: the split it would make shows before it is let go.
+//! A tab held over the page: a pane opens for it before it is let go.
 //!
-//! The rules are `model::split_drop` and `model::browser::split_drop`. While the
-//! tab is held, the sheet shows the drop's pair with both live pages, through
-//! the same `split` views a real split uses, but the browser is not split. On a
-//! whole page the panes slide in: only layers move, and the page that made room
-//! lays out once, when the slide is over. Letting go makes the pair real, so
-//! nothing on the sheet moves.
+//! The rules are `model::split_drop` and `model::browser::split_drop`, the views
+//! `split_card`. Out of the list the tab is a small card under the pointer, and
+//! the page from before the press shows again. Near a side of that page the page
+//! slides over and an empty pane opens there. Only layers move, and the page lays
+//! out once, when the slide is over. On a page already split the empty pane
+//! covers the pane the tab would take. Letting go makes the split.
 
 use super::glance::keys::{ESCAPE, KeyMonitor, monitor};
+use super::split_card::{SplitCard, SplitRoom};
 use super::*;
 use crate::model::browser::Shown;
-use crate::model::split::{DEFAULT_SPLIT_RATIO, SplitLayout, SplitPair};
+use crate::model::split::SplitLayout;
 use crate::model::split_drop::{DropArea, SplitAim, SplitDrop, SplitPhase};
 
-/// How long the panes slide.
-const SLIDE_DURATION: f64 = crate::tokens::motion::LAYOUT_MIN;
+/// How long the page slides, and the empty pane fades.
+const SLIDE_DURATION: f64 = crate::tokens::motion::FAST;
 
-/// A drop shown on the sheet while its tab is held.
+/// A drop the page has opened a pane for while its tab is held.
 #[derive(Debug, Clone, Copy)]
 struct Look {
     drop: SplitDrop,
     phase: SplitPhase,
-    /// The tab went elsewhere, and the pane is sliding out.
+    /// The tab went elsewhere, and the pane is closing.
     leaving: bool,
 }
 
-/// A tab held out of the list, and the split it looks at.
+/// The views of a drag, built the first time a tab leaves the list.
+struct DragViews {
+    card: SplitCard,
+    room: SplitRoom,
+}
+
+/// A tab held out of the list, and the pane open for it.
 pub(super) struct SplitDrag {
     controller: Weak<ChromeController>,
     /// What showed before the row was pressed.
@@ -36,6 +43,7 @@ pub(super) struct SplitDrag {
     slide: u64,
     /// Hears Escape while a row is dragged.
     keys: Option<KeyMonitor>,
+    views: Option<DragViews>,
 }
 
 impl SplitDrag {
@@ -47,26 +55,15 @@ impl SplitDrag {
             look: None,
             slide: 0,
             keys: None,
+            views: None,
         }
     }
 
-    /// Forgets the press. A pane still sliding out goes on.
+    /// Forgets the press. A pane still closing goes on.
     fn reset(&mut self) {
         self.shown = None;
         self.aim = SplitAim::default();
         self.keys = None;
-    }
-
-    /// Where the pages of `pair`, then their outlines, sit now on a sheet that
-    /// `open` lays out.
-    pub(super) fn frames(&self, pair: SplitPair, open: SplitLayout) -> (SplitLayout, SplitLayout) {
-        match self.look {
-            Some(Look { drop, phase, .. }) if drop.pair == pair => (
-                phase.frames(open, drop.pane),
-                phase.outlines(open, drop.pane),
-            ),
-            _ => (open, open),
-        }
     }
 }
 
@@ -105,8 +102,8 @@ impl State {
         (sidebar.x + ox, sidebar.y + oy)
     }
 
-    /// The held row moved to `x`, `y` in the window. Shows the split it would
-    /// make there, or takes it away.
+    /// The held row moved to `x`, `y` in the window. Opens a pane where it would
+    /// land, or closes it.
     pub(super) fn aim_split(&mut self, item: SidebarItem, x: f64, y: f64) {
         let Some(tab) = item.tab() else {
             return;
@@ -114,13 +111,19 @@ impl State {
         let chrome = self.chrome_now();
         let page = chrome.content;
         let split = (self.split_drag.shown.as_ref()).and_then(|s| self.browser.split_shown(s));
-        let ratio = split.map_or(DEFAULT_SPLIT_RATIO, |p| p.ratio());
         let area = DropArea {
             page,
             sidebar: chrome.sidebar,
-            rule: page.x + SplitLayout::new(page.width, page.height, ratio).divider.x,
+            rule: split.map(|p| page.x + SplitLayout::new(page.width, 0.0, p.ratio()).divider.x),
         };
+        let was_out = self.row_is_out();
         self.split_drag.aim.follow(&area, x, y);
+        if self.row_is_out() != was_out {
+            self.carry(item, !was_out);
+        }
+        if let (true, Some(views)) = (self.row_is_out(), &self.split_drag.views) {
+            views.card.follow(x, y);
+        }
         let want = self.split_drag.aim.pane().and_then(|pane| {
             let shown = self.split_drag.shown.as_ref()?;
             let drop = self.browser.split_drop(tab, shown, pane)?;
@@ -134,24 +137,48 @@ impl State {
         }
     }
 
-    /// Shows `drop` on the sheet, as if it were let go.
-    fn look_at_split(&mut self, drop: SplitDrop) {
-        let Some(shown) = self.split_drag.shown.clone() else {
+    /// The held row or tile left the list, or came back to it. Out of the list
+    /// a card stands in for it, and the page from before the press shows.
+    fn carry(&mut self, item: SidebarItem, out: bool) {
+        self.hide_held(item, out);
+        if !out {
+            if let Some(views) = &self.split_drag.views {
+                views.card.hide();
+            }
+            return;
+        }
+        self.end_hold();
+        if self.split_drag.views.is_none() {
+            self.split_drag.views = Some(DragViews {
+                card: SplitCard::new(self.mtm, &self.ui.root),
+                room: SplitRoom::new(self.mtm, self.kind().is_private()),
+            });
+        }
+        let tab = item.tab().and_then(|t| self.browser.tab(t));
+        if let (Some(views), Some(tab)) = (&self.split_drag.views, tab) {
+            views.card.show(tab, self.held_icon(item).as_deref());
+        }
+        self.show_page_from_before();
+    }
+
+    /// Shows the page from before the press again, with the keys.
+    fn show_page_from_before(&mut self) {
+        let Some(shown) = &self.split_drag.shown else {
             return;
         };
-        let was = self.split_drag.look;
-        self.browser.look_at_drop(&shown, &drop);
-        // Pressing the row put the held tab on the sheet. It stays there as the
-        // second page, so it never leaves the screen on its way to its pane.
-        if self.ui.split.mate.is_none()
-            && self.ui.mounted.as_ref().is_some_and(|m| m.0 == drop.tab())
-        {
-            self.ui.split.mate = self.ui.mounted.take();
+        if self.browser.show_again(shown) {
+            self.render(0.0);
+            if let Some(active) = self.browser.active_tab().map(|t| t.id) {
+                self.content.focus_page(active);
+            }
         }
-        let reduce = style::reduce_motion();
-        let slides = drop.fresh && !reduce;
-        let changes_side = was.is_some_and(|l| !l.leaving);
+    }
+
+    /// Opens an empty pane where `drop` would put the tab.
+    fn look_at_split(&mut self, drop: SplitDrop) {
+        let was = self.split_drag.look;
         self.split_drag.slide += 1;
+        let slides = drop.fresh && !style::reduce_motion();
         let look = |phase| {
             Some(Look {
                 drop,
@@ -159,46 +186,35 @@ impl State {
                 leaving: false,
             })
         };
-        if slides && !changes_side {
+        // A pane still closing opens again from where it is.
+        let closing = was.is_some_and(|l| l.drop.pane == drop.pane);
+        if slides && !closing {
             self.split_drag.look = look(SplitPhase::Shut);
-            self.render(0.0);
-            self.raise_mate();
-            self.split_drag.look = look(SplitPhase::Wide);
-            self.slide_split(Ease::Out);
-        } else if slides {
-            self.split_drag.look = look(SplitPhase::Open);
-            self.slide_split(Ease::Out);
-            // The outlines and the pill follow their tabs across.
-            self.render(0.0);
-        } else {
-            self.split_drag.look = look(SplitPhase::Open);
-            self.render(0.0);
-            self.raise_mate();
-            if let (true, false, Some((_, page))) = (reduce, changes_side, &self.ui.split.mate) {
-                page.setAlphaValue(0.0);
-                animate(FADE_DURATION, || page.setAlphaValue(1.0));
-            }
+            self.place_look();
         }
-        // The keys stay with the page that stays, so going back leaves them there.
-        self.content.focus_page(drop.kept());
+        let opens = if slides {
+            SplitPhase::Wide
+        } else {
+            SplitPhase::Open
+        };
+        self.split_drag.look = look(opens);
+        if slides {
+            self.raise_room(1.0);
+        } else {
+            self.place_look();
+            self.raise_room(0.0);
+        }
+        self.slide_split(Ease::Out, 1.0);
         crate::mac::haptic::snap(&self.ui.window);
-        tracing::debug!(tab = %drop.tab(), pane = ?drop.pane, "split looked at");
+        tracing::debug!(tab = %drop.tab(), pane = ?drop.pane, "pane opened for a held tab");
     }
 
-    /// The held tab went elsewhere: the page goes back to how it was.
+    /// The held tab went elsewhere: the pane closes and the page is as it was.
     fn leave_split(&mut self) {
         let Some(look) = self.split_drag.look.filter(|l| !l.leaving) else {
             return;
         };
         self.split_drag.slide += 1;
-        if let Some(shown) = &self.split_drag.shown {
-            self.browser.show_again(shown);
-        }
-        if !look.drop.fresh || style::reduce_motion() {
-            self.split_drag.look = None;
-            self.render(0.0);
-            return;
-        }
         let leave = |phase| {
             Some(Look {
                 phase,
@@ -206,21 +222,32 @@ impl State {
                 ..look
             })
         };
+        if !look.drop.fresh || style::reduce_motion() {
+            self.split_drag.look = leave(look.phase);
+            self.slide_split(Ease::In, 0.0);
+            return;
+        }
         // The page takes its full width back first, so the slide uncovers it.
         self.split_drag.look = leave(SplitPhase::Wide);
-        self.render(0.0);
+        self.place_look();
         self.split_drag.look = leave(SplitPhase::Shut);
-        self.slide_split(Ease::In);
+        self.slide_split(Ease::In, 1.0);
     }
 
-    /// Slides the panes to where the look has them now.
-    fn slide_split(&self, ease: Ease) {
+    /// Slides the page and the empty pane to where the look has them now, with
+    /// the pane fading to `alpha`.
+    fn slide_split(&self, ease: Ease, alpha: f64) {
         let controller = self.split_drag.controller.clone();
         let slide = self.split_drag.slide;
         animate_then(
             SLIDE_DURATION,
             ease,
-            || self.place_split(),
+            || {
+                self.place_look();
+                if let Some(views) = &self.split_drag.views {
+                    views.room.fade(alpha);
+                }
+            },
             move || {
                 if let Some(controller) = controller.load() {
                     controller.with_state(|s| s.split_slid(slide));
@@ -229,7 +256,7 @@ impl State {
         );
     }
 
-    /// A slide ended. The page takes its pane's size, or the whole sheet again.
+    /// A slide ended. The page takes the size it will have, or the whole sheet.
     fn split_slid(&mut self, slide: u64) {
         if slide != self.split_drag.slide {
             return;
@@ -238,49 +265,101 @@ impl State {
             return;
         };
         if look.leaving {
-            self.split_drag.look = None;
-            self.render(0.0);
+            self.end_look();
         } else if look.phase != SplitPhase::Open {
             look.phase = SplitPhase::Open;
-            self.place_split();
+            self.place_look();
         }
     }
 
-    /// The pair on the sheet: the one a held tab would make while it is looked
-    /// at, else the active split.
-    pub(super) fn sheet_split(&self) -> Option<SplitPair> {
-        let active = self.browser.active_tab().map(|t| t.id);
-        self.split_drag
-            .look
-            .map(|l| l.drop)
-            .filter(|d| Some(d.kept()) == active && self.browser.tab(d.tab()).is_some())
-            .map(|d| d.pair)
-            .or_else(|| self.browser.active_split())
+    /// Sets the frames of the empty pane and of the page that makes room for it.
+    fn place_look(&self) {
+        let (Some(look), Some(views)) = (self.split_drag.look, &self.split_drag.views) else {
+            return;
+        };
+        let Look { drop, phase, .. } = look;
+        let size = self.ui.clip.bounds().size;
+        let open = SplitLayout::new(size.width, size.height, drop.pair.ratio());
+        let layout = if drop.fresh {
+            phase.frames(open, drop.pane)
+        } else {
+            open
+        };
+        views.room.place(layout.frame(drop.pane), drop.pane);
+        if let (true, Some((_, page))) = (drop.fresh, &self.ui.mounted) {
+            page.setFrame(ns_rect(layout.frame(drop.pane.other())));
+        }
     }
 
-    /// The tab was let go. Splits if it was over a pane, and focuses it. The
-    /// caller renders. False if no split was showing.
+    /// Puts the empty pane over the pages, at `alpha`.
+    fn raise_room(&self, alpha: f64) {
+        if let Some(views) = &self.split_drag.views {
+            views.room.raise(&self.ui.clip, alpha);
+        }
+    }
+
+    /// Takes the empty pane away and gives the page the whole sheet back.
+    fn end_look(&mut self) {
+        self.split_drag.slide += 1;
+        let Some(look) = self.split_drag.look.take() else {
+            return;
+        };
+        if let Some(views) = &self.split_drag.views {
+            views.room.remove();
+        }
+        if let (true, Some((_, page))) = (look.drop.fresh, &self.ui.mounted) {
+            page.setFrame(self.ui.clip.bounds());
+        }
+    }
+
+    /// Keeps the open pane right after a render. If another page came up under
+    /// it, such as when its tab closed, the pane goes away.
+    pub(super) fn sync_split_drag(&mut self) {
+        let Some(look) = self.split_drag.look else {
+            return;
+        };
+        let kept = look.drop.kept();
+        let mounted = self.ui.mounted.as_ref().map(|m| m.0);
+        if mounted != Some(kept) && !self.is_split_mate(kept) {
+            self.end_look();
+        }
+    }
+
+    /// The tab was let go. Splits if a pane was open for it, and focuses it. The
+    /// caller renders. False if none was.
     pub(super) fn drop_on_page(&mut self) -> bool {
         let look = self.split_drag.look.filter(|l| !l.leaving);
-        let (Some(look), Some(shown)) = (look, self.split_drag.shown.clone()) else {
+        let (Some(Look { drop, .. }), Some(shown)) = (look, self.split_drag.shown.clone()) else {
             return false;
         };
-        if let Err(error) = self.browser.drop_split(&shown, &look.drop) {
+        if let Err(error) = self.browser.drop_split(&shown, &drop) {
             tracing::debug!(%error, "cannot split");
             self.leave_split();
             return false;
         }
         self.split_drag.look = None;
         self.split_drag.slide += 1;
+        if let Some(views) = &self.split_drag.views {
+            views.room.remove();
+        }
+        // The page that stays goes on beside the new one without leaving the sheet.
+        let stays = self.ui.mounted.as_ref().is_some_and(|m| m.0 == drop.kept());
+        if stays && !self.is_split_mate(drop.tab()) {
+            self.unmount_mate();
+            self.ui.split.mate = self.ui.mounted.take();
+        }
         // A peeking sidebar has done its part.
         self.sidebar.set_peeking(false);
-        tracing::info!(tab = %look.drop.tab(), pane = ?look.drop.pane, "tab dropped into a split");
+        tracing::info!(tab = %drop.tab(), pane = ?drop.pane, "tab dropped into a split");
         true
     }
 
     /// The drag is over, wherever it ended.
     pub(super) fn split_drag_ended(&mut self) {
         self.leave_split();
+        if let Some(views) = &self.split_drag.views {
+            views.card.hide();
+        }
         self.split_drag.reset();
     }
 
@@ -294,11 +373,8 @@ impl State {
         self.set_down(drag.item);
         self.end_hold();
         self.ui.drop_line.setHidden(true);
-        self.leave_split();
-        if let Some(shown) = &self.split_drag.shown {
-            self.browser.show_again(shown);
-        }
-        self.split_drag.reset();
+        self.show_page_from_before();
+        self.split_drag_ended();
         self.render(ROWS_DURATION);
         tracing::debug!("drag cancelled");
         true

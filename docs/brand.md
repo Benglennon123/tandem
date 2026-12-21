@@ -221,7 +221,7 @@ Tab handling is yours, so it stays in ink.
 - Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
 - The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
 - Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
-- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over the page it opens in split view, see [Split view](#split-view). Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
+- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Near a side of the page it opens in split view, see [Split view](#split-view). Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
 - No heading sits in the tab list. The address bar, Essentials, pinned tabs and your tabs run as one column.
 - Pinned tabs come first, with no header. One `rule` hairline parts them from your tabs, and the "New tab" row sits just under it.
 - "Clear" shows in `ink-2` at the hairline's right end while it is hovered, and turns `ink` under the pointer. The line stops short of it.
@@ -532,16 +532,18 @@ Two tabs of a space side by side on the page sheet. It is yours, so it is paper 
 | --- | --- | --- |
 | `split-pane-min` | 320 pt | The narrowest pane a dropped tab may make. On a narrower page nothing opens |
 | `split-reach` | 24 pt | How far past the sidebar a dragged tab goes before it leaves the list, so a loose reorder never splits |
-| `split-slack` | 24 pt | How far past the rule a held tab goes before it changes sides, so it never flickers |
+| `split-edge` | 25% | How much of the page's width, at each side, opens a pane. The middle opens nothing |
+| `split-slack` | 24 pt | How far past its side a held tab keeps the pane open, so it never flickers |
+| `split-card` | 168 x 112 pt | A held tab once it is out of the list |
 
 - One `rule` hairline parts the panes. The pane with focus has no mark of its own.
-- Drag a tab over the left or right half of the page and it opens there while you still hold it. The page slides over and the tab's page slides in beside it from that edge, over `layout` (240 ms) with `ease-out`. What you see is what you get: letting go moves nothing.
-- Moving back to the sidebar, or Escape, slides it out the way it came, over the same time with `ease-in`, and the page is as it was.
-- On a page already split, the tab takes that pane's place at once, with no slide. A tab already on the page trades sides.
-- Past the sidebar the held row comes with the pointer as a `sheet` card with the one shadow. The drop line hides, as nothing lands in the list.
+- Past the sidebar the held tab becomes a small page: a `sheet` card on the row radius with the one shadow, its site icon over its title, centered on the pointer. The page from before the press shows again, and the drop line hides, as nothing lands in the list.
+- Near the left or right side of the page, the page slides over and an empty pane opens where the tab would land. It is `wash` with a 2 pt `ink-3` outline on the sheet radius, 8 pt of `paper` from the page. It never shows the tab's own page, so it reads as a place and not as a result. It opens over `fast` with `ease-out` and closes over `fast` with `ease-in`.
+- Letting go puts the tab in the pane, with focus. The page beside it does not move. Let go in the middle, over the sidebar or with Escape and the page is as it was.
+- On a page already split, all of it is panes. The empty pane fades in over the one the tab would take. A tab already on the page trades sides.
 - Only layers slide. A page lays out once for its new size, never on each move.
-- One light trackpad tap as a split opens or changes sides. None as it closes or lands. Nothing else in tandem taps.
-- With Reduce Motion nothing slides. The panes take their places and the new one fades in over `fast`.
+- One light trackpad tap as a pane opens. None as it closes or as the tab lands. Nothing else in tandem taps.
+- With Reduce Motion nothing slides. The page takes its place at once and the empty pane fades in over `fast`.
 
 ## Picture in picture
 

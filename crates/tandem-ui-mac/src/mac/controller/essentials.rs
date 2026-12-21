@@ -26,7 +26,7 @@ pub(super) struct TileViews {
     pub(super) root: Retained<Surface>,
     badge: Retained<Surface>,
     letter: Retained<NSTextField>,
-    favicon: (Retained<NSImageView>, ShownFavicon),
+    pub(super) favicon: (Retained<NSImageView>, ShownFavicon),
     marker: Retained<NSImageView>,
 }
 
@@ -151,12 +151,7 @@ impl State {
         for (id, tile) in &self.ui.tiles {
             let selected = active == Some(*id);
             let hovered = self.hover == Some(SidebarHit::Item(SidebarItem::Essential(*id)));
-            // Out over the page, the tile in hand is a card of its own.
-            let card = selected || self.is_carried(SidebarItem::Essential(*id));
-            tile.root.set_fill(Fill::Tile {
-                selected: card,
-                hovered,
-            });
+            tile.root.set_fill(Fill::Tile { selected, hovered });
             // The active tile wears an ink outline. It is yours, so never the accent.
             let outline = selected.then_some(Outline {
                 color: Color::Ink,

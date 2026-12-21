@@ -457,7 +457,7 @@ fn main() -> anyhow::Result<()> {
         let active = browser.active_tab().map(|t| t.id);
         let tabs = browser.active_space().section(Section::Tabs);
         let size = window.frame().size;
-        let x = size.width * if left { 0.4 } else { 0.8 };
+        let x = size.width * if left { 0.36 } else { 0.86 };
         if let Some(tab) = tabs.iter().find(|t| Some(**t) != active) {
             chrome.hold_tab_at(*tab, x, size.height * 0.4);
             // The slide starts once the first frame is out.
