@@ -109,7 +109,19 @@ The everyday gap is use, not the profile. The everyday history, December 16 to 2
 
 The everyday browser at 140 MB was 113 MB PartitionAlloc (`footprint`, App-Specific Tag 14).
 
-Next: backport `CRLSetCompactSerials` as a CEF patch on the next CEF build night and measure it. Then find what grows with use, from about 95 MB at launch to 190 MB after a day, with a memory-infra dump (`Tracing.requestMemoryDump` over `--remote-debugging-port` on a dev bundle) before and after a walk through real sites.
+A walk through 30 real sites in one tab, 15 s each, reproduces that growth. Footprint of the browser process, with memory-infra dumps (`Tracing.requestMemoryDump` over `--remote-debugging-port` on the dev bundle) before and after:
+
+| Profile | Before the walk | After the walk |
+| --- | --- | --- |
+| Fresh | 66 MB | 141 MB |
+| Lived-in, no session | 85 MB | 169 MB |
+
+- On the fresh run, the malloc partition grew from 42 to 75 MB committed, with live objects from 37 to 62 MB. About 14 MB of it is free but still committed. Relief did not give it back.
+- A 32 MB shared memory region also appears, but it is the tracing buffer the dump itself makes. Leave it out when reading such a dump.
+- tandem's Rust heap grew by about 1 MB over the walk. It peaked once at 22 MB, a transient of about 15 MB at the same point in both runs. A transient that size can leave the free but committed pages above.
+- The dump names nothing else in the browser process: sqlite holds under 1 MB. The CEF build has no heap profiler (`--memlog`), so the rest cannot be attributed without one.
+
+Next: backport `CRLSetCompactSerials` as a CEF patch on the next CEF build night and measure it. Build CEF once with the heap profiler to attribute the 25 MB of live objects a walk adds. Find the 15 MB Rust transient, by logging the largest single allocation from a counting allocator.
 
 ### 2. The extra renderer, about 40 MB on average
 
