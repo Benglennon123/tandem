@@ -1,0 +1,108 @@
+---
+// A guide for people who want Claude Code to work on sites they are signed in to. Compares
+// the ways to do it, tandem among them, and says when each one is the better choice.
+// Claims about the other tools come from their own docs, linked under Sources.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Points from '../components/Points.astro';
+import Related from '../components/Related.astro';
+import Closing from '../components/Closing.astro';
+import Footer from '../components/Footer.astro';
+
+const columns = ['Claude in Chrome', 'Playwright MCP', 'Chrome DevTools MCP', 'tandem'];
+const rows = [
+  ['Starts signed in as you', 'Yes', 'With its extension', 'With auto connect', 'Yes, once you sign in to tandem'],
+  ['Browser', 'Chrome, Edge and other Chromium browsers', 'Its own, or Chrome and Edge with the extension', 'Chrome', 'tandem'],
+  ['Agents', 'Claude, on a paid Claude plan', 'Any MCP client', 'Any MCP client', 'Any MCP client'],
+  ['Runs without a window', 'No', 'Yes', 'Yes', 'No'],
+];
+
+const setups = [
+  {
+    title: 'Claude in Chrome',
+    text: 'Install the Claude extension, then start Claude Code with <code class="flag">claude --chrome</code>. It opens new tabs in the browser you already use and shares its sign-ins. At a login page or CAPTCHA it pauses and asks you.',
+  },
+  {
+    title: 'Playwright MCP',
+    text: 'Run <code>claude mcp add playwright npx @playwright/mcp@latest</code>. It keeps its own profile, so you sign in there once. To use the Chrome or Edge you already have, install the Playwright extension and add <code class="flag">--extension</code>.',
+  },
+  {
+    title: 'Chrome DevTools MCP',
+    text: 'Run <code>claude mcp add chrome-devtools --scope user npx chrome-devtools-mcp@latest</code>. It also starts with its own profile. To use your running Chrome, version 144 or later, turn on remote debugging at <code>chrome://inspect/#remote-debugging</code> and add <code class="flag">--autoConnect</code>. It can then reach every open window of that profile.',
+  },
+  {
+    title: 'tandem',
+    text: '<a href="/start">Install tandem</a>, sign in to the sites you need, then run <code>/Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code</code>. Agents get their own tabs beside yours, with the same sign-ins.',
+  },
+];
+
+const choices = [
+  { title: 'You are happy in Chrome and only use Claude', text: 'Use Claude in Chrome. There is no browser to switch to, and it is made by the people who make Claude Code.' },
+  { title: 'You are writing or running browser tests', text: 'Use Playwright MCP. It drives Chromium, Firefox and WebKit, and <code>--isolated</code> gives each run a fresh profile.' },
+  { title: 'You are debugging a page', text: 'Use Chrome DevTools MCP. Performance traces, network and console are what it is for.' },
+  { title: 'You run several agents beside your own work', text: 'Try tandem. Claude Code, Codex and Cursor share one browser with you, each in its own tabs, and you can take over any of them with one click. It means using a new browser, and it is an early alpha.' },
+];
+
+const safety = [
+  { title: 'Your sign-ins are the risk', text: 'An agent in a signed-in browser can do what you can do. A page can also carry text written to trick it. That is true of every tool here, tandem included.' },
+  { title: 'Keep approvals on', text: 'Claude in Chrome asks before it acts on a new site, unless you run Claude Code in a mode that skips prompts. tandem holds an action that sends, posts, deletes or pays until you allow it.' },
+  { title: 'Use less than your whole life', text: 'For a job that needs one account, use a separate profile signed in to that account only. In tandem, a <a href="/compare">space</a> has its own sign-ins.' },
+];
+
+const sources = [
+  ['https://code.claude.com/docs/en/chrome', 'Claude Code with Chrome'],
+  ['https://github.com/microsoft/playwright-mcp', 'Playwright MCP'],
+  ['https://github.com/ChromeDevTools/chrome-devtools-mcp', 'Chrome DevTools MCP'],
+];
+---
+<Base
+  title="How to let Claude Code use your signed-in browser on a Mac"
+  description="Four ways to give Claude Code a browser that is already signed in: Claude in Chrome, Playwright MCP, Chrome DevTools MCP and tandem. The setup for each, and when to use which."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="Guide"
+      title="Let Claude Code use your signed-in browser."
+      intro="The quickest way is Claude in Chrome: install the extension and run claude --chrome. Playwright MCP and Chrome DevTools MCP can also join a Chrome you are signed in to, with one more step each. tandem, which we make, is a separate Mac browser that you and your agents share. Here is how to set up each one, and when to pick it."
+    />
+    <Points id="set-up" eyebrow="Set up" title="Four ways to do it." points={setups} />
+    <section id="side-by-side">
+      <div class="wrap">
+        <p class="eyebrow chapter">Side by side</p>
+        <h2>What each one gives you.</h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th></th>{columns.map((c) => <th scope="col">{c}</th>)}</tr></thead>
+            <tbody>
+              {rows.map(([label, ...cells]) => (
+                <tr><th scope="row">{label}</th>{cells.map((c) => <td>{c}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <Points id="which" eyebrow="Which one" title="Pick by the job." points={choices} />
+    <Points id="safety" eyebrow="Staying safe" title="Before you hand over your sign-ins." points={safety}>
+      <p class="sources">Checked 21 December 2026 against {sources.map(([href, name], i) => <>{i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}<a href={href}>{name}</a></>)}.</p>
+    </Points>
+    <Related />
+    <Closing />
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  main :global(code) { font: 400 0.87em var(--mono); overflow-wrap: anywhere; }
+  main :global(code.flag) { white-space: nowrap; }
+  .scroll { overflow-x: auto; margin-top: 32px; }
+  table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 14px 12px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  thead th { color: var(--ink-3); font-weight: 500; font-size: 13px; }
+  tbody th { font-weight: 500; }
+  td { color: var(--ink-2); }
+  .sources { margin: 32px 0 0; color: var(--ink-3); font-size: 15px; }
+  .sources a { color: var(--ink); }
+</style>

@@ -15,7 +15,7 @@
       <li>
         <h3>Connect your agents</h3>
         <p>One command points your agent at tandem. It opens tandem when it needs it.</p>
-        <pre><span class="hint">$</span> tandem-mcp setup claude-code
+        <pre><span class="hint">$</span> /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
 <span class="hint">added tandem to Claude Code for every project</span></pre>
       </li>
     </ol>
@@ -24,7 +24,7 @@
 
 <style>
   .steps { counter-reset: step; margin: 0; padding: 0; list-style: none; }
-  li { position: relative; padding-left: 48px; }
+  li { position: relative; min-width: 0; padding-left: 48px; }
   li::before {
     counter-increment: step;
     content: counter(step);
@@ -42,6 +42,8 @@
   }
   p { margin: 0; color: var(--ink-2); }
   pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     margin: 16px 0 0;
     padding: 16px;
     background: var(--sheet);

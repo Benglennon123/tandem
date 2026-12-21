@@ -10,7 +10,7 @@ const clients = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex'];
       <p class="intro">tandem speaks MCP, so any agent that does can use it. Setup is built in for {clients.join(', ')}, and it prints a config for anything else. Your agent opens tandem when it needs a browser.</p>
       <p><a href="/how-it-works#connection">What happens when an agent connects</a></p>
     </div>
-    <pre><span class="hint">$</span> tandem-mcp setup claude-code
+    <pre><span class="hint">$</span> /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
 <span class="hint">added tandem to Claude Code for every project</span></pre>
   </div>
 </section>
@@ -19,6 +19,9 @@ const clients = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex'];
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
   .intro { margin-bottom: 16px; }
   pre {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     margin: 0;
     padding: 20px;
     background: var(--sheet);

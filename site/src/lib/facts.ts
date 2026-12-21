@@ -147,7 +147,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       question: 'How do agents use it?',
       answer: [
         'tandem speaks MCP, the Model Context Protocol, so any agent that does can use it.',
-        'Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, with one command such as `tandem-mcp setup claude-code`.',
+        'Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, with one command such as `/Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code`.',
         'Agents work in their own tabs, signed in as you and in plain view.',
         'They ask before they send, delete or pay, and you can take over any tab with one click.',
         'Agents connect over a local socket, not the network.',
