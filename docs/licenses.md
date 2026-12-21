@@ -28,7 +28,7 @@ Nothing else sits in `Contents/Frameworks` or `Contents/Resources`: the CEF fram
 
 ## Rust crates
 
-`about.toml` lists the licenses accepted. They are all permissive. cargo-about checks every crate in the two shipped binaries, for the macOS target, without build or dev dependencies. A crate under any other license, or one whose license text it cannot find, fails `just licenses-check`, which `just ci` runs, and fails a release bundle.
+`about.toml` lists the licenses accepted. They are all permissive. cargo-about checks every crate in the two shipped binaries, for the macOS target, without build or dev dependencies. A crate under any other license, or one whose license text it cannot find, fails `just licenses-check`, which `just ci` runs when a branch changes dependencies, and fails a release bundle.
 
 Debug bundles skip the Rust crates, which take cargo-about about 30 seconds. `TANDEM_LICENSES_RUST=1 just bundle-shell` includes them.
 

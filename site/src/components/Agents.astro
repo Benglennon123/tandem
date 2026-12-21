@@ -12,7 +12,7 @@ const states = [
   { dot: '', tag: 'you have control', text: 'Click into any agent tab and it is yours. The agent waits.' },
 ];
 const details = [
-  ['Signed in as you', 'Every agent reuses your cookies. No second profiles, no copied cookie files.'],
+  ['Signed in as you', 'Sign in to a site once in tandem and every agent in that space can use it. No second profiles, no copied cookie files.'],
   ['Many agents at once', 'Three Claude Code sessions and a Codex, each in its own tabs. No profile locks.'],
   ['Reads pages, not pixels', 'Agents get a compact accessibility tree, not screenshots.'],
   ['The same engine as you', 'Agent tabs run in the same Chromium as yours, so a site that works for you works for them.'],
@@ -44,7 +44,7 @@ const details = [
     <ul class="details">
       {details.map(([title, text]) => <li><h3>{title}</h3><p>{text}</p></li>)}
     </ul>
-    <p class="tailors-link"><a href="/tailors">See how an agent tailors a site</a></p>
+    <p class="tailors-link"><a href="/tailors">A prototype, not on yet: an agent restyles a site for you</a></p>
   </div>
 </section>
 

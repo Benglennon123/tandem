@@ -41,8 +41,8 @@ pub use consent::{Consent, Endpoint, build_sends, channel};
 pub use crash::install_panic_hook;
 pub use errors::ErrorLayer;
 pub use event::{
-    Actor, CLIENTS, Event, Feature, HANG_ENDS, Missing, NAMES, NET_KINDS, Via, WAIT_BUCKETS,
-    client_kind, net_kind, wait_bucket,
+    Actor, CLIENTS, Event, Feature, HANG_ENDS, Missing, NAMES, NET_KINDS, SETUP_OUTCOMES, Via,
+    WAIT_BUCKETS, client_kind, net_kind, wait_bucket,
 };
 pub use exit::PreviousExit;
 pub use perf::{

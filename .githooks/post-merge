@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# After a pull in the main checkout, rebuild it in the background, so new worktrees
-# seed from a current base. Other checkouts do nothing. Log: target/warm-base.log.
-# Enabled by `just setup`, which points core.hooksPath here.
+# After a pull in the main checkout, ask the auto-warm agent to rebuild it, so new
+# worktrees seed from a current base. The agent runs under launchd, so the build survives
+# whatever ran the pull exiting. Other checkouts do nothing. Enabled by `just setup`, which
+# points core.hooksPath here. Log: ~/Library/Logs/tandem/warm-base.log.
 here="$(git rev-parse --show-toplevel)"
 main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 [[ "$here" == "$main" ]] || exit 0
-command -v just >/dev/null || exit 0
-grep -q '^warm-base:' justfile 2>/dev/null || exit 0
-mkdir -p target
-nohup just warm-base >target/warm-base.log 2>&1 &
+[[ -x scripts/dev/auto-warm.sh ]] || exit 0
+if [[ ! -f "$HOME/Library/LaunchAgents/com.tandem-browser.warm-base.plist" ]]; then
+  scripts/dev/auto-warm.sh install || exit 0
+fi
+scripts/dev/auto-warm.sh start

@@ -6,17 +6,20 @@
     <ol class="grid three steps">
       <li>
         <h3>Install tandem</h3>
-        <p><a href="/download">Download it</a>, drag it to Applications and make it your default browser.</p>
+        <p><a href="/download">Download it</a>, open the disk image and drag tandem to Applications, where the connect command looks for it. Then open it once and go through the short welcome. It needs macOS 13 or later on Apple silicon.</p>
       </li>
       <li>
-        <h3>Bring your history</h3>
-        <p>Import bookmarks and history from Safari, Chrome, Arc, Brave, Firefox or Zen. Saved passwords come too, from all but Safari.</p>
+        <h3>Move in and sign in</h3>
+        <p>The welcome imports bookmarks and history from Safari, Chrome, Arc, Brave, Firefox or Zen, and saved passwords from all but Safari.</p>
+        <p>Sign-ins don’t move over. Sign in once in tandem to each site your agents should use.</p>
       </li>
       <li>
         <h3>Connect your agents</h3>
-        <p>One command points your agent at tandem. It opens tandem when it needs it.</p>
-        <pre><span class="hint">$</span> tandem-mcp setup claude-code
+        <p>Run this in Terminal:</p>
+        <pre><span class="hint">$</span> /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
 <span class="hint">added tandem to Claude Code for every project</span></pre>
+        <p>For Codex, Cursor or Claude Desktop, end it with <code>codex</code>, <code>cursor</code> or <code>claude-desktop</code>. For anything else, <code>print</code> gives you a config to paste.</p>
+        <p>Then start a new session, so your agent finds tandem.</p>
       </li>
     </ol>
   </div>
@@ -24,7 +27,7 @@
 
 <style>
   .steps { counter-reset: step; margin: 0; padding: 0; list-style: none; }
-  li { position: relative; padding-left: 48px; }
+  li { position: relative; min-width: 0; padding-left: 48px; }
   li::before {
     counter-increment: step;
     content: counter(step);
@@ -41,7 +44,11 @@
     color: var(--ink-2);
   }
   p { margin: 0; color: var(--ink-2); }
+  p + p, pre + p { margin-top: 12px; }
+  code { font: 400 0.87em var(--mono); }
   pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     margin: 16px 0 0;
     padding: 16px;
     background: var(--sheet);
@@ -49,5 +56,7 @@
     overflow-x: auto;
     font: 400 13px/20px var(--mono);
   }
-  .hint { color: var(--ink-3); }
+  /* The prompt and the reply are not part of the command, so a selection skips them. */
+  .hint { color: var(--ink-3); -webkit-user-select: none; user-select: none; }
+  @media (max-width: 860px) { .steps { gap: 32px; } }
 </style>

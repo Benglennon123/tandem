@@ -10,6 +10,7 @@
 mod body;
 mod cards;
 mod chip;
+mod connect;
 mod list;
 mod page;
 mod rules;
@@ -23,6 +24,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use objc2::MainThreadMarker;
 use objc2_foundation::{NSDate, NSDateFormatter, NSDateFormatterStyle};
+use tandem_connect::Setup;
 use tandem_core::{AgentId, Control, TabId};
 
 use super::{CoverHost, FADE_DURATION, State};
@@ -76,22 +78,27 @@ pub struct AgentsPage {
     mtm: MainThreadMarker,
     /// The profile folder, where the site rules live.
     profile: PathBuf,
+    /// Where agent apps are and what connects them.
+    setup: Setup,
     on_action: Rc<dyn Fn(AgentsAction)>,
     page: RefCell<Option<Rc<page::Page>>>,
 }
 
 impl AgentsPage {
-    /// Shows nothing yet. Site rules are read from `profile`. `on_action` runs for
+    /// Shows nothing yet. Site rules are read from `profile`, and `setup` says
+    /// how to connect agent apps. `on_action` runs for
     /// each press.
     #[must_use]
     pub fn new(
         mtm: MainThreadMarker,
         profile: PathBuf,
+        setup: Setup,
         on_action: impl Fn(AgentsAction) + 'static,
     ) -> Self {
         Self {
             mtm,
             profile,
+            setup,
             on_action: Rc::new(on_action),
             page: RefCell::new(None),
         }
@@ -103,7 +110,13 @@ impl AgentsPage {
         if let Some(old) = self.page.borrow_mut().take() {
             old.close();
         }
-        let page = page::Page::new(self.mtm, host, &self.profile, Rc::clone(&self.on_action));
+        let page = page::Page::new(
+            self.mtm,
+            host,
+            &self.profile,
+            self.setup.clone(),
+            Rc::clone(&self.on_action),
+        );
         page.show(view);
         *self.page.borrow_mut() = Some(page);
         tracing::info!("agents page shown");

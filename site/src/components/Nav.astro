@@ -33,7 +33,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
           {links.map(([href, text]) => (
             <a href={href} aria-current={href === here ? 'page' : undefined}>{text}</a>
           ))}
-          <p class="note">tandem is for the Mac today. A phone version is on its way.</p>
+          <p class="note">tandem is for the Mac. Open this page on yours to download it.</p>
         </nav>
       </details>
     </div>

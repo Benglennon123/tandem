@@ -43,7 +43,7 @@ mod usage;
 use std::collections::HashMap;
 
 use tandem_core::trail::Step;
-use tandem_core::{Answer, Control, TabId};
+use tandem_core::{Answer, Control, SpaceKey, TabId};
 
 use super::trail::Entry;
 use crate::UiMacError;
@@ -129,6 +129,19 @@ impl Browser {
     #[must_use]
     pub fn space(&self, id: SpaceId) -> Option<&Space> {
         self.spaces.iter().find(|s| s.id == id)
+    }
+
+    /// Index in [`Browser::spaces`] of the space with this key, if this window has it.
+    #[must_use]
+    pub fn space_with_key(&self, key: SpaceKey) -> Option<usize> {
+        self.spaces.iter().position(|s| s.key == key)
+    }
+
+    /// Gives a restored space the key it was saved with.
+    pub(crate) fn restore_space_key(&mut self, space: SpaceId, key: SpaceKey) {
+        if let Some(space) = self.spaces.iter_mut().find(|s| s.id == space) {
+            space.key = key;
+        }
     }
 
     /// Index of a space by ID.

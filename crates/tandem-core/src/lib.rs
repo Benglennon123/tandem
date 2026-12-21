@@ -35,7 +35,7 @@ pub use control::{Control, HumanTab};
 pub use devlog::{DevLog, DevLogQuery};
 pub use dialog::{DialogAnswer, DialogKind, OpenDialog};
 pub use evaluate::{Evaluate, Script};
-pub use ids::{ActionId, AgentId, SessionId, TabId};
+pub use ids::{ActionId, AgentId, SessionId, SpaceKey, TabId};
 pub use live::LiveCount;
 pub use nav::HistoryStep;
 pub use permission::{Decision, SitePermission};

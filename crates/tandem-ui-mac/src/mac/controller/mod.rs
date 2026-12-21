@@ -88,7 +88,7 @@ mod lights;
 mod link_hover;
 mod multi;
 mod pages;
-mod pill;
+pub(crate) mod pill;
 mod pinned_marker;
 mod pip;
 mod pointer;

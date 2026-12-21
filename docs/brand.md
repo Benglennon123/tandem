@@ -437,7 +437,9 @@ Every agent in one place, on the page sheet like settings.
 - A tab card is a hairline outline in `rule` with the `row` radius, `needs-you` while the tab waits. It holds the site icon, the title in medium `body` with the host in `small` `ink-3`, and under them the agent's voice in mono: the latest step in the accent with a breathing dot while it works, the reason in `needs-you` while it waits.
 - An empty section shows one quiet `small` line in `ink-3` on a `wash` panel.
 - The history is a timeline, as in the agent panel: times in mono `caption` down the left, a hairline through the markers, a square for a page and a dot for a step. The latest step is the accent, breathing while the agent works. Each run is headed by a "Run 2" tag on `wash`, then how it went in mono, in the accent while it runs.
-- With no agents yet, the page says "No agents yet" in the display serif, as an empty state.
+- "Connect an agent" is second in the list, after "Site rules", with a `link` symbol in `ink-2` and "On this Mac" in `caption` `ink-3`. With no agents yet, the page opens on it.
+- Connect an agent shows the same in the welcome and here. A `wash` card has a row per agent app, `agents-list-row` high at least and split by `rule` hairlines: its mark at `agents-list-mark`, its name in `body` `ink`, and at the right either a native button ("Connect", "Use this one", "Connect again", "Try again") or one `small` `ink-2` word ("Connected", "Not installed"). A `small` line under the name says more: `ink-2`, or `danger` for a problem with what to do next. The word comes from the app's config, never from the press. Apps not on this Mac go last.
+- Once an app is connected, a second `wash` card says "Try a first task", with what to do first in `small` `ink-2`, the task in `body` `ink`, since you are the one who says it, and a Copy button that then reads "Copied". Never the accent: no agent is at work yet.
 - While it shows, the address bar reads "Agents" with the `brain`, the symbol on the tool shelf's agents button.
 
 ## Prompts
@@ -570,9 +572,12 @@ A link from another app, such as Slack or Mail, opens in a quick window: a small
 | `quick-bar` | 40 pt | The bar above the page, which holds the traffic lights. The main window's toolbar height |
 | `quick-lights` | 84 pt | Room kept at the bar's left for the traffic lights |
 | `quick-cascade` | 24 pt | How far each further quick window steps down and right |
+| `quick-rule` | 24 pt | The width of the link rule button, after "Open in" |
 
 - The window is `paper`. The page sits on a `sheet` inset 8 pt from the window's edges, with the 14 pt radius, like the main window's page sheet.
 - The bar names the site in `ink`, then the page title in `ink-2`, as Glance does. The full address is its tooltip. "Open in Work", naming the space, sits at the bar's right in `ink-2`. A long space name reads "Open in space". The traffic lights close it.
+- With more than one space, a `chevron.down` in `ink-2` follows "Open in". Its menu lists every space under "Always open github.com in", then again for the site with the first part of its path, such as `github.com/work`. Picking one makes a link rule and moves the page there now. Nothing suggests a rule: the button waits to be pressed.
+- A link that a rule covers skips the quick window. It opens as a tab in the rule's space.
 - A quick window is yours, so it is paper and ink. No accent.
 - "Open in" or Command Return moves the page into that space as a tab and brings the main window forward, keeping the page. Command W or the close button discards it.
 - Light or dark follows the main window.
@@ -651,6 +656,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `password-icon` | 18 pt | The site icon on that tile |
 | `password-label` | 72 pt | The names beside an open login's values |
 
+- Link rules sit under "Links from other apps" in the General pane. The form is on top: a site field, a menu of spaces, then Add, or Save and Cancel while a rule is edited. Each rule under it is a row: the site, "Opens in Work" as its hint, and Edit and Remove. A rule whose space is gone says so in the same `ink-2` hint. A problem with the form takes the place of its hint in `danger`.
 - The About pane ends with an "Open source licenses" row and an Open button. It leaves settings and opens the licenses in a tab.
 - The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
 
