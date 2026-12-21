@@ -16,7 +16,7 @@ description = "Pins one feature set for every dependency, managed by cargo hakar
 ### BEGIN HAKARI SECTION
 [dependencies]
 base64 = { version = "0.23" }
-bitflags = { version = "2", default-features = false, features = ["serde"] }
+bitflags = { version = "2", default-features = false, features = ["serde", "std"] }
 crc32fast = { version = "1" }
 digest = { version = "0.11", features = ["alloc", "mac", "oid"] }
 either = { version = "1", features = ["use_std"] }
@@ -58,8 +58,12 @@ sync_wrapper = { version = "1", default-features = false, features = ["futures"]
 tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["codec", "io"] }
+toml_datetime = { version = "1", features = ["serde"] }
+toml_parser = { version = "1" }
+toml_writer = { version = "1" }
 tracing-core = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
+winnow = { version = "1" }
 writeable = { version = "0.6" }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
@@ -68,7 +72,7 @@ zerovec = { version = "0.11", default-features = false, features = ["alloc", "de
 
 [build-dependencies]
 base64 = { version = "0.23" }
-bitflags = { version = "2", default-features = false, features = ["serde"] }
+bitflags = { version = "2", default-features = false, features = ["serde", "std"] }
 crc32fast = { version = "1" }
 digest = { version = "0.11", features = ["alloc", "mac", "oid"] }
 either = { version = "1", features = ["use_std"] }
@@ -114,8 +118,12 @@ sync_wrapper = { version = "1", default-features = false, features = ["futures"]
 tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["codec", "io"] }
+toml_datetime = { version = "1", features = ["serde"] }
+toml_parser = { version = "1" }
+toml_writer = { version = "1" }
 tracing-core = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
+winnow = { version = "1" }
 writeable = { version = "0.6" }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
@@ -123,7 +131,6 @@ zerotrie = { version = "0.2", features = ["alloc", "yoke", "zerofrom"] }
 zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.aarch64-apple-darwin.dependencies]
-bitflags = { version = "2", default-features = false, features = ["std"] }
 block2 = { version = "0.6", default-features = false, features = ["std"] }
 errno = { version = "0.3" }
 futures-channel = { version = "0.3" }
@@ -150,7 +157,6 @@ tower = { version = "0.5", default-features = false, features = ["make", "retry"
 tracing = { version = "0.1" }
 
 [target.aarch64-apple-darwin.build-dependencies]
-bitflags = { version = "2", default-features = false, features = ["std"] }
 block2 = { version = "0.6", default-features = false, features = ["std"] }
 cc = { version = "1", default-features = false, features = ["parallel"] }
 errno = { version = "0.3" }

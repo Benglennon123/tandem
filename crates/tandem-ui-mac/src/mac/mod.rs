@@ -15,6 +15,7 @@ mod access;
 mod account;
 mod app_delegate;
 mod choice_menu;
+mod connect;
 mod content;
 mod controller;
 mod cover_watch;

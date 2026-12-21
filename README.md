@@ -101,7 +101,7 @@ Native AppKit around Chromium. It feels like a Mac app, and the sites I use beha
 
 **1. Install.** [Download the alpha](https://tandem-browser.com/download) and drag it to Applications. It needs macOS 13 or later on Apple silicon. To build it yourself, see [build from source](#build-from-source).
 
-**2. Connect an agent.** tandem speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and `print` gives you a config for anything else.
+**2. Connect an agent.** tandem speaks MCP. In tandem, press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>A</kbd> and connect Claude Code, Claude Desktop, Cursor or Codex with one click. Or use the terminal, where `print` gives you a config for anything else.
 
 ```sh
 /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code   # or claude-desktop, cursor, codex, print
