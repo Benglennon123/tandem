@@ -18,6 +18,9 @@ use crate::quit::{Quit, QuitHook, millis};
 thread_local! {
     /// Every live browser, keyed by CEF browser ID. Touched only on the CEF UI thread.
     static BROWSERS: RefCell<HashMap<i32, Browser>> = RefCell::new(HashMap::new());
+    /// Browsers Chrome made on its own, keyed by CEF browser ID. Only quitting reaches
+    /// them. See [`crate::stray`]. Touched only on the CEF UI thread.
+    static STRAYS: RefCell<HashMap<i32, Browser>> = RefCell::new(HashMap::new());
     /// The app's quit, once it starts. Touched only on the CEF UI thread.
     static QUIT: RefCell<Quit> = RefCell::default();
 }
@@ -64,6 +67,28 @@ pub(crate) fn unregister_browser(id: i32, quit_if_empty: bool) {
     }
 }
 
+/// Tracks a browser Chrome made on its own, so quitting closes it. One that arrives
+/// after quitting started missed the close, so it closes now. Call on the UI thread.
+pub(crate) fn register_stray(browser: Browser) {
+    if quit_elapsed_ms().is_some() {
+        close(&browser);
+    }
+    STRAYS.with(|s| s.borrow_mut().insert(browser.identifier(), browser));
+}
+
+/// Forgets a browser Chrome made on its own. Call on the UI thread.
+pub(crate) fn unregister_stray(id: i32) {
+    STRAYS.with(|s| s.borrow_mut().remove(&id));
+}
+
+/// Asks `browser` to close, with no "Leave site?" prompt: the windows are already
+/// off screen, so it could never be answered.
+fn close(browser: &Browser) {
+    if let Some(host) = browser.host() {
+        host.close_browser(1);
+    }
+}
+
 /// Adds work to run on the UI thread the moment quitting starts, before any browser
 /// is asked to close. See [`crate::quit`].
 pub(crate) fn add_quit_hook(hook: QuitHook) {
@@ -90,18 +115,22 @@ pub(crate) fn close_all_browsers() {
         hook();
     }
     tracing::info!(elapsed_ms = quit_elapsed_ms(), "quit hooks done");
+    // CEF ends the message loop only once Chrome's own windows are gone too.
+    let strays: Vec<Browser> = STRAYS.with(|s| s.borrow().values().cloned().collect());
+    if !strays.is_empty() {
+        tracing::info!(browsers = strays.len(), "closing browsers outside tandem");
+    }
+    for stray in &strays {
+        close(stray);
+    }
     let browsers: Vec<Browser> = BROWSERS.with(|b| b.borrow().values().cloned().collect());
     if browsers.is_empty() {
         quit_message_loop();
         return;
     }
     tracing::info!(browsers = browsers.len(), "closing browsers");
-    for browser in browsers {
-        if let Some(host) = browser.host() {
-            // Force: the windows are already off screen, so a "Leave site?" prompt
-            // could never be answered.
-            host.close_browser(1);
-        }
+    for browser in &browsers {
+        close(browser);
     }
     // A page can still hold the quit: a view that never reports closed. Quit anyway
     // after a short wait. The windows are gone by now, so the wait is not seen.

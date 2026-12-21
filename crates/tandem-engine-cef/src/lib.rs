@@ -133,6 +133,8 @@ pub(crate) mod site;
 pub(crate) mod start_page;
 #[cfg(feature = "cef")]
 mod startup;
+#[cfg(feature = "cef")]
+mod stray;
 pub(crate) mod switches;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod video_capture_release;

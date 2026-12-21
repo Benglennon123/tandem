@@ -407,6 +407,12 @@ wrap_browser_process_handler! {
                 startup::ready_done(began.elapsed());
             }
         }
+
+        // Without one, a browser Chrome makes itself, such as a DevTools tab, holds
+        // the quit forever. See `stray`.
+        fn default_client(&self) -> Option<Client> {
+            Some(crate::stray::StrayClient::new())
+        }
     }
 }
 
