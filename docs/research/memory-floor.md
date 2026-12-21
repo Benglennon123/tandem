@@ -121,7 +121,35 @@ A walk through 30 real sites in one tab, 15 s each, reproduces that growth. Foot
 - tandem's Rust heap grew by about 1 MB over the walk. It peaked once at 22 MB, a transient of about 15 MB at the same point in both runs. A transient that size can leave the free but committed pages above.
 - The dump names nothing else in the browser process: sqlite holds under 1 MB. The CEF build has no heap profiler (`--memlog`), so the rest cannot be attributed without one.
 
-Next: backport `CRLSetCompactSerials` as a CEF patch on the next CEF build night and measure it. Build CEF once with the heap profiler to attribute the 25 MB of live objects a walk adds. Find the 15 MB Rust transient, by logging the largest single allocation from a counting allocator.
+#### The compact CRLSet and the site walk, named, December 21 2026
+
+CEF patch 0021 backports `CRLSetCompactSerials`, turned on. One release bundle, fresh profile, the everyday CRLSet component copied in, component downloads blocked, one data: page, 150 s in, alternating:
+
+| CRLSet storage | Browser process, 3 runs | Mean |
+| --- | --- | --- |
+| Old form, `--disable-features=CRLSetCompactSerials` | 90, 89, 90 MB | 90 MB |
+| Compact form | 73, 73, 76 MB | 74 MB |
+
+- About 16 MB back, 18% of the quiet browser process.
+- Revocation is unchanged. Chromium's CRLSet tests pass in both forms. A one-off test read the real component by itself, 457 issuers and 477,467 serials, and asked the compact form about each: every one is revoked. The same serial with one bit changed got the right answer every time. 1 in 200 were also asked of the old form, with the same answers.
+
+CEF 158 does have a heap profiler, so no diagnostic build was needed. `--memlog` is gone from Chromium, but `--enable-features=HeapProfilerReporting:stable-probability/1.0/nonstable-probability/1.0/browser-sampling-rate-bytes/32768` starts the sampling one, and `Memory.getBrowserSamplingProfile` on any tab's DevTools returns its stacks. The unstripped framework in `symbols/` names them.
+
+The walk through 30 real sites in one tab, 15 s each, three laps, compact CRLSet loaded from the start, one run:
+
+| When | Browser | Live heap, sampled | PartitionAlloc, dirty |
+| --- | --- | --- | --- |
+| Start | 80 MB | 42 MB | 60 MB |
+| Lap 1 | 107 MB | 54 MB | 85 MB |
+| Lap 2 | 111 MB | 54 MB | |
+| Lap 3 | 112 MB | 54 MB | 87 MB |
+
+- The growth is warm-up, not a leak per page. Live heap adds 12 MB on the first lap and nothing on the next 60 pages.
+- No owner is large. Of the first lap's 12 MB: Safety Tips, crowd deny and file type lists read from disk about 1.4 MB, ad blocking's compiled filters 1.3, storage and service workers 1.3, network state 1.2, IPC pipes 1.1, text to speech voices 0.9, histograms 0.7, autofill's patterns 0.5, graphics 0.5, certificates 0.5. Sampled every 32 KB on average, so a figure under 0.5 MB is rough.
+- Most of the rest is allocator overhead. The process grew 32 MB for 12 MB of live heap, and PartitionAlloc held 87 MB dirty for 54 MB live. Freed pages still committed and size class slack are the likely parts. They were not split.
+- The earlier walk's fresh profile started before the CRLSet had downloaded, so part of its 25 MB of new live objects was probably the CRLSet itself.
+
+The Rust transient: the favicon finder is the likely cause. `IconLinkVisitor` (`embed/favicon_fetch.rs`) takes the whole HTML of a page that reported no icon yet as one string, and `favicon::candidates` lowercases a second copy to look for `<link>`. A counting allocator that logs every allocation over 1 MB saw only two sources in a walk: this one, up to 2 x 1.5 MB on the largest page, and 1 MB buffers in the memory report. The 15 MB peak did not come back in this run. It would take a page of about 7 MB of HTML. Searching without the second copy would halve it.
 
 ### 2. The extra renderer, about 40 MB on average
 
