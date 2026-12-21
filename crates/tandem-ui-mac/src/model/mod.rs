@@ -72,6 +72,7 @@ pub mod site_rules;
 pub mod space;
 pub mod space_menu;
 pub mod split;
+pub mod split_drop;
 mod split_menu;
 pub mod tab;
 pub mod tab_ahead;

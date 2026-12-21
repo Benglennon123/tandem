@@ -17,6 +17,7 @@
 //! - `folders`: folder rows in the Pinned section, and the rename prompt.
 //! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
 //!   and dragging a tile or a folder.
+//! - `split_drag`: holding a dragged tab over the page to open it in split view.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
 //! - `profiles`: the space menu, the profile sheet, and reloading pages whose
 //!   space changed profile.
@@ -107,6 +108,7 @@ mod site_icons;
 mod space_name;
 mod spaces;
 mod split;
+mod split_drag;
 mod strip;
 mod tab_ahead;
 mod tab_drag;
@@ -200,6 +202,8 @@ pub(crate) struct State {
     drag: Option<Drag>,
     /// Holding a dragged tab over a row: folders a tab, opens a folder.
     hold: hold::Holding,
+    /// A tab held over the page, and the split it would make.
+    split_drag: split_drag::SplitDrag,
     /// The tab row's context menu.
     menu: tab_menu::TabMenu,
     swipe: Option<f64>,

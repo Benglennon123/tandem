@@ -234,6 +234,7 @@ impl State {
                     Some(SidebarHit::Item(item)) => {
                         if let (Some(tab), Some(rect)) = (item.tab(), layout.rect_of(item)) {
                             self.note_sidebar_open(item, tab);
+                            self.split_drag_pressed();
                             let _ = self.browser.activate(tab);
                             self.drag = Some(Drag::new(item, rect, x, y));
                             self.render(0.0);
@@ -245,7 +246,7 @@ impl State {
             }
             Pointer::Dragged => self.drag_moved(layout, x, y),
             Pointer::Up => {
-                self.drag_ended();
+                self.drag_ended(x, y);
                 true
             }
             // Menus open at the point in sidebar coordinates.

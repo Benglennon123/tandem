@@ -12,6 +12,10 @@
 //! top level entries of the Pinned section and the tab list, pinning or
 //! unpinning its tabs when it crosses. A press on a folder that never becomes a
 //! drag folds it.
+//!
+//! Past the sidebar a tab's row or tile leaves the list and comes with the
+//! pointer. Over the page it opens in split view, see `split_drag`. Nothing in
+//! the list is aimed at from there. Escape ends any drag with nothing changed.
 
 use super::*;
 
@@ -62,6 +66,9 @@ impl State {
                 view.removeFromSuperview();
                 parent.addSubview(&view);
             }
+            // Before anything renders, so the row stays in hand.
+            self.drag = Some(drag);
+            self.split_drag_started();
         }
         if !drag.active {
             self.drag = Some(drag);
@@ -71,16 +78,23 @@ impl State {
             self.drag = Some(drag);
             return true;
         };
+        let was_out = self.row_is_out();
+        let (wx, wy) = self.page_origin_in_window();
+        self.aim_split(drag.item, x + wx, y + wy);
+        let out = self.row_is_out();
+        if out != was_out {
+            self.carry(drag.item, out);
+        }
         let tile = drag.item.is_tile();
-        // A row follows the pointer down the sidebar, or along the strip's
-        // row. A tile follows it both ways.
+        // A row follows the pointer down the sidebar, or along the strip's row.
+        // A tile, and anything out of the list, follows it both ways.
         let across = layout.is_across();
-        let left = if tile || across {
+        let left = if tile || across || out {
             x - drag.grab.0
         } else {
             rect.x
         };
-        let top = if across && !tile {
+        let top = if across && !tile && !out {
             rect.y
         } else {
             y - drag.grab.1
@@ -91,6 +105,12 @@ impl State {
         }
         let (cx, cy) = frame.center();
         drag.space = None;
+        if out {
+            drag.target = None;
+            self.drag = Some(drag);
+            self.show_drop(&drag);
+            return true;
+        }
         drag.target = match drag.item {
             SidebarItem::Folder(folder) => {
                 let space = self.browser.active_space();
@@ -121,11 +141,36 @@ impl State {
         true
     }
 
+    /// The dragged row or tile left the list, `out` over the page, or came back.
+    fn carry(&mut self, item: SidebarItem, out: bool) {
+        if let Some((view, parent, _)) = self.lifted_view(item) {
+            view.removeFromSuperview();
+            parent.addSubview(&view);
+            view.set_shadow(out);
+        }
+        self.end_hold();
+        self.update_fills();
+    }
+
+    /// True for the row or tile in hand while it is out of the list.
+    pub(super) fn is_carried(&self, item: SidebarItem) -> bool {
+        self.row_is_out() && self.drag.is_some_and(|d| d.active && d.item == item)
+    }
+
     /// The view a drag moves, the view it sits in while lifted, and where page
     /// coordinates start in that view. A tile stays in the Essentials view. A
     /// row lifts out of its page into the sidebar, so the list's clip under the
-    /// grid never hides it. [`State::drag_ended`] puts it back.
+    /// grid never hides it. Out of the list, either sits over the whole window.
+    /// [`State::set_down`] puts it back.
     fn lifted_view(&self, item: SidebarItem) -> Option<Lifted> {
+        if self.row_is_out() {
+            let view = match item {
+                SidebarItem::Essential(tab) => &self.ui.tiles.get(&tab)?.root,
+                _ => &self.active_row(item)?.root,
+            };
+            let window = Retained::into_super(self.ui.root.clone());
+            return Some((view.clone(), window, self.page_origin_in_window()));
+        }
         match item {
             SidebarItem::Essential(tab) => {
                 let tile = self.ui.tiles.get(&tab)?;
@@ -143,20 +188,30 @@ impl State {
         }
     }
 
-    /// Puts a lifted row back in the active page, where the next render frames it.
-    fn set_down(&self, item: SidebarItem) {
-        if item.is_tile() {
+    /// Puts a lifted row back in the active page, or a tile back in the grid,
+    /// where it is on screen. The next render settles it into its place.
+    pub(super) fn set_down(&self, item: SidebarItem) {
+        if item.is_tile() && !self.row_is_out() {
             return;
         }
-        if let (Some(row), Some(page)) = (self.active_row(item), self.active_page_view()) {
-            row.root.removeFromSuperview();
-            page.addSubview(&row.root);
+        let home = if item.is_tile() {
+            Some(self.ui.essentials.clone())
+        } else {
+            self.active_page_view()
+        };
+        if let (Some((view, _, (ox, oy))), Some(home)) = (self.lifted_view(item), home) {
+            let r = view.frame();
+            let at = Rect::new(r.origin.x, r.origin.y, r.size.width, r.size.height);
+            view.set_shadow(false);
+            view.removeFromSuperview();
+            home.addSubview(&view);
+            view.setFrame(ns_rect(at.offset(-ox, -oy)));
         }
     }
 
-    /// The button came up. Applies the drop, if the pointer moved far enough to
-    /// drag. A press on a folder header that never moved folds the folder.
-    pub(super) fn drag_ended(&mut self) {
+    /// The button came up at `x`, `y`. Applies the drop, if the pointer moved far
+    /// enough to drag. A press on a folder header that never moved folds the folder.
+    pub(super) fn drag_ended(&mut self, x: f64, y: f64) {
         let Some(drag) = self.drag.take() else {
             return;
         };
@@ -166,11 +221,13 @@ impl State {
         let held = self.end_hold();
         if let (true, Some(held), Some(tab)) = (drag.active, held, drag.item.tab()) {
             self.ui.drop_line.setHidden(true);
+            self.split_drag_ended();
             self.fold_held(held, tab);
             self.render(ROWS_DURATION);
             return;
         }
         if !drag.active {
+            self.split_drag_ended();
             if let SidebarItem::Folder(folder) = drag.item {
                 self.browser.toggle_folder(folder);
                 crate::mac::usage::feature_via(
@@ -188,11 +245,15 @@ impl State {
             tracing::info!(?folder, index = target.index, "folder moved");
         }
         let Some(tab) = drag.item.tab() else {
+            self.split_drag_ended();
             self.render(ROWS_DURATION);
             return;
         };
-        if self.drag_released(tab) {
+        let (wx, wy) = self.page_origin_in_window();
+        if self.drag_released(tab, x + wx, y + wy) {
             // Left the window: the coordinator moves it to another one.
+        } else if self.drop_on_page() {
+            // Over the page: it is in its pane already, and stays.
         } else if let Some(space) = drag.space.and_then(|i| self.browser.spaces().get(i)) {
             let id = space.id();
             if self.browser.move_to_space(tab, id).is_ok() {
@@ -209,6 +270,7 @@ impl State {
             };
             tracing::debug!(%tab, ?target.section, index = target.index, ok = moved.is_ok(), "tab dropped");
         }
+        self.split_drag_ended();
         self.render(ROWS_DURATION);
     }
 
@@ -250,4 +312,36 @@ fn space_name(browser: &Browser, id: SpaceId) -> String {
         .space(id)
         .map(|s| s.name().to_owned())
         .unwrap_or_default()
+}
+
+impl ChromeController {
+    /// Presses `tab`'s row and drags it to `x`, `y` in the window, through the
+    /// sidebar's own events, and holds it there. For the screenshots.
+    pub(crate) fn hold_tab_at(&self, tab: TabId, x: f64, y: f64) {
+        let found = self.with_state(|s| {
+            let bar = s.bar_if_top();
+            let (width, _) = s.sidebar_size();
+            let layout = s.space_layout(s.browser.active_space(), width, bar.as_ref());
+            let item = match s.browser.is_essential(tab) {
+                true => SidebarItem::Essential(tab),
+                false => SidebarItem::Tab(tab),
+            };
+            let (rx, ry) = layout.rect_of(item)?.center();
+            let (ox, oy) = s.page_origin();
+            let at = s.chrome_now().sidebar;
+            let to = (x - at.x, y - at.y);
+            Some((s.ui.sidebar.clone(), (rx + ox, ry + oy), to))
+        });
+        let Some((sidebar, from, to)) = found.flatten() else {
+            return;
+        };
+        for (kind, (x, y)) in [
+            (Pointer::Down, from),
+            (Pointer::Dragged, to),
+            (Pointer::Dragged, to),
+        ] {
+            let clicks = isize::from(kind == Pointer::Down);
+            sidebar.send(ViewEvent::Pointer { kind, x, y, clicks });
+        }
+    }
 }

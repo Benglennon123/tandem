@@ -60,6 +60,7 @@ Two tabs of one space share the page sheet side by side, yours and yours or your
 - `SplitLayout` turns the sheet size and ratio into two pane frames and a 1 px `rule` divider, on whole points. The controller puts them straight onto the page views.
 - The focused page stays in `Ui::mounted`. The mate is held beside it. When focus crosses the rule the two trade places without leaving the sheet, so neither page remounts.
 - An agent's pane keeps its outline in its state's color with or without focus. The sheet's own outline gives way to the panes'. The control pill centres over the focused pane.
+- Dragging a tab onto the page splits too. `model::split_drop` follows the pointer to a pane and has the frames of the slide, `model::browser::split_drop` says what a drop there makes, and `mac::controller::split_drag` shows it while the tab is held. Pressing a row already shows its tab, so `Shown` remembers what the page was before the press: that is the page to split, and what Escape goes back to. Until the drop, the sheet shows the pair but the browser is not split.
 - The tab menu offers "Open in split view", "Swap split panes" and "Close split view". The command bar has the same, plus "Focus other pane". `Opt+Cmd+S` splits the active tab with the next one or ends its split. `Opt+Cmd+\` moves focus across.
 - Splits are not saved with the session yet, and the divider does not drag yet. `model::split::ratio_at` is the maths for it.
 

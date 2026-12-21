@@ -23,6 +23,7 @@ mod cursor;
 mod devtools_dock;
 mod feedback;
 mod frame_watch;
+mod haptic;
 mod history_swipe;
 mod input_field;
 mod key_alert;
@@ -517,6 +518,12 @@ impl BrowserChrome {
     /// Shows or hides the sidebar peek in compact mode, as the pointer at the left edge does.
     pub fn set_sidebar_peek(&self, peek: bool) {
         self.controller.with_state(|s| s.set_peek(peek));
+    }
+
+    /// Presses `tab`'s row and drags it to `x`, `y` in the window, from its top
+    /// left, as the pointer does, and holds it there.
+    pub fn hold_tab_at(&self, tab: TabId, x: f64, y: f64) {
+        self.controller.hold_tab_at(tab, x, y);
     }
 
     /// Types into the open command bar, replacing its input.

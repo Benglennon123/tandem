@@ -87,7 +87,7 @@ impl State {
         if self.fullscreen_tab().is_some() {
             return;
         }
-        let pair = self.browser.active_split();
+        let pair = self.sheet_split();
         let focused = self.ui.mounted.as_ref().map(|m| m.0);
         let want = pair.zip(focused).and_then(|(p, f)| p.other(f));
         if self.ui.split.mate.as_ref().map(|m| m.0) != want {
@@ -140,14 +140,6 @@ impl State {
     fn lay_out_split(&mut self, pair: SplitPair, chrome: &ChromeLayout) {
         let bounds = self.ui.clip.bounds().size;
         let layout = SplitLayout::new(bounds.width, bounds.height, pair.ratio());
-        let views = [self.ui.mounted.as_ref(), self.ui.split.mate.as_ref()];
-        for (tab, view) in views.into_iter().flatten() {
-            let Some(pane) = pair.pane_of(*tab) else {
-                continue;
-            };
-            view.setFrame(ns_rect(layout.frame(pane)));
-            view.setAutoresizingMask(pane_mask(pane));
-        }
         let split = &self.ui.split;
         // Pages mounted since the last pass sit on top. Keep the rule and outlines above them.
         for view in std::iter::once(&split.divider).chain(&split.rings) {
@@ -155,16 +147,9 @@ impl State {
             self.ui.clip.addSubview(view);
             view.setHidden(false);
         }
-        split.divider.setFrame(ns_rect(layout.divider));
-        split.divider.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewHeightSizable
-                | NSAutoresizingMaskOptions::ViewMinXMargin
-                | NSAutoresizingMaskOptions::ViewMaxXMargin,
-        );
+        self.place_split();
         for (ring, pane) in split.rings.iter().zip([SplitPane::Left, SplitPane::Right]) {
             let tone = pane_tone(self.browser.tab(pair.tab(pane)));
-            ring.setFrame(ns_rect(layout.frame(pane)));
-            ring.setAutoresizingMask(pane_mask(pane));
             ring.set_outline(tone.map(|color| Outline {
                 color,
                 width: SHEET_OUTLINE,
@@ -175,6 +160,49 @@ impl State {
         if !self.ui.split.shown {
             self.ui.split.shown = true;
             tracing::debug!(left = %pair.left(), right = %pair.right(), "split view shown");
+        }
+    }
+
+    /// Sets the frames of both pages, the rule and the outlines. While a held
+    /// tab's pane slides, they are where the slide has them.
+    pub(super) fn place_split(&self) {
+        let Some(pair) = self.sheet_split() else {
+            return;
+        };
+        let bounds = self.ui.clip.bounds().size;
+        let open = SplitLayout::new(bounds.width, bounds.height, pair.ratio());
+        let (layout, outlines) = self.split_drag.frames(pair, open);
+        let split = &self.ui.split;
+        for (tab, view) in [self.ui.mounted.as_ref(), split.mate.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(pane) = pair.pane_of(*tab) {
+                view.setFrame(ns_rect(layout.frame(pane)));
+                view.setAutoresizingMask(pane_mask(pane));
+            }
+        }
+        split.divider.setFrame(ns_rect(layout.divider));
+        split.divider.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewHeightSizable
+                | NSAutoresizingMaskOptions::ViewMinXMargin
+                | NSAutoresizingMaskOptions::ViewMaxXMargin,
+        );
+        for (ring, pane) in split.rings.iter().zip([SplitPane::Left, SplitPane::Right]) {
+            ring.setFrame(ns_rect(outlines.frame(pane)));
+            ring.setAutoresizingMask(pane_mask(pane));
+        }
+    }
+
+    /// Puts the mate's page over the focused one, for a slide where they overlap.
+    pub(super) fn raise_mate(&self) {
+        if let (Some((_, page)), Some((_, mate))) = (&self.ui.mounted, &self.ui.split.mate) {
+            // The focused page was only just added, so it is the one to move.
+            self.ui.clip.addSubview_positioned_relativeTo(
+                page,
+                objc2_app_kit::NSWindowOrderingMode::Below,
+                Some(mate),
+            );
         }
     }
 

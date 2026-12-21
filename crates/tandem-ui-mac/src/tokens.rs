@@ -380,6 +380,16 @@ pub mod motion {
     }
 }
 
+/// Split view: a tab dragged onto the page.
+pub mod split {
+    /// `split-pane-min`: the narrowest pane a dropped tab may make.
+    pub const PANE_MIN: f64 = 320.0;
+    /// `split-reach`: how far past the sidebar a dragged tab leaves the list.
+    pub const REACH: f64 = 24.0;
+    /// `split-slack`: how far past the rule a held tab changes sides.
+    pub const SLACK: f64 = 24.0;
+}
+
 /// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.
 pub const TILE_REST: f64 = 0.5;
 

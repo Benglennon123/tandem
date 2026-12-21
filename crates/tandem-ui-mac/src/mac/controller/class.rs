@@ -179,6 +179,7 @@ impl ChromeController {
             chrome_hover: None,
             drag: None,
             hold: hold::Holding::new(&this),
+            split_drag: split_drag::SplitDrag::new(&this),
             menu: tab_menu::TabMenu::default(),
             swipe: None,
             list_scroll: Default::default(),

@@ -151,7 +151,12 @@ impl State {
         for (id, tile) in &self.ui.tiles {
             let selected = active == Some(*id);
             let hovered = self.hover == Some(SidebarHit::Item(SidebarItem::Essential(*id)));
-            tile.root.set_fill(Fill::Tile { selected, hovered });
+            // Out over the page, the tile in hand is a card of its own.
+            let card = selected || self.is_carried(SidebarItem::Essential(*id));
+            tile.root.set_fill(Fill::Tile {
+                selected: card,
+                hovered,
+            });
             // The active tile wears an ink outline. It is yours, so never the accent.
             let outline = selected.then_some(Outline {
                 color: Color::Ink,

@@ -44,7 +44,7 @@ objc2-foundation = { workspace = true, features = [
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
     "NSAccessibility", "NSAccessibilityConstants", "NSAttributedString", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
-    "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
+    "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont", "NSHapticFeedback",
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPasteboard",
     "NSOpenPanel", "NSPanel", "NSParagraphStyle", "NSPopUpButton", "NSResponder", "NSRunningApplication",

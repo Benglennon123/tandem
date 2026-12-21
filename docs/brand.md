@@ -221,7 +221,7 @@ Tab handling is yours, so it stays in ink.
 - Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
 - The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
 - Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
-- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
+- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over the page it opens in split view, see [Split view](#split-view). Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
 - No heading sits in the tab list. The address bar, Essentials, pinned tabs and your tabs run as one column.
 - Pinned tabs come first, with no header. One `rule` hairline parts them from your tabs, and the "New tab" row sits just under it.
 - "Clear" shows in `ink-2` at the hairline's right end while it is hovered, and turns `ink` under the pointer. The line stops short of it.
@@ -523,6 +523,25 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 - It grows out of the link you clicked: the card starts at `glance-grow` about the point where you Shift-clicked and scales to full size over `layout` (240 ms) with `ease-out`, while it and the scrim fade in over `fast`. A click outside the card grows it from the nearest point of its edge. Only a transform moves, on the render server, so the page inside never lays out on the way.
 - Closing draws it back toward the link as it and the scrim fade out, over `fast` with `ease-in`, and the page goes once they are gone. "Open as tab" puts the page in its tab at once, then the card empties to its header and edge and grows out to the page sheet's edges over `layout` (240 ms) with `ease-out`, fading as it goes, so the page shows through the whole way and you see the card become the tab. With Reduce Motion, opening only fades and closing and "Open as tab" are a cut.
 - The header's buttons are measured to their text, never a fixed width.
+
+## Split view
+
+Two tabs of a space side by side on the page sheet. It is yours, so it is paper and ink. No accent, except the outline an agent's pane keeps.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `split-pane-min` | 320 pt | The narrowest pane a dropped tab may make. On a narrower page nothing opens |
+| `split-reach` | 24 pt | How far past the sidebar a dragged tab goes before it leaves the list, so a loose reorder never splits |
+| `split-slack` | 24 pt | How far past the rule a held tab goes before it changes sides, so it never flickers |
+
+- One `rule` hairline parts the panes. The pane with focus has no mark of its own.
+- Drag a tab over the left or right half of the page and it opens there while you still hold it. The page slides over and the tab's page slides in beside it from that edge, over `layout` (240 ms) with `ease-out`. What you see is what you get: letting go moves nothing.
+- Moving back to the sidebar, or Escape, slides it out the way it came, over the same time with `ease-in`, and the page is as it was.
+- On a page already split, the tab takes that pane's place at once, with no slide. A tab already on the page trades sides.
+- Past the sidebar the held row comes with the pointer as a `sheet` card with the one shadow. The drop line hides, as nothing lands in the list.
+- Only layers slide. A page lays out once for its new size, never on each move.
+- One light trackpad tap as a split opens or changes sides. None as it closes or lands. Nothing else in tandem taps.
+- With Reduce Motion nothing slides. The panes take their places and the new one fades in over `fast`.
 
 ## Picture in picture
 
