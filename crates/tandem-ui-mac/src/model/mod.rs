@@ -38,6 +38,7 @@ pub mod last_frame;
 pub mod layout;
 pub mod licenses;
 pub mod link;
+pub mod link_rules;
 pub mod nearby_sign_in;
 pub mod page;
 pub mod pages;

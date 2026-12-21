@@ -50,6 +50,11 @@ define_id!(
     SessionId
 );
 define_id!(
+    /// A space in a browser window, the same across launches. A link rule names its
+    /// space by it.
+    SpaceKey
+);
+define_id!(
     /// One entry in an agent's action log.
     ActionId
 );

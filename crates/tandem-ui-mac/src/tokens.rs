@@ -449,6 +449,8 @@ pub mod quick {
     pub const BAR: f64 = 40.0;
     /// Room kept at the left of the bar for the traffic lights.
     pub const LIGHTS: f64 = 84.0;
+    /// Width of the button that makes a link rule, after "Open in".
+    pub const RULE: f64 = 24.0;
     /// How far each further quick window steps down and right.
     pub const CASCADE: f64 = 24.0;
 }

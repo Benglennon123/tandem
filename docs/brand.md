@@ -560,9 +560,12 @@ A link from another app, such as Slack or Mail, opens in a quick window: a small
 | `quick-bar` | 40 pt | The bar above the page, which holds the traffic lights. The main window's toolbar height |
 | `quick-lights` | 84 pt | Room kept at the bar's left for the traffic lights |
 | `quick-cascade` | 24 pt | How far each further quick window steps down and right |
+| `quick-rule` | 24 pt | The width of the link rule button, after "Open in" |
 
 - The window is `paper`. The page sits on a `sheet` inset 8 pt from the window's edges, with the 14 pt radius, like the main window's page sheet.
 - The bar names the site in `ink`, then the page title in `ink-2`, as Glance does. The full address is its tooltip. "Open in Work", naming the space, sits at the bar's right in `ink-2`. A long space name reads "Open in space". The traffic lights close it.
+- With more than one space, a `chevron.down` in `ink-2` follows "Open in". Its menu lists every space under "Always open github.com in", then again for the site with the first part of its path, such as `github.com/work`. Picking one makes a link rule and moves the page there now. Nothing suggests a rule: the button waits to be pressed.
+- A link that a rule covers skips the quick window. It opens as a tab in the rule's space.
 - A quick window is yours, so it is paper and ink. No accent.
 - "Open in" or Command Return moves the page into that space as a tab and brings the main window forward, keeping the page. Command W or the close button discards it.
 - Light or dark follows the main window.
@@ -641,6 +644,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `password-icon` | 18 pt | The site icon on that tile |
 | `password-label` | 72 pt | The names beside an open login's values |
 
+- Link rules sit under "Links from other apps" in the General pane. The form is on top: a site field, a menu of spaces, then Add, or Save and Cancel while a rule is edited. Each rule under it is a row: the site, "Opens in Work" as its hint, and Edit and Remove. A rule whose space is gone says so in the same `ink-2` hint. A problem with the form takes the place of its hint in `danger`.
 - The About pane ends with an "Open source licenses" row and an Open button. It leaves settings and opens the licenses in a tab.
 - The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
 

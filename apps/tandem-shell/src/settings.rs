@@ -3,14 +3,15 @@
 //! Loads `<profile>/settings.json`, applies it to the chrome, and keeps the settings
 //! page around for Cmd+Comma. It shows in the window the human used last. Installs
 //! the app delegate, so links from other apps open once tandem is the default
-//! browser: in a quick window or as tabs, as the links setting says.
+//! browser: in the space a link rule names, else in a quick window or as tabs, as the
+//! links setting says.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 use tandem_settings::{
-    AppearanceSettings, OtherAppLinks, PanelSettings, SearchSettings, SettingsStore,
+    AppearanceSettings, LinkSettings, PanelSettings, SearchSettings, SettingsStore,
 };
 use tandem_ui_mac::mac::{
     AppHooks, BrowserChrome, SettingsUi, apply_shortcuts, apply_theme, install_app_delegate,
@@ -24,7 +25,7 @@ thread_local! {
     /// Settings and the welcome. Built once, shown on demand.
     static SETTINGS: RefCell<Option<SettingsUi>> = const { RefCell::new(None) };
     /// Where links from other apps open, as the settings say now.
-    static OTHER_APP_LINKS: Cell<OtherAppLinks> = const { Cell::new(OtherAppLinks::QuickWindow) };
+    static OTHER_APP_LINKS: RefCell<LinkSettings> = RefCell::default();
 }
 
 /// Sets when idle tabs unload and stale tabs archive, and whether a video floats
@@ -75,7 +76,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_panels(&store.get().panels);
     crate::replay::apply(store.get().replay.frames);
     crate::agent_center::set_keep(store.get().agents.keep_history);
-    OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
+    OTHER_APP_LINKS.with(|l| l.replace(store.get().links.clone()));
     // The menu bar is in by now. Moved shortcuts build it again.
     apply_shortcuts(mtm, &store.get().shortcuts);
     crate::blocking::apply(store.get().blocking);
@@ -104,13 +105,14 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_panels(&settings.panels);
         crate::replay::apply(settings.replay.frames);
         crate::agent_center::set_keep(settings.agents.keep_history);
-        OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
+        OTHER_APP_LINKS.with(|l| l.replace(settings.links.clone()));
         crate::blocking::apply(settings.blocking);
         set_automatic_updates(settings.updates.automatic);
         apply_shortcuts(mtm, &settings.shortcuts);
     });
     window.set_import_hook(crate::imports::apply_import);
     window.set_open_hook(|url| crate::chrome::open_urls(&[url.to_owned()]));
+    window.set_spaces_hook(crate::chrome::link_spaces);
     // No hook, no import rows. See `tandem_engine_cef::passwords::enabled`.
     if tandem_engine_cef::passwords::enabled() {
         window.set_passwords_hook(crate::passwords::import);
@@ -130,12 +132,22 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         });
     });
 
+    // A quick window made a link rule: keep it, and show it if settings are open.
+    crate::chrome::on_link_rule(|site, space| {
+        SETTINGS.with(|s| {
+            if let Some(window) = s.borrow().as_ref() {
+                window.update(|settings| settings.links.rules.set(site, space));
+                window.refresh();
+            }
+        });
+    });
+
     install_app_delegate(
         mtm,
         AppHooks {
             open_urls: Box::new(|urls| {
-                let how = OTHER_APP_LINKS.with(Cell::get);
-                crate::chrome::open_links_from_apps(&urls, how);
+                let links = OTHER_APP_LINKS.with(|l| l.borrow().clone());
+                crate::chrome::open_links_from_apps(&urls, &links);
             }),
             show_settings: Box::new(|| {
                 SETTINGS.with(|s| {
