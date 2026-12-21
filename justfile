@@ -117,6 +117,21 @@ hakari:
 licenses-check:
     scripts/release/licenses.sh --check
 
+# The scan takes about a minute and reads only these files, so most branches skip it.
+# Keep the list in step with `deps` in .github/workflows/ci.yml.
+# licenses-check, only when this branch changes a file it reads, uncommitted work included.
+licenses-changed:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if base="$(git merge-base origin/main HEAD 2>/dev/null)"; then
+        changed="$(git diff --name-only "$base"; git ls-files --others --exclude-standard)"
+        if ! grep -qE '(^|/)Cargo\.(toml|lock)$|^about\.toml$|^rust-toolchain\.toml$|^scripts/release/licenses\.sh$' <<<"$changed"; then
+            echo "licenses-changed: no dependency change, skipped"
+            exit 0
+        fi
+    fi
+    scripts/release/licenses.sh --check
+
 # Check every Rust dependency against the RustSec advisory database, and that each comes
 # from crates.io. Installs cargo-deny on first use. Part of `just security`.
 audit:
@@ -135,7 +150,7 @@ security: audit
 # CI also runs check-v8 as its own job when a code mode crate is affected, and check-site
 # when site/ changes (.github/workflows/site.yml).
 # What CI runs on a pull request: clippy and tests only on the crates the branch can affect.
-ci: fmt-check hakari-check licenses-check secrets-changed lint-changed test-changed
+ci: fmt-check hakari-check licenses-changed secrets-changed lint-changed test-changed
 
 # gitleaks over the commits this branch adds to origin/main, so a false positive is
 # allowed before it reaches a pull request. Skips with a note when gitleaks is missing.

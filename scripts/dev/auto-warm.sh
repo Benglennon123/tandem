@@ -3,7 +3,8 @@
 # (scripts/dev/seed-target.sh). Runs `just warm-base` through a launchd agent, outside the
 # process that pulled, so the build survives that process exiting. Low priority, no window,
 # no focus. The post-merge hook starts it after each pull, and it checks every 15 minutes.
-# It builds only when main's HEAD differs from the last base it built.
+# It builds only when main's HEAD differs from the last base it built, and waits while the
+# disk has under 20 GB free, since a rebuild can take several.
 #
 # Usage: scripts/dev/auto-warm.sh [install|uninstall|start|status|run]
 #   install    install or refresh the agent. `just setup` runs this, and so does the
@@ -81,6 +82,11 @@ EOF
     for _ in 1 2 3; do
       head="$(git rev-parse HEAD)"
       [[ -f "$stamp" && "$(cat "$stamp")" == "$head" ]] && exit 0
+      free_gb="$(df -k "$main" | awk 'NR == 2 {print int($4 / 1048576)}')"
+      if ((free_gb < 20)); then
+        echo "$(date '+%Y-%m-%d %H:%M') waiting to warm ${head:0:8}, only $free_gb GB free"
+        exit 0
+      fi
       started=$(date +%s)
       echo "$(date '+%Y-%m-%d %H:%M') warming ${head:0:8}"
       # A failed build is logged and still stamped, so a broken main isn't retried every
