@@ -1543,6 +1543,36 @@ What is left:
 
 Half of today's total is not reachable on these fixtures without unloading tabs people come back to, or dropping a hidden WebGL page's context, which reloads it on return.
 
+#### Fewer processes, December 21 2026
+
+Every Chromium process carries a base cost of its own. These switches fold a service into the browser process, so one base goes. Measured on December 21 2026 on a release dev bundle, CEF 158.0.7, with `just mem-quick` and the feature names checked in the framework's strings. 3 runs each against a baseline in the same batch.
+
+One light page, the forum fixture, which shows the fixed cost without the GPU's tile swings:
+
+| Variant | Total | Range | What moved | Verdict |
+| --- | --- | --- | --- | --- |
+| As shipped | 391 MB | 390 to 394 | Browser 61, GPU 187, utility 19 | |
+| `--enable-features=NetworkServiceInProcess2` | 381 MB, -10 MB (-3%) | 379 to 382 | Utility 19 to 6, browser +2 | Finding. Unsandboxes the network stack |
+| `--in-process-gpu` | 362 MB, -29 MB (-7%) | 360 to 362 | No GPU process, browser 230 | Finding. Unsandboxes the GPU stack |
+| Both | 349 MB, -41 MB (-11%) | 349 to 362 | | Finding |
+
+On the six quick fixtures the same variants read 1294, 1349 and 1162 MB against 1372 MB, but the baseline alone ran 1190 to 1378 MB, so only the utility's 21 to 7 MB stands out of the noise there.
+
+- Storage in process cannot be tried. CEF 158 has no `StorageServiceOutOfProcess` feature, so the storage service always runs on its own.
+- Audio in process is the row in "Utilities and fixed per-process cost" above: -7 MB, and only once a page has touched audio. The quick loop never starts the audio service.
+- The spare renderer and renderer process limits were measured before and were left out.
+
+Pages work the same either way. In one background run each, as shipped, network in process and GPU in process all drew and read back WebGL on ANGLE's Metal renderer, kept the map fixture's WebGL context, played the video fixture, and scrolled the article at 242 frames in 2 s. Neither crashed. `just sandbox-check` with each switch showed the cost: the service's helper is gone, and the browser process that now holds it may read and write the home folder and run programs. Every helper left still refused all four probes.
+
+What each costs:
+
+- The browser process is never sandboxed on macOS. The network service runs in Chromium's network sandbox and the GPU process in the GPU sandbox. In the browser process, a bug in HTTP, TLS, QUIC, cookie or cache parsing, or in ANGLE, Metal, Skia, Dawn or a driver, runs with the browser's rights: every file in the home folder, the keychain items tandem holds, and running programs. Those two are the processes that parse the most untrusted input after the renderer.
+- Crash isolation goes. Today a network or GPU crash restarts that one process and pages carry on. In process, it ends the app and every tab with it.
+- A GPU or driver hang stalls the browser's own threads, so the window and tab strip freeze with the page.
+- `--in-process-gpu` is a debugging switch in Chromium. Chrome never ships it on macOS, and no one tests it with Graphite.
+
+The saving is real, a base of about 10 MB for the network process and about 29 MB for the GPU process, but it weakens the sandbox, so none of these is a candidate. No flag was added.
+
 ### Energy findings
 
 **Pre-release.** These numbers are for finding waste, not for claims. Nothing about tandem's energy or battery goes on the website, in release notes or anywhere public until both are done:
