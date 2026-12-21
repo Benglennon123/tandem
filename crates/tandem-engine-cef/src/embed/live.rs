@@ -279,6 +279,12 @@ impl LiveBrowser {
         place::ask(&self.browser);
     }
 
+    /// Asks the page what color it shows at `point`, over `canvas`, the `0xAARRGGBB`
+    /// it draws on. The answer comes as [`PageEvent::EdgeColor`].
+    pub fn ask_edge_color(&self, point: crate::edge::EdgePoint, canvas: u32) {
+        edge::ask(&self.browser, point, canvas);
+    }
+
     /// Scrolls the page back to `place` once it commits, if it commits that URL.
     /// For a browser just made to load a tab again. See [`crate::place`].
     pub fn return_to(&self, place: crate::place::Place) {

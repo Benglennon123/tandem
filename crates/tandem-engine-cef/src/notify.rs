@@ -157,6 +157,7 @@ wrap_render_process_handler! {
             let handled = crate::renderer_ping::on_process_message(frame.as_deref(), message)
                 || crate::renderer_pid::on_process_message(frame.as_deref(), message)
                 || crate::place::on_process_message(frame.as_deref(), message)
+                || crate::edge::on_process_message(frame.as_deref(), message)
                 || crate::frame_check::on_process_message(frame.as_deref(), message)
                 || crate::passkeys::renderer::on_process_message(message)
                 || crate::password_memory::renderer::on_process_message(frame.as_deref(), message)

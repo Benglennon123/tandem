@@ -15,6 +15,7 @@ use objc2_app_kit::NSView;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::{Answer, Control, SessionId, TabId};
 use tandem_engine_cef::download::{DownloadReport, DownloadState};
+use tandem_engine_cef::edge::EdgePoint;
 use tandem_engine_cef::embed::{
     EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
@@ -22,6 +23,7 @@ use tandem_engine_cef::pip::PipReport;
 use tandem_engine_cef::private::PrivateContext;
 use tandem_ui_mac::mac::ContentSource;
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
+use tandem_ui_mac::model::see_through::PagePoint;
 use tandem_ui_mac::model::{
     Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, UnloadReason,
     WindowKind,
@@ -209,7 +211,11 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
-                PageEvent::Painted => crate::veils::painted(tab),
+                PageEvent::Painted => {
+                    crate::veils::painted(tab);
+                    chrome.tab_painted(tab);
+                }
+                PageEvent::EdgeColor(color) => chrome.set_tab_page_color(tab, color),
                 PageEvent::LoadTimed(load) => {
                     if !chrome.kind().is_private() && super::human_drives(chrome, tab) {
                         super::served::reported(tab, &load);
@@ -674,6 +680,17 @@ impl ContentSource for CefContent {
             // Read now, while the page is alive: it may unload while hidden.
             page.ask_place();
             page.set_hidden(true);
+        });
+    }
+
+    fn ask_page_color(&mut self, tab: TabId, point: PagePoint) {
+        self.with_page(tab, move |page| {
+            let point = EdgePoint {
+                x: point.x,
+                y: point.y,
+                height: point.height,
+            };
+            page.ask_edge_color(point, tandem_ui_mac::model::page::CANVAS_ARGB);
         });
     }
 

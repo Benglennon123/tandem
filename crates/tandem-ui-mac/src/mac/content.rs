@@ -18,6 +18,7 @@ use tandem_core::{Answer, Control, SessionId, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
+use crate::model::see_through::PagePoint;
 use crate::model::{Command, DownloadId, FindRequest, Tab, UnloadReason};
 use crate::tokens::{Color, Face, radius, text};
 
@@ -158,6 +159,11 @@ pub trait ContentSource {
     /// The human answered the approval an agent's tab waits on, in the agent panel
     /// or on the card over the page. The app passes it to the broker.
     fn answer_approval(&mut self, _tab: TabId, _answer: Answer) {}
+
+    /// The chrome wants to know what color the tab's page shows at `point`. The app
+    /// answers with [`super::BrowserChrome::set_tab_page_color`]. No answer leaves
+    /// the last one.
+    fn ask_page_color(&mut self, _tab: TabId, _point: PagePoint) {}
 
     /// The human muted or unmuted the tab.
     fn set_muted(&mut self, _tab: TabId, _muted: bool) {}

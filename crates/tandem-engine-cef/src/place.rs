@@ -104,24 +104,7 @@ pub(crate) fn on_process_message(
     let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
         return true;
     };
-    let Some(context) = frame.v8_context() else {
-        return true;
-    };
-    if context.is_valid() == 0 || context.enter() == 0 {
-        return true;
-    }
-    let (mut retval, mut exception) = (None, None);
-    context.eval(
-        Some(&CefString::from(READ_SCRIPT)),
-        None,
-        0,
-        Some(&mut retval),
-        Some(&mut exception),
-    );
-    let text = retval
-        .filter(|v| v.is_string() != 0)
-        .map(|v| CefString::from(&v.string_value()).to_string());
-    context.exit();
+    let text = crate::page_read::read(frame, READ_SCRIPT);
     let Some((x, y)) = text.as_deref().and_then(parse) else {
         return true;
     };

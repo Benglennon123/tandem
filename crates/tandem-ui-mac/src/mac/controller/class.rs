@@ -181,6 +181,7 @@ impl ChromeController {
             hold: hold::Holding::new(&this),
             menu: tab_menu::TabMenu::default(),
             swipe: None,
+            see_through: see_through::SeeThrough::new(&this),
             list_scroll: Default::default(),
             shown_space,
             quit_on_close: false,

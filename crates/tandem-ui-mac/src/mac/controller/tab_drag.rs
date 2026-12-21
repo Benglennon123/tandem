@@ -62,6 +62,10 @@ impl State {
                 view.removeFromSuperview();
                 parent.addSubview(&view);
             }
+            // A row in the hand is solid, and leaves whole paper behind.
+            self.drag = Some(drag);
+            self.ui.glass.close();
+            self.update_fills();
         }
         if !drag.active {
             self.drag = Some(drag);

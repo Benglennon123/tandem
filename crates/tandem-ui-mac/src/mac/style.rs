@@ -33,7 +33,7 @@ pub(crate) const COMPACT_DURATION: f64 = motion::LAYOUT_MIN;
 /// The sidebar peeking in or out. A `layout` motion.
 pub(crate) const PEEK_DURATION: f64 = motion::LAYOUT_MIN;
 /// Sliding between spaces. A `layout` motion.
-pub(crate) const SPACE_DURATION: f64 = motion::LAYOUT_MAX;
+pub(crate) const SPACE_DURATION: f64 = motion::LAYOUT_MIN;
 /// Rows moving after a close, reorder or new tab.
 pub(crate) const ROWS_DURATION: f64 = motion::BASE;
 /// Fading things in.
@@ -343,6 +343,13 @@ pub(crate) fn reduce_motion() -> bool {
     NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
+/// True when see-through surfaces should be solid: the human asked macOS for less
+/// transparency, or for more contrast.
+pub(crate) fn wants_solid() -> bool {
+    increase_contrast()
+        || NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency()
+}
+
 /// Runs `f` inside a Core Animation group. Frame, alpha, radius and shadow
 /// changes made by `f` on layer-backed views animate on the render server, so
 /// the main thread does no per-frame work. A zero duration applies them at once.
@@ -381,6 +388,17 @@ fn animate_with(
     }
     f();
     NSAnimationContext::endGrouping();
+}
+
+/// Fades a view in from nothing over `fast`, on the render server. Its own alpha
+/// is left alone.
+pub(crate) fn appear(view: &NSView) {
+    let Some(layer) = view.layer() else { return };
+    let anim = CABasicAnimation::animationWithKeyPath(Some(&NSString::from_str("opacity")));
+    // SAFETY: NSNumber is a valid value for an opacity animation.
+    unsafe { anim.setFromValue(Some(&NSNumber::new_f64(0.0))) };
+    anim.setDuration(motion::FAST);
+    layer.addAnimation_forKey(&anim, Some(&NSString::from_str("tandem.appear")));
 }
 
 /// Key of the breathing animation on a layer.
