@@ -24,6 +24,7 @@ mod import;
 mod import_access;
 mod import_passwords;
 mod import_sources;
+mod link_rules;
 mod page;
 mod passwords;
 mod permissions;
@@ -60,6 +61,7 @@ use super::CoverHost;
 use super::style::{color, font, label};
 use crate::model::browser::ImportedCounts;
 use crate::model::import_setup::ImportSetup;
+use crate::model::link_rules::LinkSpace;
 use crate::model::settings_page::SettingsPane;
 use crate::tokens::{Color, Face, TypeStyle, space, text};
 pub(crate) use stage::{ButtonLook, ButtonViews, Stage, StageEvent, StageKey};
@@ -89,6 +91,8 @@ pub(super) struct Prefs {
     on_import: RefCell<Option<ImportHook>>,
     /// Opens a page in a tab, such as the open source licenses.
     on_open: RefCell<Option<OpenHook>>,
+    /// Lists the spaces a link rule can name.
+    on_spaces: RefCell<Option<SpacesHook>>,
     /// Adds imported passwords to tandem's password store.
     on_passwords: RefCell<Option<PasswordsHook>>,
     /// Where agent apps are and what connects them, once the app said.
@@ -107,6 +111,9 @@ type ImportHook = Box<dyn Fn(&ImportSetup) -> ImportedCounts>;
 
 /// Turns the settings page to a pane.
 type GoTo = Box<dyn Fn(SettingsPane)>;
+
+/// Lists the spaces a link rule can name.
+type SpacesHook = Box<dyn Fn() -> Vec<LinkSpace>>;
 
 /// Opens a page in a tab.
 type OpenHook = Box<dyn Fn(&str)>;
@@ -139,6 +146,15 @@ impl Prefs {
     /// The hook that adds imported passwords, once the app set one.
     pub(super) fn passwords_hook(&self) -> Option<PasswordsHook> {
         self.on_passwords.borrow().clone()
+    }
+
+    /// The spaces a link rule can name. None before the app set a hook.
+    pub(super) fn spaces(&self) -> Vec<LinkSpace> {
+        self.on_spaces
+            .borrow()
+            .as_ref()
+            .map(|f| f())
+            .unwrap_or_default()
     }
 
     /// How to connect agent apps. Before the app said, there is no command to give them.
@@ -486,6 +502,7 @@ impl SettingsUi {
             on_change: Box::new(on_change),
             on_import: RefCell::new(None),
             on_open: RefCell::new(None),
+            on_spaces: RefCell::new(None),
             on_passwords: RefCell::new(None),
             agent_setup: RefCell::new(None),
         });
@@ -566,6 +583,11 @@ impl SettingsUi {
         + 'static,
     ) {
         *self.cx.prefs.on_passwords.borrow_mut() = Some(std::sync::Arc::new(hook));
+    }
+
+    /// Sets how settings list the spaces a link rule can name.
+    pub fn set_spaces_hook(&self, hook: impl Fn() -> Vec<LinkSpace> + 'static) {
+        *self.cx.prefs.on_spaces.borrow_mut() = Some(Box::new(hook));
     }
 
     /// Sets how the welcome connects agent apps.

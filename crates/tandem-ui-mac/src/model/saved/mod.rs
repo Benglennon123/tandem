@@ -19,7 +19,7 @@
 pub mod closed;
 
 use serde::{Deserialize, Serialize};
-use tandem_core::{SessionId, TabId};
+use tandem_core::{SessionId, SpaceKey, TabId};
 
 use self::closed::SavedClosed;
 
@@ -120,6 +120,10 @@ pub struct SavedSpace {
     /// version 4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<SessionId>,
+    /// The space's key, which link rules name it by. A space saved without one gets
+    /// a new key. Optional, so it needs no version of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<SpaceKey>,
 }
 
 /// One named profile. Its session names its cookie jar and Chromium context on
@@ -294,6 +298,7 @@ impl SavedSession {
                         })
                         .collect(),
                     profile: space.profile(),
+                    key: Some(space.key()),
                 }
             })
             .collect();
@@ -418,6 +423,9 @@ impl SavedSession {
                 }
             }
             browser.restore_space_profile(space_id, saved.profile);
+            if let Some(key) = saved.key {
+                browser.restore_space_key(space_id, key);
+            }
             restore_folders(&mut browser, saved, &ids);
             browser.switch_space(index);
             let active = saved
@@ -673,6 +681,7 @@ mod tests {
                 collapsed: SavedCollapsed::default(),
                 folders: vec![],
                 profile: None,
+                key: None,
             }],
             essentials: vec![],
             profiles: vec![],
@@ -699,6 +708,31 @@ mod tests {
         let (b, _) = none.restore();
         assert_eq!(b.active_space().name(), FALLBACK_SPACE);
         assert!(b.active_tab().is_none());
+    }
+
+    #[test]
+    fn space_keys_survive_a_rename_and_a_round_trip() {
+        let mut b = Browser::new("Personal");
+        let work = b.new_space("Work");
+        let keys: Vec<_> = b.spaces().iter().map(Space::key).collect();
+        assert_ne!(keys[0], keys[1]);
+        b.rename_space(work, "Office");
+        let json = serde_json::to_string(&SavedSession::capture(&b, &Sidebar::default())).unwrap();
+        let saved: SavedSession = serde_json::from_str(&json).unwrap();
+        let (after, _) = saved.restore();
+        assert_eq!(after.space_with_key(keys[0]), Some(0));
+        assert_eq!(after.space_with_key(keys[1]), Some(1));
+        assert_eq!(after.spaces()[1].name(), "Office");
+
+        // A file from before keys: every space gets one, and keeps it from then on.
+        let mut older = saved;
+        for space in &mut older.spaces {
+            space.key = None;
+        }
+        let (b, sidebar) = older.restore();
+        assert_eq!(b.space_with_key(keys[1]), None);
+        let (again, _) = SavedSession::capture(&b, &sidebar).restore();
+        assert_eq!(again.space_with_key(b.spaces()[1].key()), Some(1));
     }
 
     #[test]

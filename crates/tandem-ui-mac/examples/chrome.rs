@@ -373,6 +373,7 @@ fn main() -> anyhow::Result<()> {
             Some(passwords_demo::show(mtm, &chrome, which)?)
         }
         Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
+        Some("link-rules") => Some(settings_demo::link_rules(mtm, &chrome)?),
         Some("welcome-agents") => Some(settings_demo::welcome_agents(mtm, &chrome)?),
         Some(which) if which.starts_with("settings-") => Some(settings_demo::pane(
             mtm,
