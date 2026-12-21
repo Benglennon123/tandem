@@ -1331,6 +1331,10 @@ Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternat
 - `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
 - Not yet measured: the first paint of an image heavy hidden tab selected right after a relief. Renderers barely shrink, so most of what goes is the browser's share of decoded images. Try 20 and 30 s too.
 
+#### Hidden tab relief, December 21 2026
+
+A full garbage collection in each tab hidden for 10 or 30 s, sent through the tab's DevTools, saved nothing: renderers -5 MB, browser +28 MB for the sessions, total +23 to +28 MB on `just mem-quick --off-screen --hold 75`, 3 runs. Loss, not shipped. On macOS a moderate pressure notification never reaches a renderer, since Chromium forwards it only on Android, CastOS and Fuchsia, so neither front nor background relief frees a renderer's own caches. A per-renderer signal needs a CEF patch. See [hidden tab relief](research/hidden-tab-relief.md).
+
 #### The back/forward cache
 
 Chromium keeps up to six pages per tab in its back/forward cache for ten minutes, so going back is instant. A cached page is frozen, but it keeps its renderer, its script heap and the tiles of its last frame on the GPU. Since December 2026 tandem keeps two pages per tab (`BackForwardCacheSize:cache_size/2`, in `switches::ENABLED_FEATURES`). Going back once or twice stays instant. Going back three or more pages loads the page again, from the HTTP cache where it can.
