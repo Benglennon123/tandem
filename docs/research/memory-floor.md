@@ -73,7 +73,55 @@ What we found on December 15 2026, 1 run per variant, the shipped 0.2.5 app in t
 - That folder holds 235 MB of service worker data, 41 MB of shared dictionaries, 41 MB of blob storage, 35 MB of IndexedDB, a 106 KB `Preferences` and Chromium's own `History`, next to tandem's. Which of them the browser process keeps in memory is not yet known.
 - The rest of the everyday gap, about 55 MB over the lived-in run's 90 MB, is the session and the pages people use.
 
-Next: bisect the Chromium folder, service workers first, then shared dictionaries and Chromium's history. Then run the lived-in profile with its session to measure the session's share.
+#### The bisect, December 21 2026
+
+A release dev bundle of main (0f8c5592, CEF 158) in the background, one data: page, a clone of the everyday Chromium folder (`cp -c`, the source never opened for writing). One run per variant. The browser process at the background relief, two minutes in:
+
+| Variant | Browser |
+| --- | --- |
+| Fresh profile | 93 to 94 MB |
+| Everyday Chromium folder | 95 MB |
+| The same without service workers, shared dictionaries, blob storage, IndexedDB, Chromium's history or `Preferences`, one at a time | 94 to 98 MB |
+| The same with tandem's own profile, no session | 84 MB |
+| The same with the session, 10 tabs and 4 Essentials | 89 to 91 MB |
+| Fresh profile, `--disable-component-update` | 64 MB |
+| Everyday Chromium folder, `--disable-component-update` | 68 MB |
+| Everyday Chromium folder, downloads blocked, without `CertificateRevocation` | 69 MB |
+
+- Site data costs the browser process nothing. Service workers, shared dictionaries, blob storage, IndexedDB and Chromium's history sit on disk until a page asks.
+- The fresh profile no longer reads 60 MB, as it did on 0.2.5. It grows to the same 94 MB within two minutes, as the component updater downloads Chromium's components. December 15's 35 MB gap was a fresh profile measured before that.
+- The cost is the CRLSet, the certificate revocation list. With downloads blocked (`--component-updater=url-source=` a dead address), removing one component folder at a time moved nothing but `CertificateRevocation`: 94 to 69 MB. Total memory fell by the same 26 MB, so only the browser process holds it.
+- The CRLSet is 8.9 MB on disk, 457 issuers and 477,467 revoked serials. Chrome's own profile on this Mac has a 9.6 MB one, so Chrome pays the same. Chromium parses it into `std::unordered_map<std::string, std::vector<std::vector<uint8_t>>>`: a 24 byte vector and a heap block for every serial, about 56 bytes each, about 26 MB.
+- Chromium already has the fix behind `CRLSetCompactSerials` (`net/base/features.cc`, off by default): sorted fixed width entries of 21 bytes, about 10 MB. CEF 158 predates it. A backport as a CEF patch should give back about 16 MB of the browser process with no change to revocation. Dropping the CRLSet would give back 25 MB but stops revocation checks, so it is not an option.
+- Every other component is noise: the omnibox model, zxcvbn, the optimization guide, segmentation, Widevine, speech, the subresource filter, PKI metadata and the rest moved the browser by under 5 MB.
+- The session adds about 5 MB. Idle, the browser holds flat from minute 2 to minute 6.
+- tandem's own Rust heap, counted by a counting global allocator in a local build, holds 6.9 MB live in 3,440 allocations, 8 MB at peak, with or without the session. V8 for code mode starts only at an agent's first script and drops its isolate after each one. The broker, history, icons and the snapshot store are not where the gap is.
+
+The everyday gap is use, not the profile. The everyday history, December 16 to 21, median browser size by time since launch:
+
+| Since launch | Browser |
+| --- | --- |
+| Under 10 minutes | 98 to 120 MB |
+| 10 to 30 minutes | 114 MB |
+| 30 minutes to 2 hours | 145 MB |
+| 2 to 8 hours | 160 MB |
+| Over a day | 192 MB |
+
+The everyday browser at 140 MB was 113 MB PartitionAlloc (`footprint`, App-Specific Tag 14).
+
+A walk through 30 real sites in one tab, 15 s each, reproduces that growth. Footprint of the browser process, with memory-infra dumps (`Tracing.requestMemoryDump` over `--remote-debugging-port` on the dev bundle) before and after:
+
+| Profile | Before the walk | After the walk |
+| --- | --- | --- |
+| Fresh | 66 MB | 141 MB |
+| Lived-in, no session | 85 MB | 169 MB |
+
+- On the fresh run, the malloc partition grew from 42 to 75 MB committed, with live objects from 37 to 62 MB. About 14 MB of it is free but still committed. Relief did not give it back.
+- A 32 MB shared memory region also appears, but it is the tracing buffer the dump itself makes. Leave it out when reading such a dump.
+- tandem's Rust heap grew by about 1 MB over the walk. It peaked once at 22 MB, a transient of about 15 MB at the same point in both runs. A transient that size can leave the free but committed pages above.
+- The dump names nothing else in the browser process: sqlite holds under 1 MB. The CEF build has no heap profiler (`--memlog`), so the rest cannot be attributed without one.
+
+Next: backport `CRLSetCompactSerials` as a CEF patch on the next CEF build night and measure it. Build CEF once with the heap profiler to attribute the 25 MB of live objects a walk adds. Find the 15 MB Rust transient, by logging the largest single allocation from a counting allocator.
 
 ### 2. The extra renderer, about 40 MB on average
 

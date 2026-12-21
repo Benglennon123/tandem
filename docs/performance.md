@@ -1181,7 +1181,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 | `--disable-features=SkiaGraphite` | -99 MB, peak -420 MB | GPU 568 to 275 MB, but every renderer grew 20 to 90 MB | Off. Memory moves into renderers, likely as raster on the CPU instead of the GPU. Chrome ships Graphite for speed. |
 | `--js-flags=--max-semi-space-size=4` | -157 MB | All in the app page's renderer, 285 to 120 MB, and only while that tab is hidden | Off. A node run of an allocation heavy loop took 880 to 1340 ms instead of 450 to 530 ms. 8 and 16 MB fall in between. |
 | `--js-flags=--optimize-for-size` | -136 MB | The app page's renderer | Off. It trades V8 speed for size everywhere. |
-| `--enable-low-end-device-mode` | -202 MB | Renderers, one fewer process | Off. It turns off features and costs speed. It is a ceiling, not a candidate. |
+| `--enable-low-end-device-mode` | -202 MB | Renderers, one fewer process | Off. Taken apart in December 2026: nothing in it is a free win. See [low-end mode, part by part](#low-end-mode-part-by-part). |
 | `--force-gpu-mem-discardable-limit-mb=64` | -8 MB | Nothing | Noise. |
 | `--gpu-rasterization-msaa-sample-count=0` | -14 MB | Nothing | Noise. |
 | `--num-raster-threads=1` | -4 MB | Nothing | Noise. |
@@ -1190,6 +1190,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 | `--enable-features=MemoryPurgeInBackground` | -4 MB | Nothing | Noise. |
 | `GrCacheLimitsFeature` with both Graphite image provider limits at 16 MB | -39 MB | Renderers, from the app page's swing. GPU unchanged | Noise. |
 | `--disable-features=SpareRendererForSitePerProcess` | 0 MB | Nothing | Noise, measured earlier. |
+| `--disable-component-update`, December 21 2026, background run with one data: page, 1 run | -27 to -29 MB | Browser 95 to 68 MB on the everyday Chromium folder, 93 to 64 MB fresh. Nearly all of it is the parsed CRLSet | Off. It stops certificate revocation and Widevine updates. Backport `CRLSetCompactSerials` instead. See [the memory floor](research/memory-floor.md#the-bisect-december-21-2026). |
 
 What the numbers show:
 
@@ -1245,6 +1246,47 @@ Memory-infra dumps of the six quick pages, 85 s after the last tab opened, count
 
 The blobs are the fixtures' own pictures, made with `toBlob`. Both browsers keep the tiles of a recently hidden tab for a while.
 
+#### Low-end mode, part by part
+
+Measured on December 21 2026, CEF 158, with `just mem-quick`, 3 runs each against a baseline in the same batch. To give one helper type the mode alone, a local branch passed the switch through CEF's `on_before_child_process_launch` for the types in a test flag. Chromium copies the browser's own switch to every renderer and the GPU process, so browser-only low-end needs a CEF patch.
+
+The switch does two things. `base::SysInfo::IsLowEndDevice()` turns true, and `AmountOfTotalPhysicalMemory()` reports 512 MB, with available memory near 0. Much of what changes follows the second, not the first.
+
+| Part | Process | What it trades | Alone |
+| --- | --- | --- | --- |
+| V8 `--optimize-for-size` | Renderer | Script speed. -136 MB alone, rejected above | `--js-flags` |
+| V8 heap sized for a 512 MB device, small semi-space and old space | Renderer | Script speed, and heavy apps may run out of heap | `--js-flags` |
+| Fewer saved frames, from 512 MB | Browser | Hidden tabs redraw on return | `--tandem-saved-frames` |
+| No spare renderer, likely from available memory near 0 | Browser | The next new page starts its process cold | Needs a CEF patch |
+| Decoded image budget 32 MB, staging buffers 8 MB, paint cache 256 KB, canvas fonts 5 | Renderer | Decodes and uploads again | Needs a CEF patch |
+| RGBA4444 tiles, from 512 MB | Renderer | Banding | `--enable-rgba-4444-textures` |
+| Tile memory capped at 128 MB, from 512 MB | Renderer | Blank tiles on big windows | `--force-gpu-mem-available-mb` |
+| Discardable limit 64 MB | Browser | Images purged sooner. -1 MB alone, above | `--tandem-discardable-limit-mb` |
+| Skia Ganesh cache 48 MB, smaller program cache | GPU | Ganesh only. tandem runs Graphite | |
+| localStorage keys only, session storage purge, no SlopBucket, no NoStatePrefetch or history clusters | Storage, network, browser | Small | |
+| `PartialLowEndMode*` features, thread cache multiplier | All | Android and ChromeOS only | |
+
+At the 6 tab mark, 36 s after the last tab opened, and at the last sample, 4 s later:
+
+| Variant | Mark | Last sample | GPU, last |
+| --- | --- | --- | --- |
+| Baseline | 1366 MB | 999 MB | 570 MB |
+| Full low-end mode | 1169 MB, -197 | 958 MB, -41 | 535 MB |
+| Renderers only, without `--optimize-for-size` | 1190 MB, -176 | 984 MB, -15 | 565 MB |
+| Same, V8 heap set back to 16 MB semi-space and 4 GB old space | 1195 MB, -171 | 991 MB, -8 | 566 MB |
+| Same, and `--disable-rgba-4444-textures` | 1207 MB, -159 | 996 MB, -3 | 569 MB |
+| GPU process only, other batch | -7 MB | -3 MB | 570 MB |
+| Utility only, other batch | -14 MB | -9 MB | 569 MB |
+| `--force-gpu-mem-available-mb=128`, other batch | +6 MB | +5 MB | |
+| `--enable-rgba-4444-textures`, other batch | +2 MB | +5 MB | |
+
+- Most of the -202 MB is timing. The hidden app page's renderer grows to about 270 MB and falls to about 100 MB 28 to 36 s after the last tab opened, so the mark lands on a cliff. With V8's heap sized for 512 MB it falls at about 9 s and stays. That is the small semi-space trade already rejected above, with a heap cap on top. With V8's heap set back, the growth came back in all three runs, but it fell at 22 to 31 s, before the mark, which is why that row still reads low at the mark.
+- What lasts is 41 MB, and only with the whole mode. 35 MB of it is the GPU process. That is fewer saved frames: Chromium keeps `min(5, 2 + RAM / 256 MB)` frames, scaled by free memory. `--tandem-saved-frames` already gives that trade, -102 MB at 1. The rest is one renderer fewer, likely the spare. The renderer parts that do not touch V8 add up to under 10 MB.
+- RGBA4444 tiles and the tile cap move nothing on these pages, alone or together. So no visual check was needed.
+- Pages likely see the 512 MB too, through `navigator.deviceMemory`, so sites may serve lite pages and tandem would look less like Chrome. Not checked.
+
+Verdict: no part is a new win of 20 MB or more without a speed cost. The lasting share is saved frames, which has its own switch. A follow-up, if ever: a CEF patch to keep the spare renderer off, measured against tab open time.
+
 #### Tab lifecycle and process model, December 2026
 
 Each with `just mem-quick`, against a baseline in the same batch.
@@ -1289,6 +1331,10 @@ Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternat
 - Blank tiles: a fast scroll of the English Wikipedia United States article over DevTools, right after a relief, checkerboarded 157 and 91 frames against 141 to 151 for the baseline. No added blank tiles.
 - `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
 - Not yet measured: the first paint of an image heavy hidden tab selected right after a relief. Renderers barely shrink, so most of what goes is the browser's share of decoded images. Try 20 and 30 s too.
+
+#### Hidden tab relief, December 21 2026
+
+A full garbage collection in each tab hidden for 10 or 30 s, sent through the tab's DevTools, saved nothing: renderers -5 MB, browser +28 MB for the sessions, total +23 to +28 MB on `just mem-quick --off-screen --hold 75`, 3 runs. Loss, not shipped. On macOS a moderate pressure notification never reaches a renderer, since Chromium forwards it only on Android, CastOS and Fuchsia, so neither front nor background relief frees a renderer's own caches. A per-renderer signal needs a CEF patch. See [hidden tab relief](research/hidden-tab-relief.md).
 
 #### The back/forward cache
 
@@ -1496,6 +1542,36 @@ What is left:
 - 36 MB of the total is the two ad frames that blocking stops for people.
 
 Half of today's total is not reachable on these fixtures without unloading tabs people come back to, or dropping a hidden WebGL page's context, which reloads it on return.
+
+#### Fewer processes, December 21 2026
+
+Every Chromium process carries a base cost of its own. These switches fold a service into the browser process, so one base goes. Measured on December 21 2026 on a release dev bundle, CEF 158.0.7, with `just mem-quick` and the feature names checked in the framework's strings. 3 runs each against a baseline in the same batch.
+
+One light page, the forum fixture, which shows the fixed cost without the GPU's tile swings:
+
+| Variant | Total | Range | What moved | Verdict |
+| --- | --- | --- | --- | --- |
+| As shipped | 391 MB | 390 to 394 | Browser 61, GPU 187, utility 19 | |
+| `--enable-features=NetworkServiceInProcess2` | 381 MB, -10 MB (-3%) | 379 to 382 | Utility 19 to 6, browser +2 | Finding. Unsandboxes the network stack |
+| `--in-process-gpu` | 362 MB, -29 MB (-7%) | 360 to 362 | No GPU process, browser 230 | Finding. Unsandboxes the GPU stack |
+| Both | 349 MB, -41 MB (-11%) | 349 to 362 | | Finding |
+
+On the six quick fixtures the same variants read 1294, 1349 and 1162 MB against 1372 MB, but the baseline alone ran 1190 to 1378 MB, so only the utility's 21 to 7 MB stands out of the noise there.
+
+- Storage in process cannot be tried. CEF 158 has no `StorageServiceOutOfProcess` feature, so the storage service always runs on its own.
+- Audio in process is the row in "Utilities and fixed per-process cost" above: -7 MB, and only once a page has touched audio. The quick loop never starts the audio service.
+- The spare renderer and renderer process limits were measured before and were left out.
+
+Pages work the same either way. In one background run each, as shipped, network in process and GPU in process all drew and read back WebGL on ANGLE's Metal renderer, kept the map fixture's WebGL context, played the video fixture, and scrolled the article at 242 frames in 2 s. Neither crashed. `just sandbox-check` with each switch showed the cost: the service's helper is gone, and the browser process that now holds it may read and write the home folder and run programs. Every helper left still refused all four probes.
+
+What each costs:
+
+- The browser process is never sandboxed on macOS. The network service runs in Chromium's network sandbox and the GPU process in the GPU sandbox. In the browser process, a bug in HTTP, TLS, QUIC, cookie or cache parsing, or in ANGLE, Metal, Skia, Dawn or a driver, runs with the browser's rights: every file in the home folder, the keychain items tandem holds, and running programs. Those two are the processes that parse the most untrusted input after the renderer.
+- Crash isolation goes. Today a network or GPU crash restarts that one process and pages carry on. In process, it ends the app and every tab with it.
+- A GPU or driver hang stalls the browser's own threads, so the window and tab strip freeze with the page.
+- `--in-process-gpu` is a debugging switch in Chromium. Chrome never ships it on macOS, and no one tests it with Graphite.
+
+The saving is real, a base of about 10 MB for the network process and about 29 MB for the GPU process, but it weakens the sandbox, so none of these is a candidate. No flag was added.
 
 ### Energy findings
 
