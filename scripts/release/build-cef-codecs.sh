@@ -41,10 +41,16 @@
 # Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
 set -euo pipefail
 
-# The CEF release cef-rs pins (cef-dll-sys 158.1.0+158.0.7). Bump all three together.
-cef_version="${CEF_CODECS_VERSION:-158.0.7}"
-cef_branch="${CEF_CODECS_BRANCH:-8127}"
-cef_commit="${CEF_CODECS_COMMIT:-89004482e7003e635a6178275ac8c294c1512103}"
+# The CEF release we build: the 160 beta, the newest commit on CEF branch 8195. Move to
+# CEF's stable 160 before a release goes to people. Bump all three together.
+cef_version="${CEF_CODECS_VERSION:-160.1.0}"
+cef_branch="${CEF_CODECS_BRANCH:-8195}"
+cef_commit="${CEF_CODECS_COMMIT:-2ac1e63c992fa2987abb5eb247cd9a2c794cd526}"
+# The CEF version in the cef-dll-sys release Cargo.toml pins (158.1.0+158.0.7). cef-rs has
+# no 160 yet. CEF 160 still answers for API version 15800, the one these bindings ask for,
+# so the install goes where cef-dll-sys looks for 158.0.7. Set it to $cef_version again when
+# cef-rs ships 160. See "Bindings" in docs/cef-codecs.md.
+cef_rs_version="${CEF_CODECS_RS_VERSION:-158.0.7}"
 
 apfs_image=/Volumes/External-ssd/cef-build.sparsebundle
 apfs_work=/Volumes/cef-build
@@ -126,6 +132,13 @@ src="$download_dir/chromium/src"
 logs="$work/logs"
 artifacts="$work/distrib"
 install_root="${CEF_CODECS_INSTALL:-$install_default}"
+# Under a borrowed version, the default install would replace the build every other
+# checkout on this Mac still links, so it takes an explicit folder.
+if [[ "$cef_rs_version" != "$cef_version" ]] && [[ -z "${CEF_CODECS_INSTALL:-}" ]]; then
+  echo "CEF $cef_version installs as $cef_rs_version for cef-rs. Set CEF_CODECS_INSTALL to a" >&2
+  echo "folder of its own, so it does not replace the real $cef_rs_version." >&2
+  exit 2
+fi
 tools="$work/tools"
 patches="${CEF_CODECS_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cef-patches}"
 
@@ -164,7 +177,7 @@ check_host() {
   command -v python3 >/dev/null || die "needs python3"
   command -v git >/dev/null || die "needs git"
   command -v xcodebuild >/dev/null || die "needs Xcode, not just the command line tools"
-  # CEF branch 8127 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
+  # CEF branch 8195 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
   local xcode sdk
   xcode="$(xcodebuild -version | awk 'NR==1 {print $2}')"
   sdk="$(xcrun --sdk macosx --show-sdk-version)"
@@ -408,12 +421,11 @@ phase_install() {
   local name base
   name="$(basename "$archive")"
   base="${name%.tar.bz2}"
-  # download-cef reads the version from archive.json and needs it <= the pinned one.
   local built="${name#cef_binary_}"
   built="${built%%+*}"
   [[ "$built" == "$cef_version" ]] || die "built CEF $built, expected $cef_version"
 
-  local versioned="$install_root/$cef_version"
+  local versioned="$install_root/$cef_rs_version"
   local dest="$versioned/cef_macos_aarch64"
   local staging="$versioned/.staging"
   rm -rf "$staging"
@@ -437,10 +449,12 @@ phase_install() {
   done
   local sha1
   sha1="$(shasum -a 1 "$archive" | awk '{print $1}')"
+  # download-cef reads the version from this name and refuses one newer than cef-dll-sys,
+  # so it carries the cef-rs version. include/cef_version.h has the real one.
   cat > "$tree/archive.json" <<JSON
 {
   "type": "minimal",
-  "name": "$name",
+  "name": "${name/#cef_binary_$cef_version/cef_binary_$cef_rs_version}",
   "sha1": "$sha1"
 }
 JSON
@@ -485,9 +499,9 @@ keep_symbols() {
 # files, which our patches never change, with the development framework. rsync copies
 # only the files that changed, so an unchanged one keeps its time.
 install_dev() {
-  local release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_version/cef_macos_aarch64"
+  local release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_rs_version/cef_macos_aarch64"
   local built="$(framework_dir)/Versions/A"
-  local dest="$install_root/$cef_version/cef_macos_aarch64"
+  local dest="$install_root/$cef_rs_version/cef_macos_aarch64"
   [[ -f "$release_tree/archive.json" ]] \
     || die "no release install at $release_tree for the headers. Build the release once first."
   [[ -f "$built/Chromium Embedded Framework" ]] || die "no built framework. Run the build phase first."

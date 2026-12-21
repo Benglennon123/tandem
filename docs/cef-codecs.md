@@ -51,12 +51,24 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## What it builds
 
-- CEF 158.0.7, branch 8127, commit `8900448`, the release cef-rs `=158.1.0` pins.
+- CEF 160.1.0, branch 8195, commit `2ac1e63`, on Chromium 160.0.8195.19. It is a beta. Before a release goes to people, move to CEF's stable 160. Chrome 160 is due on January 5 2027.
 - arm64, Release only, minimal distribution.
 - `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium media_use_openh264=false`, with ThinLTO and PGO as Chrome ships. `proprietary_codecs` turns on Chromium's MP4, ADTS and MPEG-2 TS parsers and the macOS decoder paths. The `Chromium` FFmpeg config has no H.264 or AAC decoder. `media_use_openh264=false` leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
 - Our patches from `scripts/release/cef-patches/`, applied after CEF's own. See below.
 - `symbol_level=0` and no dSYMs, to save hours and disk. The unstripped framework still has every function name, and the install phase keeps it. See Symbolicating crashes.
 - `treat_warnings_as_errors=false`, since our Xcode can be newer than the one Chromium tests with.
+
+## Bindings
+
+cef-rs has no 160 release yet. tandem keeps `cef = "=158.1.0"`, for three reasons:
+
+- CEF versions its API. The bindings ask for version 15800 through `cef_api_hash`, and CEF 160 still supports every version from 13300 up. The framework then answers with the 15800 layouts.
+- Between branches 8127 and 8195 only enums changed in `include/`. No struct, function or handler did.
+- `cef-dll-sys` compiles CEF's wrapper from the installed headers, so the loader matches the framework.
+
+`cef-dll-sys` looks for its CEF under the version it was released with, and refuses a newer one. So the script installs CEF 160.1.0 in a folder named `158.0.7`, with that version in `archive.json`. `include/cef_version.h` and `tandem-codecs.txt` name the real one, and the license scripts read that. `cef_rs_version` in the script holds the borrowed name. While it differs from `cef_version`, the script needs `CEF_CODECS_INSTALL`, since the default folder would replace the 158 build that every other checkout links.
+
+When cef-rs ships 160, bump `cef` in `Cargo.toml`, set `cef_rs_version` to `cef_version`, and delete this section.
 
 ## Symbolicating crashes
 
@@ -174,7 +186,7 @@ Full builds happen once per CEF bump, run unattended, and now take 99 minutes. T
 ## Needs
 
 - An arm64 Mac.
-- Xcode. CEF branch 8127 asks for Xcode 27.0 with the 27.0 SDK on macOS 26.6 or newer. Xcode 27.2 works. Chromium's pinned 26.5 SDK applies only to Google's internal Xcode, so the system Xcode is used.
+- Xcode. CEF branch 8195 asks for Xcode 27.0 with the 27.0 SDK on macOS 26.6 or newer. Xcode 27.2 works. Chromium's pinned 26.5 SDK applies only to Google's internal Xcode, so the system Xcode is used.
 - Python 3, git and curl. The script fetches depot_tools itself.
 
 ## Rebuild for a new CEF release
