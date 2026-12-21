@@ -250,7 +250,9 @@ mod tests {
                     total: total << 20,
                     renderers: 1,
                     browser: 0,
+                    renderer: 0,
                     gpu: 0,
+                    utility: 0,
                     largest_renderer: 0,
                 })
                 .collect(),
@@ -273,6 +275,7 @@ mod tests {
                 }],
             },
             day: None,
+            reliefs: Vec::new(),
         }
     }
 

@@ -1196,7 +1196,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 
 What the numbers show:
 
-- The browser process grows with decoded images. With the app page alone it holds 72 MB, with the photos page alone 141 MB, with all six 192 MB. Renderers keep decoded images in discardable shared memory, which the browser process allocates, so macOS counts it toward the browser. `vmmap` shows it as App-Specific Tag 14, 160 MB of the 192 MB footprint. Chromium lets it go only under memory pressure, and has no switch for its limit. `malloc_zone_pressure_relief` frees none of it.
+- The browser process grows with the fixtures' pictures. With the app page alone it holds 72 MB, with the photos page alone 141 MB, with all six 192 MB. These are not decoded images, as this list said until December 21 2026. They are the PNG bytes of pictures the fixtures make with `toBlob`, which the browser process holds as blobs, in PartitionAlloc (`vmmap` App-Specific Tag 14). See [what a relief frees](#what-a-relief-frees-december-21-2026).
 - A moderate memory pressure notification, sent by hand over DevTools, cut the browser process from 192 to 100 MB in every run, renderers by about 70 MB and the GPU by about 25 MB. A critical one freed less, and never the browser's share.
 - The GPU process holds about 540 MB, nearly all for the photos and map pages. No GPU switch that costs nothing moved it.
 - Chromium feature names in the framework's strings start with `k`, as in `kSkiaGraphite`. The name to pass drops the `k`. A misspelled feature is ignored without a word, so a variant that changes nothing may be a typo.
@@ -1334,14 +1334,14 @@ Freeing more of hidden tabs needs them unloaded: their renderers hold their own 
 
 #### Freeing caches in the background
 
-Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends again every five checks while the app stays away, since pages that keep running, such as mail and chat, fill their caches again. When the human comes back, pages decode the images they show again, which may cost a moment on the first paint of an image heavy tab.
+Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends again every five checks while the app stays away. The saving below is the fixtures' blobs, and real use does not show it: see [what a relief frees](#what-a-relief-frees-december-21-2026).
 
 Measured against the build before it, with a 150 s settle so the notification falls inside the run: 1137 MB against 1261 MB, ranges 1117 to 1158 MB and 1255 to 1271 MB.
 
 Not yet done:
 
 - `just mem-bench` measures it in its idle phase, where tandem is in the background and frees caches about two minutes in. The saving holds only while tandem is in the background, so say so wherever the number is shown.
-- While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
+- Hidden tabs keep their decoded images. Freeing them would need a renderer level purge that Chromium does not expose.
 
 #### Freeing caches in front
 
@@ -1354,10 +1354,10 @@ Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternat
 | `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB (-7%): 1076 MB (1069 to 1091) against 1153 MB (1150 to 1238) | Browser 167 to 77 MB, GPU 595 to 574 MB. Renderers flat | Win. On by default since December 14 2026. |
 | `--tandem-discardable-limit-mb=64` (patch 0017) | -1 MB: 1152 MB (1151 to 1183) | Nothing. Browser still 167 MB | Noise. |
 
-- The discardable limit purges only unlocked memory. Renderers keep their decoded images locked in the compositor's image cache, so a cap never reaches them. Pressure works because renderers drop that cache first. 32 and 128 MB were not measured after 64 MB moved nothing.
+- The discardable limit moved nothing because the browser's 90 MB was never discardable memory. It was the fixtures' blobs. 32 and 128 MB were not measured after 64 MB moved nothing.
 - Blank tiles: a fast scroll of the English Wikipedia United States article over DevTools, right after a relief, checkerboarded 157 and 91 frames against 141 to 151 for the baseline. No added blank tiles.
 - `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
-- Not yet measured: the first paint of an image heavy hidden tab selected right after a relief. Renderers barely shrink, so most of what goes is the browser's share of decoded images. Try 20 and 30 s too.
+- The win holds only for pages that hold blobs. See [what a relief frees](#what-a-relief-frees-december-21-2026).
 
 #### Hidden tab relief, December 21 2026
 

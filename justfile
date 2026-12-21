@@ -301,6 +301,13 @@ scroll-bench *ARGS:
 mem-day *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --day {{ARGS}}
 
+# Memory as tandem mostly runs for a person: a walk through fixture sites, then one page
+# in front and tandem in the background past two cache reliefs, by role, next to one
+# person's history. About 11 minutes a run, in the background, so agents may run it.
+# Takes --runs, --idle 3,8 and --variant like mem-quick. See docs/performance.md.
+mem-everyday *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-membench -- --everyday {{ARGS}}
+
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
