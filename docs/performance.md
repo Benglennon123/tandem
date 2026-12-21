@@ -1190,6 +1190,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 | `--enable-features=MemoryPurgeInBackground` | -4 MB | Nothing | Noise. |
 | `GrCacheLimitsFeature` with both Graphite image provider limits at 16 MB | -39 MB | Renderers, from the app page's swing. GPU unchanged | Noise. |
 | `--disable-features=SpareRendererForSitePerProcess` | 0 MB | Nothing | Noise, measured earlier. |
+| `--disable-component-update`, December 21 2026, background run with one data: page, 1 run | -27 to -29 MB | Browser 95 to 68 MB on the everyday Chromium folder, 93 to 64 MB fresh. Nearly all of it is the parsed CRLSet | Off. It stops certificate revocation and Widevine updates. Backport `CRLSetCompactSerials` instead. See [the memory floor](research/memory-floor.md#the-bisect-december-21-2026). |
 
 What the numbers show:
 
