@@ -329,6 +329,11 @@ sandbox-check *ARGS:
 visual-check *ARGS:
     scripts/check/visual-check.sh {{ARGS}}
 
+# Check that SIGTERM quits within 2 s while a DevTools tab is open, on temp profiles
+# in the background. Build first with `just bundle-shell`. Pass --runs N, --app PATH.
+quit-check *ARGS:
+    scripts/check/quit-check.sh {{ARGS}}
+
 # Check which audio and video formats the visible tabs play, on a temp profile,
 # muted and hidden, so no window shows. Build first with
 # `just bundle-shell`. Pass --suite local|drm|sites|all, --only TEXT,

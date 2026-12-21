@@ -76,6 +76,8 @@ It launches through Launch Services without activating, as `open -g` does, with 
 
 Every run ends with SIGTERM, which quits the way Cmd+Q does. Killing the app instead leaves a crash behind, and the next launch then pays for AppKit's crash recovery.
 
+A tab a DevTools client opens, with `/json/new` or `Target.createTarget`, shows in a Chrome-style window of its own. CEF would hold the quit open until that window closed, so tandem gives such tabs a client of its own (`tandem-engine-cef/src/stray.rs`) and closes them with every other tab. `just quit-check` checks that SIGTERM still quits within 2 s with one open.
+
 #### Launch check
 
 `just publish` checks the release launches before anyone gets it. With the files on the draft release, it starts the `launch-check` and `release-smoke` workflows on the tag and waits, about 10 minutes. The workflow runs the launch test with 3 tabs and 2 runs on GitHub's `macos-15` and `macos-latest` runners, and fails on any tandem crash report. Only when every runner passes does the appcast go up and the release go out. A failure leaves it a draft, with the logs and crash reports in the run's artifacts. The `release-smoke` workflow runs beside it, with the release checks and the smoke items a machine can do. See "On the runner" in [smoke-test.md](smoke-test.md).
