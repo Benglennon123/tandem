@@ -20,7 +20,7 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
       <a class="button quiet" href="/start">Get started</a>
     </div>
     <p class="alpha">macOS 13 or later on Apple silicon. Expect rough edges, and <a href={issues}>tell us what breaks</a>.</p>
-    <p class="phone">tandem is for the Mac today. A phone version is on its way.</p>
+    <p class="phone">tandem is for the Mac. Open this page on yours to download it.</p>
   </div>
 
   <div class="shot">
@@ -33,7 +33,7 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
 
   <ul class="proof">
     <li class="agents"><span class="dot"></span>Works with {agents.join(', ')} and any MCP agent</li>
-    <li>Brings your tabs from Safari, Chrome, Arc and more</li>
+    <li>Brings bookmarks and history from Safari, Chrome, Arc and more</li>
     <li><a href="/how-it-works#open-source">Open source, Apache 2.0</a></li>
   </ul>
 </div>
@@ -79,7 +79,7 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
   .alpha, .phone { max-width: 520px; margin: 14px auto 0; color: var(--ink-3); font-size: 13px; text-wrap: pretty; }
   .alpha a { color: inherit; text-underline-offset: 3px; transition: color var(--fast) var(--ease-out); }
   .alpha a:hover { color: var(--ink); }
-  /* On a phone there is nothing to download, so it says a phone version is coming instead. */
+  /* On a phone there is nothing to download, so it says to open the page on a Mac instead. */
   .phone { display: none; }
   @media (max-width: 760px) {
     .download, .alpha { display: none; }
