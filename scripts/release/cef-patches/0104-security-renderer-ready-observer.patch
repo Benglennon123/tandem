@@ -1,0 +1,34 @@
+Fixes CVE-2026-153260, a use after free in Core. Rated critical.
+
+RenderProcessHostIsReadyObserver deletes itself before it runs its task.
+
+Google's M159 commit, without its tests. Applies unchanged. Drop it when CEF
+moves to a Chromium that has it.
+
+Bug: 589891956
+https://chromium.googlesource.com/chromium/src/+/d526109377cf1790833e87f464fd481251505160
+
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 089f379..9ce774f 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -478,10 +478,16 @@ class RenderProcessHostIsReadyObserver : public RenderProcessHostObserver {
+ 
+   void CallTask() {
+     CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
+-    if (render_process_host_->IsReady())
+-      std::move(task_).Run();
+-
++    // Destroy `this` before running `task_` so that if `task_` synchronously
++    // triggers `RenderProcessHostDestroyed()`, this observer is already
++    // unregistered and won't be deleted a second time.
++    const bool is_ready = render_process_host_->IsReady();
++    base::OnceClosure task = std::move(task_);
+     delete this;
++
++    if (is_ready) {
++      std::move(task).Run();
++    }
+   }
+ 
+   raw_ptr<RenderProcessHost> render_process_host_;
