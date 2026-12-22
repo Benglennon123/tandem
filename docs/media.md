@@ -71,7 +71,7 @@ Widevine is off for now, by decision. tandem keeps the CDM out, so no DRM plays:
 
 A prototype, off by default. `TANDEM_STREAMING_IN_WEBKIT=1` opens a short list of streaming sites in WebKit, which ships with macOS and plays protected media through Apple's FairPlay. It needs no Google agreement, no entitlement and no CEF patch. It needs macOS 14: before that WebKit has no named data stores, and every space would share one sign-in. The list is in `crates/tandem-webkit/src/sites.rs`.
 
-What was checked, December 2026, on macOS 27: a public FairPlay test stream plays at 1080p with sound in a visible `WKWebView`, signed ad hoc with the hardened runtime. Spotify and Netflix load signed out. Playing them signed in is not tested yet, nor are the other services on the list. In a window that is off screen or nearly invisible, protected video gets its license but its clock stays at 0, so test playback in a visible window.
+What was checked, December 2026, on macOS 27: a public FairPlay test stream plays at 1080p with sound in a visible `WKWebView`, signed ad hoc with the hardened runtime. Spotify plays signed in, checked by hand in tandem. Netflix loads signed out, and playing it is not tested yet, nor are the other services on the list. In a window that is off screen or nearly invisible, protected video gets its license but its clock stays at 0, so test playback in a visible window.
 
 How it behaves:
 
