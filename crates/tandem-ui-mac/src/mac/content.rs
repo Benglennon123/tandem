@@ -127,11 +127,23 @@ pub trait ContentSource {
         None
     }
 
+    /// Nobody has seen the shown tab for a while, so it may unload. Ask its page for
+    /// its picture, its place and whether it holds unsent input, for
+    /// [`ContentSource::holds_work`] to answer from later. It stays shown.
+    fn ask_before_unload(&mut self, _tab: TabId) {}
+
     /// True when the tab's page must not unload early: it may hold input the
     /// human has not sent, or there is no picture to show when they come back.
     /// Such a tab waits for the usual time off screen. See
     /// [`crate::model::IdleTabs::due_soon`].
     fn must_stay_live(&self, _tab: TabId) -> bool {
+        true
+    }
+
+    /// True when unloading the tab's page could lose something the human left in
+    /// it, such as unsent input. Such a tab stays loaded while the human is away.
+    /// One with no picture may go. See [`crate::model::IdleTabs::front_away`].
+    fn holds_work(&self, _tab: TabId) -> bool {
         true
     }
 

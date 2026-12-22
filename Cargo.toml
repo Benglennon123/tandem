@@ -27,6 +27,7 @@ tandem-settings = { path = "crates/tandem-settings" }
 tandem-import = { path = "crates/tandem-import" }
 tandem-history = { path = "crates/tandem-history" }
 tandem-passkeys = { path = "crates/tandem-passkeys" }
+tandem-webkit = { path = "crates/tandem-webkit" }
 tandem-favicons = { path = "crates/tandem-favicons" }
 tandem-extensions = { path = "crates/tandem-extensions" }
 tandem-telemetry = { path = "crates/tandem-telemetry" }
@@ -128,6 +129,8 @@ objc2-core-media = { version = "0.3.2", default-features = false, features = ["s
 
 # Passkeys through the system manager (tandem-passkeys).
 objc2-authentication-services = { version = "0.3.2", default-features = false, features = ["std"] }
+# Streaming sites in WebKit (tandem-webkit).
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"] }
 # Touch ID before a saved password shows (tandem-ui-mac).
 objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-security = { version = "0.3.2", default-features = false, features = ["std"] }

@@ -23,8 +23,11 @@ pub const SETTLE: Duration = Duration::from_secs(5);
 
 /// Samples this process tree now and again after `settle`, on a thread of its
 /// own, and logs what unloading the tabs freed. `tabs` counts them by
-/// [`Reason::index`]: idle, then pressure.
-pub fn log_unload(tabs: [usize; 2], settle: Duration) -> std::io::Result<JoinHandle<()>> {
+/// [`Reason::index`]: idle, pressure, then away.
+pub fn log_unload(
+    tabs: [usize; Reason::COUNT],
+    settle: Duration,
+) -> std::io::Result<JoinHandle<()>> {
     std::thread::Builder::new()
         .name("tandem-memory-unload".to_owned())
         .spawn(move || {
@@ -47,7 +50,7 @@ pub fn log_unload(tabs: [usize; 2], settle: Duration) -> std::io::Result<JoinHan
 
 /// One [`Note::Unload`] per reason that unloaded tabs, splitting `freed_mb` by
 /// tab count.
-fn notes(tabs: [usize; 2], freed_mb: i64, at: u64, pid: i32) -> Vec<Note> {
+fn notes(tabs: [usize; Reason::COUNT], freed_mb: i64, at: u64, pid: i32) -> Vec<Note> {
     let all = tabs.iter().sum();
     Reason::ALL
         .into_iter()
@@ -158,7 +161,7 @@ mod tests {
 
     #[test]
     fn a_mixed_check_splits_what_it_freed_by_tab_count() {
-        let notes = notes([3, 1], 400, 7, 9);
+        let notes = notes([3, 1, 0], 400, 7, 9);
         let freed: Vec<_> = notes
             .iter()
             .map(|n| match n {
@@ -172,7 +175,7 @@ mod tests {
             })
             .collect();
         assert_eq!(freed, [(Reason::Idle, 3, 300), (Reason::Pressure, 1, 100)]);
-        assert_eq!(super::notes([0, 2], 50, 0, 0).len(), 1);
+        assert_eq!(super::notes([0, 2, 0], 50, 0, 0).len(), 1);
     }
 
     #[test]
