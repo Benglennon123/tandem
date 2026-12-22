@@ -451,9 +451,41 @@ gen_dev() {
   (cd "$src" && gn gen "out/$out_config") 2>&1 | tee -a "$logs/gen.log"
 }
 
+# On a first build of an out dir, compiles the files our patches touch before the rest,
+# so a patch that no longer compiles stops the build in minutes, not near its end. Nothing
+# is built twice. Files under cef/ are left out: they need Chromium's packed resources,
+# which come late in the build, so checking them first would check nothing early.
+check_patched_files() {
+  [[ ! -d "$(framework_dir)" ]] || return 0
+  local list objects=() object
+  list="$(mktemp "${TMPDIR:-/tmp}/cef-patched.XXXXXX")"
+  local patch
+  for patch in "$patches"/*.patch; do
+    git apply --numstat "$patch" | cut -f3
+  done | sort -u | grep -E '\.(cc|cpp|c|mm)$' | grep -vE '^cef/|_unittest\.' \
+    | sed 's#^# ../../#' > "$list" || true
+  if [[ -s "$list" ]]; then
+    while IFS= read -r object; do
+      objects+=("$object")
+    done < <(cd "$src/out/$out_config" && grep -rhF --include='*.ninja' -f "$list" obj \
+      | sed -nE 's/^build (obj\/[^ :]+\.o): .*/\1/p' | sort -u)
+  fi
+  rm -f "$list"
+  if [[ ${#objects[@]} -eq 0 ]]; then
+    log "no patched files to compile first"
+    return 0
+  fi
+  log "compiling the ${#objects[@]} patched files first"
+  # -k 0 goes on after a failure, so one run names every broken patch.
+  (cd "$src" && autoninja -k 0 -j "$jobs" -C "out/$out_config" "${objects[@]}") 2>&1 \
+    | tee "$logs/patched.log" \
+    || die "a patched file does not compile. See $logs/patched.log."
+}
+
 phase_build() {
   [[ -f "$src/out/$out_config/args.gn" ]] || die "no $out_config. Run the gen phase first."
   bootstrap_depot_tools
+  check_patched_files
   # autoninja hands -j to siso or ninja.
   (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" "$target") 2>&1 \
     | tee "$logs/build.log"

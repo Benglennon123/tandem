@@ -186,6 +186,19 @@ At 8 jobs the full build kept about 8.3 steps running on average, the CPU was 16
 
 The full build ran 13.7 hours of steps in 99 minutes. C++ compiles were 12.4 hours of that. The framework link was 2.5 minutes.
 
+### Patched files first
+
+The first build in a new out dir compiles the files our patches touch before the rest, 30 of them today, and stops if one fails. Those files need about 7 minutes of steps from cold, estimated from the full build's log, so a patch that no longer compiles should show up in about 10 minutes, not near the end. `logs/patched.log` names every one that failed. Nothing is built twice. Files under `cef/` are not checked early, since they need Chromium's packed resources, which come late.
+
+### Where a full build's time goes
+
+Measured on 2026-12-22 from the full build of 2026-12-06, and by running its own compile commands into a scratch folder at 8 jobs.
+
+- 96% of the time in steps is CPU time, so the disk and siso have little left to give. Siso's source at main has no file flush for outputs.
+- About 90% of a C++ compile is clang reading headers, not generating code. The release args turn precompiled headers off.
+- Precompiled headers with `-fpch-instantiate-templates` cut that sharply. All 1,062 files of `content/browser` took 1.3 minutes against 6.1 in the full build, and `blink/renderer/core` 6.5 against 13.0 with other work on the Mac. Of 36,426 functions compared in 300 files, 15 had different machine code. Blink's object files grow to about twice the size, and what that costs the link is not measured.
+- A new PGO profile comes with most Chromium updates, and its file name is on every compile command, so an update recompiles everything even when the source barely changed.
+
 ### Remote execution
 
 Not worth it for us now. Researched, not tried, and nothing was signed up for.
