@@ -19,6 +19,7 @@
 //! - `profiles`: which profile each space and tab loads in.
 //! - `recent`: most recently used order for Ctrl+Tab.
 //! - `split`: two tabs side by side, see [`super::split`].
+//! - `split_drop`: splitting with a tab dragged onto the page, and going back.
 //! - `page`: what pages report back: URL, title, favicon, sound.
 
 mod arrange;
@@ -36,6 +37,7 @@ mod profiles;
 mod recent;
 mod replay;
 mod split;
+mod split_drop;
 mod taken;
 mod task;
 mod usage;
@@ -53,6 +55,7 @@ pub use self::closed_records::ClosedRecord;
 pub use self::closing::CloseOutcome;
 pub use self::essentials::MAX_ESSENTIALS;
 pub use self::imported::ImportedCounts;
+pub use self::split_drop::Shown;
 pub use self::usage::UsageCounts;
 pub use super::folder::{Folder, FolderId, SectionEntry};
 pub use super::space::{Section, Space, SpaceId};

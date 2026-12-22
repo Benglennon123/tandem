@@ -8,7 +8,8 @@
 //! Send feedback.
 //!
 //! It also tells the hang watcher whether tandem is in front, as the app becomes
-//! active or not and its windows show or hide, so a hang says if it was felt.
+//! active or not and its windows show or hide, so a hang says if it was felt. The
+//! app hears of the first too, so a video can float as you leave.
 //!
 //! tandem restores its own session, so AppKit neither saves nor restores window
 //! state. Its restoration ran at every launch before the first frame, and after a
@@ -33,6 +34,8 @@ pub struct AppHooks {
     pub show_settings: Box<dyn Fn()>,
     /// Show the agents page over the window used last.
     pub show_agents: Box<dyn Fn()>,
+    /// tandem came in front, or another app did.
+    pub in_front: Box<dyn Fn(bool)>,
 }
 
 /// Instance variables of [`AppDelegate`].
@@ -106,11 +109,13 @@ define_class!(
         #[unsafe(method(applicationDidBecomeActive:))]
         fn did_become_active(&self, _notification: &NSNotification) {
             note_shown(self.mtm());
+            note_front(self.mtm());
         }
 
         #[unsafe(method(applicationDidResignActive:))]
         fn did_resign_active(&self, _notification: &NSNotification) {
             note_shown(self.mtm());
+            note_front(self.mtm());
         }
 
         #[unsafe(method(applicationDidChangeOcclusionState:))]
@@ -151,6 +156,18 @@ fn note_shown(mtm: MainThreadMarker) {
         .occlusionState()
         .contains(NSApplicationOcclusionState::Visible);
     recorder::set_shown(Shown::of(app.isActive(), visible));
+}
+
+/// Tells the app whether tandem is in front, on the next turn of the main queue:
+/// AppKit may be inside a call the chrome made, and focus may bounce straight back.
+fn note_front(mtm: MainThreadMarker) {
+    super::main_queue::ticket(move |()| {
+        let front = NSApplication::sharedApplication(mtm).isActive();
+        if let Some(delegate) = DELEGATE.with(|d| d.borrow().clone()) {
+            (delegate.ivars().hooks.in_front)(front);
+        }
+    })
+    .complete(());
 }
 
 /// Schemes tandem opens when another app hands it a URL.

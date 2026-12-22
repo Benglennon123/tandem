@@ -26,7 +26,7 @@ pub(super) struct TileViews {
     pub(super) root: Retained<Surface>,
     badge: Retained<Surface>,
     letter: Retained<NSTextField>,
-    favicon: (Retained<NSImageView>, ShownFavicon),
+    pub(super) favicon: (Retained<NSImageView>, ShownFavicon),
     marker: Retained<NSImageView>,
 }
 
