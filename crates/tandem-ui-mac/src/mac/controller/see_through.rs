@@ -177,9 +177,7 @@ impl State {
 
     /// True while a human can see the active tab beside or over its page.
     fn tab_shown(&self) -> bool {
-        self.sidebar.is_visible()
-            && self.edge_point().is_some()
-            && crate::mac::on_screen::visible(&self.ui.window)
+        self.sidebar.is_visible() && self.edge_point().is_some() && self.window_visible()
     }
 
     fn see_through_fired(&mut self) {
