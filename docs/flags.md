@@ -118,8 +118,8 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_BUNDLE_ID` | The dev build's bundle id, from `dev-env.sh`. The disk image unsets it. | `com.tandem-browser.tandem` | `scripts/release/bundle-shell-macos.sh` |
 | `TANDEM_APP_NAME` | The dev build's name, from `dev-env.sh`. The disk image unsets it. | `tandem` | `scripts/release/bundle-shell-macos.sh` |
 | `TANDEM_APP_ICON` | The dev build's icon, from `dev-env.sh`. The disk image unsets it. | `AppIcon` | `scripts/release/bundle-shell-macos.sh` |
-| `TANDEM_PASSKEYS_ENTITLED` | `1` signs with the passkey entitlement and embeds the provisioning profile. | Off | `scripts/release/bundle-shell-macos.sh` |
-| `TANDEM_PROVISIONING_PROFILE` | The Developer ID provisioning profile. It grants the keychain access group, and the passkey entitlement. | Mock keychain. Required for a release and for passkeys | `scripts/release/sign-macos.sh` |
+| `TANDEM_PASSKEYS_ENTITLED` | `1` signs with the passkey entitlement and embeds the provisioning profile. It turns the passkey bridge on, which hides Touch ID passkeys saved before. | Off | `scripts/release/bundle-shell-macos.sh` |
+| `TANDEM_PROVISIONING_PROFILE` | The Developer ID provisioning profile. It grants the keychain access groups, for Chromium's key and Touch ID passkeys, and the passkey entitlement. | Mock keychain. Required for a release and for passkeys | `scripts/release/sign-macos.sh` |
 | `TANDEM_SIGN_IDENTITY` | The Developer ID Application identity. | Ad hoc signing | `scripts/release/sign-macos.sh` |
 | `TANDEM_RELEASE_SIGN` | `1` signs for notarization. `release-macos.sh` sets it. | Off | `scripts/release/make-dmg-macos.sh` |
 | `TANDEM_LICENSES_RUST` | `1` runs cargo-about for the Rust licenses. Release builds always do. | Off in debug builds | `scripts/release/licenses.sh` |
@@ -184,7 +184,8 @@ One flag hides in here. `PanelSettings::enabled` is `#[serde(skip)]` and set at 
 A build from `just release` has:
 
 - On: approvals, ad and tracker blocking, extensions, load ahead, code mode, telemetry (if built with the key), Sparkle updates, the fixed Chromium switches above, and Chromium's key in the data protection keychain. Release 0.1.0 shipped on the mock keychain. `just release` now refuses to.
-- On only with the entitlement: passkeys. Apple has not granted it, so passkeys are off.
+- On only when signed with the provisioning profile: passkeys on this Mac with Touch ID, through Chromium.
+- On only with the entitlement: the iCloud Keychain passkey bridge. Apple has not granted it, so the bridge is off.
 - Off, behind a flag: recipes, tailors, web panels, the account, passwords, early paint of prerendered pages and shared renderers.
 - Present but idle: every test switch and dev hook above. They do nothing unless the variable is set.
 
@@ -241,7 +242,7 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 | Web panels | Panels, modes, menus, commands | A Settings switch and controls that come when panels leave the prototype. Each window loads its own copy of a panel. Agents cannot see panels, by design for now |
 | Tailors | Store, review card, lint, page menu, agent tools | The human's judgement after daily use. Risks: tailors that break sites or hide what is needed later, and CSS that can flash once on a tab opened before an edit |
 | Recipes | Save, approve, replay, the bench phases | Kept behind the flag on purpose as a prototype. Needs a Settings pane for approval, which goes through `tandem-mcp recipes approve` today, and works only with code mode |
-| Passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, then a test on a signed build. Every passkey use in an agent tab must show the macOS sheet |
+| iCloud Keychain passkeys | The bridge, signing with the entitlement | Apple granting the entitlement, and a choice between the bridge and Chromium's own iCloud Keychain support. The bridge hides Touch ID passkeys Chromium saved. See the passkey flow in `docs/architecture/pages.md` |
 | Real keychain | The switch by signature, the item's name, the signing step and CEF patch 0013. | A line in the release notes: the first release with it signs people out of their sites once. `just release` refuses a real release without the provisioning profile. Any build without it is on the mock keychain |
 | Passwords | Fill, save, import and the passwords page, behind `TANDEM_PASSWORDS` in every build. | The passwords hand checks in `docs/smoke-test.md`. Then `passwords::enabled()` turns them on in builds with the real key |
 

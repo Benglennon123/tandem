@@ -35,7 +35,7 @@ const FEATURE: &str = "FedCm";
 /// has patch 0016. Read once, at startup.
 #[must_use]
 pub(crate) fn enabled() -> bool {
-    tandem_core::flags::FEDCM.is_on() && framework_has_patch()
+    tandem_core::flags::FEDCM.is_on() && crate::cef_patches::has(PATCH)
 }
 
 /// The switches that keep FedCM off unless `on`. CEF 158 without patch 0016 has no
@@ -52,31 +52,6 @@ pub(crate) fn switches(on: bool) -> Vec<Switch> {
         name: "disable-features".to_owned(),
         value: Some(FEATURE.to_owned()),
     }]
-}
-
-/// Whether the framework's patch stamp, `Resources/tandem-patches.txt`, lists patch
-/// 0016. A framework without a stamp, such as CEF's own download, has none of tandem's
-/// patches.
-fn framework_has_patch() -> bool {
-    let Some(stamp) = stamp_path() else {
-        return false;
-    };
-    std::fs::read_to_string(&stamp).is_ok_and(|text| lists_patch(&text))
-}
-
-/// The framework's patch stamp, beside the running browser in its app bundle.
-fn stamp_path() -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    Some(
-        exe.parent()?.join(
-            "../Frameworks/Chromium Embedded Framework.framework/Resources/tandem-patches.txt",
-        ),
-    )
-}
-
-/// Whether a patch stamp names patch 0016. Each line is a checksum and a file name.
-fn lists_patch(stamp: &str) -> bool {
-    stamp.lines().any(|line| line.trim_end().ends_with(PATCH))
 }
 
 #[cfg(test)]
@@ -118,16 +93,5 @@ mod tests {
                 .split(',')
                 .any(|f| f == "FedCm")
         }));
-    }
-
-    #[test]
-    fn only_a_stamp_naming_patch_0016_counts() {
-        let with = "aa  ./0015-code-cache-without-heat-check.patch\n\
-                    bb  ./0016-fedcm-through-the-embedder.patch\n";
-        assert!(lists_patch(with));
-        assert!(!lists_patch(
-            "aa  ./0012-passwords-through-the-embedder.patch\n"
-        ));
-        assert!(!lists_patch(""));
     }
 }

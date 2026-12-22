@@ -105,7 +105,11 @@ The agent entry points into `target/`, so `cargo clean` breaks it until you bund
 
 ## Passkeys
 
-Passkeys need a signed bundle with an entitlement Apple grants per team, so they need your own Apple developer team, or the maintainer's. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.
+Passkeys on a phone, by QR code, and on a USB security key need no signing.
+
+Touch ID passkeys need a bundle signed with a Developer ID and a provisioning profile that allows the keychain access group `<team>.<bundle ID>.webauthn`, as Developer ID profiles do. `scripts/release/sign-macos.sh` adds the group. An unsigned dev build has no Touch ID passkeys, and works otherwise.
+
+Passkeys in iCloud Keychain, through `tandem-passkeys`, also need an entitlement Apple grants per team. It is pending for the maintainer's. With it on, Touch ID passkeys saved before can't be reached. See the passkey flow in [pages](architecture/pages.md#passkey-flow). The script needs all three variables below.
 
 ```sh
 TANDEM_PASSKEYS_ENTITLED=1 \

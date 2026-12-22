@@ -1,12 +1,13 @@
 //! The sign-in gate for passkeys and nearby sign-in, filled from the chrome.
 //!
-//! Both show a macOS sheet or prompt over the human's work. A page may start one
+//! Both show a dialog or a macOS prompt over the human's work. A page may start one
 //! only when it is the focused page in front of the key window and the human drives
 //! it. The decision is [`sign_in_gate::decide`], plain data with tests.
 
 use objc2::rc::Retained;
-use objc2_app_kit::NSWindow;
+use objc2_app_kit::{NSRunningApplication, NSWindow};
 use tandem_core::TabId;
+use tandem_engine_cef::passkey_gate::PopupWindow;
 use tandem_ui_mac::mac::BrowserChrome;
 use tandem_ui_mac::model::sign_in_gate::{self, Asker, Refusal};
 
@@ -17,6 +18,30 @@ pub(crate) fn check(
     frame_url: &str,
     top_url: &str,
 ) -> Result<Retained<NSWindow>, Refusal> {
+    check_page(tab, sign_in_gate::same_origin(frame_url, top_url))
+}
+
+/// Decides whether `tab` may start one of Chromium's own passkey requests. Chromium
+/// checks the asking frame itself, so a cross-origin frame its page allowed may ask.
+pub(crate) fn check_chromium(tab: TabId) -> Result<(), Refusal> {
+    check_page(tab, true).map(|_| ())
+}
+
+/// Decides the same for a sign-in popup, which is always the human's and has a window
+/// of its own. No window holds it as a tab.
+pub(crate) fn check_popup(popup: PopupWindow) -> Result<(), Refusal> {
+    sign_in_gate::decide(&Asker {
+        loading_ahead: false,
+        agent_drives: false,
+        front: true,
+        window_visible: popup.visible,
+        window_key: popup.key,
+        app_active: NSRunningApplication::currentApplication().isActive(),
+        same_origin: true,
+    })
+}
+
+fn check_page(tab: TabId, same_origin: bool) -> Result<Retained<NSWindow>, Refusal> {
     let found = super::with_tab(tab, |chrome| {
         chrome
             .sign_in_spot(tab)
@@ -34,7 +59,7 @@ pub(crate) fn check(
         window_visible: spot.window_visible,
         window_key: spot.window_key,
         app_active: spot.app_active,
-        same_origin: sign_in_gate::same_origin(frame_url, top_url),
+        same_origin,
     };
     sign_in_gate::decide(&asker).map(|()| spot.window)
 }

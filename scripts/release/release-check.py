@@ -145,6 +145,9 @@ def check_app(app, version, team_expected):
                         "keychain-access-groups"):
                 if key in got:
                     want[key] = got[key]
+            # New keychain items go to the first group, so the app's own must stay first.
+            app_id = got.get("com.apple.application-identifier")
+            want["keychain-access-groups"] = [app_id, f"{app_id}.webauthn"]
         if got != want:
             extra = sorted(set(got) - set(want))
             missing = sorted(set(want) - set(got))
