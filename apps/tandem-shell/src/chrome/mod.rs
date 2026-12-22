@@ -22,6 +22,7 @@ mod report;
 pub(crate) mod served;
 mod set_aside;
 pub(crate) mod sign_in;
+pub(crate) mod webkit_tabs;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -82,6 +83,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
         .map(SavedSession::profiles_to_delete)
         .unwrap_or_default();
     tandem_engine_cef::profile::delete_dropped(&dropped);
+    webkit_tabs::delete_dropped(&profile, &dropped, mtm);
     let mut restored = crate::launch::step("startup session model", || {
         saved
             .as_ref()
@@ -409,7 +411,7 @@ pub(crate) fn open_agent_tab(
 }
 
 /// The human's tabs no agent holds, in normal windows only. A private window's tabs
-/// are never offered.
+/// are never offered, nor those in WebKit, which agents cannot drive.
 pub(crate) fn human_tabs() -> Vec<tandem_core::HumanTab> {
     let mut tabs = Vec::new();
     if let Some(windows) = windows() {
@@ -419,6 +421,7 @@ pub(crate) fn human_tabs() -> Vec<tandem_core::HumanTab> {
             }
         });
     }
+    tabs.retain(|tab| !webkit_tabs::holds(tab.id) && !webkit_tabs::is_for(&tab.url));
     tabs
 }
 
