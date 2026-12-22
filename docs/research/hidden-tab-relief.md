@@ -6,7 +6,7 @@ Can a hidden live tab, such as the tab left last, cost less without unloading it
 
 | Route | Reaches one renderer | Cost | Verdict |
 | --- | --- | --- | --- |
-| `Memory.simulatePressureNotification` | No. It runs `base::MemoryPressureSource::SimulatePressureNotification` in the browser process only | | Already sent to every process by front and background relief |
+| `Memory.simulatePressureNotification` | No. It runs `base::MemoryPressureSource::SimulatePressureNotification` in the browser process only | | Already sent by front and background relief. The browser process passes it on to the GPU and network processes only |
 | The browser forwarding pressure to renderers | No, on macOS. `RenderProcessHostImpl::OnMemoryPressureLevelUpdated` calls `child_process_->OnMemoryPressure` only on Android, CastOS and Fuchsia | | Needs a patch, below |
 | `HeapProfiler.collectGarbage` through the tab's DevTools | Yes. It posts `v8::debug::ForceGarbageCollection` to the page's isolate, a full V8 and Oilpan collection | Opens a DevTools session on the tab for its life. Chromium turns prerendering off in a page with a CEF-attached session | Loss, measured below |
 | `Memory.forciblyPurgeJavaScriptMemory` | Yes | Calls `LocalFrame::ForciblyPurgeV8Memory`, which ends the page's script context. The page stops working | Not usable |
