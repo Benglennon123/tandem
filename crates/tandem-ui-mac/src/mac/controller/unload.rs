@@ -44,7 +44,7 @@ impl State {
 
     /// True when any part of the window can be seen. macOS says no when it is
     /// covered, minimized, hidden or on another desktop, or the display sleeps.
-    fn window_visible(&self) -> bool {
+    pub(super) fn window_visible(&self) -> bool {
         self.ui
             .window
             .occlusionState()

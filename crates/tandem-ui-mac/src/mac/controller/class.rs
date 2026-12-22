@@ -104,7 +104,11 @@ define_class!(
 
         #[unsafe(method(windowDidChangeOcclusionState:))]
         fn window_did_change_occlusion_state(&self, _notification: &NSNotification) {
-            self.with_state(State::sight_changed);
+            self.with_state(|s| {
+                s.sight_changed();
+                // Back in sight, the active tab follows its page again.
+                s.sync_page_color();
+            });
         }
 
         #[unsafe(method(windowWillClose:))]
