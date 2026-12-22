@@ -26,7 +26,7 @@ use super::popup::Popup;
 use super::{WebEvent, WebEvents, dialogs, favicon, private_api};
 use crate::failure;
 use crate::moves::{self, Move, Opens, Step};
-use crate::pip;
+use crate::{pip, track};
 
 /// The properties observed. Sound is private API, added when it is there.
 const KEYS: [&str; 5] = ["title", "URL", "loading", "canGoBack", "canGoForward"];
@@ -365,6 +365,8 @@ impl Delegate {
         let text = text.to_string();
         if text == pip::WINDOW_NEXT {
             self.ivars().document_next.set(true);
+        } else if let Some(track) = track::read(&text) {
+            self.tell(WebEvent::Track(track));
         } else {
             self.tell(WebEvent::Watched(text));
         }

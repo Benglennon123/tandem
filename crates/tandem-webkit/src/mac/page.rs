@@ -14,6 +14,7 @@ use objc2_web_kit::{
 
 use super::delegate::{Delegate, Role, address};
 use super::{Store, WebEvent, WebEvents, private_api};
+use crate::track::{self, TrackAction};
 use crate::{pip, user_agent};
 
 /// A page's place in its history, kept while its tab is unloaded.
@@ -24,6 +25,8 @@ pub struct SavedPage(Retained<AnyObject>);
 pub struct WebPage {
     web: Retained<WKWebView>,
     delegate: Retained<Delegate>,
+    /// The name tandem's scripts in the page go by, which the page cannot guess.
+    key: String,
 }
 
 impl std::fmt::Debug for WebPage {
@@ -53,6 +56,7 @@ impl WebPage {
             )
         });
         let delegate = Delegate::new(events, Role::Tab, mtm);
+        let key = NSUUID::UUID().UUIDString().to_string();
         // SAFETY: plain setters on a new configuration, on the main thread.
         let web = unsafe {
             let configuration = WKWebViewConfiguration::new(mtm);
@@ -66,7 +70,12 @@ impl WebPage {
             configuration
                 .preferences()
                 .setElementFullscreenEnabled(true);
-            listen(&configuration.userContentController(), &delegate, watcher);
+            listen(
+                &configuration.userContentController(),
+                &delegate,
+                &key,
+                watcher,
+            );
             WKWebView::initWithFrame_configuration(
                 WKWebView::alloc(mtm),
                 parent.bounds(),
@@ -79,7 +88,7 @@ impl WebPage {
         );
         delegate.watch(&web);
         parent.addSubview(&web);
-        Self { web, delegate }
+        Self { web, delegate, key }
     }
 
     /// Loads a URL.
@@ -197,6 +206,11 @@ impl WebPage {
         }
     }
 
+    /// Works the song the page plays, as a media key does.
+    pub fn control_track(&self, action: TrackAction) {
+        self.run(&track::act_script(&self.key, action));
+    }
+
     /// The picture in picture window the page opened, for the app to show.
     #[must_use]
     pub fn document_view(&self) -> Option<Retained<NSView>> {
@@ -228,9 +242,8 @@ impl WebPage {
 /// Runs `watcher` and tandem's picture in picture in each document, and sends what they
 /// say to `delegate`. The way out runs in a world of tandem's own, so the page never sees
 /// a message handler.
-fn listen(controller: &WKUserContentController, delegate: &Delegate, watcher: &str) {
+fn listen(controller: &WKUserContentController, delegate: &Delegate, key: &str, watcher: &str) {
     let mtm = MainThreadMarker::from(delegate);
-    let event = NSUUID::UUID().UUIDString().to_string();
     let add = |source: &str, world: &WKContentWorld| {
         // SAFETY: plain calls on the main thread.
         unsafe {
@@ -254,9 +267,9 @@ fn listen(controller: &WKUserContentController, delegate: &Delegate, watcher: &s
             &world,
             &NSString::from_str(pip::HANDLER),
         );
-        add(&pip::way_out(&event), &world);
+        add(&pip::way_out(key), &world);
         add(
-            &pip::page_script(&event, watcher),
+            &pip::page_script(key, watcher),
             &WKContentWorld::pageWorld(mtm),
         );
     }

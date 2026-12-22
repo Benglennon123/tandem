@@ -634,6 +634,12 @@ pub mod pip {
     /// The most of the screen a call's window takes when it opens, as a share of
     /// each side. `pip-call-most`.
     pub const CALL_MOST: f64 = 0.8;
+    /// The music bar's width when it opens. Its height is `BAR`. `pip-music`.
+    pub const MUSIC: f64 = 400.0;
+    /// The narrowest the music bar gets. `pip-music-min`.
+    pub const MUSIC_MIN: f64 = 280.0;
+    /// The widest the music bar gets. `pip-music-most`.
+    pub const MUSIC_MOST: f64 = 640.0;
     /// The symbol inside a button. `pip-symbol`.
     pub const SYMBOL: f64 = 12.0;
     /// Around a video of another shape than the window: Ink `paper`, in every

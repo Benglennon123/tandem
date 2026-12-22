@@ -35,8 +35,7 @@
 //! script. The embedded page's `document_pip` hosts it.
 //!
 //! Blink adds `MediaSession` and `DocumentPictureInPicture` to a page right after the
-//! watcher runs, so the script wraps them when the document gets its first node. In WebKit
-//! the script starts after that node, and wraps them at once. The
+//! watcher runs, so the script wraps them when the document gets its first node. The
 //! parser runs no script of the page's before that. A page tandem shows in WebKit runs
 //! the same script, from [`watcher`], and the app reads it with [`read`]. Known gap: a video inside an iframe, such as an embedded
 //! player, keeps the Alloy behavior and rejects.
@@ -245,13 +244,6 @@ pub(crate) const WATCHER_PART: &str = r"
     const exitWas = Document.prototype.exitPictureInPicture;
     Document.prototype.exitPictureInPicture = exitWas ? native(exitWas, exit) : exit;
     let enter = null;
-    let lastEnters = false;
-    const tellEnters = () => {
-      const on = !!enter && !document.fullscreenElement;
-      if (on === lastEnters) return;
-      lastEnters = on;
-      send('enters:' + (on ? '1' : '0'));
-    };
     const ownWindow = () => {
       if (typeof MediaSession === 'function') {
         const setWas = MediaSession.prototype.setActionHandler;
@@ -259,9 +251,8 @@ pub(crate) const WATCHER_PART: &str = r"
           setWas.apply(this, args);
           if (args[0] !== 'enterpictureinpicture') return;
           enter = typeof args[1] === 'function' ? args[1] : null;
-          tellEnters();
+          send('enters:' + (enter ? '1' : '0'));
         });
-        document.addEventListener('fullscreenchange', tellEnters, true);
       }
       if (typeof DocumentPictureInPicture === 'function') {
         const openWas = DocumentPictureInPicture.prototype.requestWindow;
@@ -272,11 +263,8 @@ pub(crate) const WATCHER_PART: &str = r"
         });
       }
     };
-    if (document.documentElement) ownWindow();
-    else {
-      const added = new MutationObserver(() => { added.disconnect(); ownWindow(); });
-      added.observe(document, { childList: true });
-    }
+    const added = new MutationObserver(() => { added.disconnect(); ownWindow(); });
+    added.observe(document, { childList: true });
     Object.defineProperty(window, Symbol.for(key + 'pip'), { value: {
       enter() {
         const check = () => {
@@ -404,8 +392,7 @@ pub(crate) fn ask_script(x: i32, y: i32) -> String {
 
 /// Runs the page's own handler for entering picture in picture. It answers with a
 /// window, or with `nowindow` a second later.
-#[must_use]
-pub fn enter_script() -> String {
+pub(crate) fn enter_script() -> String {
     on_hooks("enter()")
 }
 

@@ -155,14 +155,8 @@ impl State {
 
     /// `tab`'s page was asked for its window and opened none.
     pub(super) fn pip_no_document(&mut self, tab: TabId) {
-        match self.pip.model.no_document(tab) {
-            NoDocumentAnswer::Ignore => return,
-            NoDocumentAnswer::End(why) => {
-                tracing::info!(%tab, "no picture in picture window came");
-                self.pip_finish(tab, why);
-                return;
-            }
-            NoDocumentAnswer::WholePage => {}
+        if !self.pip.model.no_document(tab) {
+            return;
         }
         tracing::info!(%tab, "no picture in picture window came, floating the page");
         let page = self.pip.document.take().and_then(|mut window| {
@@ -193,7 +187,8 @@ impl State {
     /// `tab` leaves the screen with its `page`. Returns true if it floats already,
     /// so the page stays awake.
     pub(in crate::mac::controller) fn pip_keeps(&mut self, tab: TabId, page: &NSView) -> bool {
-        if self.pip.model.tab() != Some(tab) {
+        // Behind the music bar the page is hidden as any other.
+        if self.pip.model.tab() != Some(tab) || self.pip.music.is_some() {
             return false;
         }
         if let Some(window) = self.pip.document.as_mut() {

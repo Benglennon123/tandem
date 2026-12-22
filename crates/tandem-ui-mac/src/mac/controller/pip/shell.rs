@@ -1,6 +1,8 @@
 //! The floating window itself: a [`ClickPanel`] with the buttons and a stage for
 //! what floats.
 //!
+//! A song has no stage: its whole window is a bar (see [`super::music`]).
+//!
 //! Over a video a clear event view covers the stage, for the buttons and for
 //! dragging. A call takes clicks and keys, so its buttons and its site's name sit
 //! in a bar above the stage, which drags the window.
@@ -37,7 +39,7 @@ pub(super) struct Shell {
     /// Holds what floats, and clips it.
     pub(super) stage: Retained<NSView>,
     /// Takes the pointer: over a video's stage, or the bar above a call's.
-    overlay: Retained<EventView>,
+    pub(super) overlay: Retained<EventView>,
     controls: Vec<Control>,
     /// The site's name in a call's bar.
     site: Option<Retained<NSTextField>>,
@@ -71,13 +73,14 @@ impl Shell {
             Kind::Call | Kind::Document => {
                 |w, h, x, y| Button::at(Kind::Call, w, h, x, y).is_some()
             }
+            Kind::Music => |w, h, x, y| Button::at(Kind::Music, w, h, x, y).is_some(),
         };
         panel.send_clicks_to(&overlay, claims);
         let panel = Retained::into_super(panel);
         set_up(&panel);
         // A call's chat takes typing, so a click in it makes the panel key. tandem
         // itself stays in the background.
-        panel.setBecomesKeyOnlyIfNeeded(!kind.has_bar());
+        panel.setBecomesKeyOnlyIfNeeded(!kind.takes_keys());
         if kind.has_bar() {
             panel.setContentMinSize(NSSize::new(CALL_MIN.0, CALL_MIN.1 + BAR));
             panel.setBackgroundColor(Some(&color(Color::Paper)));
@@ -101,7 +104,7 @@ impl Shell {
                 }
             })
             .collect();
-        let site = kind.has_bar().then(|| {
+        let site = kind.takes_keys().then(|| {
             let name = label(mtm, site, text::SMALL, Face::Ui, Color::Ink2);
             name.setAlignment(NSTextAlignment::Center);
             overlay.addSubview(&name);
@@ -185,6 +188,14 @@ impl Shell {
             c.icon.setImage(image.as_deref());
             let label = NSString::from_str(c.button.label(playing));
             c.surface.setToolTip(Some(&label));
+        }
+    }
+
+    /// Dims a button the page has no use for now.
+    pub(super) fn set_usable(&self, button: Button, usable: bool) {
+        let tint = if usable { Color::Ink } else { Color::Ink3 };
+        for c in self.controls.iter().filter(|c| c.button == button) {
+            c.icon.setContentTintColor(Some(&color(tint)));
         }
     }
 

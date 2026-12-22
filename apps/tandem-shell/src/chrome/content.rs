@@ -861,9 +861,6 @@ impl ContentSource for CefContent {
     }
 
     fn enter_pip(&mut self, tab: TabId) {
-        if webkit_tabs::with(tab, |page| page.run(&pip::enter_script())) {
-            return;
-        }
         self.with_page(tab, LiveBrowser::enter_picture_in_picture);
     }
 
@@ -884,6 +881,10 @@ impl ContentSource for CefContent {
             return;
         }
         self.with_page(tab, LiveBrowser::toggle_picture_in_picture_playback);
+    }
+
+    fn control_track(&mut self, tab: TabId, action: tandem_ui_mac::model::music_bar::TrackAction) {
+        webkit_tabs::control_track(tab, action);
     }
 
     fn page_command(&mut self, tab: TabId, command: Command) {

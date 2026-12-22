@@ -199,6 +199,9 @@ pub trait ContentSource {
     /// The human pressed play or pause on the floating window.
     fn toggle_pip(&mut self, _tab: TabId) {}
 
+    /// The human pressed a control on the music bar.
+    fn control_track(&mut self, _tab: TabId, _action: crate::model::music_bar::TrackAction) {}
+
     /// The human cancelled a download from the Downloads list. The app tells the engine.
     fn cancel_download(&mut self, _id: DownloadId) {}
 

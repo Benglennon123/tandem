@@ -16,6 +16,8 @@ use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
 pub use page::{SavedPage, WebPage};
 pub use store::Store;
 
+use crate::track::Track;
+
 /// What a page tells the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WebEvent {
@@ -53,6 +55,8 @@ pub enum WebEvent {
     NotFound,
     /// The app's watcher script logged this.
     Watched(String),
+    /// The song the page plays, or its state, changed.
+    Track(Track),
     /// The page opened a picture in picture window of its own, of this size in points.
     /// [`WebPage::document_view`] shows it.
     Document {

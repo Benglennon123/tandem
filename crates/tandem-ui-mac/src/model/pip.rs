@@ -22,6 +22,7 @@ use std::collections::{HashMap, HashSet};
 use tandem_core::TabId;
 
 use super::layout::Rect;
+use super::music_bar::Track;
 use crate::tokens::pip::{
     BAR, BUTTON, CALL, CALL_MIN, CALL_MOST, MIN_WIDTH, PAD, SCREEN_INSET, WIDTH,
 };
@@ -63,6 +64,9 @@ pub enum Kind {
     Video,
     /// A call: the whole page, as it lays out at the window's size.
     Call,
+    /// The song a page plays with no video, in a slim bar. The page stays in its tab.
+    /// See [`super::music_bar`].
+    Music,
     /// A window the page opened and filled itself, such as a call's with its mute,
     /// camera and share buttons. The tab's page stays in its tab.
     Document,
@@ -74,6 +78,12 @@ impl Kind {
     #[must_use]
     pub fn has_bar(self) -> bool {
         self != Self::Video
+    }
+
+    /// True when the content takes typing, so a click in it may take the keyboard.
+    #[must_use]
+    pub fn takes_keys(self) -> bool {
+        matches!(self, Self::Call | Self::Document)
     }
 }
 
@@ -214,17 +224,6 @@ pub enum Answer {
     Refuse,
 }
 
-/// What happens when a page asked for its own window opens none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NoDocumentAnswer {
-    /// It was not waiting for one.
-    Ignore,
-    /// Float the whole page: it is a call.
-    WholePage,
-    /// Nothing floats.
-    End(End),
-}
-
 /// The answer to a window a page opened itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocumentAnswer {
@@ -244,6 +243,8 @@ pub enum DocumentAnswer {
 pub struct PictureInPicture {
     /// The video each tab would float if you left it.
     videos: HashMap<TabId, VideoSize>,
+    /// The song each tab plays, if its page tells.
+    tracks: HashMap<TabId, Track>,
     /// The tabs in a call. Each floats its whole page if you leave it.
     calls: HashSet<TabId>,
     /// The tabs whose page opens its own window when asked.
@@ -284,6 +285,24 @@ impl PictureInPicture {
     #[must_use]
     pub fn in_call(&self, tab: TabId) -> bool {
         self.calls.contains(&tab)
+    }
+
+    /// The song `tab` plays.
+    #[must_use]
+    pub fn track(&self, tab: TabId) -> Option<&Track> {
+        self.tracks.get(&tab)
+    }
+
+    /// A page told what it plays, or went. Returns how the music bar ends, if this
+    /// ends it.
+    pub fn set_track(&mut self, tab: TabId, track: Option<Track>) -> Option<End> {
+        if let Some(track) = track {
+            self.tracks.insert(tab, track);
+            return None;
+        }
+        self.tracks.remove(&tab);
+        self.floating.filter(|f| f.kind == Kind::Music)?;
+        self.end_if(tab, End::PageLeft)
     }
 
     /// A page reported its video or its state. Returns how the floating video ends,
@@ -372,29 +391,25 @@ impl PictureInPicture {
         DocumentAnswer::Show { replaces }
     }
 
-    /// The page was asked for its own window and opened none. A call floats its whole
-    /// page instead. A page that plays music floats nothing.
-    pub fn no_document(&mut self, tab: TabId) -> NoDocumentAnswer {
+    /// The page was asked for its own window and opened none. Returns true if its
+    /// whole page floats instead.
+    pub fn no_document(&mut self, tab: TabId) -> bool {
         self.late.remove(&tab);
         let Some(f) = self.floating.as_mut().filter(|f| f.tab == tab && f.waiting) else {
-            return NoDocumentAnswer::Ignore;
+            return false;
         };
-        f.waiting = false;
-        if !self.calls.contains(&tab) {
-            self.floating = None;
-            return NoDocumentAnswer::End(End::PageLeft);
-        }
         f.kind = Kind::Call;
         f.video = CALL_SIZE;
-        NoDocumentAnswer::WholePage
+        f.waiting = false;
+        true
     }
 
     /// You left `tab` for another. Returns the floating video it replaces, as
     /// `Some(old)`, when the tab starts floating, and `None` when it does not.
     /// `Some(None)` means it floats and nothing was floating before. A call
     /// floats ahead of any video: the window its page opens, which the chrome now
-    /// asks for, or its whole page if it has none. With no video, a page that plays
-    /// sound and has a window of its own, such as a music player's, shows that.
+    /// asks for, or its whole page if it has none. A tab that plays a song and no video
+    /// shows the music bar.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
         self.leave(tab, state, Origin::Auto)
     }
@@ -431,8 +446,8 @@ impl PictureInPicture {
         if let Some(video) = self.videos.get(&tab).copied() {
             return Some(self.start(tab, Kind::Video, origin, video));
         }
-        (state.sound && self.enters.contains(&tab))
-            .then(|| self.start(tab, Kind::Document, origin, CALL_SIZE))
+        (state.sound && self.tracks.contains_key(&tab))
+            .then(|| self.start(tab, Kind::Music, origin, CALL_SIZE))
     }
 
     /// `tab` came on screen. Its floating video comes back to it. A window you
@@ -453,6 +468,7 @@ impl PictureInPicture {
     /// The tab closed, unloaded or moved away. Forgets its video.
     pub fn forget(&mut self, tab: TabId) -> Option<End> {
         self.videos.remove(&tab);
+        self.tracks.remove(&tab);
         self.calls.remove(&tab);
         self.enters.remove(&tab);
         let end = self.end_if(tab, End::TabGone);
@@ -588,19 +604,32 @@ pub enum Button {
     Back,
     /// Plays or pauses. In the middle.
     Play,
+    /// Goes to the song before. Only on the music bar.
+    Previous,
+    /// Goes to the next song. Only on the music bar.
+    Next,
 }
 
 impl Button {
-    /// Every button, in drawing order.
-    pub const ALL: [Self; 3] = [Self::Close, Self::Back, Self::Play];
+    /// The buttons over a video, in drawing order.
+    const VIDEO: [Self; 3] = [Self::Close, Self::Back, Self::Play];
+    /// The buttons on the music bar, in drawing order.
+    const MUSIC: [Self; 5] = [
+        Self::Close,
+        Self::Previous,
+        Self::Play,
+        Self::Next,
+        Self::Back,
+    ];
 
     /// The buttons over `kind`, in drawing order. A call has nothing to play or
     /// pause.
     #[must_use]
     pub fn over(kind: Kind) -> &'static [Self] {
         match kind {
-            Kind::Video => &Self::ALL,
-            Kind::Call | Kind::Document => &Self::ALL[..2],
+            Kind::Video => &Self::VIDEO,
+            Kind::Call | Kind::Document => &Self::VIDEO[..2],
+            Kind::Music => &Self::MUSIC,
         }
     }
 
@@ -613,7 +642,13 @@ impl Button {
         } else {
             PAD
         };
+        // On the music bar the controls sit in a row, left of the way back.
+        let from_right =
+            |n: f64| Rect::new(width - (n + 1.0) * (pad + BUTTON), pad, BUTTON, BUTTON);
         match self {
+            Self::Next => from_right(1.0),
+            Self::Play if kind == Kind::Music => from_right(2.0),
+            Self::Previous => from_right(3.0),
             Self::Close => Rect::new(pad, pad, BUTTON, BUTTON),
             Self::Back => Rect::new(width - pad - BUTTON, pad, BUTTON, BUTTON),
             Self::Play => Rect::new(
@@ -643,6 +678,8 @@ impl Button {
             (Self::Back, _) => "arrow.up.backward.and.arrow.down.forward",
             (Self::Play, true) => "pause.fill",
             (Self::Play, false) => "play.fill",
+            (Self::Previous, _) => "backward.fill",
+            (Self::Next, _) => "forward.fill",
         }
     }
 
@@ -654,6 +691,8 @@ impl Button {
             (Self::Back, _) => BACK_LABEL,
             (Self::Play, true) => "Pause",
             (Self::Play, false) => "Play",
+            (Self::Previous, _) => "Previous",
+            (Self::Next, _) => "Next",
         }
     }
 }
@@ -1013,8 +1052,59 @@ mod tests {
         assert_eq!(pip.shown(tab), Some(End::Returned));
     }
 
+    fn midas() -> Track {
+        Track {
+            title: "Midas".into(),
+            artist: "Wunderhorse".into(),
+            playing: true,
+            previous: true,
+            next: true,
+        }
+    }
+
     #[test]
-    fn a_silent_page_with_a_handler_floats_nothing() {
+    fn leaving_a_song_shows_the_music_bar() {
+        let heard = TabState {
+            sound: true,
+            ..TabState::default()
+        };
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        assert_eq!(pip.left(tab, heard), None, "sound with no song");
+        pip.set_track(tab, Some(midas()));
+        assert_eq!(pip.left(tab, TabState::default()), None, "silent");
+        assert_eq!(pip.left(tab, heard), Some(None));
+        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Music));
+        assert_eq!(pip.set_track(tab, Some(midas())), None, "the next song");
+        assert_eq!(pip.report(tab, PipEvent::Exit), None);
+        assert_eq!(pip.shown(tab), Some(End::Returned));
+
+        assert!(pip.left_app(tab, heard));
+        assert_eq!(pip.back_in_app(tab), Some(End::Returned));
+        pip.left(tab, heard);
+        assert_eq!(pip.set_track(tab, None), Some(End::PageLeft));
+
+        pip.set_track(tab, Some(midas()));
+        pip.report(tab, PipEvent::Video(Some(HD)));
+        pip.left(tab, heard);
+        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Video));
+    }
+
+    #[test]
+    fn the_music_bars_buttons_sit_apart_in_a_row() {
+        let width = crate::tokens::pip::MUSIC;
+        let row = Button::over(Kind::Music)
+            .iter()
+            .map(|b| b.frame(Kind::Music, width, BAR));
+        let row: Vec<Rect> = row.collect();
+        assert!(row.windows(2).all(|p| p[0].x + p[0].width < p[1].x));
+        let play = Button::Play.frame(Kind::Music, width, BAR);
+        let hit = Button::at(Kind::Music, width, BAR, play.x + 1.0, play.y + 1.0);
+        assert_eq!(hit, Some(Button::Play));
+    }
+
+    #[test]
+    fn a_handler_alone_is_not_a_call() {
         let mut pip = PictureInPicture::default();
         let tab = TabId::new();
         pip.report(tab, PipEvent::Enters(true));
@@ -1024,33 +1114,9 @@ mod tests {
     #[test]
     fn a_call_that_opens_no_window_floats_whole() {
         let (mut pip, tab) = left_a_call();
-        assert_eq!(pip.no_document(tab), NoDocumentAnswer::WholePage);
+        assert!(pip.no_document(tab));
         assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Call));
-        assert_eq!(pip.no_document(tab), NoDocumentAnswer::Ignore);
-    }
-
-    #[test]
-    fn leaving_music_shows_the_players_own_window() {
-        let playing = TabState {
-            sound: true,
-            ..TabState::default()
-        };
-        let mut pip = PictureInPicture::default();
-        let tab = TabId::new();
-        assert_eq!(pip.left(tab, playing), None, "no window of its own");
-        pip.report(tab, PipEvent::Enters(true));
-        assert_eq!(pip.left(tab, playing), Some(None));
-        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Document));
-        pip.document(tab, ASKED, TabState::default());
-        assert_eq!(pip.shown(tab), Some(End::Returned));
-
-        // One that opens nothing floats nothing, and a video floats by itself.
-        assert!(pip.left_app(tab, playing));
-        assert_eq!(pip.no_document(tab), NoDocumentAnswer::End(End::PageLeft));
-        assert!(pip.floating().is_none());
-        pip.report(tab, PipEvent::Video(Some(HD)));
-        assert_eq!(pip.left(tab, playing), Some(None));
-        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Video));
+        assert!(!pip.no_document(tab));
     }
 
     #[test]

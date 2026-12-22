@@ -23,9 +23,10 @@ use tandem_engine_cef::edge::{self, EdgePoint};
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_engine_cef::pip;
 use tandem_ui_mac::mac::BrowserChrome;
+use tandem_ui_mac::model::music_bar::{Track, TrackAction};
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
 use tandem_ui_mac::model::{Command, NavState, Tab, zoom};
-use tandem_webkit::{SavedPage, Store, WebEvent, WebEvents, WebPage, sites};
+use tandem_webkit::{SavedPage, Store, WebEvent, WebEvents, WebPage, sites, track};
 
 use super::content::{PrivateSession, pip_event};
 use crate::problems;
@@ -223,16 +224,27 @@ pub(super) fn document_view(tab: TabId) -> Option<Retained<NSView>> {
     TABS.with(|t| t.borrow().get(&tab)?.page.document_view())
 }
 
-/// The tab's page went, and its video and its own window with it.
+/// Works the song the tab's page plays.
+pub(super) fn control_track(tab: TabId, action: TrackAction) {
+    with(tab, |page| {
+        page.control_track(match action {
+            TrackAction::Toggle => track::TrackAction::Toggle,
+            TrackAction::Previous => track::TrackAction::Previous,
+            TrackAction::Next => track::TrackAction::Next,
+        });
+    });
+}
+
+/// The tab's page went, and its video, its song and its own window with it.
 fn pip_page_gone(chrome: &BrowserChrome, tab: TabId) {
     for event in [
         PipEvent::Video(None),
         PipEvent::Exit,
-        PipEvent::Enters(false),
         PipEvent::DocumentClosed,
     ] {
         chrome.picture_in_picture(tab, event);
     }
+    chrome.set_tab_track(tab, None);
 }
 
 /// Deletes the WebKit data of spaces deleted since the last launch. It runs with the flag
@@ -310,6 +322,16 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
                 chrome.picture_in_picture(tab, pip_event(report));
             }
         }
+        WebEvent::Track(track) => chrome.set_tab_track(
+            tab,
+            Some(Track {
+                title: track.title,
+                artist: track.artist,
+                playing: track.playing,
+                previous: track.previous,
+                next: track.next,
+            }),
+        ),
         WebEvent::Document { width, height } => {
             chrome.picture_in_picture(tab, PipEvent::Document(VideoSize { width, height }));
         }

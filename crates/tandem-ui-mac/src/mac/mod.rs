@@ -312,6 +312,12 @@ impl BrowserChrome {
             .with_state(|s| s.picture_in_picture(tab, event));
     }
 
+    /// The song a tab's page plays changed, or its page went. The music bar shows it
+    /// when you leave the tab. See [`crate::model::music_bar`].
+    pub fn set_tab_track(&self, tab: TabId, track: Option<crate::model::music_bar::Track>) {
+        self.controller.with_state(|s| s.set_tab_track(tab, track));
+    }
+
     /// A tab's page shows a prompt over itself. Goes back to the tab if its page
     /// waits behind its own picture in picture window, where nobody would see it.
     pub fn reveal_prompt(&self, tab: TabId) {
