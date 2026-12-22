@@ -43,6 +43,19 @@ Every page that states a memory figure takes it from `memoryClaim` in `src/lib/f
 
 Canonical, Open Graph and Twitter tags come from `Base.astro` for every page. The sitemap lists every page file, with the date in `src/data/updated.ts` as its lastmod. Change a page's date there when you change what it says. The landing pages (`arc-alternative`, `chrome-alternative`, `safari-alternative`, `lightweight-browser`) build from `Points.astro`, `MemoryFact.astro` and `Related.astro`. Each gives a plain answer at the top, the trade-offs, and links to the others. Add a page there only when it can carry real content of its own, and add it to `Related.astro` and the footer.
 
+When a push to `main` changes `updated.ts`, `.github/workflows/indexnow.yml` waits for the deploy and sends the newest pages to Bing through IndexNow (`scripts/indexnow.ts`). Run it by hand with `all` to send every page. `public/<key>.txt` proves the site is ours, and is public by design.
+
+## AI assistants
+
+`/facts`, `/llms.txt` and the structured data give assistants plain facts, all from `src/lib/facts.ts` and `llms.ts`. Update them when a release changes a known gap.
+
+On the first of each month `.github/workflows/ai-visibility.yml` asks ChatGPT, Claude, Gemini and Perplexity the questions in `scripts/visibility/questions.ts`, with web search on. The run's page shows whether tandem came up and which sites the answers lean on, and PostHog keeps the trend as `ai_visibility_checked`. An answer counts only when it names tandem and links our site or repo, since other projects share the name.
+
+- Each assistant needs its key as a repo secret: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `PERPLEXITY_API_KEY`. One without a key is left out.
+- `POSTHOG_KEY` is a repo variable, the same public key the site uses.
+- A variable such as `OPENAI_MODEL` changes the model. Note the date when you do, since months before and after don't compare.
+- The API with web search is close to what people see in each app, not the same.
+
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.

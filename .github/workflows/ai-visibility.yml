@@ -1,0 +1,51 @@
+name: ai-visibility
+
+# Asks ChatGPT, Claude, Gemini and Perplexity, each with web search, the questions people
+# ask about Mac browsers, and records whether tandem comes up and which sites they lean
+# on. The summary is on the run's page, the full answers in its artifact, and the trend in
+# PostHog as `ai_visibility_checked`. An assistant with no key is left out. The repo is
+# public, so the summary and answers are too. See "AI assistants" in site/README.md.
+on:
+  schedule:
+    # The first of the month at 06:17 UTC.
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # Installs no packages, so nothing but this repo's code sees the keys.
+      - run: node site/scripts/visibility/run.ts visibility
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          PERPLEXITY_MODEL: ${{ vars.PERPLEXITY_MODEL }}
+          POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+      - if: always()
+        run: if [ -f visibility/summary.md ]; then cat visibility/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-visibility
+          path: visibility/
+          if-no-files-found: ignore
+          retention-days: 90
