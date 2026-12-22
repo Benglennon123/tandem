@@ -28,7 +28,8 @@ thread_local! {
     static WAITING: RefCell<Vec<Waiting>> = const { RefCell::new(Vec::new()) };
 }
 
-fn visible(window: &NSWindow) -> bool {
+/// True while any part of `window` shows on a screen.
+pub(super) fn visible(window: &NSWindow) -> bool {
     window
         .occlusionState()
         .contains(NSWindowOcclusionState::Visible)

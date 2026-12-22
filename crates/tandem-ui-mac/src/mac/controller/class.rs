@@ -93,6 +93,12 @@ define_class!(
     unsafe impl NSTextFieldDelegate for ChromeController {}
 
     unsafe impl NSWindowDelegate for ChromeController {
+        /// Back in sight, the active tab follows its page again.
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn window_did_change_occlusion_state(&self, _notification: &NSNotification) {
+            self.with_state(|s| s.sync_page_color());
+        }
+
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _notification: &NSNotification) {
             self.with_state(|s| s.request(super::super::windows::WindowRequest::Focused));

@@ -22,7 +22,8 @@ pub struct EdgePoint {
     pub x: f64,
     /// Down, from the top.
     pub y: f64,
-    /// How tall the thing beside it is. Only a background that spans it counts.
+    /// How tall the thing beside it is. A background counts if it spans that, or is
+    /// at least twice as tall.
     pub height: f64,
 }
 
@@ -75,7 +76,8 @@ pub fn read_script(point: EdgePoint, canvas: u32) -> String {
             if (!c[3]) continue;\
             const box = e.getBoundingClientRect();\
             if (box.width < {LEAST_WIDTH}) continue;\
-            if (box.top > Math.max(0, y - half) || box.bottom < Math.min(h, y + half)) continue;\
+            if (box.height < 4 * half\
+              && (box.top > Math.max(0, y - half) || box.bottom < Math.min(h, y + half))) continue;\
             c[3] *= Number(s.opacity);\
             under(c);\
           }}\
