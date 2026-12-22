@@ -49,13 +49,6 @@ When a push to `main` changes `updated.ts`, `.github/workflows/indexnow.yml` wai
 
 `/facts`, `/llms.txt` and the structured data give assistants plain facts, all from `src/lib/facts.ts` and `llms.ts`. Update them when a release changes a known gap.
 
-On the first of each month `.github/workflows/ai-visibility.yml` asks ChatGPT, Claude, Gemini and Perplexity the questions in `scripts/visibility/questions.ts`, with web search on. The run's page shows whether tandem came up and which sites the answers lean on, and PostHog keeps the trend as `ai_visibility_checked`. An answer counts only when it names tandem and links our site or repo, since other projects share the name.
-
-- Each assistant needs its key as a repo secret: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `PERPLEXITY_API_KEY`. One without a key is left out.
-- `POSTHOG_KEY` is a repo variable, the same public key the site uses.
-- A variable such as `OPENAI_MODEL` changes the model. Note the date when you do, since months before and after don't compare.
-- The API with web search is close to what people see in each app, not the same.
-
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.
