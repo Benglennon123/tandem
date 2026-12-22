@@ -43,6 +43,12 @@ Every page that states a memory figure takes it from `memoryClaim` in `src/lib/f
 
 Canonical, Open Graph and Twitter tags come from `Base.astro` for every page. The sitemap lists every page file, with the date in `src/data/updated.ts` as its lastmod. Change a page's date there when you change what it says. The landing pages (`arc-alternative`, `chrome-alternative`, `safari-alternative`, `lightweight-browser`) build from `Points.astro`, `MemoryFact.astro` and `Related.astro`. Each gives a plain answer at the top, the trade-offs, and links to the others. Add a page there only when it can carry real content of its own, and add it to `Related.astro` and the footer.
 
+When a push to `main` changes `updated.ts`, `.github/workflows/indexnow.yml` waits for the deploy and sends the newest pages to Bing through IndexNow (`scripts/indexnow.ts`). Run it by hand with `all` to send every page. `public/<key>.txt` proves the site is ours, and is public by design.
+
+## AI assistants
+
+`/facts`, `/llms.txt` and the structured data give assistants plain facts, all from `src/lib/facts.ts` and `llms.ts`. Update them when a release changes a known gap.
+
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.

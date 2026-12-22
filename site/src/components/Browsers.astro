@@ -21,6 +21,7 @@ const groups: Group[] = [
       { label: 'Old tabs tidy themselves away', cells: ['Auto-archive, once you turn it on', 'No', 'Auto-archive', 'No'] },
       { label: 'Compact mode', cells: ['Yes', 'Yes', 'Hide the sidebar', 'No'] },
       { label: 'Picture in picture', cells: ['Yes', 'Yes', 'Yes', 'Yes'] },
+      { label: 'Passkeys with Touch ID', cells: ['Yes, kept on this Mac, not in iCloud', 'iCloud Keychain', 'iCloud Keychain', 'iCloud Keychain'] },
       { label: 'Passkeys from your phone', cells: ['Yes, by QR code', 'Yes, by QR code', 'Yes, by QR code', 'Yes, by QR code'] },
       { label: 'Fills saved passwords', cells: ['Yes, saved in tandem or imported', 'Yes', 'Yes', 'Yes'] },
     ],
@@ -29,7 +30,6 @@ const groups: Group[] = [
     title: 'Still to come in tandem',
     rows: [
       { label: 'Extensions', cells: ['Chrome Web Store, no buttons or popups yet', 'Firefox add-ons', 'Chrome Web Store', 'Chrome Web Store'], gap: true },
-      { label: 'Passkeys from your Mac', cells: ['Not yet, coming in an update', 'iCloud Keychain', 'iCloud Keychain', 'iCloud Keychain'], gap: true },
       { label: 'Netflix and Spotify', cells: ['Spotify on macOS 14 or later, Netflix not yet', 'No', 'Yes', 'Yes'], gap: true },
       { label: 'Translate a page', cells: ['Not yet', 'Yes, on your Mac', 'Yes', 'Yes'], gap: true },
       { label: 'Sync to your phone', cells: ['No, Mac only', 'Through Firefox', 'Ended November 2026', 'Yes'], gap: true },
@@ -41,7 +41,7 @@ const groups: Group[] = [
       { label: 'Your own agents browse with you', cells: ['Any MCP client', 'Not built in', 'With an extension', 'With an extension or remote debugging'] },
       { label: 'Agents keep to their own tabs', cells: ['Yes, unless you ask for help in yours', 'Not built in', 'In a tab group', 'In a tab group, with an extension'] },
       { label: 'Take over an agent at any moment', cells: ['One click', 'Not built in', 'Not built in', 'Gemini’s own agent only'] },
-      { label: 'Still being built', cells: ['Yes', 'Yes', 'No, it stops working on 22 December 2026', 'Yes'] },
+      { label: 'Still being built', cells: ['Yes', 'Yes', 'No, it shut down on 22 December 2026', 'Yes'] },
     ],
   },
 ];
@@ -66,7 +66,7 @@ const groups: Group[] = [
         ))}
       </table>
     </div>
-    <p class="fine">Checked 21 December 2026. Arc’s makers <a href="https://arc.net/">say</a> it stops working on 22 December 2026.</p>
+    <p class="fine">Checked 21 December 2026. <a href="https://arc.net/">Arc</a> shut down on 22 December 2026.</p>
   </div>
 </section>
 

@@ -130,9 +130,9 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       id: 'arc',
       question: 'How is it different from Arc?',
       answer: [
-        'Arc stops working on 22 December 2026, its makers say, and tandem is still being built.',
+        'Arc for Mac and Windows shut down on 22 December 2026, and tandem is still being built.',
         'tandem keeps what Arc users liked: tabs in a sidebar, spaces with their own logins, pinned tiles, split view and a peek at links.',
-        'It brings over your spaces, pinned tabs, favorites and history from Arc ([get started](/start)).',
+        'It brings over your spaces, pinned tabs, favorites and history from Arc ([moving from Arc](/arc-alternative)).',
         'Your own agents can browse in tandem too, in their own tabs.',
         'The [comparison](/compare) lists each feature.',
       ],
@@ -143,7 +143,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       answer: [
         'Zen is built on Firefox, and tandem on Chromium, so sites made for Chrome behave as they do in Chrome.',
         'Both have a sidebar, spaces and a peek at links.',
-        'Zen has Firefox add-ons and passkeys from your Mac, and tandem does not yet.',
+        'Zen has Firefox add-ons and uses passkeys from iCloud Keychain, and tandem does neither yet.',
         'The [comparison](/compare) lists each feature.',
       ],
     },
@@ -162,7 +162,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       question: 'How is it different from Safari?',
       answer: [
         'Safari runs WebKit, and tandem runs Chromium.',
-        'Safari syncs with iCloud and uses passkeys from your Mac, and tandem does neither yet.',
+        'Safari syncs with iCloud and uses passkeys from iCloud Keychain, and tandem does neither yet.',
         'Safari is not in the memory benchmark, because it runs pages outside its own process tree.',
         'tandem brings over your bookmarks and history from Safari.',
       ],
@@ -186,7 +186,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       question: 'What does it not do yet?',
       answer: [
         'There is no Widevine, so Netflix and other protected video do not play. Spotify plays on macOS 14 or later.',
-        'Passkeys work from your phone by QR code. Passkeys with Touch ID come in an update.',
+        'Passkeys work with Touch ID, or from your phone by QR code. Those made with Touch ID stay on this Mac, and ones in iCloud Keychain do not work yet.',
         `It needs macOS ${minMacOS} or later on Apple silicon.`,
         'It is an alpha, so expect things to break, and [report what does](https://github.com/Benglennon123/tandem/issues).',
       ],

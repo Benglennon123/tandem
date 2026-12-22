@@ -6,6 +6,11 @@ import { issues, repo } from './links.ts';
 const pages: [string, string, string][] = [
   ['Facts', '/facts', 'what tandem is, platform, price, license, how it differs from Arc, Zen, Chrome and Safari, known gaps'],
   ['Compare', '/compare', 'tandem next to Zen, Arc and Chrome, feature by feature, with what it lacks'],
+  ['Moving from Arc', '/arc-alternative', 'for people leaving Arc, which shut down on 22 December 2026: what carries over, how to import, what is missing'],
+  ['Chrome alternative', '/chrome-alternative', 'what stays the same as Chrome, what tandem adds, and where Chrome is better'],
+  ['Safari alternative', '/safari-alternative', 'a native Mac interface with Chrome extensions, and where Safari is better'],
+  ['Lightweight browser', '/lightweight-browser', 'how tandem stays light on memory, and what was measured'],
+  ['Claude Code in a signed-in browser', '/claude-code-signed-in-browser', 'Claude in Chrome, Playwright MCP, Chrome DevTools MCP and tandem compared'],
   ['Agents', '/agents', 'how coding agents such as Claude Code, Codex and Cursor browse beside you'],
   ['How it works', '/how-it-works', 'the MCP connection, the execute tool and the action guard'],
   ['Benchmarks', '/benchmarks', 'memory next to other browsers, and agent cost, with methods to rerun'],
@@ -22,7 +27,7 @@ export function llmsTxt(memory: MemoryClaim | null, version: string | undefined)
     'It is free and open source under Apache 2.0.',
     ...(version ? [`The latest release is ${version}.`] : []),
     'Coding agents connect over MCP, with setup built in for Claude Code, Claude Desktop, Cursor and Codex, and work in their own tabs beside yours.',
-    'Known gaps: no Widevine, so Netflix does not play, Spotify plays only on macOS 14 or later, and passkeys work from your phone only, for now.',
+    'Known gaps: no Widevine, so Netflix does not play, Spotify plays only on macOS 14 or later, and passkeys work with Touch ID or a phone but not from iCloud Keychain.',
     'It is an early alpha, made by one person.',
     `It is not hydro13/tandem-browser, a different project with the same name. This tandem is at ${origin} and ${repo}.`,
   ];
