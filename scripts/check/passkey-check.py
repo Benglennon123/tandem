@@ -97,6 +97,17 @@ def wait_for(kind, name, seconds):
     return Site.reports.get(kind, ("no report", 0))
 
 
+def in_log(path, line, seconds):
+    """Waits until the app's log has `line`. The first tab writes it."""
+    end = time.time() + seconds
+    while time.time() < end:
+        with open(path) as f:
+            if line in f.read():
+                return True
+        time.sleep(0.1)
+    return False
+
+
 def refused(report):
     return report[0] == "NotAllowedError" and report[1] < AT_ONCE_MS
 
@@ -123,8 +134,12 @@ def main():
     try:
         kinds = ("get", "create", "quiet")
         pid, log, sock = agent_check.launch(app, dir_, False, urls=[f"{site}/{k}" for k in kinds])
-        with open(log) as f:
-            check("the engine asks before a passkey request", "chromium passkeys ask first patched=true" in f.read())
+        asks = in_log(log, "chromium passkeys ask first patched=true", 20)
+        check("the engine asks before a passkey request", asks)
+        # Without the patch these pages would raise Chromium's dialog, and its search for a
+        # phone can raise a Bluetooth prompt.
+        if not asks:
+            sys.exit(1)
         for kind in ("get", "create"):
             report = wait_for(kind, "NotAllowedError", 20)
             check(f"{kind}() in a tab the human is not looking at is refused at once", refused(report), report)
