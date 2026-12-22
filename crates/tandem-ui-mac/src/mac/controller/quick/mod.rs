@@ -3,7 +3,8 @@
 //! The model is [`crate::model::quick`]. This module owns the windows, keeps their
 //! bars in step with their pages, and routes what the human does in them:
 //!
-//! - `window`: one quick window's views, its delegate and its button.
+//! - `window`: one quick window's views, its delegate and its buttons.
+//! - `rule`: the menu that makes a link rule from it.
 //!
 //! A quick window's page is a real page with its own [`TabId`], asked from the
 //! content source like any tab's, in the profile of the space it will move to. The
@@ -12,6 +13,7 @@
 //! space as a tab, so the page does not load again. They share the Glance's page
 //! reports, [`crate::model::side_page`], and its Command-Return key monitor.
 
+mod rule;
 mod window;
 
 use std::collections::HashMap;
@@ -84,6 +86,8 @@ impl State {
         let space = self.browser.active_space();
         let (space_id, profile) = (space.id(), space.profile());
         let label = open_label(space.name());
+        // With one space there is nothing to choose, so no rule to make.
+        let rules = self.browser.spaces().len() > 1;
         self.quick.closing.clear();
         let frame = quick_frame(self.mtm, self.quick.links.len());
         let tab = self.quick.links.open(url, space_id, profile);
@@ -93,7 +97,7 @@ impl State {
         );
         let link = self.quick.links.get(tab)?.clone();
 
-        let quick = window::QuickWindow::new(self.mtm, &controller, tab, frame, &label);
+        let quick = window::QuickWindow::new(self.mtm, &controller, tab, frame, &label, rules);
         // Light or dark like the window it belongs to.
         quick
             .window

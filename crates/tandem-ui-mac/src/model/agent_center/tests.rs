@@ -135,15 +135,15 @@ fn control_changes_and_needs_you() {
     assert_eq!(c.needs_you(), [(id, tab, "claude · sign in".to_owned())]);
     let rows = list_rows(&c);
     assert_eq!(rows[0], ListRow::Rules { picked: false });
-    assert_eq!(rows[1], ListRow::Heading("Needs you"));
+    assert_eq!(rows[2], ListRow::Heading("Needs you"));
     assert!(matches!(
-        &rows[4],
+        &rows[5],
         ListRow::Agent {
             dot: Dot::NeedsYou,
             ..
         }
     ));
-    assert!(matches!(&rows[4], ListRow::Agent { status, title, .. }
+    assert!(matches!(&rows[5], ListRow::Agent { status, title, .. }
         if status == "needs you" && title == "Claude"));
     c.control(tab, &Control::Agent, at(4));
     assert!(c.needs_you().is_empty());
@@ -436,9 +436,19 @@ fn long_histories_are_capped_and_counted() {
 #[test]
 fn site_rules_lead_the_list_and_stay_picked() {
     let mut c = AgentCenter::default();
-    assert_eq!(list_rows(&c), [ListRow::Rules { picked: false }]);
+    let own = |rules, connect| {
+        [
+            ListRow::Rules { picked: rules },
+            ListRow::Connect { picked: connect },
+        ]
+    };
+    assert_eq!(
+        list_rows(&c),
+        own(false, true),
+        "with no agents yet, the page is on connecting one"
+    );
     assert_eq!(c.choose(Pick::Rules), None);
-    assert_eq!(list_rows(&c), [ListRow::Rules { picked: true }]);
+    assert_eq!(list_rows(&c), own(true, false));
     assert!(
         body_rows(&c, &[], at(1)).is_none(),
         "the rules have no agent head"
@@ -459,6 +469,21 @@ fn site_rules_lead_the_list_and_stay_picked() {
         matches!(c.pick(), Some(Pick::Agent(_))),
         "an agent that needs you still comes first"
     );
+}
+
+#[test]
+fn connecting_shows_until_there_is_an_agent_to_show() {
+    let mut c = AgentCenter::default();
+    c.open();
+    assert!(c.on_connect());
+    assert!(body_rows(&c, &[], at(1)).is_none());
+    let (mut c, id, _) = one();
+    assert!(c.on_connect(), "an agent coming in does not turn the page");
+    c.open();
+    assert_eq!(c.pick(), Some(&Pick::Agent(id)));
+    c.choose(Pick::Connect);
+    c.open();
+    assert!(c.on_connect(), "opening keeps the pick");
 }
 
 #[test]

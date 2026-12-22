@@ -2,7 +2,7 @@
 //!
 //! A quick window is the human's own, so it is paper and ink, with no accent.
 //! The bar holds the traffic lights, the host in `ink`, the title in `ink-2` and
-//! the "Open in" button in `ink-2`. The page sits on a sheet inset like the main
+//! the "Open in" button in `ink-2`, with the link rule button after it. The page sits on a sheet inset like the main
 //! window's. Autoresizing keeps everything in place as the window is resized.
 
 use objc2::rc::{Retained, Weak};
@@ -17,7 +17,7 @@ use objc2_foundation::{NSNotification, NSObject, NSRect, NSSize, NSString};
 use tandem_core::TabId;
 
 use super::super::{ChromeController, fill_mask};
-use crate::mac::style::{color, font, label, ns_rect, place_label, set_text, text_width};
+use crate::mac::style::{color, font, label, ns_rect, place_label, set_text, symbol, text_width};
 use crate::mac::views::{BrowserWindow, Fill, Outline, Surface};
 use crate::model::layout::{CONTENT_RADIUS, CORNER_BAND, Rect, corner_ring};
 use crate::model::quick::{QuickLayout, layout};
@@ -43,6 +43,13 @@ define_class!(
         fn open_in_space(&self, _sender: Option<&AnyObject>) {
             if let Some(controller) = self.ivars().controller.load() {
                 controller.move_quick_to_space(self.ivars().tab);
+            }
+        }
+
+        #[unsafe(method(chooseQuickRule:))]
+        fn choose_rule(&self, _sender: Option<&AnyObject>) {
+            if let Some(controller) = self.ivars().controller.load() {
+                controller.choose_quick_rule(self.ivars().tab);
             }
         }
     }
@@ -79,6 +86,8 @@ pub(super) struct QuickWindow {
     host: Retained<NSTextField>,
     title: Retained<NSTextField>,
     open: Retained<NSButton>,
+    /// Makes a link rule. Only in a window with more than one space.
+    rule: Option<Retained<NSButton>>,
     /// The page sheet: flat `sheet`, rounded by `corners`.
     sheet: Retained<Surface>,
     /// Holds the page view, clipped to a plain rectangle. See `layout::corners`.
@@ -91,13 +100,15 @@ pub(super) struct QuickWindow {
 
 impl QuickWindow {
     /// Builds a hidden quick window for `tab` at `frame`, in screen coordinates.
-    /// `open_label` is the button's words, such as "Open in Work".
+    /// `open_label` is the button's words, such as "Open in Work". `rules` adds the
+    /// button that makes a link rule.
     pub(super) fn new(
         mtm: MainThreadMarker,
         controller: &ChromeController,
         tab: TabId,
         frame: NSRect,
         open_label: &str,
+        rules: bool,
     ) -> Self {
         let delegate = QuickDelegate::new(mtm, controller, tab);
         let style = NSWindowStyleMask::Titled
@@ -152,6 +163,10 @@ impl QuickWindow {
             "{open_label} as a tab (\u{2318}Return)"
         ))));
         root.addSubview(&open);
+        let rule = rules.then(|| rule_button(mtm, &delegate));
+        if let Some(rule) = &rule {
+            root.addSubview(rule);
+        }
 
         let sheet = Surface::new(mtm, Fill::Page, CONTENT_RADIUS);
         root.addSubview(&sheet);
@@ -173,6 +188,7 @@ impl QuickWindow {
             host,
             title,
             open,
+            rule,
             sheet,
             page,
             corners,
@@ -200,6 +216,7 @@ impl QuickWindow {
             size.height,
             text_width(&self.host),
             self.open.intrinsicContentSize().width.ceil(),
+            self.rule.is_some(),
         );
         self.apply(&l);
     }
@@ -220,6 +237,14 @@ impl QuickWindow {
             l.open,
             NSAutoresizingMaskOptions::ViewMinXMargin | NSAutoresizingMaskOptions::ViewMaxYMargin,
         );
+        if let Some(rule) = &self.rule {
+            place(
+                rule,
+                l.rule,
+                NSAutoresizingMaskOptions::ViewMinXMargin
+                    | NSAutoresizingMaskOptions::ViewMaxYMargin,
+            );
+        }
         self.sheet.setFrame(ns_rect(l.sheet));
         self.sheet.setAutoresizingMask(fill_mask());
         let inner = Rect::new(0.0, 0.0, l.sheet.width, l.sheet.height);
@@ -247,6 +272,33 @@ impl QuickWindow {
     pub(super) fn is(&self, window: &NSWindow) -> bool {
         *window == *self.window
     }
+}
+
+/// The chevron after "Open in", whose menu makes a link rule.
+fn rule_button(mtm: MainThreadMarker, delegate: &QuickDelegate) -> Retained<NSButton> {
+    let target: &AnyObject = delegate;
+    let action = sel!(chooseQuickRule:);
+    // SAFETY: the target implements the action, taking one object argument, and the
+    // window keeps it alive for as long as the button exists.
+    let button = unsafe {
+        match symbol("chevron.down", text::CAPTION.size, Weight::Medium) {
+            Some(image) => {
+                NSButton::buttonWithImage_target_action(&image, Some(target), Some(action), mtm)
+            }
+            None => NSButton::buttonWithTitle_target_action(
+                &NSString::from_str("\u{2026}"),
+                Some(target),
+                Some(action),
+                mtm,
+            ),
+        }
+    };
+    button.setBordered(false);
+    button.setContentTintColor(Some(&color(Color::Ink2)));
+    let words = "Always open this site in a space";
+    button.setToolTip(Some(&NSString::from_str(words)));
+    crate::mac::access::name(&button, words);
+    button
 }
 
 /// Places a bar view in its slot, centred on the bar's height.
