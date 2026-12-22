@@ -1,9 +1,10 @@
 //! Whether a page may start a passkey or nearby sign-in.
 //!
-//! Either one shows a macOS sheet or prompt over the human's work. Chromium runs
-//! WebAuthn only in a document with focus, but the passkey bridge and the
-//! Bluetooth ask go around Chromium. So the browser process checks here, from what
-//! it knows itself, never from what the page says. [`decide`] allows a request only
+//! Either one shows a dialog, a Touch ID prompt or a macOS sheet over the human's
+//! work. Chromium starts a sign-in even in a hidden tab, so it asks here first, through
+//! CEF patch 0030. The passkey bridge and the Bluetooth ask go around Chromium and ask
+//! too. The browser process answers from what it knows itself, never from what the page
+//! says. [`decide`] allows a request only
 //! from the page in front of the key window, in the active app, with the human
 //! driving and the asking frame the same origin as the page.
 

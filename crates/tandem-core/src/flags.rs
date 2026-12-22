@@ -476,6 +476,14 @@ pub const BENCH_SOON_AFTER_SECS: Flag = flag(
     Unset::Means("120"),
     "apps/tandem-shell/src/chrome/bench_day.rs",
 );
+/// Day-time seconds away before the page in front unloads.
+pub const BENCH_AWAY_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_AWAY_AFTER_SECS",
+    Kind::Hook,
+    "Seconds away from tandem before the tab in front and the tab left last unload. 0 never unloads them.",
+    Unset::Means("1800, or never in a day script"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+);
 /// The least a tab must hold to unload under pressure.
 pub const BENCH_PRESSURE_MIN_MB: Flag = flag(
     "TANDEM_BENCH_PRESSURE_MIN_MB",
@@ -610,6 +618,7 @@ pub const ALL: &[Flag] = &[
     BENCH_UNLOAD_AFTER_SECS,
     BENCH_PRESSURE_AFTER_SECS,
     BENCH_SOON_AFTER_SECS,
+    BENCH_AWAY_AFTER_SECS,
     BENCH_PRESSURE_MIN_MB,
     BENCH_BEHIND,
     MEMORY_SAMPLE_SECS,
@@ -722,14 +731,14 @@ pub const ALL: &[Flag] = &[
     flag(
         "TANDEM_PASSKEYS_ENTITLED",
         Kind::Build,
-        "`1` signs with the passkey entitlement and embeds the provisioning profile.",
+        "`1` signs with the passkey entitlement and embeds the provisioning profile. It turns the passkey bridge on, which hides Touch ID passkeys saved before.",
         Unset::Off,
         "scripts/release/bundle-shell-macos.sh",
     ),
     flag(
         "TANDEM_PROVISIONING_PROFILE",
         Kind::Build,
-        "The Developer ID provisioning profile. It grants the keychain access group, and the passkey entitlement.",
+        "The Developer ID provisioning profile. It grants the keychain access groups, for Chromium's key and Touch ID passkeys, and the passkey entitlement.",
         Unset::Means("Mock keychain. Required for a release and for passkeys"),
         "scripts/release/sign-macos.sh",
     ),

@@ -9,9 +9,10 @@
 # Usage: scripts/release/sign-macos.sh <app>
 # Needs TANDEM_SIGN_IDENTITY, such as "Developer ID Application: Name (TEAMID)".
 # TANDEM_PROVISIONING_PROFILE, a Developer ID provisioning profile for the app's
-# bundle ID, is embedded and gives the app its keychain access group, so Chromium's
-# key for cookies and saved passwords sits in the Keychain. Without it the app runs
-# on Chromium's mock keychain. release-macos.sh refuses a real release without it.
+# bundle ID, is embedded and gives the app its keychain access groups, so Chromium's
+# key for cookies and saved passwords sits in the Keychain, and Chromium can keep
+# passkeys on this Mac behind Touch ID. Without it the app runs on Chromium's mock
+# keychain, with no Touch ID passkeys. release-macos.sh refuses a real release without it.
 # Saved passwords are a separate switch, TANDEM_PASSWORDS.
 # TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement, and needs the profile.
 set -euo pipefail
@@ -42,15 +43,19 @@ else
     "$app_entitlements"
 fi
 
-# The keychain access group: the team and the bundle ID. macOS grants it only with
-# a profile that names the same app, and refuses to launch an app that claims it
-# without one, so it is added only when there is a profile. tandem reads the
-# entitlement at launch to choose the Keychain over the mock keychain.
+# The keychain access groups: the team and the bundle ID, and the same with .webauthn
+# for the passkeys Chromium keeps on this Mac behind Touch ID. macOS grants them only
+# with a profile that allows them, and refuses to launch an app that claims one
+# without, so they are added only when there is a profile. The first group is where new
+# items go by default, so the app's own stays first and .webauthn goes after it.
+# tandem reads the entitlement at launch to choose the Keychain over the mock
+# keychain, and Chromium reads it for its passkey group (CEF patch 0030).
 if [[ -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
   # With the group, tandem may keep real passwords. The framework must then carry the
   # password patches as they are in this checkout: without 0013 the key would sit in
   # the login keychain, and without 0012 and 0014 an agent's tab would not be kept apart.
-  scripts/release/check-cef-patches.sh "$app" 0012 0013 0014
+  # Without 0030 an agent's tab could raise a Touch ID prompt.
+  scripts/release/check-cef-patches.sh "$app" 0012 0013 0014 0030
   cp "$TANDEM_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
   team="$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$TANDEM_SIGN_IDENTITY")"
   [[ -n "$team" ]] || { echo "no team ID at the end of TANDEM_SIGN_IDENTITY" >&2; exit 1; }
@@ -60,6 +65,7 @@ if [[ -n "${TANDEM_PROVISIONING_PROFILE:-}" ]]; then
     -c "Add :com.apple.developer.team-identifier string $team" \
     -c "Add :keychain-access-groups array" \
     -c "Add :keychain-access-groups:0 string $team.$bundle_id" \
+    -c "Add :keychain-access-groups:1 string $team.$bundle_id.webauthn" \
     "$app_entitlements"
 else
   echo "TANDEM_PROVISIONING_PROFILE is not set. This build uses the mock keychain, so its cookies are not secret." >&2

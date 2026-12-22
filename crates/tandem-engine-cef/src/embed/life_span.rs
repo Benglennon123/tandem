@@ -109,6 +109,8 @@ wrap_life_span_handler! {
                     crate::passwords::arrived(&live, self.events.clone(), owned);
                     // So does FedCM sign-in, with the same rule. See `fedcm`.
                     crate::fedcm::arrived(&live, self.events.clone(), self.private, owned);
+                    // And Chromium's passkeys. See `passkey_gate`.
+                    crate::passkey_gate::arrived(&live, owned);
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {
@@ -143,6 +145,7 @@ wrap_life_span_handler! {
                 devtools::forget(browser.identifier());
                 crate::passwords::forget(browser.identifier());
                 crate::fedcm::forget(browser.identifier());
+                crate::passkey_gate::forget(browser.identifier());
                 crate::sign_in_guard::browser::forget(browser.identifier());
                 crate::live::closed(crate::live::Kind::Embedded);
                 browsers::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
