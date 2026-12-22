@@ -163,7 +163,10 @@ const quit = async (what, also = () => {}) => {
   if (alive(pid)) process.kill(pid, 'SIGTERM');
   const status = await ended;
   check(status === 0, `${what}: tandem quits cleanly on SIGTERM`, said.replace('watching', '').trim());
-  return !alive(pid);
+  if (!alive(pid)) return true;
+  // One left running would be mistaken for the app by the next check.
+  process.kill(pid, 'SIGKILL');
+  return false;
 };
 const finish = async (why) => {
   if (why) { console.error(`error: ${why}`); failures.push(why); }
