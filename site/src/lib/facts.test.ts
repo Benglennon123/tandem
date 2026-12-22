@@ -1,7 +1,7 @@
 // Runs with `pnpm test`, on Node's own test runner.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { facts, memoryClaim, memorySentence, toHtml, toMarkdown, toPlain, type Bench } from './facts.ts';
+import { facts, memoryBars, memoryClaim, memorySentence, toHtml, toMarkdown, toPlain, type Bench } from './facts.ts';
 import { llmsTxt } from './llms.ts';
 import { versionOf } from './latest-release.ts';
 import { faqPage, jsonLd } from './structured-data.ts';
@@ -20,6 +20,12 @@ test('memory uses the relief-off run when there is one', () => {
 test('memory makes no claim when the runs overlap', () => {
   assert.equal(memoryClaim(bench({ tandem: step(1000, 900, 1100), chrome: step(1050, 1000, 1100) })), null);
   assert.equal(memoryClaim(undefined), null);
+});
+
+test('the memory chart has one cautious tandem bar, lightest first, and marks ties', () => {
+  const bars = memoryBars(bench({ tandem: step(843, 822, 861), chrome: step(1094, 1074, 1098), brave: step(981, 964, 989), 'relief-off': step(957, 940, 969) }), 10);
+  assert.deepEqual(bars.map((b) => [b.name, b.mb, b.tied]), [['tandem', 957, false], ['Brave', 981, true], ['Chrome', 1094, false]]);
+  assert.deepEqual(memoryBars(undefined, 10), []);
 });
 
 test('the memory sentence says where it was measured', () => {

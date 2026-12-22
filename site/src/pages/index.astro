@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import Hero from '../components/Hero.astro';
 import Speed from '../components/Speed.astro';
+import MemoryBars from '../components/MemoryBars.astro';
 import AgentDemo from '../components/AgentDemo.astro';
 import Why from '../components/Why.astro';
 import Features from '../components/Features.astro';
@@ -24,6 +25,7 @@ const { version } = await siteFacts();
   <main>
     <Hero />
     <Speed />
+    <MemoryBars />
     <AgentDemo />
     <Why />
     <Features />

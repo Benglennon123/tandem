@@ -5,7 +5,7 @@
 import LoadChart from './LoadChart.astro';
 
 import { repo } from '../lib/links';
-import { memoryClaim } from '../lib/facts';
+import { browserNames, memoryClaim } from '../lib/facts';
 const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
 
 type Point = { tabs: number; mb: number; minMb: number; maxMb: number };
@@ -24,8 +24,7 @@ type Bench = {
 };
 
 const bench = found[0] as Bench | undefined;
-const names: Record<string, string> = { tandem: 'tandem', chrome: 'Chrome', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', firefox: 'Firefox', zen: 'Zen', 'relief-off': 'tandem, relief off' };
-const label = (b: string) => names[b.toLowerCase()] ?? b;
+const label = (b: string) => browserNames[b.toLowerCase()] ?? b;
 const gb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
 
 const rows = bench?.browsers ?? [];

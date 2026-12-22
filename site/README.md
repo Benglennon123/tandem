@@ -12,7 +12,7 @@ pnpm verify        # type check, build, then the size budget
 
 ## Budget
 
-The home page's first view must stay under 50 KB, gzipped, fonts included. `pnpm budget` checks the last build and fails over it. Today it ships no JavaScript and one HTML file with its CSS inlined.
+The home page's first view must stay under 50 KB, gzipped, fonts included. `pnpm budget` checks the last build and fails over it. Today it ships one HTML file with its CSS inlined.
 
 To stay under it:
 
@@ -37,7 +37,7 @@ Screenshots of the chrome come from `just snapshot`, which draws the real window
 
 The benchmarks page shows memory next to other browsers from `just mem-bench`. After a run, `pnpm bench:import` writes `src/data/membench.json` from the newest results in `../target/membench/`, or from a path you pass. Until that file exists the section shows only the method. The agent benchmark section states the method only, until a release run (`just bench-release`) gives numbers to publish. See `docs/performance.md` at the repo root.
 
-Every page that states a memory figure takes it from `memoryClaim` in `src/lib/facts.ts`, so the benchmarks page, the facts page, the landing pages and the share card agree. It uses tandem with front relief off when the run has it, and states a gap only when tandem's worst run beats Chrome's best.
+Every page that states a memory figure takes it from `memoryClaim` in `src/lib/facts.ts`, so the benchmarks page, the facts page, the landing pages, the home page's chart and the share card agree. It uses tandem with front relief off when the run has it, and states a gap only when tandem's worst run beats Chrome's best.
 
 ## Search
 
@@ -46,7 +46,7 @@ Canonical, Open Graph and Twitter tags come from `Base.astro` for every page. Th
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.
-- Downloads: every download button links to `/download` (`src/pages/download.ts`). It records a `download` event on the server, with UTM tags and referrer, then redirects to the newest release's disk image under `RELEASES_URL`.
+- Downloads: every download button links to `/download` (`src/pages/download.ts`). It opens `/start`, and on a Mac `DownloadStatus.astro` there starts `/download/tandem.dmg` (`src/pages/download/tandem.dmg.ts`). That route records a `download` event on the server, with UTM tags and referrer, then redirects to the newest release's disk image under `RELEASES_URL`.
 
 ## Deploy
 
