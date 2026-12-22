@@ -181,7 +181,7 @@ These need tandem set as the default browser.
 
 ## Streaming in WebKit
 
-Only with the flag: `open --env TANDEM_STREAMING_IN_WEBKIT=1 tandem-shell.app`. Needs macOS 14 and your own Spotify account.
+Needs macOS 14 and your own Spotify account.
 
 1. **Spotify.** Open `https://open.spotify.com` and sign in, with Google or Apple if you use one. Correct: any sign-in window closes itself and you are signed in. Play a full song. Correct: sound to the end, then the next song starts. The tab shows its speaker. Mute and unmute it from the sidebar. Switch tabs: the music goes on.
 2. **Moving about.** Back, forward and reload work. Click a link off the service: it opens a new tab. Type `https://example.com` in the Spotify tab: it loads there. Type the Spotify address again: you are still signed in.

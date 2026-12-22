@@ -254,8 +254,8 @@ pub const LIVE_TAB_FRAME: Flag = flag(
 pub const STREAMING_IN_WEBKIT: Flag = flag(
     "TANDEM_STREAMING_IN_WEBKIT",
     Kind::Product,
-    "Spotify's web player opens in WebKit, which plays protected media through FairPlay. Needs macOS 14. Agents can't drive those tabs, and nothing is blocked in them.",
-    Unset::Off,
+    "Spotify's web player opens in WebKit, which plays protected media through FairPlay. Needs macOS 14. Set it to 0 to keep it in Chromium, where it does not play. Agents can't drive those tabs, and nothing is blocked in them.",
+    Unset::On,
     "apps/tandem-shell/src/chrome/webkit_tabs.rs",
 );
 /// A site's tabs share a renderer, a few at a time, with CEF patch 0011.

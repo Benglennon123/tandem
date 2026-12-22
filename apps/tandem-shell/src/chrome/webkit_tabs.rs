@@ -1,4 +1,4 @@
-//! Streaming sites in WebKit, with `TANDEM_STREAMING_IN_WEBKIT`.
+//! Streaming sites in WebKit, unless `TANDEM_STREAMING_IN_WEBKIT` is off.
 //!
 //! Chromium cannot play protected media in tandem, and WebKit can. So the human's tabs on
 //! the sites in [`tandem_webkit::sites`] get a WebKit page, and everything else stays in
@@ -291,7 +291,11 @@ mod tests {
     }
 
     #[test]
-    fn off_unless_asked_for() {
-        assert!(!is_for("https://open.spotify.com/"));
+    fn on_wherever_webkit_keeps_named_stores() {
+        assert_eq!(
+            is_for("https://open.spotify.com/"),
+            tandem_webkit::supported()
+        );
+        assert!(!is_for("https://example.com/"));
     }
 }

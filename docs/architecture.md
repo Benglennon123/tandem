@@ -81,7 +81,7 @@ What each crate owns is in [`AGENTS.md`](../AGENTS.md#layout).
 
 ### The second engine
 
-Chromium cannot play protected media in tandem, and WebKit can. With `TANDEM_STREAMING_IN_WEBKIT`, a short list of streaming sites, only Spotify for now, opens in WebKit. The human and agents share one engine everywhere else, and that stays the rule.
+Chromium cannot play protected media in tandem, and WebKit can. So a short list of streaming sites, only Spotify for now, opens in WebKit on macOS 14 and later, unless `TANDEM_STREAMING_IN_WEBKIT` is off. The human and agents share one engine everywhere else, and that stays the rule.
 
 `tandem-webkit` does not implement the engine traits, because those are for agents. The app picks the engine per tab, in `apps/tandem-shell/src/chrome/webkit_tabs.rs`. Every feature a tab has must be built again there or left out, so keep the list of sites short. See "DRM" in [media](media.md).
 
