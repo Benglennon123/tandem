@@ -1,0 +1,20 @@
+# The walk `just mem-everyday` takes before it leaves tandem in the background: one
+# tab goes through every page but the last, a site each, then the last opens in a tab
+# of its own and the walked tab closes. The last page is the one in front, a pull
+# request. Pictures are `served`, not blobs, as on real pages. Change the list or a
+# page in its own commit, since results from different lists do not compare.
+http://wiki1.localhost:{port}/article.html?served=1&seed=1
+http://news1.localhost:{port}/feed.html?served=1&seed=2
+http://code1.localhost:{port}/code.html?served=1&seed=3
+http://forum1.localhost:{port}/forum.html?served=1&seed=4
+http://docs1.localhost:{port}/docs.html?served=1&seed=5
+http://mail1.localhost:{port}/mail.html?served=1&seed=6
+http://wiki2.localhost:{port}/article.html?served=1&seed=7
+http://photos1.localhost:{port}/photos.html?served=1&seed=8
+http://code2.localhost:{port}/code.html?served=1&seed=9
+http://chat1.localhost:{port}/chat.html?served=1&seed=10
+http://news2.localhost:{port}/feed.html?served=1&seed=11
+http://forum2.localhost:{port}/forum.html?served=1&seed=12
+http://app1.localhost:{port}/app.html?served=1&seed=13
+http://wiki3.localhost:{port}/article.html?served=1&seed=14
+http://code3.localhost:{port}/code.html?served=1&still=1&seed=15
