@@ -1,13 +1,14 @@
 //! The first-run welcome: the telemetry switches, import, Essentials, search,
-//! permissions and default browser, full bleed inside the browser window.
+//! permissions, default browser and agents, full bleed inside the browser window.
 //!
 //! The steps, their words, the layout and the motion are `model::welcome`. Import,
 //! search, permissions and the default browser reuse the settings sections, sharing the settings
 //! page's [`Prefs`], so a choice made here shows in Settings too. The Essentials
-//! step is its own picker. `mac::controller::cover` hosts the view in the window.
+//! step is its own picker, and the agents step shows what the agents page does. `mac::controller::cover` hosts the view in the window.
 //!
 //! [`Prefs`]: super::Prefs
 
+mod agents;
 mod essentials;
 
 use std::cell::{Cell, RefCell};
@@ -56,6 +57,7 @@ pub(super) struct Welcome {
     search: Rc<dyn Section>,
     permissions: Rc<dyn Section>,
     default_browser: Rc<dyn Section>,
+    agents: Rc<dyn Section>,
     skip: ButtonViews,
     back: ButtonViews,
     next: ButtonViews,
@@ -114,6 +116,7 @@ impl Welcome {
             search: super::search::SearchSection::new(&cx),
             permissions: super::permissions::PermissionsSection::new(&cx),
             default_browser: super::default_browser::DefaultBrowserSection::new(&cx),
+            agents: agents::AgentsSection::new(&cx),
             flow: Cell::new(WelcomeFlow::new()),
             done: Cell::new(false),
             carried: RefCell::new(Vec::new()),
@@ -138,6 +141,7 @@ impl Welcome {
             this.search.view(),
             this.permissions.view(),
             this.default_browser.view(),
+            this.agents.view(),
         ] {
             this.content.addSubview(view);
         }
@@ -226,6 +230,7 @@ impl Welcome {
             WelcomeStep::Search => Some(self.search.view()),
             WelcomeStep::Permissions => Some(self.permissions.view()),
             WelcomeStep::DefaultBrowser => Some(self.default_browser.view()),
+            WelcomeStep::Agents => Some(self.agents.view()),
         }
     }
 
@@ -240,6 +245,7 @@ impl Welcome {
             WelcomeStep::Search => self.search.refresh(),
             WelcomeStep::Permissions => self.permissions.refresh(),
             WelcomeStep::DefaultBrowser => self.default_browser.refresh(),
+            WelcomeStep::Agents => self.agents.refresh(),
             WelcomeStep::Hello => self.privacy.refresh(),
         }
         self.remember(step);

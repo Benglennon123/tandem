@@ -6,6 +6,7 @@ use tandem_core::{Ask, Control, TabId};
 
 use super::replay::Replay;
 use super::trail::{Entry, Line, LineKind, Trail};
+use crate::tokens::Rgb;
 
 /// Loading and history state, as the page reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -142,6 +143,8 @@ pub struct Tab {
     pub favicon: Option<Arc<[u8]>>,
     /// Sound playing in the tab, and whether it is muted.
     pub audio: TabAudio,
+    /// The color the page shows beside its row, once it reported one.
+    pub page_color: Option<Rgb>,
     /// Pinned tabs only: the page it was pinned on. "Back to pinned page" returns here.
     pub pinned_url: Option<String>,
 }
@@ -165,6 +168,7 @@ impl Tab {
             agent: None,
             favicon: None,
             audio: TabAudio::default(),
+            page_color: None,
             pinned_url: None,
         }
     }

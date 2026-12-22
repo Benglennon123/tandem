@@ -1,5 +1,6 @@
 //! Watches the human's clicks and typing on an agent's page, so the human can take over.
-//! The same monitor reports modifier changes, which end a Ctrl+Tab cycle.
+//! The same monitor reports modifier changes, which end a Ctrl+Tab cycle, and scrolls,
+//! which move the page under its tab.
 //!
 //! An app-local event monitor sees every mouse-down and key-down the window receives,
 //! before AppKit dispatches it. Those are real human events. When an agent acts in a
@@ -42,6 +43,7 @@ impl ChromeController {
                 controller.with_state(|s| {
                     s.modifiers_changed(ev);
                     s.page_event(ev);
+                    s.page_may_move(ev);
                 });
             }
             // Pass every event on unchanged.
@@ -51,6 +53,8 @@ impl ChromeController {
             | NSEventMask::RightMouseDown
             | NSEventMask::OtherMouseDown
             | NSEventMask::KeyDown
+            // A scrolled page may show another color through its tab.
+            | NSEventMask::ScrollWheel
             // Control coming up ends a Ctrl+Tab cycle. See `recent`.
             | NSEventMask::FlagsChanged;
         // SAFETY: the handler returns the event it was given, which is a valid pointer.

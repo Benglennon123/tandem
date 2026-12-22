@@ -173,6 +173,8 @@ impl SettingsPane {
                 "suggestions",
                 "links from other apps",
                 "quick window",
+                "link rules",
+                "spaces",
             ],
             Self::Appearance => &["theme", "dark", "light", "sidebar", "accent", "color"],
             Self::Tabs => &[

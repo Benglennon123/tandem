@@ -81,13 +81,15 @@ The main app's Info.plist carries a usage string for each device a site can ask 
 
 ## Connect an agent
 
+In the app, press Cmd+Shift+A, then "Connect an agent". From a terminal, for a dev build:
+
 ```sh
 just connect claude-code      # or claude-desktop, cursor, codex, print
 ```
 
 This points the agent tool at `tandem-mcp` inside `target/bundle`. It builds the bundle only if it is missing, so it never replaces an app that is running. Run `just bundle-shell` yourself to pick up new changes.
 
-The agent entry points into `target/`, so `cargo clean` breaks it until you bundle again. For daily use, install the DMG and run the installed copy's own setup instead:
+The agent entry points into `target/`, so `cargo clean` breaks it until you bundle again. For daily use, install the DMG and connect from inside the app, or run the installed copy's own setup:
 
 ```sh
 /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code

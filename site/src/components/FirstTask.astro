@@ -1,0 +1,52 @@
+---
+// The end of the start page: one prompt to paste, and what happens next. Checked against a
+// real run of tandem with Claude Code. The asks come from tandem-ui-mac/src/model/approval
+// and the words that trigger them from tandem-broker/src/guard/commit.rs.
+import { issues } from '../lib/links';
+
+const steps = [
+  ['A tab opens', 'It carries your agent’s name in the sidebar. Click it to watch the form fill in. If the sidebar is hidden, press ⌘B.'],
+  ['tandem asks you', 'Before the agent presses the button, its tab asks: Click “Submit order”? Press Allow. It warns about spending money because of the button’s name. This form charges nothing.'],
+  ['It may ask about a script too', 'Some agents read the answer with a script of their own. Allow once is enough, though it can ask more than once.'],
+  ['Your agent reports back', 'It tells you the name, size and toppings the site received. The tab stays open, with each step listed.'],
+];
+---
+<section id="first-task">
+  <div class="wrap">
+    <p class="eyebrow chapter">Your first task</p>
+    <h2>Order a pretend pizza.</h2>
+    <p class="intro">Paste this into your agent. The form is a public practice page, so you don’t need to sign in and nothing is bought. Your agent may first ask if it can use tandem. Say yes.</p>
+    <pre>Use tandem to open httpbin.org/forms/post, a practice form. Order a made-up pizza, submit it, and tell me what the site received.</pre>
+    <h3 class="sub">What you should see</h3>
+    <ol class="reasons">
+      {steps.map(([title, text]) => <li><h3>{title}</h3><p>{text}</p></li>)}
+    </ol>
+    <h3 class="sub">If it gets stuck</h3>
+    <ul class="help">
+      <li>Your agent is waiting: it probably needs your answer in its tab.</li>
+      <li>Your agent can’t find tandem: start a new session. In Claude Code, <code>/mcp</code> shows if tandem is connected.</li>
+      <li>Something else: <a href={issues}>report an issue</a>.</li>
+    </ul>
+    <p class="next">Next, sign in to a site you use for work and give your agent a small job there. <a href="/agents#guard-rails">What tandem asks about, and what it can miss</a>.</p>
+  </div>
+</section>
+
+<style>
+  .intro { margin-bottom: 24px; }
+  pre {
+    max-width: 720px;
+    margin: 0;
+    padding: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--sheet);
+    border-radius: var(--r-sheet);
+    font: 400 14px/22px var(--mono);
+  }
+  .sub { margin: 48px 0 16px; }
+  .help { margin: 0; padding-left: 20px; color: var(--ink-2); font-size: 15px; }
+  .help li + li { margin-top: 8px; }
+  code { font: 400 0.87em var(--mono); }
+  .help a, .next a { color: var(--ink); }
+  .next { margin: 32px 0 0; max-width: 620px; color: var(--ink-2); }
+</style>

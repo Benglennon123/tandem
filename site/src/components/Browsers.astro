@@ -1,6 +1,7 @@
 ---
 // The feature table: tandem next to the browsers people switch from: Zen, Arc and Chrome. Honest about what tandem lacks.
-// tandem cells come from the app (crates/tandem-ui-mac, docs/media.md). Others were checked in November 2026.
+// tandem cells come from the app (crates/tandem-ui-mac, docs/media.md). Others were checked on 21 December 2026
+// against arc.net, docs.zen-browser.app and Google's Chrome help.
 const columns = ['tandem', 'Zen', 'Arc', 'Chrome'];
 
 type Row = { label: string; cells: string[]; gap?: boolean };
@@ -10,14 +11,14 @@ const groups: Group[] = [
   {
     title: 'Daily browsing',
     rows: [
-      { label: 'Tabs in a sidebar', cells: ['Yes', 'Yes', 'Yes', 'Tab strip on top'] },
+      { label: 'Tabs in a sidebar', cells: ['Yes', 'Yes', 'Yes', 'Yes, if you turn it on'] },
       { label: 'Spaces with their own logins', cells: ['Yes, a profile per space', 'Workspaces with containers', 'Spaces with profiles', 'Profiles, one per window'] },
-      { label: 'Pinned tiles shared by every space', cells: ['Essentials', 'Essentials', 'Favorites', 'Pinned tabs'] },
+      { label: 'Pinned tiles above your tabs', cells: ['Essentials', 'Essentials', 'Favorites', 'Pinned tabs'] },
       { label: 'Two tabs side by side', cells: ['Split view', 'Split view', 'Split view', 'Split view'] },
       { label: 'Peek at a link without a new tab', cells: ['Glance, with Shift-click', 'Glance', 'Peek', 'No'] },
       { label: 'One bar for tabs, history and search', cells: ['Command bar', 'Address bar', 'Command bar', 'Address bar'] },
       { label: 'Idle tabs give their memory back', cells: ['After 10 minutes', 'Tab unloading', 'Tab unloading', 'Memory Saver'] },
-      { label: 'Old tabs tidy themselves away', cells: ['Auto-archive', 'No', 'Auto-archive', 'No'] },
+      { label: 'Old tabs tidy themselves away', cells: ['Auto-archive, once you turn it on', 'No', 'Auto-archive', 'No'] },
       { label: 'Compact mode', cells: ['Yes', 'Yes', 'Hide the sidebar', 'No'] },
       { label: 'Picture in picture', cells: ['Yes', 'Yes', 'Yes', 'Yes'] },
       { label: 'Passkeys from your phone', cells: ['Yes, by QR code', 'Yes, by QR code', 'Yes, by QR code', 'Yes, by QR code'] },
@@ -29,18 +30,18 @@ const groups: Group[] = [
     rows: [
       { label: 'Extensions', cells: ['Chrome Web Store, no buttons or popups yet', 'Firefox add-ons', 'Chrome Web Store', 'Chrome Web Store'], gap: true },
       { label: 'Passkeys from your Mac', cells: ['Not yet, waiting on Apple', 'iCloud Keychain', 'iCloud Keychain', 'iCloud Keychain'], gap: true },
-      { label: 'Netflix and Spotify', cells: ['Not yet', 'Yes', 'Yes', 'Yes'], gap: true },
-      { label: 'Translate a page', cells: ['Not yet', 'Yes, on your Mac', 'No', 'Yes'], gap: true },
-      { label: 'Sync to your phone', cells: ['No, Mac only', 'Through Firefox', 'No', 'Yes'], gap: true },
+      { label: 'Netflix and Spotify', cells: ['Not yet', 'No', 'Yes', 'Yes'], gap: true },
+      { label: 'Translate a page', cells: ['Not yet', 'Yes, on your Mac', 'Yes', 'Yes'], gap: true },
+      { label: 'Sync to your phone', cells: ['No, Mac only', 'Through Firefox', 'Ended November 2026', 'Yes'], gap: true },
     ],
   },
   {
     title: 'Agents',
     rows: [
-      { label: 'Your own agents browse with you', cells: ['Any MCP client', 'No', 'No', 'Gemini only'] },
-      { label: 'Agents keep to their own tabs', cells: ['Yes', 'No', 'No', 'No'] },
-      { label: 'Take over an agent at any moment', cells: ['One click', 'No', 'No', 'Stop and resume'] },
-      { label: 'Still being built', cells: ['Yes', 'Yes', 'Security fixes only', 'Yes'] },
+      { label: 'Your own agents browse with you', cells: ['Any MCP client', 'Not built in', 'With an extension', 'With an extension or remote debugging'] },
+      { label: 'Agents keep to their own tabs', cells: ['Yes, unless you ask for help in yours', 'Not built in', 'In a tab group', 'In a tab group, with an extension'] },
+      { label: 'Take over an agent at any moment', cells: ['One click', 'Not built in', 'Not built in', 'Gemini’s own agent only'] },
+      { label: 'Still being built', cells: ['Yes', 'Yes', 'No, it stops working on 22 December 2026', 'Yes'] },
     ],
   },
 ];
@@ -65,7 +66,7 @@ const groups: Group[] = [
         ))}
       </table>
     </div>
-    <p class="fine">Checked November 2026. Arc has had only security fixes since 2025.</p>
+    <p class="fine">Checked 21 December 2026. Arc’s makers <a href="https://arc.net/">say</a> it stops working on 22 December 2026.</p>
   </div>
 </section>
 

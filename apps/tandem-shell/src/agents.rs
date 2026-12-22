@@ -11,11 +11,25 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use tandem_broker::{Broker, UploadPolicy};
+use tandem_connect::{Bridge, Env, Setup};
 use tandem_engine_cef::embed::post_to_ui;
 
 /// The MCP socket this process will own.
 pub(crate) fn socket_path() -> PathBuf {
     tandem_core::paths::default_socket_path()
+}
+
+/// How agent apps on this Mac connect to this app: through the `tandem-mcp` beside it.
+/// Reads nothing of theirs and writes nothing.
+pub(crate) fn connect_setup() -> Setup {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let socket = tandem_core::paths::own_socket_path();
+    Setup {
+        env: Env::new(home),
+        bridge: Bridge::of_this_app(socket.as_deref()),
+    }
 }
 
 /// Fails if another tandem already serves MCP on `socket`.

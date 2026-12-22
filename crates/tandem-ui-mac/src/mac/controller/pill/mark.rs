@@ -3,13 +3,14 @@
 //! agent's initial. Which one, and its color, is [`crate::model::agent_mark`].
 
 use objc2_app_kit::NSAppearanceCustomization;
-use objc2_core_foundation::{CFRetained, CGAffineTransform};
+use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGMutablePath;
 use objc2_quartz_core::CAShapeLayer;
 
 use super::*;
+use crate::mac::path::cg_path;
 use crate::mac::style::{is_dark, resolved, srgb};
-use crate::model::agent_mark::{AgentMark, MIN_CONTRAST, Mark, PathStep, parse, tint};
+use crate::model::agent_mark::{AgentMark, MIN_CONTRAST, Mark, parse, tint};
 
 /// The ring's stroke, as the open circle in tandem's logo.
 const RING: f64 = 1.5;
@@ -130,28 +131,5 @@ impl MarkView {
 fn path_for(mark: AgentMark, size: f64) -> Option<CFRetained<CGMutablePath>> {
     let steps = parse(mark.path)?;
     let k = size / f64::from(mark.view_box.max(1));
-    let m = CGAffineTransform {
-        a: k,
-        b: 0.0,
-        c: 0.0,
-        d: k,
-        tx: 0.0,
-        ty: 0.0,
-    };
-    let path = CGMutablePath::new();
-    let p = Some(&*path);
-    for step in steps {
-        // SAFETY: `m` lives for the call and the path is ours.
-        unsafe {
-            match step {
-                PathStep::Move(x, y) => CGMutablePath::move_to_point(p, &m, x, y),
-                PathStep::Line(x, y) => CGMutablePath::add_line_to_point(p, &m, x, y),
-                PathStep::Curve(a, b, c, d, x, y) => {
-                    CGMutablePath::add_curve_to_point(p, &m, a, b, c, d, x, y);
-                }
-                PathStep::Close => CGMutablePath::close_subpath(p),
-            }
-        }
-    }
-    Some(path)
+    Some(cg_path(&steps, k))
 }

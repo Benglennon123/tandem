@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "telemetry": {
+    "usage": true,
+    "crash_reports": true
+  },
+  "links": {
+    "from_other_apps": "tab"
+  },
+  "blocking": {
+    "ads_and_trackers": false
+  }
+}

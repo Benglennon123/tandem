@@ -15,6 +15,7 @@ mod access;
 mod account;
 mod app_delegate;
 mod choice_menu;
+mod connect;
 mod content;
 mod controller;
 mod cover_watch;
@@ -30,6 +31,7 @@ mod main_queue;
 mod menu;
 mod on_screen;
 mod page_veil;
+mod path;
 mod picture;
 #[cfg(test)]
 mod pointer_guard;
@@ -283,6 +285,18 @@ impl BrowserChrome {
             .with_state(|s| s.set_tab_audio(tab, playing));
     }
 
+    /// Sets the color a tab's page shows beside its row, `0xRRGGBB`, after
+    /// [`ContentSource::ask_page_color`].
+    pub fn set_tab_page_color(&self, tab: TabId, color: u32) {
+        self.controller
+            .with_state(|s| s.set_tab_page_color(tab, crate::tokens::Rgb::hex(color)));
+    }
+
+    /// A tab's page painted a new document for the first time.
+    pub fn tab_painted(&self, tab: TabId) {
+        self.controller.with_state(|s| s.tab_painted(tab));
+    }
+
     /// A tab's page entered or left HTML fullscreen, such as a video player's
     /// fullscreen button. The page then covers the window, in native fullscreen.
     pub fn set_tab_fullscreen(&self, tab: TabId, fullscreen: bool) {
@@ -460,6 +474,22 @@ impl BrowserChrome {
     /// Opens a tab in the active space and shows it, as a link to a new window would.
     pub fn open_tab(&self, url: &str) -> Option<TabId> {
         self.controller.with_state(|s| s.open_tab(url))
+    }
+
+    /// Opens a link from another app as a tab in the space `key` names, and shows that
+    /// space. `None` when this window does not have it.
+    pub fn open_in_space(&self, key: tandem_core::SpaceKey, url: &str) -> Option<TabId> {
+        self.controller
+            .with_state(|s| s.open_in_space(key, url))
+            .flatten()
+    }
+
+    /// The window's spaces, for a link rule to name.
+    #[must_use]
+    pub fn link_spaces(&self) -> Vec<crate::model::link_rules::LinkSpace> {
+        self.controller
+            .with_state(|s| s.link_spaces())
+            .unwrap_or_default()
     }
 
     /// Opens a link from another app in a quick window of its own, which can move

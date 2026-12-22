@@ -183,6 +183,15 @@ pub enum Event {
         /// The section that changed.
         section: &'static str,
     },
+    /// The human pressed Connect on an agent app. Never its config or a path.
+    AgentSetup {
+        /// The app, from [`CLIENTS`].
+        client: &'static str,
+        /// How it went, from [`SETUP_OUTCOMES`].
+        outcome: &'static str,
+        /// Where they pressed it: `welcome` or `agents_page`.
+        place: &'static str,
+    },
     /// The human approved a tailor. Never its site, name or code.
     TailorSaved {
         /// `you` or `agent`: who wrote its code.
@@ -217,9 +226,21 @@ pub enum Event {
 /// chose to wait, or closed the tab.
 pub const HANG_ENDS: [&str; 4] = ["recovered", "reloaded", "waited", "closed"];
 
+/// How connecting an agent app can go: its config runs this tandem, tandem runs from a
+/// disk image, tandem moved since it started, or the config could not be parsed, read or
+/// written, or was changed by another app.
+pub const SETUP_OUTCOMES: [&str; 6] = [
+    "connected",
+    "temporary_place",
+    "app_moved",
+    "config_unreadable",
+    "config_io",
+    "config_changed",
+];
+
 /// Every event name, in the order of [`Event`]. A test checks each one has an
 /// example in the allowlist tests and a row in `docs/telemetry.md`.
-pub const NAMES: [&str; 30] = [
+pub const NAMES: [&str; 31] = [
     "app_started",
     "app_launched",
     "app_quit",
@@ -246,6 +267,7 @@ pub const NAMES: [&str; 30] = [
     "page_crashed",
     "page_unresponsive",
     "setting_changed",
+    "agent_setup",
     "tailor_saved",
     "import_finished",
     "store_recovered",
@@ -283,6 +305,7 @@ impl Event {
             Self::PageCrashed { .. } => "page_crashed",
             Self::PageUnresponsive { .. } => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
+            Self::AgentSetup { .. } => "agent_setup",
             Self::TailorSaved { .. } => "tailor_saved",
             Self::ImportFinished { .. } => "import_finished",
             Self::StoreRecovered { .. } => "store_recovered",
@@ -400,6 +423,11 @@ impl Event {
                 json!({ "ended": ended, "wait": wait_bucket(*wait_ms) })
             }
             Self::SettingChanged { section } => json!({ "section": section }),
+            Self::AgentSetup {
+                client,
+                outcome,
+                place,
+            } => json!({ "client": client, "outcome": outcome, "place": place }),
             Self::TailorSaved { made_by, has_js } => {
                 json!({ "made_by": made_by, "has_js": has_js })
             }

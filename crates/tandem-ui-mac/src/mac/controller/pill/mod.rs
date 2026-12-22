@@ -10,7 +10,7 @@
 //! the panel's lower part.
 
 pub(super) mod button;
-pub(super) mod mark;
+pub(crate) mod mark;
 
 use std::cell::{Cell, RefCell};
 

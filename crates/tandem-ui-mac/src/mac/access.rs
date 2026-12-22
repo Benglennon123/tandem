@@ -141,3 +141,10 @@ pub(crate) fn announce(element: &NSView, words: &str, urgency: Option<Urgency>) 
         );
     }
 }
+
+/// Names a native control for VoiceOver, where its own words do not say enough.
+pub(super) fn name(control: &NSView, label: &str) {
+    let label = NSString::from_str(label);
+    // SAFETY: an NSAccessibility setter every view has, taking a string.
+    let () = unsafe { msg_send![control, setAccessibilityLabel: &*label] };
+}

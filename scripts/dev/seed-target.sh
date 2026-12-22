@@ -12,8 +12,8 @@
 #
 # Does nothing when target/ already holds a build. Set TANDEM_NO_SEED=1 to skip it.
 # Runs from the post-checkout hook in .githooks and before every build recipe in the
-# justfile. `just warm-base` rebuilds the base, and the post-merge hook runs it after
-# every pull in the main checkout.
+# justfile. `just warm-base` rebuilds the base, and the auto-warm agent
+# (scripts/dev/auto-warm.sh) runs it after every pull in the main checkout.
 set -euo pipefail
 
 [[ "${TANDEM_NO_SEED:-}" == 1 ]] && exit 0

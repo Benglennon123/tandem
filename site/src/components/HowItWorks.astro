@@ -55,7 +55,7 @@ const parts = [
     title: 'Pages before you click',
     body: [
       'tandem reads where you are going and starts early. A link you rest the pointer on is prerendered, so the page is laid out before you click. The command bar warms a connection while you type. A tab you come back to shows its last frame at once while it loads. None of it runs in private windows or agents’ tabs.',
-      'Stock Chromium embeds can’t prerender or copy a page’s frame cheaply, so tandem builds Chromium with a few small patches of its own. They also play H.264 and AAC through macOS and open the macOS screen picker. Each patch is in the repo with a note on why.',
+      'Stock Chromium embeds can’t prerender or copy a page’s frame cheaply, so tandem builds Chromium with a set of small patches of its own. They also play H.264 and AAC through macOS and open the macOS screen picker. Each patch is in the repo with a note on why.',
     ],
     more: [doc('speed.md'), 'How pages load ahead'],
   },
@@ -64,8 +64,8 @@ const parts = [
     title: 'The broker decides who drives',
     body: [
       'One part of tandem, the broker, owns every tab and knows who controls it: an agent, you, or an agent waiting on you. Click into an agent’s tab and the broker hands it to you, and the agent waits. When an agent needs a sign-in or a code, it asks, and carries on when you hand back.',
-      'An agent can also take a tab you already have open, with your place in it, when you ask it to help there. It shows the same pill as an agent tab, and when the agent lets go the tab is yours again, still open. Private windows are never shown to agents.',
-      'Every action passes through the broker first. Anything that sends, posts, deletes or pays is held until you allow it.',
+      'An agent can also take a tab you already have open, with your place in it, when you ask it to help there. It shows the same pill as an agent tab, and when the agent lets go the tab is yours again, still open. tandem shows it but doesn’t ask you first. Private windows are never shown to agents.',
+      'Every action passes through the broker first. A button named like Send, Post, Delete or Pay is held until you allow it. It goes by the English name of the button, so it can miss one.',
     ],
     more: ['/agents#guard-rails', 'The guard rails in full'],
   },
