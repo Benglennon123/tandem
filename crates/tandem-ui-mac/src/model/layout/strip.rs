@@ -29,7 +29,7 @@ use super::{
     TOOL_GAP, TOOL_SIZE, TRAFFIC_LIGHT_ZONE, ToolbarButton,
 };
 use crate::model::browser::{Section, SectionEntry, Space};
-use crate::tokens::{space, split::GROUP_PAD};
+use crate::tokens::space;
 
 /// `strip-height`: the tab row, the address row and a gap under it.
 pub const STRIP_HEIGHT: f64 = TRAFFIC_LIGHT_ZONE + ADDRESS_HEIGHT + space::S8;
@@ -382,20 +382,21 @@ impl Placer {
         }
     }
 
-    /// What shows at a listed tab's place: the tab, or both tabs of its split,
-    /// with room for their card. An icon when pinned, a tab otherwise.
+    /// What shows at a listed tab's place: the tab, or both tabs of its split
+    /// as one block. An icon when pinned, a tab otherwise.
     fn place(&mut self, page: &Space, tab: TabId) {
         let rows = page.rows_at(tab);
-        let pad = if rows[1].is_some() { GROUP_PAD } else { 0.0 };
-        self.x += pad;
-        for id in rows.into_iter().flatten() {
+        for (n, id) in rows.into_iter().flatten().enumerate() {
+            if n > 0 {
+                // The two are one block, with no gap between them.
+                self.x -= ROW_GAP;
+            }
             if page.pinned().contains(&id) {
                 self.icon(id);
             } else {
                 self.tab(id);
             }
         }
-        self.x += pad;
     }
 
     /// Moves the agent tabs to the row's right end, when there is room, so

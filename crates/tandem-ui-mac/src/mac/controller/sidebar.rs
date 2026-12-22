@@ -14,8 +14,8 @@ pub(super) struct PageViews {
     pub(super) agent_rule: Retained<Surface>,
     /// Carries the active row into the page.
     pub(super) cut: super::cut::CutView,
-    /// The cards behind the rows of splits.
-    pub(super) groups: Vec<super::split_group::GroupCard>,
+    /// The blocks behind the rows of splits.
+    pub(super) groups: Vec<super::split_group::GroupBlock>,
     pub(super) rows: HashMap<SidebarItem, RowViews>,
 }
 
@@ -97,7 +97,7 @@ impl State {
                     page.rows.insert(*item, row);
                 }
             }
-            super::split_group::sync_cards(mtm, page, layout, width, first);
+            super::split_group::sync_blocks(mtm, page, layout, first);
         }
 
         // Space dots.
@@ -240,6 +240,13 @@ impl State {
                     SidebarItem::Header(_) => Fill::Clear,
                     // What shows through the hole behind the row is its fill.
                     _ if self.in_hole(space, *item) => Fill::Clear,
+                    // On a split's block a row's own hover would not show.
+                    SidebarItem::Tab(t) if !selected && hovered && page.is_grouped(*t) => {
+                        Fill::Wash {
+                            hovered: true,
+                            pressed: false,
+                        }
+                    }
                     _ => seen.map_or(Fill::Row { selected, hovered }, Fill::Seen),
                 });
                 if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
@@ -307,13 +314,9 @@ impl State {
                         );
                     }
                 }
-                // Your other tabs step back to ink-2, so what is on the page reads first.
-                if let (Some(title), Some(tab)) = (&row.title, item.tab()) {
-                    let ink = if space.is_on_page(tab) {
-                        Color::Ink
-                    } else {
-                        Color::Ink2
-                    };
+                // Your other tabs step back to ink-2, so the one you are on reads first.
+                if let (Some(title), Some(_)) = (&row.title, item.tab()) {
+                    let ink = if selected { Color::Ink } else { Color::Ink2 };
                     title.setTextColor(Some(&color(ink)));
                 }
                 if let Some(title) = &row.title

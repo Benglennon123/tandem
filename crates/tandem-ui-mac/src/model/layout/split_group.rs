@@ -1,8 +1,7 @@
-//! Geometry of a split's group in the tab list: its two rows on one card, one
-//! over the other, or side by side in the strip.
+//! Geometry of a split's group in the tab list: its two rows as one block, one
+//! right over the other, or side by side in the strip.
 //!
-//! The card is the rows' own frames with `split-group-pad` around them, so it
-//! scrolls and shifts with them. Which rows go together is
+//! The block is the rows' own frames joined, so it scrolls and shifts with them. Which rows go together is
 //! `model::split_group`.
 
 use tandem_core::TabId;
@@ -11,7 +10,6 @@ use super::page::SpaceLayout;
 use super::{AGENT_ROW_HEIGHT, ROW_GAP, ROW_HEIGHT, Rect, SidebarItem};
 use crate::model::browser::Space;
 use crate::model::split::SplitPair;
-use crate::tokens::split::GROUP_PAD;
 
 /// Places the rows that show at `tab`'s place, from `at` down in a list `width`
 /// wide. Returns how far down the next row starts, zero when none show here.
@@ -29,14 +27,14 @@ pub(super) fn place_rows(
     };
     match page.rows_at(tab) {
         [Some(left), Some(right)] => {
-            let mut y = top + GROUP_PAD;
+            let mut y = top;
             for id in [left, right] {
                 let height = height_of(id);
-                let row = Rect::new(x + GROUP_PAD, y, width - 2.0 * GROUP_PAD, height);
+                let row = Rect::new(x, y, width, height);
                 items.push((SidebarItem::Tab(id), row));
-                y += height + ROW_GAP;
+                y += height;
             }
-            y + GROUP_PAD - top
+            y + ROW_GAP - top
         }
         [Some(id), None] | [None, Some(id)] => {
             let row = Rect::new(x, top, width, height_of(id));
@@ -58,20 +56,15 @@ pub(super) fn shown(page: &Space, items: &[(SidebarItem, Rect)]) -> Vec<SplitPai
 }
 
 impl SpaceLayout {
-    /// The card behind the group holding `tab`'s row, if it is in one.
+    /// The block of the group holding `tab`'s row, if it is in one.
     #[must_use]
-    pub fn split_card(&self, tab: TabId) -> Option<Rect> {
+    pub fn split_block(&self, tab: TabId) -> Option<Rect> {
         let pair = self.splits.iter().find(|p| p.contains(tab))?;
         let [a, b] = pair.tabs().map(|t| self.rect_of(SidebarItem::Tab(t)));
         let (a, b) = (a?, b?);
         let (x, y) = (a.x.min(b.x), a.y.min(b.y));
         let (right, foot) = (a.max_x().max(b.max_x()), a.max_y().max(b.max_y()));
-        Some(Rect::new(
-            x - GROUP_PAD,
-            y - GROUP_PAD,
-            right - x + 2.0 * GROUP_PAD,
-            foot - y + 2.0 * GROUP_PAD,
-        ))
+        Some(Rect::new(x, y, right - x, foot - y))
     }
 
     /// True for a row among those that hold still above the list.
@@ -107,27 +100,24 @@ mod tests {
     }
 
     #[test]
-    fn a_split_sits_on_one_card_clear_of_the_rows_around_it() {
+    fn a_split_is_one_block_clear_of_the_rows_around_it() {
         let (mut b, t) = browser(4);
         b.split(t[3], t[1]).unwrap();
         let l = lay_out(&b);
-        let card = l.split_card(t[1]).unwrap();
-        assert_eq!(l.split_card(t[3]), Some(card));
-        assert_eq!(l.split_card(t[0]), None);
+        let block = l.split_block(t[1]).unwrap();
+        assert_eq!(l.split_block(t[3]), Some(block));
+        assert_eq!(l.split_block(t[0]), None);
         let (top, foot) = (row(&l, t[3]), row(&l, t[1]));
-        assert_eq!(top.max_y() + ROW_GAP, foot.y);
-        assert_eq!(
-            (top.y, foot.max_y()),
-            (card.y + GROUP_PAD, card.max_y() - GROUP_PAD)
-        );
+        assert_eq!(top.max_y(), foot.y, "no gap between the two");
+        assert_eq!((top.y, foot.max_y()), (block.y, block.max_y()));
         // As wide as a lone row, and a row gap from its neighbours.
         let lone = row(&l, t[0]);
-        assert_eq!((card.x, card.width), (lone.x, lone.width));
-        assert_eq!(card.y, lone.max_y() + ROW_GAP);
-        assert_eq!(row(&l, t[2]).y, card.max_y() + ROW_GAP);
+        assert_eq!((block.x, block.width), (lone.x, lone.width));
+        assert_eq!(block.y, lone.max_y() + ROW_GAP);
+        assert_eq!(row(&l, t[2]).y, block.max_y() + ROW_GAP);
         // It scrolls with its rows.
         let moved = l.scrolled(30.0);
-        assert_eq!(moved.split_card(t[1]).unwrap().y, card.y - 30.0);
+        assert_eq!(moved.split_block(t[1]).unwrap().y, block.y - 30.0);
     }
 
     #[test]
@@ -135,14 +125,14 @@ mod tests {
         let (mut b, t) = browser(4);
         b.split(t[1], t[3]).unwrap();
         let l = lay_out(&b);
-        let card = l.split_card(t[1]).unwrap();
+        let block = l.split_block(t[1]).unwrap();
         let from = Some((Section::Tabs, 0));
-        for y in [card.y + 10.0, card.center().1 - 1.0, card.max_y() - 10.0] {
+        for y in [block.y + 10.0, block.center().1 - 1.0, block.max_y() - 10.0] {
             if let Some(d) = l.drop_target(X, y, false, from) {
-                assert!(!card.contains(X, d.line.center().1), "{y}");
+                assert!(!block.contains(X, d.line.center().1), "{y}");
             }
         }
-        let under = l.drop_target(X, card.max_y() + 1.0, false, from).unwrap();
+        let under = l.drop_target(X, block.max_y() + 1.0, false, from).unwrap();
         assert_eq!(under.index, 1, "between the host and the tab under it");
     }
 
@@ -178,8 +168,8 @@ mod tests {
         b.add_essential(t[0], 0).unwrap();
         b.split(t[0], agent).unwrap();
         let l = lay_out(&b);
-        let (card, zone) = (l.split_card(agent).unwrap(), l.agents.unwrap());
-        assert!(card.y > zone.y && card.max_y() <= zone.max_y());
+        let (block, zone) = (l.split_block(agent).unwrap(), l.agents.unwrap());
+        assert!(block.y > zone.y && block.max_y() <= zone.max_y());
         assert!(l.rect_of(SidebarItem::Essential(t[0])).is_some());
     }
 
@@ -200,10 +190,10 @@ mod tests {
         b.split(t[0], t[1]).unwrap();
         b.toggle_folder(f);
         b.activate(t[1]).unwrap();
-        let card = lay_out(&b).split_card(t[0]).unwrap();
-        assert!(card.x > SIDEBAR_PAD, "indented with the folder");
+        let block = lay_out(&b).split_block(t[0]).unwrap();
+        assert!(block.x > SIDEBAR_PAD, "indented with the folder");
         b.activate(t[2]).unwrap();
-        assert_eq!(lay_out(&b).split_card(t[0]), None);
+        assert_eq!(lay_out(&b).split_block(t[0]), None);
     }
 
     #[test]
@@ -212,8 +202,8 @@ mod tests {
         b.split(t[0], t[2]).unwrap();
         let l = layout_strip(b.active_space(), b.essentials(), 1000.0, 20.0);
         let (left, right) = (row(&l, t[0]), row(&l, t[2]));
-        assert_eq!(left.max_x() + ROW_GAP, right.x);
-        let card = l.split_card(t[0]).unwrap();
-        assert_eq!(card.max_x() + ROW_GAP, row(&l, t[1]).x);
+        assert_eq!(left.max_x(), right.x);
+        let block = l.split_block(t[0]).unwrap();
+        assert_eq!(block.max_x() + ROW_GAP, row(&l, t[1]).x);
     }
 }

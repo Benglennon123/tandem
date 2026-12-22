@@ -229,7 +229,7 @@ Tab handling is yours, so it stays in ink.
 - While the sidebar floats over the page, the active tab is glass. The paper has a real hole there. The live page shows softly through macOS's clear glass, under the page's own color at `tab-glass`, so the title still reads. Here the color is what lies under the tab, not beside it. Glass brightens a dark page, so the color over it is darker by as much and the tab comes out in the page's own color. Before macOS 26 there is no glass, only the color. The hole morphs when the tab's row moves. Beside the page nothing lies behind the sidebar, so the tab is solid. It is solid too while you drag it, and with Reduce Transparency or Increase Contrast on.
 - Hover is `wash` at 60 percent, so it never looks like the active tab.
 - Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
-- The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first. Its mate in a split is `ink` too, as it is on the page.
+- The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
 - Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
 - A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Near a side of the page it opens in split view, see [Split view](#split-view). Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
 - No heading sits in the tab list. The address bar, Essentials, pinned tabs and your tabs run as one column.
@@ -563,12 +563,11 @@ Two tabs of a space side by side on the page sheet. It is yours, so it is paper 
 | `split-edge` | 25% | How much of the page's width, at each side, opens a pane. The middle opens nothing |
 | `split-slack` | 24 pt | How far past its side a held tab keeps the pane open, so it never flickers |
 | `split-card` | 168 x 112 pt | A held tab once it is out of the list |
-| `split-group-pad` | 2 pt | From the group's card to the two rows on it. The card's corner is the row radius plus this |
 
-- In the sidebar the two tabs are one group: their rows sit together on one card, the left pane's on top. The card is `tile-rest` with a `rule` hairline. It shows whether or not the split is on the page, so you always see which tabs are split. With tabs on top the two sit side by side on it.
-- While the split is on the page both titles are `ink`. Only the pane with focus is medium weight and runs into the page.
+- In the sidebar the two tabs are one block, the left pane's row right over the other, with no outline and no line between them. With tabs on top the two sit side by side.
+- While the split is on the page, the block is the active tab: one cut, two rows tall, that runs into the page in the focused page's color. The focused title is `ink` and medium weight, its mate's `ink-2`. While it is not, the block is `wash`, so you always see which tabs are split.
 - Grouping moves no tab for good. The group shows at one tab's place: a pinned tab's before one in your list, yours before an agent's. The other goes back to its own place when the split ends. An Essential keeps its tile and shows a row in the group too.
-- Pull a row off the card and the card hides. Letting go ends the split, and the tab lands at the drop line. Let go on the card and nothing changes.
+- Pull a row off the block and the block hides. Letting go ends the split, and the tab lands at the drop line. Let go on the block and nothing changes.
 
 - One `rule` hairline parts the panes. The pane with focus has no mark of its own.
 - Past the sidebar the held tab becomes a small page: a `sheet` card on the row radius with the one shadow, its site icon over its title, centered on the pointer. The page from before the press shows again, and the drop line hides, as nothing lands in the list.

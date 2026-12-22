@@ -485,7 +485,7 @@ fn main() -> anyhow::Result<()> {
         Ok(())
     }
 
-    // Pulls the active tab's row off its split's card, and holds it there.
+    // Pulls the active tab's row off its split's block, and holds it there.
     fn pull_out_tab(chrome: &BrowserChrome) {
         let Some(browser) = chrome.browser() else {
             return;
