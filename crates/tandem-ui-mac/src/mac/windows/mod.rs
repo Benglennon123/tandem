@@ -229,15 +229,29 @@ impl BrowserWindows {
 
     /// Every normal window, the one used last first.
     fn normal(&self) -> Vec<Rc<BrowserChrome>> {
-        let all: Vec<Rc<BrowserChrome>> = {
-            let inner = self.shared.inner.borrow();
-            inner
-                .list
-                .ids()
-                .filter_map(|id| inner.chromes.get(&id).cloned())
-                .collect()
-        };
+        let all = self.by_use();
         all.into_iter().filter(|c| !c.kind().is_private()).collect()
+    }
+
+    /// Every window, the one used last first.
+    fn by_use(&self) -> Vec<Rc<BrowserChrome>> {
+        let inner = self.shared.inner.borrow();
+        let ids = inner.list.ids();
+        ids.filter_map(|id| inner.chromes.get(&id).cloned())
+            .collect()
+    }
+
+    /// tandem came in front, or another app did. Leaving floats the video or call
+    /// on screen in one window, the one used last that has any. Coming back brings
+    /// it home.
+    pub fn app_in_front(&self, front: bool) {
+        let all = self.by_use();
+        if front {
+            all.iter().for_each(|c| c.app_returned());
+        } else {
+            let floats = all.iter().any(|c| c.app_left());
+            tracing::debug!(floats, "left for another app");
+        }
     }
 
     /// Runs `f` on every open window.

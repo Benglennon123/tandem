@@ -87,6 +87,7 @@ impl State {
                 }
             }
         };
+        self.press_chrome(hit);
         // Toolbar buttons run on the state, past the controller that counts
         // commands, so they are counted here.
         tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
@@ -94,6 +95,33 @@ impl State {
             via: tandem_telemetry::Via::Mouse,
         });
         self.perform(command);
+    }
+
+    /// Dips the button under a press, so it answers before the page does. A
+    /// button with nothing to do stays still, and the address bar opens the
+    /// command bar, which is answer enough.
+    fn press_chrome(&self, hit: ChromeHit) {
+        match hit {
+            ChromeHit::Tool(button) => {
+                let views = self.ui.tools.iter().find(|(b, _)| *b == button);
+                if let Some((_, views)) = views.filter(|_| self.tool_enabled(button)) {
+                    views.root.press();
+                }
+            }
+            ChromeHit::Copy if self.can_copy_url() => self.ui.address.copy.press(),
+            ChromeHit::Copy | ChromeHit::Address => {}
+        }
+    }
+
+    /// True when a toolbar button has something to do on the active tab.
+    fn tool_enabled(&self, button: ToolbarButton) -> bool {
+        let tab = self.browser.active_tab();
+        match button {
+            ToolbarButton::Sidebar => true,
+            ToolbarButton::Back => tab.is_some_and(|t| t.nav.can_go_back),
+            ToolbarButton::Forward => tab.is_some_and(|t| t.nav.can_go_forward),
+            ToolbarButton::Reload => tab.is_some(),
+        }
     }
 
     /// True when the active tab has a URL to copy.
@@ -147,23 +175,21 @@ impl State {
     /// Hover fills, icons and enabled state of the toolbar and address bar.
     pub(super) fn update_toolbar(&self) {
         let nav = self.browser.active_tab().map(|t| t.nav).unwrap_or_default();
-        let has_tab = self.browser.active_tab().is_some();
         for (button, views) in &self.ui.tools {
-            let (name, enabled, tip) = match button {
+            let enabled = self.tool_enabled(*button);
+            let (name, tip) = match button {
                 ToolbarButton::Sidebar => {
                     let name = match self.sidebar.side() {
                         SidebarSide::Left => "sidebar.left",
                         SidebarSide::Right => "sidebar.right",
                         SidebarSide::Top => "rectangle.topthird.inset.filled",
                     };
-                    (name, true, "Toggle sidebar  \u{2318}S")
+                    (name, "Toggle sidebar  \u{2318}S")
                 }
-                ToolbarButton::Back => ("chevron.left", nav.can_go_back, "Back  \u{2318}["),
-                ToolbarButton::Forward => {
-                    ("chevron.right", nav.can_go_forward, "Forward  \u{2318}]")
-                }
-                ToolbarButton::Reload if nav.loading => ("xmark", true, "Stop  \u{2318}."),
-                ToolbarButton::Reload => ("arrow.clockwise", has_tab, "Reload  \u{2318}R"),
+                ToolbarButton::Back => ("chevron.left", "Back  \u{2318}["),
+                ToolbarButton::Forward => ("chevron.right", "Forward  \u{2318}]"),
+                ToolbarButton::Reload if nav.loading => ("xmark", "Stop  \u{2318}."),
+                ToolbarButton::Reload => ("arrow.clockwise", "Reload  \u{2318}R"),
             };
             if views.symbol.replace(name) != name {
                 views

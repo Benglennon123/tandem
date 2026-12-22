@@ -51,6 +51,7 @@ mod devtools_wire;
 mod docked_devtools;
 pub mod download;
 pub(crate) mod drm;
+pub mod edge;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
 pub(crate) mod favicon;
@@ -95,6 +96,8 @@ pub mod passwords;
 // Only the macOS `cef` build turns it on. Its pure parts are tested everywhere.
 #[cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 mod fedcm;
+#[cfg(feature = "cef")]
+mod page_read;
 pub mod pip;
 pub mod place;
 #[cfg(all(feature = "cef", target_os = "macos"))]

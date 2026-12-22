@@ -158,6 +158,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
                 });
             }),
             show_agents: Box::new(crate::agent_center::show),
+            in_front: Box::new(crate::chrome::app_in_front),
         },
     );
 }

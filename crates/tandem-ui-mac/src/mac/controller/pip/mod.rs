@@ -3,12 +3,14 @@
 //! The tab's own page view moves into the window, and the page lifts its video
 //! over the whole view, so the window shows only the video, with its sound. It
 //! starts when the page asks, or when you leave a tab whose video plays with
-//! sound. Leaving a tab in a call shows the window its page opens for
-//! it (see [`document`]), or its whole page, with nothing lifted. It ends when you return to the tab, press the back button, close the
-//! window, or the page leaves. While the page asked from the tab on screen, the
+//! sound, or leave tandem with it on screen (see [`away`]). Leaving a tab in a call
+//! shows the window its page opens for it (see [`document`]), or its whole page, with
+//! nothing lifted. It ends when you return to the tab, press the back button, close
+//! the window, or the page leaves. While the page asked from the tab on screen, the
 //! page sheet says the video plays in picture in picture. The rules live in
 //! [`crate::model::pip`].
 
+mod away;
 mod document;
 mod flight;
 mod leave;
@@ -150,6 +152,12 @@ impl State {
         if let Some(old) = replaces {
             self.pip_finish(old.tab, End::Replaced);
         }
+        self.pip_start(tab, view)
+    }
+
+    /// Floats what the model says of `tab`: its video or whole page, in `view`, or
+    /// the window its page opens. Returns true if `view` stays awake for it.
+    fn pip_start(&mut self, tab: TabId, view: &NSView) -> bool {
         if self.pip.model.floating().map(|f| f.kind) == Some(Kind::Document) {
             self.pip_ask_document(tab, view);
             return self.pip.document.is_some();
@@ -185,12 +193,13 @@ impl State {
     /// its video floats. Called from render.
     pub(super) fn sync_pip(&mut self) {
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
-        // A page that opened its own window stays on its sheet.
+        // A page that opened its own window from a click stays on its sheet.
+        let tucked = self.pip.document.as_ref().is_some_and(|w| w.has_page());
         let away = self
             .pip
             .model
             .floating()
-            .filter(|f| f.kind != Kind::Document);
+            .filter(|f| f.kind != Kind::Document || tucked);
         let show = away.is_some() && away.map(|f| f.tab) == mounted;
         match (show, &self.pip.placeholder) {
             (true, None) => {

@@ -403,9 +403,9 @@ site:
 bundle-shell *ARGS: seed
     scripts/release/bundle-shell-macos.sh {{ARGS}}
 
-# Build CEF from source with H.264 and AAC. A full build takes nearly 2 hours, a patch change with --from gen about 3 minutes. Takes --work DIR, --jobs N, --from PHASE, --dev. See docs/cef-codecs.md.
+# Build CEF from source with H.264 and AAC. A full build takes nearly 2 hours, a patch change with --from gen a few minutes. Runs as a background job and waits for it; `--attach` waits for one already going. Takes --work DIR, --jobs N, --from PHASE, --dev. See docs/cef-codecs.md.
 build-cef-codecs *ARGS:
-    scripts/release/build-cef-codecs.sh {{ARGS}}
+    scripts/release/cef-build-job.sh {{ARGS}}
 
 # Build the release app and package it as a disk image, ready for another Mac.
 # Pass --debug to try the packaging without a release build. See docs/setup.md.

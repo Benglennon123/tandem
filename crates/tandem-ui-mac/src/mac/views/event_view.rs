@@ -33,6 +33,8 @@ pub(crate) enum Source {
     Trail,
     /// The replay card over the page.
     Replay,
+    /// The card beside a tab row the pointer rests on.
+    TabCard,
     /// The Downloads card, above the downloads button or under it.
     Downloads,
     /// The Closed panel over the sidebar's tab list.

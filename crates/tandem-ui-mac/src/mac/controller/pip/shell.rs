@@ -263,6 +263,8 @@ fn set_up(panel: &NSPanel) {
     hide_title_bar(panel);
     panel.setFloatingPanel(true);
     panel.setHidesOnDeactivate(false);
+    // Hiding tandem with ⌘H leaves it too, so the window stays.
+    panel.setCanHide(false);
     panel.setLevel(FLOATING_LEVEL);
     panel.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces

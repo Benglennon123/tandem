@@ -97,6 +97,7 @@ wrap_client! {
                 )
                 || process_sites::on_process_message(browser.as_deref(), frame, message)
                 || place::on_process_message(frame, message, &self.events)
+                || edge::on_process_message(frame, message, &self.events)
                 || crate::link_ahead::browser::on_process_message(frame, message, |url| {
                     request::leaves_start_page(&self.start_page, url)
                 })

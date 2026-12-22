@@ -15,7 +15,7 @@ use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags};
 use super::super::{ChromeController, State};
 
 /// Escape's virtual key code.
-const ESCAPE: u16 = 53;
+pub(in crate::mac::controller) const ESCAPE: u16 = 53;
 /// Return's virtual key code.
 pub(in crate::mac::controller) const RETURN: u16 = 36;
 /// The keypad's Enter key.

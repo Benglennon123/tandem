@@ -125,7 +125,13 @@ impl State {
         ui.sidebar_host.setFrame(ns_rect(sb));
         ui.sidebar_host.set_radius(0.0);
         ui.sidebar_host.set_shadow(chrome.sidebar_floats);
+        ui.sidebar_host.set_outline(None);
+        ui.sidebar_edge.setHidden(true);
+        ui.glass.close();
+        ui.sidebar_host.set_shadow_notch(None);
         let local = Rect::new(0.0, 0.0, sb.width, sb.height);
+        ui.glass.paper.setFrame(ns_rect(local));
+        ui.glass.paper.set_radius(0.0);
         ui.sidebar_bg.setFrame(ns_rect(local));
         ui.sidebar_bg.set_radius(0.0);
         ui.sidebar_bg.set_clips(false);

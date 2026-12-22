@@ -148,8 +148,22 @@ impl State {
         if why == End::TabGone {
             return;
         }
-        let shown = match self.ui.mounted.as_ref() {
-            Some((id, view)) if *id == tab && std::ptr::eq(&**view, &*page) => {
+        let shown = self.pip_put_home(&page, tab);
+        if why.tells_page() {
+            self.content.leave_pip(tab, why.pauses());
+        }
+        if shown {
+            // Focus follows the page back into the browser window.
+            self.content.tab_shown(tab);
+        }
+        self.sync_pip();
+    }
+
+    /// Puts `tab`'s `page` back on its sheet if the tab shows, and tells it that it
+    /// is off screen if not. Returns true if it shows.
+    pub(super) fn pip_put_home(&mut self, page: &NSView, tab: TabId) -> bool {
+        match self.ui.mounted.as_ref() {
+            Some((id, view)) if *id == tab && std::ptr::eq(&**view, page) => {
                 // SAFETY: reading the view hierarchy on the main thread.
                 let home = unsafe { page.superview() }
                     .is_some_and(|p| std::ptr::eq(&*p, &**self.ui.clip as &NSView));
@@ -159,7 +173,7 @@ impl State {
                         NSAutoresizingMaskOptions::ViewWidthSizable
                             | NSAutoresizingMaskOptions::ViewHeightSizable,
                     );
-                    self.ui.clip.addSubview(&page);
+                    self.ui.clip.addSubview(page);
                 }
                 true
             }
@@ -171,15 +185,7 @@ impl State {
                 }
                 false
             }
-        };
-        if why.tells_page() {
-            self.content.leave_pip(tab, why.pauses());
         }
-        if shown {
-            // Focus follows the page back into the browser window.
-            self.content.tab_shown(tab);
-        }
-        self.sync_pip();
     }
 
     /// Where `tab`'s page sits on screen, if it shows in a visible window.
