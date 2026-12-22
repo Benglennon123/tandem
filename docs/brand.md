@@ -24,7 +24,7 @@ We take inspiration from Zen's focus and quiet chrome, then make it warmer and f
 ## Principles
 
 1. **The page is the hero.** The browser chrome stays quiet. Web content gets the space.
-2. **Paper, not glass.** Warm, flat surfaces told apart by tone and hairlines. No blur, no gradients, no heavy shadows.
+2. **Paper, not glass.** Warm, flat surfaces told apart by tone and hairlines. No blur, no gradients, no heavy shadows. The one exception is the active tab of a sidebar floating over the page: it is a hole in the paper, with glass in it.
 3. **Color means agent.** The interface is ink on paper. The accent appears only where an agent is working. You can always tell at a glance who is in control.
 4. **Hide, then reveal.** Controls show on hover, focus or ⌘K. The resting state is nearly empty.
 5. **Keyboard first.** Every action has a shortcut. The command bar reaches everything.
@@ -41,7 +41,7 @@ The mark is two overlapping circles. The solid one is you. The open one is your 
 
 ### App icon
 
-The app icon is the mark on a flat tile, with no gradient or accent. In light mode it is `ink` on `paper`. In dark mode it is `sheet` on dark `paper`, so the circles turn light and bright. The mark takes the system's glass highlight and a neutral shadow, so it looks lit in the Dock like other macOS 26 icons. This is the one place glass is allowed. The solid circle sits left, the open one right. Where the ring crosses the solid circle it leaves a gap, so both shapes read.
+The app icon is the mark on a flat tile, with no gradient or accent. In light mode it is `ink` on `paper`. In dark mode it is `sheet` on dark `paper`, so the circles turn light and bright. The mark takes the system's glass highlight and a neutral shadow, so it looks lit in the Dock like other macOS 26 icons. Glass appears here and in the active tab over a page, and nowhere else. The solid circle sits left, the open one right. Where the ring crosses the solid circle it leaves a gap, so both shapes read.
 
 While tandem is in alpha, a flat ink band runs across the top of the tile, with "ALPHA" cut out of it in Geist Medium capitals, tracked wide. It is its own flat layer, `Assets/alpha.svg`, without the glass, so the word stays crisp at Dock size. The mark keeps its size and sits 40 below centre, in `Assets/mark.svg`, to clear the band. The band is ink, like the mark, never the accent. It goes when tandem leaves alpha, and the mark moves back to centre.
 
@@ -181,11 +181,16 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 | --- | --- | --- |
 | `fast` | 120 ms | Fades, hover, small state changes |
 | `base` | 200 ms | Rows, pills, menus |
-| `layout` | 240 to 380 ms | Sidebar collapse, peek, space switching |
+| `settle` | 160 to 240 ms | A space thrown by a swipe coming to rest |
+| `layout` | 240 to 380 ms | Sidebar collapse, peek, space switching at 240, page fullscreen at 380 |
 | `breathe` | 2.4 s loop | The agent working dot |
 
 - Ease out for things that enter, ease in for things that leave. No bounce, no overshoot.
 - Motion starts on the input that caused it, in the same frame. No delay before it moves.
+- Hover lights in the same frame and fades out over `fast` once the pointer leaves. State, such as the active tab, always changes in one frame.
+- A toolbar, shelf or copy button dips to `rule` the moment it is pressed, then eases back over `base`. A button with nothing to do stays still.
+- Spaces follow the fingers one to one. Let go, and the slide starts at the speed the fingers had, so a harder flick rests sooner, within `settle`. A short quick flick switches as a long slow swipe does. Flicking back stays. Resting before you let go throws nothing.
+- A new row fades in over `fast` where it belongs while the rows under it move out of its way. A closed row goes at once and the rest close up over `base`.
 
 | Token | Control points | Use |
 | --- | --- | --- |
@@ -207,6 +212,9 @@ Tab handling is yours, so it stays in ink.
 | `row-favicon` | 18 pt, radius 5 | The favicon, or its letter stand-in, in a row |
 | `hold` | 0.5 s | How long a dragged tab rests on a row before the hold takes |
 | `drop-line` | 2 pt, `ink`, radius 1 | Where a dragged tab will land |
+| `tab-slope` | 34 pt long, 12 pt high | The S-curve above and below the active tab where it widens into the page |
+| `tab-glass` | 65 percent | The page's color over the glass in the active tab, while the sidebar floats over a light page |
+| `tab-glass-dark` | 80 percent | The same over a dark page, where text behind the tab stands out more |
 | `clear-width` | 44 pt | The "Clear" button at the right end of the tabs hairline |
 | `essential-icon` | 20 pt | The favicon in an Essentials tile, smaller in a small tile so it keeps 5 pt around it |
 | `essential-tile` | 40 pt high, at least 48 pt wide, 6 pt apart | An Essentials tile in the sidebar |
@@ -216,7 +224,9 @@ Tab handling is yours, so it stays in ink.
 | `folder-indent` | 16 pt | How far tabs in a folder sit in from loose tabs |
 | `list-scroller` | 3 pt wide, `ink-3`, fully round, at least 24 pt long | The scroll bar at the sidebar's right edge while your tabs overflow |
 
-- The active tab is cut from the page. Its row is `sheet`, and while the sidebar sits beside the page the row runs flat into the page's left edge, like a folder tab. Only its left corners are round. When the sidebar floats over the page it is a plain `sheet` row.
+- The active tab is a hole cut through to the page. Its row takes the color the page shows beside it, and runs flat into the page's left edge, like a folder tab. Until the page reports a color, the row is `sheet`. Its left corners are round, and above and below it a `tab-slope` widens it into the page on one long S-curve with no corner, so the two read as one sheet cut like a paper folder. The slopes mirror with the sidebar on the right. A sidebar floating over the page keeps the same cut, and in dark mode its edge hairline leaves the edge to run around the tab, so the cut shows on a page as dark as the paper. In light mode its shadow breaks there too.
+- The page's color is the page, not tandem, so it may be any color, pure white and black included. It shows nowhere but through the active tab. It follows the page as you scroll. The row's ink is the Paper or the Ink set, whichever reads best on that color, whatever the window wears. A quiet status line steps up from `ink-3` to `ink-2`.
+- While the sidebar floats over the page, the active tab is glass. The paper has a real hole there. The live page shows softly through macOS's clear glass, under the page's own color at `tab-glass`, so the title still reads. Glass brightens a dark page, so the color over it is darker by as much and the tab comes out in the page's own color. Before macOS 26 there is no glass, only the color. The hole morphs when the tab's row moves. Beside the page nothing lies behind the sidebar, so the tab is solid. It is solid too while you drag it, and with Reduce Transparency or Increase Contrast on.
 - Hover is `wash` at 60 percent, so it never looks like the active tab.
 - Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
 - The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.

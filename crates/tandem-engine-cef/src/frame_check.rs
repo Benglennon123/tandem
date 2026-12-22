@@ -27,25 +27,7 @@ pub(crate) fn on_process_message(frame: Option<&Frame>, message: Option<&Process
     let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
         return true;
     };
-    let answer = frame
-        .v8_context()
-        .filter(|c| c.is_valid() != 0 && c.enter() != 0)
-        .map(|context| {
-            let (mut retval, mut exception) = (None, None);
-            context.eval(
-                Some(&CefString::from(CHECK_SCRIPT)),
-                None,
-                0,
-                Some(&mut retval),
-                Some(&mut exception),
-            );
-            let text = retval
-                .filter(|v| v.is_string() != 0)
-                .map(|v| CefString::from(&v.string_value()).to_string());
-            context.exit();
-            text.unwrap_or_default()
-        })
-        .unwrap_or_default();
+    let answer = crate::page_read::read(frame, CHECK_SCRIPT).unwrap_or_default();
     let Some(mut reply) = process_message_create(Some(&CefString::from(ANSWER_MESSAGE))) else {
         return true;
     };

@@ -4,7 +4,7 @@
 //! then the agent's status line in mono, the agent's voice, with a dot at the
 //! right that breathes while the agent works. No panel and no outline: the
 //! words and the dot carry it. The joined tab is the active row drawn in
-//! `sheet` and carried to the sidebar's edge by a bridge, so it runs into the
+//! `sheet` and carried to the sidebar's edge by its cut, so it runs into the
 //! page it shows.
 
 use super::*;
@@ -25,7 +25,9 @@ impl State {
 
     /// Fills in a tab row's status line and stacks the title over it. A tab
     /// with no agent hides the line and centres its title.
-    pub(super) fn update_agent_line(&self, agent: Option<&AgentTab>, row: &RowViews) {
+    ///
+    /// On a page's own color, `seen`, a quiet line steps up to `ink-2` to read.
+    pub(super) fn update_agent_line(&self, agent: Option<&AgentTab>, row: &RowViews, seen: bool) {
         let (Some(title), Some(line)) = (&row.title, &row.status) else {
             return;
         };
@@ -40,6 +42,7 @@ impl State {
         let tint = match self.agent_tone(agent) {
             Tone::Alert => Color::NeedsYou,
             Tone::Live => Color::Accent,
+            Tone::Quiet if seen => Color::Ink2,
             Tone::Quiet => Color::Ink3,
         };
         line.setTextColor(Some(&color(tint)));
@@ -97,9 +100,9 @@ impl State {
         }
     }
 
-    /// Frames the hairline over the agent tabs and the joined tab's bridge on
-    /// one page. The bridge only shows while the sidebar sits beside the page,
-    /// not while it floats over it.
+    /// Frames the hairline over the agent tabs and the active tab's cut on
+    /// one page. The tab joins the page whether the sidebar sits beside it or
+    /// floats over it.
     pub(super) fn apply_agent_frames(
         &self,
         page: &PageViews,
@@ -134,35 +137,16 @@ impl State {
             None => page.agent_rule.setHidden(true),
         }
         let active = space.active().map(SidebarItem::Tab);
-        // The bridge sits behind the active row, in the page or the list with it.
         let in_list = active
             .and_then(|a| layout.items.iter().position(|(i, _)| *i == a))
             .is_some_and(|n| n >= layout.fixed);
-        let parent = if in_list { &page.list } else { &page.view };
-        super::sidebar::hang(&page.bridge, parent, true);
         let row = active
             // In the strip the address bar sits between the tabs and the page,
             // so no row joins it.
             .filter(|item| {
-                Some(*item) != dragged && !chrome.sidebar_floats && !layout.is_across()
+                Some(*item) != dragged && !layout.is_across()
             })
             .and_then(|item| layout.rect_of(item));
-        match row {
-            Some(r) => {
-                // Starts under the row's rounded end nearest the page and runs to
-                // the sidebar's edge, where the page sheet begins.
-                let bridge = match self.sidebar.side() {
-                    SidebarSide::Left => {
-                        let x = r.max_x() - radius::ROW;
-                        Rect::new(x, r.y, (chrome.sidebar.width - x).max(0.0), r.height)
-                    }
-                    SidebarSide::Right => Rect::new(0.0, r.y, r.x + radius::ROW, r.height),
-                    SidebarSide::Top => Rect::default(),
-                };
-                page.bridge.setFrame(ns_rect(bridge));
-                page.bridge.setHidden(false);
-            }
-            None => page.bridge.setHidden(true),
-        }
+        self.apply_cut(page, space, row, in_list, chrome.sidebar.width);
     }
 }

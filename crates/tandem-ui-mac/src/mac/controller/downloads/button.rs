@@ -59,6 +59,11 @@ impl BarButton {
         crate::mac::access::apply(&self.button, &said, crate::mac::views::PressAt::Middle);
     }
 
+    /// Answers a press.
+    pub(super) fn press(&self) {
+        self.button.press();
+    }
+
     /// Lights the button: under the pointer, or while its card is open.
     pub(super) fn light(&self, lit: bool) {
         self.button.set_fill(Fill::Tool { hovered: lit });

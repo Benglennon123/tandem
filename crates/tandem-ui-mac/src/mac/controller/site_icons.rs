@@ -169,7 +169,11 @@ impl State {
     /// of its page's favicon and its site's icons that reads, else one made to
     /// read, else the letter.
     pub(super) fn fitted_icon(&self, tab: &Tab) -> Fitted {
-        let dark = self.dark();
+        Self::fitted_icon_on(tab, self.dark())
+    }
+
+    /// [`State::fitted_icon`] for a row that is `dark` or not, whatever the window is.
+    pub(super) fn fitted_icon_on(tab: &Tab, dark: bool) -> Fitted {
         HUB.with(|hub| {
             let mut hub = hub.borrow_mut();
             let candidates = hub.icons.candidates(tab, dark);

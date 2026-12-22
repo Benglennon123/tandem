@@ -44,6 +44,11 @@ pub(super) struct DownloadsView {
 }
 
 impl DownloadsView {
+    /// Answers a press on the shelf button.
+    pub(super) fn press_button(&self) {
+        self.button.press();
+    }
+
     /// The list's view, for working out what a click lands on.
     pub(super) fn host(&self) -> &NSView {
         &self.list.root

@@ -8,6 +8,7 @@
 mod agents;
 mod chrome;
 mod corners;
+mod cut;
 mod dock;
 mod essentials;
 mod foot;
@@ -20,6 +21,7 @@ mod strip;
 pub use self::agents::{AGENT_ROW_HEIGHT, AGENT_RULE_BAND};
 pub use self::chrome::{ChromeLayout, RIGHT_LIGHTS_TOP, chrome_layout};
 pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
+pub use self::cut::{Cut, cut, hole_path};
 pub use self::dock::{Dock, Docked, PanelSide, dock};
 pub use self::essentials::{
     ESSENTIAL_GAP, ESSENTIAL_ICON, EssentialsGrid, TILE_MARKER, tile_icon, tile_marker, tile_radius,
