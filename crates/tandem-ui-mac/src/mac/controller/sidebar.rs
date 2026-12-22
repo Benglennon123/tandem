@@ -1,6 +1,7 @@
 //! The sidebar pages: creating rows, their text, their fills and their frames.
 
 use super::*;
+use crate::model::see_through::wants_dark;
 
 /// Views for one space's page in the sidebar.
 pub(super) struct PageViews {
@@ -11,8 +12,8 @@ pub(super) struct PageViews {
     pub(super) list: Retained<Surface>,
     /// The hairline over the agent tabs.
     pub(super) agent_rule: Retained<Surface>,
-    /// Carries the active row to the sidebar's edge, so it joins the page.
-    pub(super) bridge: Retained<Surface>,
+    /// Carries the active row into the page.
+    pub(super) cut: super::cut::CutView,
     pub(super) rows: HashMap<SidebarItem, RowViews>,
 }
 
@@ -52,8 +53,11 @@ impl State {
             keep
         });
         for (space, layout) in spaces.iter().zip(&layouts) {
+            let first = !self.ui.pages.contains_key(&space.id());
             let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
                 let view = Surface::new(mtm, Fill::Clear, 0.0);
+                // Behind the list, so the active row draws over its start.
+                let cut = super::cut::CutView::new(mtm, &view);
                 let list = Surface::new(mtm, Fill::Clear, 0.0);
                 list.set_clips(true);
                 view.addSubview(&list);
@@ -61,15 +65,12 @@ impl State {
                 let agent_rule = Surface::new(mtm, Fill::Separator, 0.0);
                 agent_rule.setHidden(true);
                 list.addSubview(&agent_rule);
-                let bridge = Surface::new(mtm, Fill::Sheet, 0.0);
-                bridge.setHidden(true);
-                list.addSubview(&bridge);
                 self.ui.pages_clip.addSubview(&view);
                 PageViews {
                     view,
                     list,
                     agent_rule,
-                    bridge,
+                    cut,
                     rows: HashMap::new(),
                 }
             });
@@ -86,6 +87,10 @@ impl State {
                     let row = build_row(mtm, *item, *rect);
                     row.root.setFrame(ns_rect(*rect));
                     page.view.addSubview(&row.root);
+                    if !first {
+                        // The rows under it are still moving out of its way.
+                        style::appear(&row.root);
+                    }
                     page.rows.insert(*item, row);
                 }
             }
@@ -148,7 +153,11 @@ impl State {
                 if let Some(t) = &row.title {
                     set_text(t, &title);
                 }
-                let shown_icon = self.shown_icon(tab);
+                let seen = self.seen_through(space, *item);
+                let shown_icon = match seen {
+                    Some(page) => Self::fitted_icon_on(tab, wants_dark(page)).image,
+                    None => self.shown_icon(tab),
+                };
                 let icon = row
                     .favicon
                     .as_ref()
@@ -169,7 +178,7 @@ impl State {
                         badge.set_fill(fill);
                     }
                 }
-                self.update_agent_line(tab.agent.as_ref(), row);
+                self.update_agent_line(tab.agent.as_ref(), row, seen.is_some());
                 if let Some(spinner) = &row.spinner {
                     let loading = self.row_spinners.shows(tab.id, tab.nav.loading);
                     if spinner.isHidden() == loading {
@@ -194,11 +203,15 @@ impl State {
     }
 
     pub(super) fn update_fills(&self) {
+        self.update_glass();
         for space in self.browser.spaces() {
             let Some(page) = self.ui.pages.get(&space.id()) else {
                 continue;
             };
             let is_active_space = space.id() == self.browser.active_space().id();
+            let hole = space.active().map(SidebarItem::Tab);
+            page.cut
+                .set_seen(hole.and_then(|item| self.seen_through(space, item)));
             for (item, row) in &page.rows {
                 let selected = item.tab().is_some_and(|t| space.active() == Some(t));
                 let hovered = is_active_space
@@ -216,10 +229,14 @@ impl State {
                 // A dragged tab held over this row: letting go makes a folder.
                 let held = self.is_held(*item);
                 let hovered = hovered || held;
+                let seen = self.seen_through(space, *item);
+                Self::dress_row(row, seen);
                 row.root.set_fill(match item {
                     // The hairline never fills. Its "Clear" answers the pointer.
                     SidebarItem::Header(_) => Fill::Clear,
-                    _ => Fill::Row { selected, hovered },
+                    // What shows through the hole behind the row is its fill.
+                    _ if self.in_hole(space, *item) => Fill::Clear,
+                    _ => seen.map_or(Fill::Row { selected, hovered }, Fill::Seen),
                 });
                 if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
                     // "Clear" shows at the hairline's end while it is hovered, and
@@ -341,8 +358,23 @@ impl State {
         ui.sidebar_host.setFrame(ns_rect(sb));
         ui.sidebar_host.set_radius(chrome.sidebar_radius);
         ui.sidebar_host.set_shadow(chrome.sidebar_floats);
+        // The host's own hairline would draw over the tabs. `sidebar_edge` stands
+        // in for it, behind them.
+        ui.sidebar_host.set_outline(Some(Outline {
+            color: Color::Rule,
+            width: 0.0,
+        }));
+        let edge = match self.sidebar.side() {
+            SidebarSide::Right => 0.0,
+            SidebarSide::Left | SidebarSide::Top => sb.width - HAIRLINE,
+        };
+        ui.sidebar_edge
+            .setFrame(ns_rect(Rect::new(edge, 0.0, HAIRLINE, sb.height)));
+        ui.sidebar_edge.setHidden(!chrome.sidebar_floats);
         let local = Rect::new(0.0, 0.0, sb.width, sb.height);
+        ui.glass.paper.setFrame(ns_rect(local));
         ui.sidebar_bg.setFrame(ns_rect(local));
+        ui.glass.paper.set_radius(chrome.sidebar_radius);
         ui.sidebar_bg.set_radius(chrome.sidebar_radius);
         ui.sidebar_bg.set_clips(chrome.sidebar_radius > 0.0);
         ui.sidebar.setFrame(ns_rect(local));
@@ -442,7 +474,7 @@ impl State {
 }
 
 /// Puts each row of a page where it belongs: your tabs' rows in the list that
-/// scrolls, the rest in the page itself. The active row's bridge follows it.
+/// scrolls, the rest in the page itself.
 pub(super) fn hang_rows(
     page: &PageViews,
     layout: &layout::SpaceLayout,

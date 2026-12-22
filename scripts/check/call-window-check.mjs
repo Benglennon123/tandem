@@ -168,6 +168,15 @@ try {
   check('going back closes it and the page has its tiles', !s.open && s.home && s.log.includes('pagehide'), s);
   check('the page is on screen', s.page === 'visible', s);
 
+  // Another app comes in front, then tandem again.
+  await act('away');
+  s = await seen();
+  check('leaving tandem opens it too', s.open && s.mute && s.log.length === 1 && s.log[0] === 'auto contentoccluded', s);
+  await act('here');
+  s = await seen();
+  check('coming back closes it, with the page whole on screen',
+    !s.open && s.home && s.page === 'visible' && String(s.size) === String(before.size), s);
+
   await run(`popOut('asked')`, true);
   await sleep(1000);
   s = await seen();

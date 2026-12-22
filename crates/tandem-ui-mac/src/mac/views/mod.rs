@@ -14,6 +14,7 @@
 
 mod click_panel;
 mod event_view;
+mod glow;
 mod hit;
 mod surface;
 mod window;

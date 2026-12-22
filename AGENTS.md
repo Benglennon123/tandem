@@ -6,7 +6,7 @@ Conventions for agents working in this repo. Read `docs/architecture.md` first. 
 
 Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.md`. Read its relevant section before you start. The rules you must always keep:
 
-- Paper and ink: warm off-white and warm charcoal, never pure white or black. Flat surfaces, no blur or gradients.
+- Paper and ink: warm off-white and warm charcoal, never pure white or black. Flat surfaces, no blur or gradients. The active tab over a page is the one glass surface.
 - Color means agent. The accent appears only on agent activity. Your own actions stay in ink.
 - Mono text is the agent's voice. Serif only for onboarding and empty states.
 - Wordmark is always lowercase `tandem`.

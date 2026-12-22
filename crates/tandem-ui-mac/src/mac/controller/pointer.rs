@@ -50,6 +50,7 @@ impl State {
             .and_then(|_| shown_in(&self.ui.command.host, root));
         let overlays = Overlays {
             downloads: shown_in(self.downloads.host(), root),
+            tab_card: shown_in(self.tab_card.host(), root),
             panel: self.panel_layer(root),
             pill: shown_in(&self.ui.pill.host, root),
             trail: shown_in(&self.ui.trail.host, root),

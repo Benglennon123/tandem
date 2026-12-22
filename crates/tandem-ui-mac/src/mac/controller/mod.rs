@@ -17,6 +17,10 @@
 //! - `folders`: folder rows in the Pinned section, and the rename prompt.
 //! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
 //!   and dragging a tile or a folder.
+//! - `split_card`: the card a dragged tab becomes, and the empty pane it opens.
+//! - `split_drag`: holding a dragged tab over the page to open it in split view.
+//! - `tab_card`: the card beside a row the pointer rests on, to pin and split.
+//! - `tab_icon`: a tab's icon on such a card.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
 //! - `profiles`: the space menu, the profile sheet, and reloading pages whose
 //!   space changed profile.
@@ -71,6 +75,7 @@ mod closed;
 mod command;
 mod command_feed;
 mod cover;
+mod cut;
 mod downloads;
 mod essentials;
 mod events;
@@ -78,6 +83,7 @@ mod find;
 mod folders;
 mod fullscreen;
 mod glance;
+mod glass;
 mod history;
 mod hold;
 mod imported;
@@ -97,6 +103,7 @@ mod recent;
 mod replay;
 mod rows;
 mod scripted;
+mod see_through;
 mod session;
 mod sidebar;
 mod sidebar_focus;
@@ -107,9 +114,14 @@ mod site_icons;
 mod space_name;
 mod spaces;
 mod split;
+mod split_card;
+mod split_drag;
 mod strip;
+mod swipe;
 mod tab_ahead;
+mod tab_card;
 mod tab_drag;
+mod tab_icon;
 mod tab_menu;
 mod takeover;
 mod toast;
@@ -181,7 +193,7 @@ use crate::model::sidebar::SidebarSide;
 use crate::model::{
     Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
-use crate::tokens::motion::Ease;
+use crate::tokens::motion::{self, Ease};
 use crate::tokens::{Color, Face, HAIRLINE, SHEET_OUTLINE, TypeStyle, Weight, radius, space, text};
 
 /// Model plus views. Lives in the controller's `RefCell`.
@@ -200,9 +212,14 @@ pub(crate) struct State {
     drag: Option<Drag>,
     /// Holding a dragged tab over a row: folders a tab, opens a folder.
     hold: hold::Holding,
+    /// A tab held over the page, and the split it would make.
+    split_drag: split_drag::SplitDrag,
+    tab_card: tab_card::TabCardView,
     /// The tab row's context menu.
     menu: tab_menu::TabMenu,
-    swipe: Option<f64>,
+    swipe: Option<swipe::Tracked>,
+    /// The page's color, seen through the active tab.
+    see_through: see_through::SeeThrough,
     /// How far each space's tab list is scrolled.
     list_scroll: crate::model::sidebar_scroll::SidebarScroll,
     shown_space: usize,
@@ -459,7 +476,9 @@ impl State {
         let space_changed = self.shown_space != self.browser.active_space_index();
         let duration = match (reduce, space_changed) {
             (true, _) => 0.0,
-            (false, true) => duration.max(SPACE_DURATION),
+            // A thrown space brings its own time. Anything shorter gets the full slide.
+            (false, true) if duration < motion::SETTLE => SPACE_DURATION,
+            (false, true) => duration,
             (false, false) => duration,
         };
 
@@ -518,11 +537,14 @@ impl State {
         self.sync_approval();
         self.sync_replay(&chrome);
         self.sync_split(&chrome);
+        self.sync_split_drag();
         self.sync_web_panel();
         self.sync_find(&chrome);
         self.sync_glance(&chrome);
         self.sync_command(&chrome);
         self.sync_link_hover();
+        self.sync_tab_card();
+        self.sync_page_color();
     }
 
     fn apply_frames(&self, chrome: &ChromeLayout, top: &SidebarChrome) {

@@ -4,7 +4,7 @@
 
 use super::page::SpaceLayout;
 use super::{Rect, SIDEBAR_PAD};
-use crate::tokens::{HAIRLINE, space};
+use crate::tokens::{HAIRLINE, space, tab_slope};
 
 /// Width of the scroll bar beside the tab list.
 pub const LIST_SCROLLER_WIDTH: f64 = 3.0;
@@ -35,10 +35,11 @@ impl SpaceLayout {
     }
 
     /// The farthest the list scrolls when its visible part ends at `bottom`,
-    /// in page coordinates.
+    /// in page coordinates. The end keeps room for the slope under an active
+    /// last tab.
     #[must_use]
     pub fn max_scroll(&self, bottom: f64) -> f64 {
-        (self.height + self.scroll - bottom).max(0.0)
+        (self.height + self.scroll + tab_slope::RISE - bottom).max(0.0)
     }
 
     /// The scroll bar at the sidebar's right edge, `width` wide, when the list
