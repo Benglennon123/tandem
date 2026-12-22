@@ -21,6 +21,8 @@ import sys
 
 # From <sys/event.h>. Python has no name for it.
 NOTE_EXITSTATUS = 0x04000000
+# Chromium's RESULT_CODE_HUNG, which its shutdown watchdog exits with.
+HUNG = 2
 
 
 def problem_of(status):
@@ -28,6 +30,8 @@ def problem_of(status):
     code = os.waitstatus_to_exitcode(status)
     if code == 0:
         return ""
+    if code == HUNG:
+        return "was ended by Chromium's 10 s teardown watchdog, as on a busy disk. See docs/performance.md"
     if code > 0:
         return f"exited with status {code}"
     try:
