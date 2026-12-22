@@ -152,13 +152,15 @@ To try a patch without touching everyone's CEF, set `CEF_CODECS_INSTALL` to anot
 
 ### Testing 0025
 
-`tandem_wipe_unittests` looks at every block of memory as it is freed, for a password it just decrypted. No normal build makes it. In `chromium/src`, once the tree has built CEF, add this line to `out/Release_GN_arm64/args.gn`:
+`tandem_wipe_unittests` looks at every block of memory as it is freed, for a password it just handled. No normal build makes it. Once the tree has built CEF, hold the build lock, keep a copy of `out/Release_GN_arm64/args.gn` in `chromium/src`, and add this line to it:
 
 ```
-root_extra_deps = [ "//components/password_manager/core/browser/tandem:tandem_wipe_unittests" ]
+root_extra_deps=["//components/password_manager/core/browser/tandem"]
 ```
 
-Then build and run the target `tandem_wipe_unittests` there. Take the line out afterwards, or the next gen sees changed arguments.
+Then run `gn gen out/Release_GN_arm64`, build `tandem_wipe_unittests` with `autoninja` and run it with `--single-process-tests`. It took 7 steps and about 20 seconds. Put `args.gn` back afterwards and run `gn gen` again.
+
+On 22 December 2026 all 3 tests passed with the patch. With the patch's two `.cc` changes taken off, the password was still readable in 2 blocks freed by `PasswordString` and in 5 freed while decrypting.
 
 ### The development build
 
