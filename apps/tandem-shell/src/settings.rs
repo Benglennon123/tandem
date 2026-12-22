@@ -169,7 +169,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
 }
 
 /// Shows the welcome at launch, on the step it was left on if tandem quit while
-/// it was open. Allowing screen recording makes macOS restart tandem.
+/// it was open.
 fn resume_welcome(window: &SettingsUi) {
     match crate::chrome::welcome_host() {
         Some(host) => window.resume_welcome(host),

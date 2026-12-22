@@ -3,7 +3,7 @@
 //! With the `cef` feature, on macOS, it starts Chromium and opens the native chrome
 //! (`tandem-ui-mac`) with a Chromium browser in each tab. The chrome restores the last
 //! session from the profile, and opens each URL given as an argument in a new tab. A
-//! fresh profile with no URL opens no tab: the welcome covers the window, then the
+//! fresh profile with no URL opens no tab: the welcome shows on the page sheet, then the
 //! command bar opens. Run it from the app bundle built by `just shell`.
 //!
 //! The shell also hosts the broker and the MCP server (see `agents`). Agents connect

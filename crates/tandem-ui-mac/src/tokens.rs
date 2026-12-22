@@ -281,8 +281,8 @@ pub mod text {
     };
     /// The first-run welcome's titles, in the serif. Only there.
     pub const HERO: TypeStyle = TypeStyle {
-        size: 56.0,
-        line: 64.0,
+        size: 44.0,
+        line: 50.0,
         weight: Weight::Regular,
     };
 }

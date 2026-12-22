@@ -1,87 +1,81 @@
-//! A page the chrome shows in place of the web: the welcome or settings.
+//! A page the chrome shows in place of the web: the welcome, settings or agents.
 //!
-//! The views are built by `mac::settings`. This module hosts one at a time, in
-//! one of two places:
+//! The views are built by `mac::settings` and `agent_center`. This module hosts one
+//! at a time on the page sheet, where a web page would be. The sidebar and the
+//! command bar keep working. Showing another tab or space leaves the page, and
+//! Cmd+W closes it instead of the tab under it.
 //!
-//! - [`CoverMode::Window`], the welcome: over the whole window, above the sidebar,
-//!   the page and the command bar. The sidebar does not peek and chrome commands
-//!   wait, but the traffic lights stay so the window can still close. When it
-//!   closes with no page open, the command bar opens.
-//! - [`CoverMode::Page`], settings: on the page sheet, where a web page would be.
-//!   The sidebar and the command bar keep working. Showing another tab or space
-//!   leaves the page, and Cmd+W closes it instead of the tab under it.
+//! The welcome brings the sidebar out, so what the human picks shows there as they
+//! pick it. When it closes with no page open, the command bar opens.
 
 use super::site_icons::{IconWatcher, watch_site_icons};
 use super::*;
+use crate::mac::main_queue::ticket;
 
-/// Where a covering page sits.
+/// Which page covers the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CoverMode {
-    /// Over the whole window.
-    Window,
-    /// On the page sheet, with the sidebar beside it.
-    Page,
+pub(crate) enum CoverPage {
+    /// The first-run welcome.
+    Welcome,
+    /// Settings.
+    Settings,
+    /// The agents page.
+    Agents,
 }
+
+impl CoverPage {
+    /// What the address bar reads while it shows: its words and SF Symbol.
+    pub(super) fn title(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Welcome => ("Welcome", "macwindow"),
+            Self::Settings => ("Settings", "gearshape"),
+            Self::Agents => ("Agents", "brain"),
+        }
+    }
+}
+
+/// Runs once a covering page has left the sheet.
+type OnGone = Box<dyn FnOnce()>;
 
 /// The covering page, while it shows.
 #[derive(Default)]
 pub(super) struct Cover {
     view: Option<Retained<NSView>>,
-    mode: Option<CoverMode>,
-    /// The active tab and space when a page cover opened. Leaving either closes it.
+    page: Option<CoverPage>,
+    /// The active tab and space when the page opened. Leaving either closes it.
     under: (Option<TabId>, usize),
-    /// What the address bar reads while a page cover shows: its words and symbol.
-    title: (&'static str, &'static str),
+    /// Tells the page it is gone, however it left.
+    gone: Option<OnGone>,
 }
 
-/// What the address bar reads over settings.
-const SETTINGS_TITLE: (&str, &str) = ("Settings", "gearshape");
-/// What the address bar reads over the agents page.
-pub(super) const AGENTS_TITLE: (&str, &str) = ("Agents", "brain");
-
 impl State {
-    /// True while a page covers the whole window.
-    pub(super) fn cover_open(&self) -> bool {
-        self.cover.mode == Some(CoverMode::Window)
+    /// The page on the sheet in place of the web, if one shows.
+    pub(super) fn cover_page(&self) -> Option<CoverPage> {
+        self.cover.page
     }
 
     /// True while a page sits on the page sheet in place of the web.
-    pub(super) fn cover_in_page(&self) -> bool {
-        self.cover.mode == Some(CoverMode::Page)
+    pub(super) fn cover_open(&self) -> bool {
+        self.cover.page.is_some()
     }
 
-    /// True when a command should wait because a page covers the window.
-    /// Opening another window still works.
-    pub(super) fn cover_blocks(&self, command: Command) -> bool {
-        self.cover_open() && !matches!(command, Command::NewWindow | Command::NewPrivateWindow)
-    }
-
-    /// Keeps the traffic lights while a page covers the window, even with the
-    /// sidebar closed.
-    pub(super) fn cover_lights(&self, chrome: &mut ChromeLayout) {
-        if self.cover_open() && !self.window_fullscreen() {
-            chrome.traffic_lights = true;
-        }
-    }
-
-    /// Closes a page cover instead of running `command`, if it should. True if it did.
+    /// Closes the page instead of running `command`, if it should. True if it did.
     pub(super) fn cover_takes(&mut self, command: Command) -> bool {
-        if self.cover_in_page() && command == Command::CloseTab {
-            self.drop_cover();
-            self.render(FADE_DURATION);
+        if self.cover_open() && command == Command::CloseTab {
+            self.leave_cover();
             return true;
         }
         false
     }
 
-    /// Runs on every render. A page cover leaves when another tab or space shows,
-    /// and stays above the tab views mounted under it.
+    /// Runs on every render. The page leaves when another tab or space shows, and
+    /// stays above the tab views mounted under it.
     pub(super) fn cover_follow(&mut self) {
-        if !self.cover_in_page() {
+        if !self.cover_open() {
             return;
         }
         if self.cover_under() != self.cover.under {
-            tracing::info!("left settings for a tab");
+            tracing::info!("left a page for a tab");
             self.drop_cover();
             return;
         }
@@ -107,51 +101,36 @@ impl State {
         )
     }
 
-    /// True while settings sit on the page sheet. Lights the sidebar's gear.
-    pub(super) fn settings_in_page(&self) -> bool {
-        self.cover_in_page() && self.cover_title() == SETTINGS_TITLE
-    }
-
-    /// True while the agents page sits on the page sheet. Lights its button.
-    pub(super) fn agents_in_page(&self) -> bool {
-        self.cover_in_page() && self.cover_title() == AGENTS_TITLE
-    }
-
-    /// The address bar's words and symbol while a page cover shows.
-    pub(super) fn cover_title(&self) -> (&'static str, &'static str) {
-        if self.cover.title.0.is_empty() {
-            SETTINGS_TITLE
-        } else {
-            self.cover.title
-        }
-    }
-
-    /// Shows `view` in `mode`, replacing any page already there.
-    fn show_cover(&mut self, view: &NSView, mode: CoverMode, title: (&'static str, &'static str)) {
+    /// Shows `view` as `page`, replacing any page already there. `gone` runs once
+    /// it has left.
+    fn show_cover(&mut self, view: &NSView, page: CoverPage, gone: OnGone) {
         if let Some(old) = self.cover.view.take() {
             old.removeFromSuperview();
         }
-        let parent: &NSView = match mode {
-            CoverMode::Window => {
-                self.command.close();
-                &self.ui.root
+        if let Some(gone) = self.cover.gone.take() {
+            tell_gone(gone);
+        }
+        if page == CoverPage::Welcome {
+            // A fresh profile opens the command bar at launch. It waits until the end.
+            self.command.close();
+            if self.sidebar.is_compact() {
+                self.sidebar.toggle_compact();
             }
-            CoverMode::Page => &self.ui.clip,
-        };
-        view.setFrame(parent.bounds());
+        }
+        let clip = &self.ui.clip;
+        view.setFrame(clip.bounds());
         view.setAutoresizingMask(fill_mask());
         view.setAlphaValue(0.0);
-        // Above every other view in its parent: in the window, the command bar too.
-        parent.addSubview(view);
+        clip.addSubview(view);
         self.cover.view = Some(objc2::Message::retain(view));
-        self.cover.mode = Some(mode);
-        self.cover.title = title;
+        self.cover.page = Some(page);
+        self.cover.gone = Some(gone);
         self.cover.under = self.cover_under();
         // Return, Escape and the arrows go to the page.
         self.ui.window.makeFirstResponder(Some(view));
         self.render(0.0);
         animate(FADE_DURATION, || view.setAlphaValue(1.0));
-        tracing::info!(?mode, "cover shown");
+        tracing::info!(?page, "cover shown");
     }
 
     /// True while `view` is the page showing.
@@ -162,40 +141,45 @@ impl State {
             .is_some_and(|v| std::ptr::eq(v, view))
     }
 
-    /// Fades `view` out, if it still shows. When the welcome leaves, the window
-    /// lands clean (see `model::welcome::Landing`): the sidebar comes out if the
-    /// welcome added pages, and with no page open the command bar opens.
+    /// Fades `view` out, if it still shows.
     fn close_cover(&mut self, view: &NSView) {
-        if !self.cover_is(view) {
-            return;
+        if self.cover_is(view) {
+            self.leave_cover();
         }
-        if self.drop_cover() == Some(CoverMode::Window) {
-            let landing =
-                crate::model::welcome::Landing::after_welcome(&self.browser, &self.sidebar);
-            if landing.show_sidebar {
-                self.sidebar.toggle_compact();
-            }
-            if landing.command_bar {
-                self.open_command(CommandMode::NewTab);
-            }
-            tracing::info!(?landing, "welcome landed");
+    }
+
+    /// Fades the page out. After the welcome, with no page open, the command bar
+    /// opens, so the first thing to do is type.
+    fn leave_cover(&mut self) {
+        let page = self.drop_cover();
+        if page == Some(CoverPage::Welcome) && self.browser.active_tab().is_none() {
+            self.open_command(CommandMode::NewTab);
         }
         self.render(FADE_DURATION);
     }
 
-    /// Fades the page out with no render. Returns where it was.
-    fn drop_cover(&mut self) -> Option<CoverMode> {
+    /// Fades the page out with no render. Returns which it was.
+    fn drop_cover(&mut self) -> Option<CoverPage> {
         let view = self.cover.view.take()?;
-        let gone = view.clone();
+        let fading = view.clone();
         animate_then(
             ROWS_DURATION,
             Ease::In,
-            || view.setAlphaValue(0.0),
-            move || gone.removeFromSuperview(),
+            || fading.setAlphaValue(0.0),
+            move || view.removeFromSuperview(),
         );
+        if let Some(gone) = self.cover.gone.take() {
+            tell_gone(gone);
+        }
         tracing::info!("cover closed");
-        self.cover.mode.take()
+        self.cover.page.take()
     }
+}
+
+/// Runs `gone` on the next turn of the main queue, since the page may reach back
+/// into the window that is letting it go.
+fn tell_gone(gone: OnGone) {
+    ticket(move |()| gone()).complete(());
 }
 
 /// How the welcome and settings reach the browser window they show in. Get one
@@ -224,20 +208,20 @@ impl CoverHost {
         }
     }
 
-    /// Shows `view` in the window, in `mode`. False if the window is gone.
-    pub(crate) fn show(&self, view: &NSView, mode: CoverMode) -> bool {
-        self.show_titled(view, mode, SETTINGS_TITLE)
+    /// Shows `view` on the page sheet as `page`. False if the window is gone.
+    pub(crate) fn show(&self, view: &NSView, page: CoverPage) -> bool {
+        self.show_until(view, page, || {})
     }
 
-    /// Shows `view` in `mode`, with the address bar reading `title`: its words and
-    /// SF Symbol. False if the window is gone.
-    pub(crate) fn show_titled(
+    /// Shows `view` as [`Self::show`] does, then runs `gone` once it has left,
+    /// whether it closed itself or the human went to a tab.
+    pub(crate) fn show_until(
         &self,
         view: &NSView,
-        mode: CoverMode,
-        title: (&'static str, &'static str),
+        page: CoverPage,
+        gone: impl FnOnce() + 'static,
     ) -> bool {
-        self.with_state(|s| s.show_cover(view, mode, title))
+        self.with_state(|s| s.show_cover(view, page, Box::new(gone)))
             .is_some()
     }
 
@@ -278,9 +262,15 @@ impl CoverHost {
         self.with_state(|s| s.page_icon(url)).flatten()
     }
 
-    /// Adds pages, as URL and title, to the Essentials shown now. Returns how many.
-    pub(crate) fn add_essential_pages(&self, pages: &[(String, String)]) -> usize {
-        self.with_state(|s| s.add_essential_pages(pages))
-            .unwrap_or(0)
+    /// Adds a page to the end of the Essentials shown now, without opening it.
+    /// Returns its tab, or `None` when the grid is full.
+    pub(crate) fn add_essential_page(&self, url: &str, title: &str) -> Option<TabId> {
+        self.with_state(|s| s.add_essential_page(url, title))
+            .flatten()
+    }
+
+    /// Takes back a page [`Self::add_essential_page`] added.
+    pub(crate) fn drop_essential_page(&self, tab: TabId) {
+        self.with_state(|s| s.drop_essential_page(tab));
     }
 }

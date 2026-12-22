@@ -20,8 +20,6 @@ impl State {
                 }
                 true
             }
-            // A page covers the window. The sidebar waits for it.
-            (Source::Root, ViewEvent::Pointer { .. }) if self.cover_open() => true,
             (Source::Root, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.panel_reveal(kind, x, y);
                 // A peeking sidebar stays while its tab card is out.

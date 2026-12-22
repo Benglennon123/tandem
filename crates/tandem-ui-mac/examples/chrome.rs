@@ -9,7 +9,7 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
 //! playing, `site-you`, `site-asks`, `site-card` and `site-working`, the website's hero, `site-hero`, its everyday window, `quick`, a link from another app in a quick
-//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `connect`, its Connect an agent, `welcome-agents`, the same step of the welcome, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `connect`, its Connect an agent, `welcome-import`, `welcome-essentials`, `welcome-agents` and `welcome-default_browser`, the steps of the welcome, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `sign-in` and
@@ -163,6 +163,10 @@ fn main() -> anyhow::Result<()> {
     }
     if demo.as_deref() == Some("landing") {
         browser = landing_browser()?;
+    }
+    // A first run: nothing in the sidebar until the welcome puts it there.
+    if demo.as_deref().is_some_and(|d| d.starts_with("welcome-")) {
+        browser = Browser::new("Personal");
     }
     if let Some(which @ ("many-tabs" | "many-tabs-end")) = demo.as_deref() {
         many_tabs(&mut browser, which == "many-tabs-end")?;
@@ -336,10 +340,10 @@ fn main() -> anyhow::Result<()> {
         Some(
             "agent" | "trail" | "site-hero" | "site-you" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
-            | "site-rules" | "connect" | "welcome-agents" | "agents" | "approval"
-            | "approval-answered" | "many-tabs" | "many-tabs-end" | "save-password",
+            | "site-rules" | "connect" | "agents" | "approval" | "approval-answered" | "many-tabs"
+            | "many-tabs-end" | "save-password",
         ) => {}
-        Some(which) if which.starts_with("passwords") => {}
+        Some(which) if which.starts_with("passwords") || which.starts_with("welcome-") => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
         }
@@ -394,7 +398,11 @@ fn main() -> anyhow::Result<()> {
         }
         Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
         Some("link-rules") => Some(settings_demo::link_rules(mtm, &chrome)?),
-        Some("welcome-agents") => Some(settings_demo::welcome_agents(mtm, &chrome)?),
+        Some(which) if which.starts_with("welcome-") => Some(settings_demo::welcome(
+            mtm,
+            &chrome,
+            which.trim_start_matches("welcome-"),
+        )?),
         Some(which) if which.starts_with("settings-") => Some(settings_demo::pane(
             mtm,
             &chrome,

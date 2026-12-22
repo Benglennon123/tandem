@@ -438,7 +438,7 @@ impl State {
         ui.settings.setFrame(ns_rect(foot.settings));
         // The gear stays lit while settings show in the page.
         ui.settings.set_fill(Fill::Tool {
-            hovered: self.settings_in_page(),
+            hovered: self.cover_page() == Some(CoverPage::Settings),
         });
         self.place_downloads_button(Some(foot.downloads));
         self.place_agents_button(foot.agents);
@@ -446,7 +446,7 @@ impl State {
         self.place_update_button(foot.update);
         // The agents button stays lit while the agents page shows.
         ui.agents.set_fill(Fill::Tool {
-            hovered: self.agents_in_page(),
+            hovered: self.cover_page() == Some(CoverPage::Agents),
         });
         ui.bar_tag.setFrame(ns_rect(foot.tag));
         ui.bar_tag

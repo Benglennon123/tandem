@@ -1,9 +1,9 @@
 //! What tandem may use on this Mac, and asking macOS for it ahead of time.
 //!
 //! Sites reach the camera, the microphone, location, Bluetooth security keys and
-//! the screen through tandem, so macOS asks the human about tandem first. Asked
-//! one at a time, the questions land in the middle of a call or a sign-in. The
-//! welcome asks for them together instead, and Settings shows where each stands.
+//! the screen through tandem, so macOS asks the human about tandem first, when
+//! a site first needs each one. Settings shows where each stands and can ask
+//! for them together, for someone who would rather not be asked in a call.
 //! A site still needs the human's own yes before it uses any of them.
 //!
 //! - [`Access`] and [`State`] are plain data with their words, on every platform.
@@ -17,7 +17,7 @@ mod system;
 #[cfg(target_os = "macos")]
 pub use system::{ask, check};
 
-/// Something tandem asks macOS for, in the order the welcome asks.
+/// Something tandem asks macOS for, in the order Settings asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Access {
     /// Posting notifications for sites.
@@ -37,7 +37,7 @@ pub enum Access {
 }
 
 impl Access {
-    /// Every one, in the order the welcome asks. Screen recording comes last
+    /// Every one, in the order Settings asks. Screen recording comes last
     /// because macOS sends the human to System Settings for it.
     pub const ALL: [Self; 7] = [
         Self::Notifications,

@@ -57,7 +57,7 @@ impl State {
 
     /// Shows the card over the page when the active tab asks and its panel cannot.
     pub(super) fn sync_approval(&self) {
-        let wanted = if self.cover_open() || self.panel_ask().is_some() {
+        let wanted = if self.panel_ask().is_some() {
             None
         } else {
             self.browser

@@ -20,7 +20,7 @@ use super::stage::{ButtonLook, ButtonViews, Stage, StageEvent, StageKey};
 use super::{BODY_WIDTH, Cx, Flipped, Section};
 use crate::mac::style::{animate, color, font, label, ns_rect, place_label, set_text};
 use crate::mac::views::{Fill, Surface};
-use crate::mac::{CoverHost, CoverMode};
+use crate::mac::{CoverHost, CoverPage};
 use crate::model::layout::Rect;
 use crate::model::settings_page::{
     NavItem, ROW_HEIGHT, SettingsHeights, SettingsLayout, SettingsPane, TITLE_HEIGHT, nav_items,
@@ -167,7 +167,7 @@ impl SettingsPage {
     /// Covers the window, on `pane`.
     pub(super) fn show(&self, pane: SettingsPane) {
         self.set_pane(pane);
-        if !self.host.show(&self.stage, CoverMode::Page) {
+        if !self.host.show(&self.stage, CoverPage::Settings) {
             tracing::warn!("no window to show settings in");
         }
         self.layout();

@@ -139,7 +139,7 @@ pub(crate) use self::class::ChromeController;
 use self::class::*;
 use self::command::*;
 pub use self::cover::CoverHost;
-pub(crate) use self::cover::CoverMode;
+pub(crate) use self::cover::CoverPage;
 pub(crate) use self::instant_driver::schedule_from_env as schedule_instant_driver;
 pub(crate) use self::multi::WindowLink;
 use self::pill::*;
@@ -484,13 +484,12 @@ impl State {
         };
 
         let bounds = self.ui.root.bounds().size;
-        let mut chrome = layout::chrome_layout(
+        let chrome = layout::chrome_layout(
             bounds.width,
             bounds.height,
             &self.sidebar,
             self.window_fullscreen(),
         );
-        self.cover_lights(&mut chrome);
         let chrome = self.docked(chrome);
 
         self.sync_fullscreen();

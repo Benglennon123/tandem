@@ -87,23 +87,48 @@ pub(super) fn link_rules(
     Ok(ui)
 }
 
-// The welcome on its agents step, on a scratch Mac: `--demo welcome-agents`.
-pub(super) fn welcome_agents(
+// The welcome on one of its steps, on a scratch Mac with Arc, Chrome and Safari and
+// some history: `--demo welcome-import`, and `welcome-essentials`, `welcome-agents`
+// and `welcome-default_browser`.
+pub(super) fn welcome(
     mtm: MainThreadMarker,
     chrome: &BrowserChrome,
+    step: &str,
 ) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
+    use tandem_history::{HistoryStore, Visitor};
     use tandem_ui_mac::mac::SettingsUi;
 
     let dir = std::env::temp_dir().join("tandem-welcome-demo");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
+    for browser in [
+        tandem_import::Source::Arc,
+        tandem_import::Source::Chrome,
+        tandem_import::Source::Safari,
+    ] {
+        std::fs::create_dir_all(browser.data_dir(&dir)).context("could not make a browser")?;
+    }
+    let history = HistoryStore::open(&dir).context("could not make the demo history")?;
+    let sites = [
+        ("https://github.com/", "GitHub"),
+        ("https://mail.google.com/", "Gmail"),
+        ("https://www.notion.so/", "Notion"),
+        ("https://www.youtube.com/", "YouTube"),
+        ("https://www.figma.com/", "Figma"),
+        ("https://open.spotify.com/", "Spotify"),
+        ("https://calendar.google.com/", "Calendar"),
+        ("https://news.ycombinator.com/", "Hacker News"),
+    ];
+    for (i, (url, title)) in sites.iter().enumerate() {
+        for _ in i..sites.len() {
+            history
+                .record_visit(url, title, &Visitor::Human, std::time::SystemTime::now())
+                .context("could not write the demo history")?;
+        }
+    }
     let mut store = tandem_settings::SettingsStore::open(&dir);
     store
         .update(|s| {
-            s.welcome.resume = Some(tandem_settings::WelcomeResume {
-                step: "agents".into(),
-                essentials: Vec::new(),
-            });
+            s.welcome.resume = Some(tandem_settings::WelcomeResume { step: step.into() });
         })
         .context("could not write the demo settings")?;
     let setup = crate::connect_demo::setup(&dir)?;

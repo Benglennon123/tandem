@@ -93,7 +93,7 @@ impl State {
             .panels
             .model
             .open()
-            .filter(|_| self.has_panels() && !self.cover_open())
+            .filter(|_| self.has_panels())
             .map(|p| (f64::from(p.width), self.panels.model.mode()));
         // The agent panel takes the window's edge first, so a web panel docks
         // between it and the page, and a floating one never covers it.

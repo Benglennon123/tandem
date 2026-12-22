@@ -183,6 +183,13 @@ pub enum Event {
         /// The section that changed.
         section: &'static str,
     },
+    /// The human got past a step of the first-run welcome, or left on it.
+    WelcomeStep {
+        /// The step, from [`WELCOME_STEPS`].
+        step: &'static str,
+        /// How it ended, from [`WELCOME_ENDS`].
+        ended: &'static str,
+    },
     /// The human pressed Connect on an agent app. Never its config or a path.
     AgentSetup {
         /// The app, from [`CLIENTS`].
@@ -238,9 +245,16 @@ pub const SETUP_OUTCOMES: [&str; 6] = [
     "config_changed",
 ];
 
+/// The steps of the first-run welcome.
+pub const WELCOME_STEPS: [&str; 4] = ["import", "essentials", "agents", "default_browser"];
+
+/// How a step of the welcome can end: the human did it, moved on without it, or left
+/// the welcome there.
+pub const WELCOME_ENDS: [&str; 3] = ["done", "passed", "left"];
+
 /// Every event name, in the order of [`Event`]. A test checks each one has an
 /// example in the allowlist tests and a row in `docs/telemetry.md`.
-pub const NAMES: [&str; 31] = [
+pub const NAMES: [&str; 32] = [
     "app_started",
     "app_launched",
     "app_quit",
@@ -267,6 +281,7 @@ pub const NAMES: [&str; 31] = [
     "page_crashed",
     "page_unresponsive",
     "setting_changed",
+    "welcome_step",
     "agent_setup",
     "tailor_saved",
     "import_finished",
@@ -305,6 +320,7 @@ impl Event {
             Self::PageCrashed { .. } => "page_crashed",
             Self::PageUnresponsive { .. } => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
+            Self::WelcomeStep { .. } => "welcome_step",
             Self::AgentSetup { .. } => "agent_setup",
             Self::TailorSaved { .. } => "tailor_saved",
             Self::ImportFinished { .. } => "import_finished",
@@ -423,6 +439,7 @@ impl Event {
                 json!({ "ended": ended, "wait": wait_bucket(*wait_ms) })
             }
             Self::SettingChanged { section } => json!({ "section": section }),
+            Self::WelcomeStep { step, ended } => json!({ "step": step, "ended": ended }),
             Self::AgentSetup {
                 client,
                 outcome,

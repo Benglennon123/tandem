@@ -19,9 +19,6 @@ const BLOCKING_HINT: &str = "Turn it off for one site from its tab menu.";
 const USAGE_HINT: &str = "Never the pages you visit, what you search or what you type.";
 /// Under the crash report switch.
 const CRASH_HINT: &str = "Addresses, paths and emails are taken out first.";
-/// Under the reports in the welcome.
-const WELCOME_HINT: &str = "Never your pages, your searches or what you type. \
-     You can change this any time in Settings.";
 /// Shown when this build cannot send anything.
 const LOCAL_ONLY: &str = "This build sends nothing. Events only go to the log.";
 
@@ -34,17 +31,8 @@ pub(super) struct PrivacySection {
 }
 
 impl PrivacySection {
-    /// The settings pane's version: blocking, then the reports and their log.
+    /// Blocking, then the reports and their log, then feedback.
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
-        Self::build(cx, true)
-    }
-
-    /// The welcome's version: one card and one short line under it.
-    pub(super) fn compact(cx: &Rc<Cx>) -> Rc<Self> {
-        Self::build(cx, false)
-    }
-
-    fn build(cx: &Rc<Cx>, full: bool) -> Rc<Self> {
         let form = Form::new(cx.mtm);
         let prefs = Rc::clone(&cx.prefs);
         let blocking = switch(cx, move |on| {
@@ -58,38 +46,28 @@ impl PrivacySection {
         });
 
         let row = form.row(cx, "Block ads and trackers");
-        if full {
-            row.set_hint(BLOCKING_HINT);
-            form.caption(cx, "Reports");
-        }
+        row.set_hint(BLOCKING_HINT);
+        form.caption(cx, "Reports");
         row.control(&blocking);
         let row = form.row(cx, "Share anonymous usage");
-        if full {
-            row.set_hint(USAGE_HINT);
-        }
+        row.set_hint(USAGE_HINT);
         row.control(&usage);
         let row = form.row(cx, "Send crash reports");
-        if full {
-            row.set_hint(CRASH_HINT);
-        }
+        row.set_hint(CRASH_HINT);
         row.control(&crashes);
-        if full {
-            let log = tandem_telemetry::log_path(&cx.profile);
-            let row = form.row(cx, "What was sent");
-            row.control(&cx.button("Show", move || reveal(&log)));
-            if !tandem_telemetry::build_sends() {
-                form.note(cx, LOCAL_ONLY);
-            }
-            form.caption(cx, "Feedback");
-            let row = form.row(cx, feedback::TITLE);
-            row.set_hint(feedback::SETTINGS_HINT);
-            let mtm = cx.mtm;
-            row.control(&cx.button(feedback::SETTINGS_BUTTON, move || {
-                crate::mac::show_feedback(mtm);
-            }));
-        } else {
-            form.note(cx, WELCOME_HINT);
+        let log = tandem_telemetry::log_path(&cx.profile);
+        let row = form.row(cx, "What was sent");
+        row.control(&cx.button("Show", move || reveal(&log)));
+        if !tandem_telemetry::build_sends() {
+            form.note(cx, LOCAL_ONLY);
         }
+        form.caption(cx, "Feedback");
+        let row = form.row(cx, feedback::TITLE);
+        row.set_hint(feedback::SETTINGS_HINT);
+        let mtm = cx.mtm;
+        row.control(&cx.button(feedback::SETTINGS_BUTTON, move || {
+            crate::mac::show_feedback(mtm);
+        }));
 
         let this = Rc::new(Self {
             cx: Rc::clone(cx),

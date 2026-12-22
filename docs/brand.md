@@ -160,7 +160,7 @@ With Increase Contrast on in System Settings, the quiet tokens step up, so secon
 | `heading` | 20 / 26 | 500 | Settings sections, and the command bar input at 400 |
 | `name` | 22 / 28 | 400 | An agent's name at the top of its panel, serif |
 | `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
-| `hero` | 56 / 64 | 400 | The first-run welcome's titles, serif. Only there |
+| `hero` | 44 / 50 | 400 | The first-run welcome's titles, serif. Only there |
 
 Use two weights at most in one view. Use sentence case everywhere. Group headers may use `caption` in sentence case with ink-3, never all caps.
 
@@ -661,22 +661,24 @@ Small pages beside the page, such as a chat, music or notes, opened from icons i
 
 ## Welcome
 
-The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.
+The first launch opens on a welcome on the page sheet, with the sidebar out beside it. What you pick lands in the sidebar as you pick it, so tandem builds itself while you watch. It is the one place for big type.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `welcome-column` | 640 pt | The widest the welcome's column grows. It sits centred, 48 pt from the window edges at least |
-| `welcome-progress` | 2 pt | The progress track in `rule` and the bar in `ink` that fills it |
+| `welcome-column` | `settings-body` | The width of the welcome's column. It sits centred on the sheet, 48 pt from its top and bottom at least |
 | `welcome-shift` | 24 pt | How far a new step slides as it fades in |
 | `welcome-button` | 40 pt | The height of the welcome's buttons |
 
-- The welcome sits on `paper`. Titles are `hero` in the serif, `ink`. The line under each is `heading` size at 400, `ink-2`.
-- The top row shows "2 of 4" in `caption` `ink-2` and "Skip setup" in `ink-2` at the right. The progress track runs under it, the width of the column.
+- It has four steps at most, one decision each: import, Essentials, agents, default browser. A step with nothing to decide is left out. Search and site permissions are not here. They have good defaults or are asked for when a site needs them.
+- The welcome sits on `sheet`, like any page. Titles are `hero` in the serif, `ink`. The line under each is `title` size at 400, `ink-2`.
 - The title rests at the same height on every step, so only the body changes.
-- "Continue" is filled with `ink`, its words in `sheet`. "Back" and "Skip setup" are quiet words in `ink-2`. It is all yours, so never the accent.
-- Return moves on. Escape skips.
-- A new step fades in over `base` and slides `welcome-shift` the way you went, in the same frame as the press. The bar runs to its new length over 240 ms, ease out. Reduce Motion keeps a `fast` fade and nothing moves.
-- The welcome fades in over `fast` and out over `base`, ease in.
+- The browsers to import from sit in a card, the default one first, with "Your default" beside its name in `small` `ink-2`. Under it, one line of `small` checkboxes for blocking and the two reports, always in view.
+- An Essential joins the sidebar's grid the moment it is picked and leaves when it is unpicked. Imported folders and favorites arrive the same way. Rows and tiles come in as they always do.
+- The agents step adds nothing to the sidebar by itself. An agent's first tab does, in the accent, when it is really working.
+- The foot shows "2 of 4" in `caption` `ink-2`, then "Back" in quiet words, or "Skip setup" on the first step. At the right sits the way on. It is filled with `ink`, its words in `sheet`, only when it does the step or the step is done. Moving on without it is quiet words in `ink-2`, such as "Start fresh", "Later" or "Not now". It is all yours, so never the accent.
+- Return presses the filled button and does nothing when there is none. Escape leaves. So does opening any tab. Leaving keeps what was picked.
+- A new step fades in over `base` and slides `welcome-shift` the way you went, in the same frame as the press. Reduce Motion keeps a `fast` fade and nothing moves.
+- The welcome fades in over `fast` and out over `base`, ease in. With no page open, the command bar opens after it.
 
 ## Settings
 
