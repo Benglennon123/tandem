@@ -318,6 +318,12 @@ scroll-bench *ARGS:
 mem-day *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --day {{ARGS}}
 
+# Hang the GPU process's compositor thread in a background run and check that Chromium
+# replaces the process (CEF patch 0024). Takes about a minute. Build first with
+# `just bundle-shell`. --off checks that the hang stays without the watchdog.
+gpu-hang-check *ARGS:
+    python3 scripts/check/gpu-hang-check.py {{ARGS}}
+
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
