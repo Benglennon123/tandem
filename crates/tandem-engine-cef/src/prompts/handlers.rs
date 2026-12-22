@@ -5,8 +5,8 @@ use cef::*;
 use tandem_core::SitePermission;
 
 use super::{
-    Callback, NewPrompt, OwnerSlot, PENDING, PromptKind, Save, grant_after_system, host_for,
-    owner_of, present, split, withdraw,
+    Callback, First, NewPrompt, OwnerSlot, PENDING, PromptKind, Save, ask_system, first_for,
+    grant_after_system, host_for, owner_of, present, split, withdraw,
 };
 use crate::site::{self, Dialog};
 use tandem_session::origin_of;
@@ -184,6 +184,34 @@ wrap_permission_handler! {
                 }
                 return 1;
             }
+            // A page with part of it allowed already keeps to the card, which grants both.
+            let first = if granted == 0 {
+                first_for(&installed, browser, origin.as_deref(), &ask)
+            } else {
+                First::Card
+            };
+            match first {
+                First::Card => {}
+                First::Refuse => {
+                    callback.cancel();
+                    return 1;
+                }
+                First::System => {
+                    let callback = callback.clone();
+                    ask_system(&installed, origin, &ask, move |allowed| {
+                        let bits = asked_for
+                            .iter()
+                            .filter(|(p, _)| allowed.contains(p))
+                            .fold(0, |acc, (_, b)| acc | b);
+                        if bits == 0 {
+                            callback.cancel();
+                        } else {
+                            callback.cont(bits);
+                        }
+                    });
+                    return 1;
+                }
+            }
             present(
                 &installed,
                 NewPrompt {
@@ -255,6 +283,31 @@ wrap_permission_handler! {
                     callback.cont(PermissionRequestResult::DENY);
                 }
                 return 1;
+            }
+            // Every part must be up to the system. Anything else keeps to the card.
+            let first = if ask.len() == permissions.len() {
+                first_for(&installed, browser, origin.as_deref(), &ask)
+            } else {
+                First::Card
+            };
+            match first {
+                First::Card => {}
+                First::Refuse => {
+                    callback.cont(PermissionRequestResult::DISMISS);
+                    return 1;
+                }
+                First::System => {
+                    let callback = callback.clone();
+                    ask_system(&installed, origin, &ask, move |allowed| {
+                        // No is no answer to remember for the site, so it may ask again.
+                        callback.cont(if allowed.len() == permissions.len() {
+                            PermissionRequestResult::ACCEPT
+                        } else {
+                            PermissionRequestResult::DISMISS
+                        });
+                    });
+                    return 1;
+                }
             }
             present(
                 &installed,

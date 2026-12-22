@@ -20,6 +20,8 @@ use tracing_subscriber::util::SubscriberInitExt as _;
 use tracing_subscriber::{EnvFilter, Layer as _};
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod access_first;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod access_off;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod account;

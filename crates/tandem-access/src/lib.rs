@@ -15,7 +15,7 @@
 mod system;
 
 #[cfg(target_os = "macos")]
-pub use system::{ask, check};
+pub use system::{ask, asking, check, now};
 
 /// Something tandem asks macOS for, in the order Settings asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

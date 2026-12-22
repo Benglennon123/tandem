@@ -150,6 +150,17 @@ pub struct WebNotification {
     pub tag: String,
 }
 
+/// Who answers first when a site asks for something the human has not decided.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum First {
+    /// tandem's own prompt over the page.
+    Card,
+    /// The system's prompt. A yes there counts for this site, so no card shows.
+    System,
+    /// Nobody. The system keeps it from tandem, and the host has said so.
+    Refuse,
+}
+
 /// Draws prompts for the human. The app implements it. Called on the UI thread.
 pub trait PromptHost {
     /// Shows a prompt over its tab. Answer it with [`Prompt::reply`].
@@ -158,6 +169,18 @@ pub trait PromptHost {
     fn dismiss(&self, id: PromptId);
     /// Posts a web notification to the system.
     fn notify(&self, notification: WebNotification);
+    /// Who answers when the page of `browser` asks for `asked`. `same_origin` is true
+    /// when the asking frame has the page's own origin.
+    fn first(&self, browser: i32, same_origin: bool, asked: &[SitePermission]) -> First {
+        let _ = (browser, same_origin, asked);
+        First::Card
+    }
+    /// Has the system ask for `asked`, then calls `done` on the UI thread with the ones
+    /// it allowed. Called only after [`First::System`].
+    fn ask_system(&self, asked: &[SitePermission], done: Box<dyn FnOnce(Vec<SitePermission>)>) {
+        let _ = asked;
+        done(Vec::new());
+    }
     /// Makes sure the system has been asked for the devices behind `permissions`,
     /// then calls `done` on the UI thread. tandem calls it before it grants a site
     /// in `browser` any of them, from a click or a saved decision.
@@ -165,6 +188,46 @@ pub trait PromptHost {
         let _ = (browser, permissions);
         done();
     }
+}
+
+/// Who answers when a frame at `origin` in `browser` asks for `asked`.
+fn first_for(
+    installed: &Installed,
+    browser: &Browser,
+    origin: Option<&str>,
+    asked: &[SitePermission],
+) -> First {
+    let page = browser
+        .main_frame()
+        .and_then(|f| origin_of(&CefString::from(&f.url()).to_string()));
+    let same_origin = origin.is_some() && origin == page.as_deref();
+    installed
+        .host
+        .first(browser.identifier(), same_origin, asked)
+}
+
+/// Has the system ask for `asked` and saves what it allowed for `origin`, then calls
+/// `done` with that. A no is not saved: it was about tandem, not the site.
+fn ask_system(
+    installed: &Installed,
+    origin: Option<String>,
+    asked: &[SitePermission],
+    done: impl FnOnce(Vec<SitePermission>) + 'static,
+) {
+    let store = installed.store.clone();
+    let save = move |allowed: Vec<SitePermission>| {
+        if let Some(origin) = origin.filter(|_| !allowed.is_empty()) {
+            let permissions = allowed.clone();
+            Save {
+                store,
+                origin,
+                permissions,
+            }
+            .apply(true);
+        }
+        done(allowed);
+    };
+    installed.host.ask_system(asked, Box::new(save));
 }
 
 /// Runs `grant` once the host has asked the system for `permissions`, or at once

@@ -12,12 +12,14 @@ use std::sync::{Arc, OnceLock};
 use objc2::MainThreadMarker;
 use tandem_access::Access;
 use tandem_core::SitePermission;
-use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
+use tandem_engine_cef::prompts::{
+    self, First, Prompt, PromptHost, PromptId, PromptKind, WebNotification,
+};
 use tandem_session::SitePermissions;
 use tandem_ui_mac::mac::{Choice, ChooserSpec, PromptField, PromptRow, PromptSpec, TabPrompt};
 use tandem_ui_mac::model::access_off::tells;
 
-use crate::{access_off, chrome, notifications, passkeys};
+use crate::{access_first, access_off, chrome, notifications, passkeys};
 
 thread_local! {
     /// Prompts on screen, with the browser each belongs to.
@@ -54,6 +56,7 @@ pub(crate) fn store() -> Arc<SitePermissions> {
 /// Installs the host. Call on the main thread from CEF's ready hook, before any tab.
 pub(crate) fn install() {
     prompts::install(Rc::new(Host), store());
+    access_first::warm();
 }
 
 /// Gives keyboard focus to the open prompt of a browser, if it has one.
@@ -72,12 +75,7 @@ pub(crate) fn focus(browser: i32) -> bool {
 fn system_access(permissions: &[SitePermission]) -> Vec<Access> {
     permissions
         .iter()
-        .filter_map(|p| match p {
-            SitePermission::Camera => Some(Access::Camera),
-            SitePermission::Microphone => Some(Access::Microphone),
-            SitePermission::Location => Some(Access::Location),
-            _ => None,
-        })
+        .filter_map(|p| access_first::access_of(*p))
         .collect()
 }
 
@@ -208,6 +206,14 @@ impl PromptHost for Host {
 
     fn notify(&self, notification: WebNotification) {
         notifications::post(&notification);
+    }
+
+    fn first(&self, browser: i32, same_origin: bool, asked: &[SitePermission]) -> First {
+        access_first::who(browser, same_origin, asked)
+    }
+
+    fn ask_system(&self, asked: &[SitePermission], done: Box<dyn FnOnce(Vec<SitePermission>)>) {
+        access_first::ask(asked.to_vec(), Vec::new(), done);
     }
 
     fn before_grant(&self, browser: i32, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
