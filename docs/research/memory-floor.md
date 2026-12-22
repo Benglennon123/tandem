@@ -177,6 +177,8 @@ Next: follow the GPU process after a video tab unloads, and see whether a relief
 
 This is the part people choose. Everyday renderer medians: 147 MB for a code host, 268 MB for search, about 420 MB for a chat app and 465 MB for a video site. Relief barely moves a renderer, and only unloading frees its script heap and DOM. Any win here is per site, from blocking, video release and decode limits.
 
+While the human is away, the page in front need not stay loaded. `TANDEM_AWAY_UNLOAD_MINUTES` unloads it, off by default. A replay of real use puts the saving near 126 MB off the mean total at 30 minutes, at most. See [unloading the page in front while away](../performance.md#unloading-the-page-in-front-while-away-december-22-2026).
+
 ## Working target
 
 About 300 MB in quiet use with a light page in front, whatever the tab count, from 407 MB today. The first three items make up nearly all of it. The typical total would fall from about 590 MB toward 450 MB, with the page in front setting the rest.

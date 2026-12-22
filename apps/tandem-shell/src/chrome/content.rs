@@ -114,6 +114,12 @@ impl CefContent {
         }
     }
 
+    /// True when the tab's page said it holds no unsent input.
+    fn is_quiet(&self, tab: TabId) -> bool {
+        let pages = self.pages.borrow();
+        pages.get(&tab).and_then(|page| page.holds_input()) == Some(false)
+    }
+
     /// Lets go of everything that served a tab's page, but not its browser.
     fn detach_page(&self, tab: TabId) {
         lock(&self.shown).remove(&tab);
@@ -607,10 +613,34 @@ impl ContentSource for CefContent {
         }
         // Private windows close their browsers, so nothing outlives the session.
         let keep = reason != UnloadReason::Profile && !self.kind.is_private();
-        if keep && self.set_page_aside(tab) {
+        let view = crate::veils::view_of(tab);
+        if reason == UnloadReason::Away {
+            // Chromium discards only a hidden page, and this one may be in front.
+            self.with_page(tab, |page| page.set_hidden(true));
+        }
+        if !(keep && self.set_page_aside(tab)) {
+            self.drop_page(tab);
+        }
+        if reason == UnloadReason::Away
+            && let Some(view) = view.filter(|v| v.window().is_some())
+        {
+            crate::veils::rest(tab, &view);
+        }
+    }
+
+    fn ask_before_unload(&mut self, tab: TabId) {
+        crate::last_frames::forget(tab);
+        if self.kind.is_private() {
             return;
         }
-        self.drop_page(tab);
+        if let Some(page) = self.pages.borrow().get(&tab) {
+            page.with_live(LiveBrowser::ask_place);
+            page.capture_shown(move |frame| {
+                if let Some(frame) = frame {
+                    crate::last_frames::keep(tab, frame.jpeg, &frame.url);
+                }
+            });
+        }
     }
 
     fn tab_shown(&mut self, tab: TabId) {
@@ -652,6 +682,8 @@ impl ContentSource for CefContent {
         // Private windows keep no picture of their pages.
         if !self.kind.is_private() {
             if let Some(page) = self.pages.borrow().get(&tab) {
+                // One may be left from `ask_before_unload`.
+                crate::last_frames::forget(tab);
                 page.with_live(LiveBrowser::ask_place);
                 // Keep the frame on screen now, in case the tab unloads.
                 let (shown, again) = (Arc::clone(&self.shown), Arc::clone(&self.shown));
@@ -799,14 +831,14 @@ impl ContentSource for CefContent {
     fn must_stay_live(&self, tab: TabId) -> bool {
         // A page that did not answer may hold anything, and one with no picture
         // would come back to the sheet.
-        let quiet = self
-            .pages
-            .borrow()
-            .get(&tab)
-            .and_then(|page| page.holds_input())
-            == Some(false);
         let picture = crate::last_frames::has(tab) || crate::picture_book::has_tab_picture(tab);
-        !quiet || !picture
+        !self.is_quiet(tab) || !picture
+    }
+
+    fn holds_work(&self, tab: TabId) -> bool {
+        // A private tab would lose its history, and a page that did not answer may
+        // hold anything.
+        self.kind.is_private() || crate::devtools::is_open(tab) || !self.is_quiet(tab)
     }
 
     fn site_blocking(&self, tab: &Tab) -> Option<bool> {

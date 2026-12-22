@@ -294,11 +294,11 @@ pub(crate) fn start_unloader() {
                 }
                 let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
-                        let mut idle = 0;
-                        windows.each(|chrome| idle += chrome.unload_idle_tabs());
+                        let unloaded = unload_idle(&windows);
                         let squeezed = pressure::relieve(&windows, squeeze.as_ref());
-                        live::after_unload([idle, squeezed]);
+                        live::after_unload(unloaded, squeezed);
                         crate::last_frames::expire();
+                        crate::veils::expire_resting();
                         crate::picture_book::expire();
                         crate::ghost_history::expire();
                         live::check(&windows);
@@ -321,6 +321,14 @@ pub(crate) fn start_unloader() {
     }
 }
 
+/// Unloads the tabs due in every window, for the human's time away too.
+fn unload_idle(windows: &BrowserWindows) -> tandem_ui_mac::model::Unloaded {
+    let active = relief::is_active();
+    let mut unloaded = tandem_ui_mac::model::Unloaded::default();
+    windows.each(|chrome| unloaded += chrome.unload_idle_tabs(active));
+    unloaded
+}
+
 /// How often to look for quiet tabs with `TANDEM_ONE_LIVE_PAGE`. A tab may unload
 /// up to this long after its 120 s.
 const SOON_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
@@ -337,9 +345,7 @@ fn start_soon_unloader() {
                 std::thread::sleep(every);
                 let posted = post_to_ui(|| {
                     if let Some(windows) = windows() {
-                        let mut idle = 0;
-                        windows.each(|chrome| idle += chrome.unload_idle_tabs());
-                        live::after_unload([idle, 0]);
+                        live::after_unload(unload_idle(&windows), 0);
                     }
                 });
                 if !posted {

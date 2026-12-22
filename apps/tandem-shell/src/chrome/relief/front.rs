@@ -28,6 +28,11 @@ fn epoch() -> Instant {
     *EPOCH.get_or_init(Instant::now)
 }
 
+/// Seconds since the shell started.
+pub(super) fn since_start() -> f64 {
+    epoch().elapsed().as_secs_f64()
+}
+
 /// Milliseconds after [`epoch`] of the last page load change or tab switch.
 static LAST_ACTIVITY_MS: AtomicU64 = AtomicU64::new(0);
 
@@ -56,10 +61,10 @@ fn parse_secs(value: Option<&str>) -> Option<f64> {
 
 /// Starts the timer when the flag is on.
 pub(crate) fn start() {
+    epoch();
     let Some(after) = quiet_secs() else {
         return;
     };
-    epoch();
     let spawned = std::thread::Builder::new()
         .name("tandem-front-relief".to_owned())
         .spawn(move || {

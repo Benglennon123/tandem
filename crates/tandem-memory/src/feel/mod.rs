@@ -37,11 +37,16 @@ pub enum Reason {
     Idle,
     /// Among the largest hidden tabs while macOS reported memory pressure.
     Pressure,
+    /// The human was away from tandem past `TANDEM_AWAY_UNLOAD_MINUTES`.
+    Away,
 }
 
 impl Reason {
-    /// Both reasons, in the order reports show them.
-    pub const ALL: [Reason; 2] = [Reason::Idle, Reason::Pressure];
+    /// How many reasons there are, the length of a per-reason array.
+    pub const COUNT: usize = 3;
+
+    /// Every reason, in the order reports show them.
+    pub const ALL: [Reason; Reason::COUNT] = [Reason::Idle, Reason::Pressure, Reason::Away];
 
     /// The reason's slot in a per-reason array.
     #[must_use]
@@ -49,6 +54,7 @@ impl Reason {
         match self {
             Reason::Idle => 0,
             Reason::Pressure => 1,
+            Reason::Away => 2,
         }
     }
 
@@ -58,6 +64,7 @@ impl Reason {
         match self {
             Reason::Idle => "idle",
             Reason::Pressure => "pressure",
+            Reason::Away => "away",
         }
     }
 }
@@ -224,11 +231,11 @@ pub fn take_totals() -> Totals {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Totals {
     /// Tabs unloaded, by [`Reason::index`].
-    pub unloads: [u64; 2],
+    pub unloads: [u64; Reason::COUNT],
     /// Megabytes those unloads freed, by reason.
-    pub freed_mb: [i64; 2],
+    pub freed_mb: [i64; Reason::COUNT],
     /// Returns to unloaded tabs, by reason.
-    pub returns: [u64; 2],
+    pub returns: [u64; Reason::COUNT],
     /// Each return's wait until the load ended, in milliseconds.
     pub return_ms: Vec<u64>,
     /// Tab switches to a tab shown before.
@@ -257,9 +264,9 @@ impl Default for Totals {
 impl Totals {
     const fn new() -> Self {
         Self {
-            unloads: [0; 2],
-            freed_mb: [0; 2],
-            returns: [0; 2],
+            unloads: [0; Reason::COUNT],
+            freed_mb: [0; Reason::COUNT],
+            returns: [0; Reason::COUNT],
             return_ms: Vec::new(),
             switches: 0,
             steps: 0,
@@ -321,8 +328,8 @@ impl Totals {
     /// True when nothing worth sending happened.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.unloads == [0; 2]
-            && self.returns == [0; 2]
+        self.unloads == [0; Reason::COUNT]
+            && self.returns == [0; Reason::COUNT]
             && self.steps == 0
             && self.switches == 0
             && self.warn_minutes == 0
@@ -383,8 +390,8 @@ mod tests {
             commit_ms: 200,
             done_ms: 700,
         });
-        assert_eq!(t.unloads, [3, 1]);
-        assert_eq!(t.freed_mb, [300, 150]);
+        assert_eq!(t.unloads, [3, 1, 0]);
+        assert_eq!(t.freed_mb, [300, 150, 0]);
         assert_eq!((t.steps, t.step_miss_ms.clone()), (2, vec![700]));
 
         let page = 16 << 10;

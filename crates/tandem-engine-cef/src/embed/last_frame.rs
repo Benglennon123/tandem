@@ -69,7 +69,7 @@ impl super::EmbeddedBrowser {
     ) {
         capture(
             self.handle(),
-            false,
+            Want::Frame,
             move |live| {
                 if still_hidden() {
                     live.set_hidden(true);
@@ -77,6 +77,14 @@ impl super::EmbeddedBrowser {
             },
             done,
         );
+    }
+
+    /// Captures the page as [`Self::hide_after_capture`] does and leaves it shown.
+    /// It also asks whether the page holds unsent input, see [`Self::holds_input`],
+    /// even one that said `no-store`, which gives no frame. For a page nobody can
+    /// see that may unload.
+    pub fn capture_shown(&self, done: impl FnOnce(Option<PageFrame>) + Send + 'static) {
+        capture(self.handle(), Want::Input, |_| {}, done);
     }
 }
 
@@ -86,16 +94,26 @@ impl BrowserHandle {
     /// scrolled to the top, and leaves it shown. For a page the human may open
     /// again. Calls `done` on the UI thread.
     pub fn capture_at_top(&self, done: impl FnOnce(Option<PageFrame>) + Send + 'static) {
-        capture(self.clone(), true, |_| {}, done);
+        capture(self.clone(), Want::TopFrame, |_| {}, done);
     }
 }
 
+/// What a capture is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Want {
+    /// The frame, wherever the page is scrolled.
+    Frame,
+    /// The frame, only if the page is scrolled to the top.
+    TopFrame,
+    /// Whether the page holds unsent input, and the frame if it may be kept.
+    Input,
+}
+
 /// Captures `handle`'s page on a thread of its own, then runs `then` on the
-/// live browser and `done` with the frame, both on the UI thread. With
-/// `top_only`, a page scrolled away from the top is not captured.
+/// live browser and `done` with the frame, both on the UI thread.
 fn capture(
     handle: BrowserHandle,
-    top_only: bool,
+    want: Want,
     then: impl FnOnce(&super::LiveBrowser) + Send + 'static,
     done: impl FnOnce(Option<PageFrame>) + Send + 'static,
 ) {
@@ -124,7 +142,7 @@ fn capture(
             }));
         });
     };
-    if owned || no_store {
+    if owned || (no_store && want != Want::Input) {
         finish(handle, None);
         return;
     }
@@ -136,7 +154,7 @@ fn capture(
                 .build();
             let taken = runtime.ok().and_then(|rt| {
                 rt.block_on(async {
-                    tokio::time::timeout(TIMEOUT, capture_now(handle.clone(), top_only))
+                    tokio::time::timeout(TIMEOUT, capture_now(handle.clone(), want, no_store))
                         .await
                         .ok()
                         .flatten()
@@ -150,9 +168,9 @@ fn capture(
     }
 }
 
-async fn capture_now(handle: BrowserHandle, top_only: bool) -> Option<Taken> {
+async fn capture_now(handle: BrowserHandle, want: Want, no_store: bool) -> Option<Taken> {
     let check = frame_check::ask(&handle).await?;
-    if top_only && !check.at_top {
+    if no_store || (want == Want::TopFrame && !check.at_top) {
         return None;
     }
     if check.secret {

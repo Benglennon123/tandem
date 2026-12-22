@@ -54,6 +54,11 @@ impl Pip {
         self.model.in_call(tab)
     }
 
+    /// The tab whose page floats now.
+    pub(super) fn floating(&self) -> Option<TabId> {
+        self.model.tab()
+    }
+
     /// The floating window, whatever it holds.
     fn shell(&self) -> Option<&Shell> {
         let document = self.document.as_ref().map(|d| &d.shell);
@@ -88,7 +93,7 @@ impl State {
 
     /// The tab whose video floats now.
     pub(crate) fn pip_tab(&self) -> Option<TabId> {
-        self.pip.model.tab()
+        self.pip.floating()
     }
 
     /// A tab's page reported picture in picture news.

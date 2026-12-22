@@ -725,7 +725,7 @@ Record what you see in the findings below.
 
 People do not feel megabytes. They feel a tab loading again when they come back to it, a wait after going back, and the Mac slowing down. tandem counts all three, so memory and responsiveness can be weighed with numbers. `tandem_memory::feel` holds the logic, with tests.
 
-- A return is the human selecting a tab that unloaded. `feel::Returns` follows the tab from leaving the screen, through its unload, to the new page committing and finishing its load. Each logs at debug as `what=tab return` with `reason` (`idle` or `pressure`), `away_s`, the time off screen, `unloaded_s`, `commit_ms` and `done_ms`, both counted from the selection.
+- A return is the human selecting a tab that unloaded. `feel::Returns` follows the tab from leaving the screen, through its unload, to the new page committing and finishing its load. Each logs at debug as `what=tab return` with `reason` (`idle`, `pressure` or `away`), `away_s`, the time off screen, `unloaded_s`, `commit_ms` and `done_ms`, both counted from the selection.
 - A step is a back or forward navigation. A page restored from the back/forward cache makes no request, so the engine tells the two apart by whether `on_before_browse` saw a back or forward request (`tandem_engine_cef::history_step`). Each logs at debug as `what=history step` with `cached`, `commit_ms` and `done_ms`, counted from asking. Steps a page takes itself, such as `history.back()`, count only when they miss.
 - A switch is selecting a tab shown before. Opening a tab is not one.
 - An unload's saving is the memory of the renderers that exited in the 5 seconds after it. The total moves with everything else the browser does meanwhile, so it is not used. GPU memory the tab held is left out, so the saving reads low.
@@ -733,7 +733,7 @@ People do not feel megabytes. They feel a tab loading again when they come back 
 
 Returns, steps and unloads go to the memory history as lines of their own, tagged `kind`, in the same day files as the samples. The sample carries the switch count since launch and the Mac's reading. Private windows are left out. `just mem-history` ends each app's summary with what the savings cost:
 
-- For each reason, idle and pressure: tabs unloaded, the memory that freed, returns, unloads nobody came back to in the span, and the median commit and load wait on a return, with the 90th percentile and the median time away.
+- For each reason, idle, pressure and away: tabs unloaded, the memory that freed, returns, unloads nobody came back to in the span, and the median commit and load wait on a return, with the 90th percentile and the median time away.
 - Reloads per hour tandem ran, and per active hour, an hour with at least one tab switch.
 - The share of tab switches that came back to an unloaded tab.
 - Back and forward steps, the share the cache missed and the wait on those.
@@ -755,6 +755,7 @@ just mem-day --day-squeeze 60 --variant late= --variant-env late=TANDEM_BENCH_PR
 
 - The day is a script written from a seed (`membench/day/script.rs`), so every variant gets the same one. Eight tabs open in the first hour, more through the day up to 25, from the session fixtures. Most switches go back to the last few tabs and some to tabs left hours ago, one over the rank of how recently each was shown. A tab reads one to three pages on and often goes back one to four. Old tabs close now and then, and breaks run from five minutes to an hour.
 - `TANDEM_BENCH_DAY` names the script and `chrome::bench_day` runs it inside tandem, switching tabs as clicking a row does. `TANDEM_BENCH_TIME_SCALE` speeds the day up, 30 times by default: script waits, the unload time, the wait under pressure and the unload check all divide by it.
+- A `return` step brings the page in front back as if the human came back to the window. `TANDEM_AWAY_UNLOAD_MINUTES` is in day time too.
 - `TANDEM_BENCH_UNLOAD_AFTER_SECS`, `TANDEM_BENCH_PRESSURE_AFTER_SECS` and `TANDEM_BENCH_PRESSURE_MIN_MB` tune unloading for a variant, in day time. `--day-squeeze MIN` pretends warning pressure for that long from the middle of the day.
 - The table shows the mean and 95th percentile of the total over the day, unloads, the memory they freed, returns per run and per day hour, the wait on each, back steps and how many the cache missed. Results go to `target/membench/day/`.
 
@@ -1830,6 +1831,64 @@ What it shows:
 - Keeping the tabs switched to most often live (a `TANDEM_KEEP_FREQUENT_TABS` prototype, counts that halve every 30 minutes) gave back exactly the old rule's memory and returns. The day picks tabs by how recently each was shown, so frequency adds nothing over the tab left last. Not kept. Real history may differ.
 
 Recommendation: keep the shipped rules. A shorter 10 minute rule saves memory only by reloading the tab people come back to most.
+
+#### Unloading the page in front while away, December 22 2026
+
+The tab in front and the tab left last stay live, so they are most of what is left while the human works in other apps. `TANDEM_AWAY_UNLOAD_MINUTES` unloads both once tandem has been inactive that long. Off by default. How it decides is in [architecture](architecture/chrome.md#idle-tabs).
+
+Six fixture pages, one release bundle, window minimized, tabs unloading 3 minutes after they leave the screen, away time 30 s, 3 runs each, medians with the range:
+
+| | Flag off | Flag on | Difference |
+| --- | --- | --- | --- |
+| After 2 minutes, the tab left last still loaded | 559 MB (557 to 564) | 196 MB (194 to 201) | -363 MB, -65% |
+| After 4 minutes, only the front page loaded | 264 MB (263 to 268) | 196 MB (194 to 200) | -68 MB, -26% |
+
+| Role after 4 minutes | Flag off | Flag on |
+| --- | --- | --- |
+| Browser | 97 MB | 99 MB |
+| Renderers | 40 MB | 11 MB |
+| GPU | 109 MB | 67 MB |
+| Utility | 19 MB | 19 MB |
+
+The front fixture is a light page. The peak did not change.
+
+Real sites, one run and up to three trips away each, window minimized, away time 30 s. Totals just before the unload and 5 s after. Waits count from the window coming back to the page committing and finishing:
+
+| Front page | Before | After | Commit | Done |
+| --- | --- | --- | --- | --- |
+| Video page | 560 to 617 MB | 259 to 292 MB | 72 to 87 ms | 835 to 1117 ms |
+| Video site's home | 418 to 430 MB | 187 to 210 MB | 117 to 145 ms | 569 to 674 ms |
+| News front page | 319 to 605 MB | 182 to 213 MB | 42 to 47 ms | 241 to 250 ms |
+| Code host repository | 297 to 342 MB | 175 to 217 MB | 43 to 451 ms | 175 to 601 ms |
+| Search results | 327 to 361 MB | 228 to 321 MB | 29 to 44 ms | 83 to 121 ms |
+| Link list | 206 to 232 MB | 160 to 192 MB | 44 to 46 ms | 61 to 64 ms |
+| Encyclopedia article | Never unloaded | | | |
+
+- The last frame goes up when the window comes back, 12 to 44 ms of main thread work as a rule, 167 ms at worst. The live page then takes over.
+- A `no-store` page, such as the video site, keeps no picture. It comes back to a blank sheet for 0.5 to 0.8 s.
+- These returns came 20 to 40 s after the unload, with a warm HTTP cache and server. Real ones come much later and will be slower.
+- On two fixture pages, history and scroll came back. After the return, stepping to the first history entry and forward again over DevTools landed on the right pages at their scroll positions, as with the flag off. The step back loaded its page again, since the back/forward cache goes with the page. The Back button itself was not tested: the script's Back command did nothing with the flag on or off.
+- The encyclopedia article stayed loaded on every trip. Its picture was kept, so the unsent input check is the likely cause. Not proven. The 120 s rule shares that check.
+- The search page's first reading was taken before its renderer had gone.
+
+The rule replayed over the everyday memory history, December 16 to 21 2026, 5.9 days and 24 stretches in the background:
+
+| Away time | Samples with the page unloaded | Returns to an unloaded page a day | Off the mean total |
+| --- | --- | --- | --- |
+| 15 minutes | 95% | 1.5 | 130 MB |
+| 30 minutes | 94% | 0.7 | 126 MB |
+| 60 minutes | 92% | 0.7 | 123 MB |
+| 120 minutes | 89% | 0.5 | 119 MB |
+
+The mean total was 582 MB. At 30 minutes the median falls from 531 to 381 MB. Most of the time away sits in a few very long stretches, so the limit hardly matters to the saving.
+
+Limits of the replay:
+
+- The history does not say whether the window was in sight. A window left visible beside another app keeps its page, so the real saving is smaller. How much is unknown.
+- Uncovering the window or waking the display also brings the page back, so returns read low. Visits under a minute are missed too.
+- It cannot tell a pinned tab, an Essential or a page with unsent input, which stay loaded.
+- It counts only the front page's renderer. GPU memory comes on top.
+- One person, six days, four returns at 30 minutes.
 
 ### Agent responsiveness
 

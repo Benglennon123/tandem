@@ -24,12 +24,12 @@ use crate::schedule::Schedule;
 /// What one run's tandem kept of its day: unloads, returns and steps.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct DayFeel {
-    /// Tabs unloaded, idle then under pressure.
-    pub(crate) unloads: [u64; 2],
-    /// Megabytes those unloads freed, idle then under pressure.
-    pub(crate) freed_mb: [i64; 2],
-    /// Returns to an unloaded tab, idle then under pressure.
-    pub(crate) returns: [u64; 2],
+    /// Tabs unloaded, by [`Reason::index`].
+    pub(crate) unloads: [u64; Reason::COUNT],
+    /// Megabytes those unloads freed, by [`Reason::index`].
+    pub(crate) freed_mb: [i64; Reason::COUNT],
+    /// Returns to an unloaded tab, by [`Reason::index`].
+    pub(crate) returns: [u64; Reason::COUNT],
     /// Each return's wait until the load ended, in milliseconds.
     pub(crate) return_ms: Vec<u64>,
     /// Each return's wait until the page committed, in milliseconds.
@@ -103,12 +103,12 @@ struct DaySummary {
     p95: u64,
     /// Median over runs of each run's peak, in bytes.
     peak: u64,
-    /// Per run, on average: unloads idle and under pressure.
-    unloads: [f64; 2],
-    /// Per run, on average: megabytes freed idle and under pressure.
-    freed_mb: [f64; 2],
-    /// Per run, on average: returns idle and under pressure.
-    returns: [f64; 2],
+    /// Per run, on average: unloads, by [`Reason::index`].
+    unloads: [f64; Reason::COUNT],
+    /// Per run, on average: megabytes freed, by [`Reason::index`].
+    freed_mb: [f64; Reason::COUNT],
+    /// Per run, on average: returns, by [`Reason::index`].
+    returns: [f64; Reason::COUNT],
     /// Per run, on average: switches.
     switches_made: f64,
     /// Every run's return waits together, until the load ended.
@@ -318,7 +318,9 @@ fn summarize(subject: &crate::browser::Browser, runs: &[&RunResult]) -> Option<D
         Waits::of(feels.iter().flat_map(|d| f(d).iter().copied()).collect()).into()
     };
     #[allow(clippy::cast_precision_loss)] // Counts in a day.
-    let by = |f: &dyn Fn(&DayFeel) -> [f64; 2]| [avg(&|d| f(d)[0]), avg(&|d| f(d)[1])];
+    let by = |f: &dyn Fn(&DayFeel) -> [f64; Reason::COUNT]| {
+        Reason::ALL.map(|r| avg(&|d| f(d)[r.index()]))
+    };
     #[allow(clippy::cast_precision_loss)] // Counts in a day.
     Some(DaySummary {
         browser: subject.name.clone(),
@@ -370,7 +372,7 @@ fn table(summaries: &[DaySummary], hours: f64) -> String {
         "miss"
     );
     for s in summaries {
-        let back = s.returns[0] + s.returns[1];
+        let back: f64 = s.returns.iter().sum();
         let per_hour = if hours > 0.0 { back / hours } else { 0.0 };
         let ms = |w: WaitsJson, v: u64| {
             if w.count == 0 {
@@ -387,7 +389,7 @@ fn table(summaries: &[DaySummary], hours: f64) -> String {
             megabytes(s.p95),
             s.unloads[Reason::Idle.index()],
             s.unloads[Reason::Pressure.index()],
-            s.freed_mb[0] + s.freed_mb[1],
+            s.freed_mb.iter().sum::<f64>(),
             back,
             per_hour,
             ms(s.commit, s.commit.p50_ms),
@@ -411,7 +413,7 @@ fn table(summaries: &[DaySummary], hours: f64) -> String {
                 "{} against {}: {diff:+.0} MB mean, {:+.1} returns, {:+.1} missed steps per run",
                 s.browser,
                 base.browser,
-                (s.returns[0] + s.returns[1]) - (base.returns[0] + base.returns[1]),
+                s.returns.iter().sum::<f64>() - base.returns.iter().sum::<f64>(),
                 s.misses_per_run() - base.misses_per_run(),
             );
         }

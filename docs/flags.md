@@ -51,6 +51,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` |
 | `TANDEM_FRONT_RELIEF_SECS` | Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds. 0 turns it off. | 10 | `apps/tandem-shell/src/chrome/relief/front.rs` |
+| `TANDEM_AWAY_UNLOAD_MINUTES` | Minutes away from tandem before the tab in front and the tab left last unload. The one in front also waits until its window has been out of sight that long. 30 is a good start. | Never | `apps/tandem-shell/src/settings.rs` |
 
 ### Test switches
 

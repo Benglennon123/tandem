@@ -412,6 +412,14 @@ pub const FRONT_RELIEF_SECS: Flag = flag(
     Unset::Means("10"),
     "apps/tandem-shell/src/chrome/relief/front.rs",
 );
+/// Unloads the front page once the human has been away for a while.
+pub const AWAY_UNLOAD_MINUTES: Flag = flag(
+    "TANDEM_AWAY_UNLOAD_MINUTES",
+    Kind::Product,
+    "Minutes away from tandem before the tab in front and the tab left last unload. The one in front also waits until its window has been out of sight that long. 30 is a good start.",
+    Unset::Means("Never"),
+    "apps/tandem-shell/src/settings.rs",
+);
 /// The energy benchmark puts the window off screen.
 pub const BENCH_OFF_SCREEN: Flag = flag(
     "TANDEM_BENCH_OFF_SCREEN",
@@ -594,6 +602,7 @@ pub const ALL: &[Flag] = &[
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
     FRONT_RELIEF_SECS,
+    AWAY_UNLOAD_MINUTES,
     BENCH_OFF_SCREEN,
     BENCH_MINIMIZE_SECS,
     BENCH_DAY,
