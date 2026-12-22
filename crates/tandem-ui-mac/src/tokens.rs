@@ -403,6 +403,10 @@ pub mod split {
     pub const SLACK: f64 = 24.0;
     /// `split-card`: width and height of a held tab once it is out of the list.
     pub const CARD: (f64, f64) = (168.0, 112.0);
+    /// `split-group-pad`: from the group's card to the two rows on it.
+    pub const GROUP_PAD: f64 = 2.0;
+    /// The group card's corner, round its rows' own.
+    pub const GROUP_RADIUS: f64 = super::radius::ROW + GROUP_PAD;
 }
 
 /// The card beside a tab row the pointer rests on.

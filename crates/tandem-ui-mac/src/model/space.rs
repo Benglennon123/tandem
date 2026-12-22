@@ -19,7 +19,7 @@ use super::split::SplitPair;
 pub struct SpaceId(pub(super) u64);
 
 /// The groups a space sorts its tabs into, top to bottom in the sidebar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Section {
     /// The grid of tiles above every space. Same in every space of one profile.
     Essentials,
@@ -271,9 +271,15 @@ impl Space {
         self.recent.retain(|t| *t != tab);
     }
 
-    /// All tabs in sidebar order: pinned, tabs, then agents.
+    /// All tabs in sidebar order: pinned, tabs, then agents, with the two tabs
+    /// of a split together. An Essential in a split is not one of them.
     pub fn ordered(&self) -> impl Iterator<Item = TabId> + '_ {
-        self.groups.iter().flatten().copied()
+        self.groups
+            .iter()
+            .flatten()
+            .flat_map(|t| self.rows_at(*t))
+            .flatten()
+            .filter(|t| self.splits.is_empty() || self.position(*t).is_some())
     }
 
     /// Number of tabs in every section.

@@ -13,6 +13,9 @@
 //! unpinning its tabs when it crosses. A press on a folder that never becomes a
 //! drag folds it.
 //!
+//! A row pulled off its split's card ends the split when let go, and lands
+//! where the line shows. Its card hides meanwhile. Within the card it stays.
+//!
 //! Past the sidebar a tab leaves the list and comes with the pointer as a card.
 //! Near a side of the page it opens in split view, see `split_drag`. Nothing in
 //! the list is aimed at from there. Escape ends any drag with nothing changed.
@@ -33,6 +36,8 @@ pub(super) struct Drag {
     pub(super) target: Option<layout::DropTarget>,
     /// The space dot under the pointer, by index, if it is another space.
     pub(super) space: Option<usize>,
+    /// The row is off its split's card, so letting go ends the split.
+    pub(super) pulled_out: bool,
 }
 
 impl Drag {
@@ -45,6 +50,7 @@ impl Drag {
             active: false,
             target: None,
             space: None,
+            pulled_out: false,
         }
     }
 }
@@ -86,6 +92,7 @@ impl State {
         if self.row_is_out() {
             drag.target = None;
             drag.space = None;
+            drag.pulled_out = false;
             self.drag = Some(drag);
             self.show_drop(&drag);
             return true;
@@ -110,6 +117,8 @@ impl State {
         }
         let (cx, cy) = frame.center();
         drag.space = None;
+        let card = (drag.item.tab().filter(|_| !tile)).and_then(|t| layout.split_card(t));
+        drag.pulled_out = card.is_some_and(|c| !c.contains(cx, cy));
         drag.target = match drag.item {
             SidebarItem::Folder(folder) => {
                 let space = self.browser.active_space();
@@ -128,7 +137,13 @@ impl State {
                     Some(tab) => {
                         let from = self.browser.position(tab);
                         let agent = self.browser.tab(tab).is_some_and(|t| t.agent.is_some());
-                        layout.drop_target(if tile || across { cx } else { x }, cy, agent, from)
+                        let x = if tile || across { cx } else { x };
+                        match card {
+                            // An Essential's row goes, and its tile stays where it is.
+                            Some(_) if !drag.pulled_out || self.browser.is_essential(tab) => None,
+                            Some(_) => layout.pull_out_target(x, cy, agent, from),
+                            None => layout.drop_target(x, cy, agent, from),
+                        }
                     }
                     None => None,
                 }
@@ -203,6 +218,9 @@ impl State {
         if let (true, Some(held), Some(tab)) = (drag.active, held, drag.item.tab()) {
             self.ui.drop_line.setHidden(true);
             self.split_drag_ended();
+            if drag.pulled_out {
+                self.browser.unsplit(tab);
+            }
             self.fold_held(held, tab);
             self.render(ROWS_DURATION);
             return;
@@ -240,7 +258,19 @@ impl State {
             if self.browser.move_to_space(tab, id).is_ok() {
                 tracing::info!(%tab, space = %space_name(&self.browser, id), "tab dropped on a space");
             }
-        } else if let Some(target) = drag.target {
+        } else {
+            if drag.pulled_out && self.browser.unsplit(tab) {
+                tracing::info!(%tab, "tab pulled out of its split");
+            }
+            self.land(tab, drag.target);
+        }
+        self.split_drag_ended();
+        self.render(ROWS_DURATION);
+    }
+
+    /// Moves `tab` to where the drop line showed, if it did.
+    fn land(&mut self, tab: TabId, target: Option<layout::DropTarget>) {
+        if let Some(target) = target {
             let moved = match target.section {
                 Section::Essentials => self.browser.add_essential(tab, target.index).map(|_| ()),
                 section if section.holds_folders() => {
@@ -251,8 +281,6 @@ impl State {
             };
             tracing::debug!(%tab, ?target.section, index = target.index, ok = moved.is_ok(), "tab dropped");
         }
-        self.split_drag_ended();
-        self.render(ROWS_DURATION);
     }
 
     /// Index of the space dot under a page point, unless it is the active space.
@@ -267,6 +295,7 @@ impl State {
 
     /// Shows where the drag lands: the insertion line, or the space dot it is over.
     fn show_drop(&self, drag: &Drag) {
+        self.show_pulled_out();
         match drag.target {
             Some(target) => {
                 // The line lives in the sidebar, over the pages.

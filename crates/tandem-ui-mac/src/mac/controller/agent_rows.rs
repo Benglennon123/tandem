@@ -100,8 +100,8 @@ impl State {
         }
     }
 
-    /// Frames the hairline over the agent tabs and the active tab's cut on
-    /// one page. The tab joins the page whether the sidebar sits beside it or
+    /// Frames the hairline over the agent tabs, the active tab's cut and the
+    /// splits' cards on one page. The tab joins the page whether the sidebar sits beside it or
     /// floats over it.
     pub(super) fn apply_agent_frames(
         &self,
@@ -148,5 +148,6 @@ impl State {
             })
             .and_then(|item| layout.rect_of(item));
         self.apply_cut(page, space, row, in_list, chrome.sidebar.width);
+        self.place_split_cards(page, layout, row, chrome.sidebar.width);
     }
 }

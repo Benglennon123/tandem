@@ -14,6 +14,8 @@ pub(super) struct PageViews {
     pub(super) agent_rule: Retained<Surface>,
     /// Carries the active row into the page.
     pub(super) cut: super::cut::CutView,
+    /// The cards behind the rows of splits.
+    pub(super) groups: Vec<super::split_group::GroupCard>,
     pub(super) rows: HashMap<SidebarItem, RowViews>,
 }
 
@@ -71,6 +73,7 @@ impl State {
                     list,
                     agent_rule,
                     cut,
+                    groups: Vec::new(),
                     rows: HashMap::new(),
                 }
             });
@@ -94,6 +97,7 @@ impl State {
                     page.rows.insert(*item, row);
                 }
             }
+            super::split_group::sync_cards(mtm, page, layout, width, first);
         }
 
         // Space dots.
@@ -303,9 +307,13 @@ impl State {
                         );
                     }
                 }
-                // Your other tabs step back to ink-2, so the one you are on reads first.
-                if let (Some(title), Some(_)) = (&row.title, item.tab()) {
-                    let ink = if selected { Color::Ink } else { Color::Ink2 };
+                // Your other tabs step back to ink-2, so what is on the page reads first.
+                if let (Some(title), Some(tab)) = (&row.title, item.tab()) {
+                    let ink = if space.is_on_page(tab) {
+                        Color::Ink
+                    } else {
+                        Color::Ink2
+                    };
                     title.setTextColor(Some(&color(ink)));
                 }
                 if let Some(title) = &row.title

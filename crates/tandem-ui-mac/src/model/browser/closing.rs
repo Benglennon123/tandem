@@ -120,7 +120,7 @@ impl Browser {
             .into_iter()
             .filter(|s| s.clearable())
             .flat_map(|s| space.section(s).iter().copied())
-            .filter(|t| space.folder_of(*t).is_none())
+            .filter(|t| space.is_clearable(*t))
             .collect()
     }
 
@@ -134,8 +134,7 @@ impl Browser {
         let after: Vec<TabId> = space.ordered().skip_while(|t| *t != tab).skip(1).collect();
         after
             .into_iter()
-            .filter(|t| space.position(*t).is_some_and(|(s, _)| s.clearable()))
-            .filter(|t| space.folder_of(*t).is_none())
+            .filter(|t| space.is_clearable(*t))
             .collect()
     }
 
@@ -150,7 +149,7 @@ impl Browser {
             .into_iter()
             .filter(|s| s.clearable())
             .flat_map(|s| space.section(s).iter().copied())
-            .filter(|t| *t != tab && space.folder_of(*t).is_none())
+            .filter(|t| *t != tab && space.is_clearable(*t))
             .collect()
     }
 

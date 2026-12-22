@@ -51,6 +51,7 @@ impl State {
                                 selected: space.active() == Some(*t),
                                 pinned: pinned.contains(t),
                                 loading: tab.nav.loading,
+                                split: space.split_of(*t).is_some(),
                             };
                             (said::tab_row(tab, state), PressAt::Middle)
                         })

@@ -32,6 +32,8 @@ pub struct RowState {
     pub pinned: bool,
     /// The row shows its spinner.
     pub loading: bool,
+    /// The tab is in a split.
+    pub split: bool,
 }
 
 /// A tab row: its title, then what matters about it now.
@@ -43,6 +45,7 @@ pub fn tab_row(tab: &Tab, state: RowState) -> Access {
         title.as_str(),
         agent.as_deref().unwrap_or(""),
         if state.pinned { "pinned" } else { "" },
+        if state.split { "in split view" } else { "" },
         if tab.left_pinned_page() {
             "away from its pinned page"
         } else {
@@ -167,9 +170,10 @@ mod tests {
                 selected: true,
                 pinned: true,
                 loading: true,
+                split: true,
             },
         );
-        assert_eq!(busy.label, "Inbox, pinned, loading");
+        assert_eq!(busy.label, "Inbox, pinned, in split view, loading");
         assert!(busy.selected);
     }
 

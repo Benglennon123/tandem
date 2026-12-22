@@ -74,6 +74,7 @@ pub mod space;
 pub mod space_menu;
 pub mod split;
 pub mod split_drop;
+mod split_group;
 mod split_menu;
 pub mod swipe;
 pub mod tab;
