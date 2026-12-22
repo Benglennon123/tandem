@@ -1,11 +1,14 @@
 ---
-// tandem against the three kinds of agent browser people use today. Sourced from docs/research.md.
+// tandem against the three kinds of agent browser people use today. The Chrome column covers
+// Playwright MCP and Chrome DevTools MCP, checked against their READMEs on 21 December 2026:
+// a default profile takes one client at a time, and `--background` stops the extension
+// taking focus.
 const columns = ['Chrome with an MCP bridge', 'AI browsers with a built-in chat', 'Cloud browsers', 'tandem'];
 const rows = [
-  ['Uses your logins', 'With an extension or remote debugging', 'Yes', 'No', 'Yes, shared by every agent'],
+  ['Uses your logins', 'With an extension or remote debugging', 'Yes', 'Only if you sign in there', 'Yes, once you sign in to tandem'],
   ['Bring your own agent', 'Yes', 'No, theirs only', 'Yes', 'Any MCP client'],
-  ['Many agents at once', 'Profile lock errors', 'One assistant', 'Yes', 'Yes, each with its own tabs'],
-  ['See and take over', 'Fights you for focus', 'Inside the chat panel', 'Laggy remote view', 'Live, one click'],
+  ['Many agents at once', 'Yes, with a profile or session set up for each', 'Its own assistant', 'Yes', 'Yes, each with its own tabs'],
+  ['See and take over', 'In Chrome, and it can take focus unless you turn that off', 'Inside the chat panel', 'Through a remote view', 'Live, one click'],
   ['Calm chrome', 'Chrome', 'Chat drawers and prompts', 'Not a daily browser', 'Paper and ink'],
 ];
 ---

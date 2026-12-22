@@ -2,7 +2,7 @@
 // The privacy policy. Every claim is sourced: docs/telemetry.md, crates/tandem-telemetry,
 // crates/tandem-favicons, the Sparkle updater and this site's PostHog and /ingest code.
 // Change it when any of those change, and move the date.
-const updated = '4 December 2026';
+const updated = '21 December 2026';
 import { repo } from '../lib/links';
 const issues = `${repo}/issues`;
 ---
@@ -32,7 +32,10 @@ const issues = `${repo}/issues`;
       <p>Events go over HTTPS to PostHog, in its EU cloud. Each one asks PostHog to keep no person profile and to skip location lookup. Our PostHog project discards IP addresses, so they are not stored.</p>
 
       <h2>Update checks</h2>
-      <p>Once a day, tandem asks this site for <code>/appcast.xml</code> to see whether a new version is out. You can turn this off in Settings, Updates. The site counts each check by app version, with a new random ID each time, never the install ID.</p>
+      <p>Every hour while it is open, tandem asks this site for <code>/appcast.xml</code> to see whether a new version is out. You can turn this off in Settings, About. The site counts each check by app version, with a new random ID each time, never the install ID.</p>
+
+      <h2>Search suggestions</h2>
+      <p>As you type a search in the command bar, tandem sends what you have typed to your search engine to get suggestions. Google, DuckDuckGo and Bing have them. It doesn’t do this in private windows or for a web address. You can turn suggestions off in Settings, General.</p>
 
       <h2>Site icons</h2>
       <p>For an Essential or imported bookmark you have not visited yet, tandem fetches its icon from that site directly, without cookies. No other service is involved. Ad and tracker blocking lists are built into the app, so blocking contacts no one.</p>

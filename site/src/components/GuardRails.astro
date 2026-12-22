@@ -1,9 +1,11 @@
 ---
-// What keeps an agent in check while it uses your logins. Each claim is in an ADR:
-// 0037 approvals, 0051 site rules, 0033 and 0041 the trail, 0034 the replay, 0040 done tabs.
+// What keeps an agent in check while it uses your logins, and where that stops. The asks
+// are in crates/tandem-broker/src/guard: commit.rs lists the English words it knows. The
+// rest is in docs/architecture/control.md and agents.md.
 const rails = [
-  ['It asks before what can’t be undone', 'Before an agent sends, posts, deletes or pays, the action is held and a card asks you: Allow, Allow on this site, or Don’t allow. Once you allow it, tandem runs the very action you saw. A payment is only ever allowed once.'],
-  ['Scripts ask once per site', 'An agent that wants to run its own code in a page asks first. Allow it once, always, or never, site by site.'],
+  ['It asks before what can’t be undone', 'When an agent goes to press a button like Send, Post, Delete or Pay, tandem holds it and asks you: Allow, Allow on this site, or Don’t allow. Once you allow it, tandem runs the very action you saw. You are asked about every payment.'],
+  ['Scripts ask once per site', 'An agent that wants to run its own code in a page asks first. Allow it once, always, or never, site by site. A script you allow can act as you without asking again.'],
+  ['What it can miss', 'tandem judges a button by its name, in English. An icon, an unusual label or another language can get past it. Watch your agent on sites that matter.'],
   ['Your rules for each site', 'Write a rule in plain words, such as “never submit forms here”. Every agent that works on that site is told it.'],
   ['A trail of every step', 'Each agent tab lists what the agent did in short lines: what it typed, what it clicked, what it read. A script says what it did, never just “ran a script”.'],
   ['A replay to watch back', 'One frame per step, marked where the agent acted, with the trail line under it.'],

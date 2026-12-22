@@ -12,18 +12,18 @@ import Footer from '../components/Footer.astro';
 
 const carries = [
   { title: 'Vertical tabs in a sidebar', text: 'Your tabs run down the side, with pinned ones above. Prefer them across the top? The Top sidebar setting puts them in a strip.' },
-  { title: 'Spaces with their own logins', text: 'Each space is its own profile, so work and home keep their own cookies and sign-ins, as Arc spaces did.' },
-  { title: 'Essentials', text: 'Pinned tiles shared by every space, like Arc’s Favorites.' },
+  { title: 'Spaces with their own logins', text: 'A new space is its own profile, so work and home keep their own sign-ins, like an Arc space with a profile. Spaces you bring from Arc share one set of sign-ins.' },
+  { title: 'Essentials', text: 'Pinned tiles above your tabs, like Arc’s Favorites. Your Favorites come over as Essentials.' },
   { title: 'Split view', text: 'Two tabs side by side in one window.' },
   { title: 'Glance', text: 'Shift-click a link to peek at it without opening a tab, like Arc’s Peek.' },
   { title: 'A command bar', text: 'One bar for open tabs, history and search. Type the start of a site and it loads behind the bar.' },
-  { title: 'Auto-archive', text: 'Tabs you leave alone tidy themselves away, so the sidebar stays short.' },
+  { title: 'Auto-archive', text: 'Tabs you leave alone tidy themselves away. It is off until you turn on Archive unused tabs in Settings, Tabs.' },
   { title: 'Compact mode', text: 'Hide the sidebar with ⌘B. Touch the left edge and it peeks out.' },
 ];
 
 const moving = [
-  { title: 'Bring your bookmarks and history', text: 'tandem imports them from Arc, as well as Safari, Chrome, Brave, Firefox and Zen. <a href="/start">Get started</a> walks through it.' },
-  { title: 'Chrome extensions', text: 'Like Arc, tandem runs Chromium, so extensions install from the Chrome Web Store. Toolbar buttons and popups for them are still to come.' },
+  { title: 'Bring your spaces and history', text: 'tandem imports your spaces, pinned tabs, Favorites and history. It reads Arc’s files on your Mac, so import before you remove Arc. <a href="/start">Get started</a> walks through it.' },
+  { title: 'Chrome extensions', text: 'Like Arc, tandem runs Chromium, so you can add extensions from the Chrome Web Store. On its page in the Chrome Web Store, open the command bar with ⌘T, choose Add extension to tandem, then restart. Toolbar buttons and popups are still to come, so an extension that needs them won’t work yet.' },
   { title: 'Passwords', text: 'tandem imports your saved passwords from Arc and fills them in. Agents can’t read them.' },
   { title: 'Sites behave the same', text: 'The same engine as Arc and Chrome draws every page, so the sites you use work as they did. Netflix and Spotify are the exception for now.' },
 ];
@@ -31,19 +31,20 @@ const moving = [
 const missing = [
   { title: 'Netflix and Spotify', text: 'Protected video and music don’t play yet.' },
   { title: 'Passkeys with Touch ID', text: 'Passkeys work from your phone by QR code. Passkeys with Touch ID come in an update.' },
+  { title: 'Translate a page', text: 'Arc translated pages. tandem doesn’t yet.' },
   { title: 'Windows and phones', text: 'tandem is Mac only, with no sync to a phone.' },
 ];
 ---
 <Base
   title="tandem, an Arc alternative for Mac that is still being built"
-  description="Leaving Arc? tandem keeps the sidebar tabs, spaces, Essentials, split view and Peek-style Glance on Chromium, imports your Arc bookmarks and history, and is still being built. Free and open source."
+  description="Leaving Arc? tandem keeps the sidebar tabs, spaces, Essentials, split view and Peek-style Glance on Chromium, imports your Arc spaces, pinned tabs and history, and is still being built. Free and open source."
 >
   <Nav />
   <main>
     <PageHead
       eyebrow="Arc alternative"
       title="An Arc alternative that is still being built."
-      intro="tandem keeps what people liked in Arc: tabs down the side, spaces with their own logins, Essentials, split view and a way to peek at links. It runs Chromium, as Arc does, and imports your Arc bookmarks and history. Arc has had only security fixes since 2025. tandem gets new releases and is free, open source and Mac only. It is an early alpha, so expect rough edges."
+      intro="tandem keeps what people liked in Arc: tabs down the side, spaces with their own logins, Essentials, split view and a way to peek at links. It runs Chromium, as Arc does, and imports your Arc spaces, pinned tabs and history. Arc’s makers say it stops working on 22 December 2026. tandem gets new releases and is free, open source and Mac only. It is an early alpha, so expect rough edges."
       download={{ href: '/compare', text: 'Compare with Arc' }}
     />
     <Points
@@ -70,7 +71,7 @@ const missing = [
     <Points
       id="missing"
       eyebrow="Not there yet"
-      title="What Arc does that tandem doesn’t, yet."
+      title="What Arc did that tandem doesn’t, yet."
       intro="An honest list, so you know before you switch. The full table is on the compare page."
       points={missing}
     />

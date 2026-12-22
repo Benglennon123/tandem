@@ -7,7 +7,8 @@ const clients = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex'];
     <div>
       <p class="eyebrow chapter">Connect</p>
       <h2>One command, then forget it.</h2>
-      <p class="intro">tandem speaks MCP, so any agent that does can use it. Setup is built in for {clients.join(', ')}, and it prints a config for anything else. Your agent opens tandem when it needs a browser.</p>
+      <p class="intro">tandem speaks MCP, so any agent that does can use it. Setup is built in for {clients.join(', ')}, and it prints a config for anything else. Install tandem in Applications first, and start a new agent session after. Your agent opens tandem when it needs a browser.</p>
+      <p><a href="/start">Set it up step by step, with a first task to try</a></p>
       <p><a href="/how-it-works#connection">What happens when an agent connects</a></p>
     </div>
     <pre><span class="hint">$</span> /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
@@ -29,7 +30,8 @@ const clients = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex'];
     overflow-x: auto;
     font: 400 13px/20px var(--mono);
   }
-  .hint { color: var(--ink-3); }
+  /* The prompt and the reply are not part of the command, so a selection skips them. */
+  .hint { color: var(--ink-3); -webkit-user-select: none; user-select: none; }
   @media (max-width: 860px) {
     .split { grid-template-columns: 1fr; gap: 32px; }
   }

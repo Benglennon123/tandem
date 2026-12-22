@@ -9,7 +9,7 @@ const pages: [string, string, string][] = [
   ['Agents', '/agents', 'how coding agents such as Claude Code, Codex and Cursor browse beside you'],
   ['How it works', '/how-it-works', 'the MCP connection, the execute tool and the action guard'],
   ['Benchmarks', '/benchmarks', 'memory next to other browsers, and agent cost, with methods to rerun'],
-  ['Get started', '/start', 'install, bring your bookmarks and history, connect an agent'],
+  ['Get started', '/start', 'install, bring your bookmarks and history, connect an agent, and a first task to try'],
   ['Privacy', '/privacy', 'what tandem and the site send, and how to turn it off'],
 ];
 
