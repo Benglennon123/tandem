@@ -167,6 +167,9 @@ fn main() -> anyhow::Result<()> {
     if let Some(which @ ("many-tabs" | "many-tabs-end")) = demo.as_deref() {
         many_tabs(&mut browser, which == "many-tabs-end")?;
     }
+    if demo.as_deref().is_some_and(|d| d.starts_with("split")) {
+        split_tabs(&mut browser)?;
+    }
     // The agent the trail demo shows, as its MCP client names it.
     let agent = args
         .iter()
@@ -305,6 +308,7 @@ fn main() -> anyhow::Result<()> {
     match demo.as_deref() {
         Some(which @ ("hold-left" | "hold-right")) => hold_tab(&chrome, which == "hold-left"),
         Some("tab-card") => rest_on_tab(&chrome),
+        Some("split-out") => pull_out_tab(&chrome),
         Some("compact") => chrome.perform(Command::ToggleCompact),
         Some("peek") => {
             chrome.perform(Command::ToggleCompact);
@@ -462,6 +466,34 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
+
+    // Two splits: two of your tabs, on the page, and a pinned tab with an agent's.
+    fn split_tabs(browser: &mut tandem_ui_mac::model::Browser) -> anyhow::Result<()> {
+        for i in 0..3 {
+            browser.open_tab(format!("https://example{i}.test/"), format!("Example {i}"));
+        }
+        let space = browser.active_space();
+        let (pinned, tabs) = (space.pinned().to_vec(), space.tabs().to_vec());
+        let agents = space.section(Section::Agents).to_vec();
+        if let (Some(pinned), Some(agent)) = (pinned.last(), agents.first()) {
+            browser.split(*pinned, *agent)?;
+        }
+        if let [first, .., last] = tabs[..] {
+            browser.split(first, last)?;
+            browser.activate(first)?;
+        }
+        Ok(())
+    }
+
+    // Pulls the active tab's row off its split's block, and holds it there.
+    fn pull_out_tab(chrome: &BrowserChrome) {
+        let Some(browser) = chrome.browser() else {
+            return;
+        };
+        if let (Some(tab), Some(window)) = (browser.active_tab(), chrome.window()) {
+            chrome.hold_tab_at(tab.id, 100.0, window.frame().size.height * 0.75);
+        }
+    }
 
     // Holds the first tab that is not showing over one side of the page.
     fn hold_tab(chrome: &BrowserChrome, left: bool) {

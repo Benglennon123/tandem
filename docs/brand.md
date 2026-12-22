@@ -564,6 +564,11 @@ Two tabs of a space side by side on the page sheet. It is yours, so it is paper 
 | `split-slack` | 24 pt | How far past its side a held tab keeps the pane open, so it never flickers |
 | `split-card` | 168 x 112 pt | A held tab once it is out of the list |
 
+- In the sidebar the two tabs are one block, the left pane's row right over the other, with no outline and no line between them. With tabs on top the two sit side by side.
+- While the split is on the page, the block is the active tab: one cut, two rows tall, that runs into the page in the focused page's color. The focused title is `ink` and medium weight, its mate's `ink-2`. While it is not, the block is `wash`, so you always see which tabs are split.
+- Grouping moves no tab for good. The group shows at one tab's place: a pinned tab's before one in your list, yours before an agent's. The other goes back to its own place when the split ends. An Essential keeps its tile and shows a row in the group too.
+- Pull a row off the block and the block hides. Letting go ends the split, and the tab lands at the drop line. Let go on the block and nothing changes.
+
 - One `rule` hairline parts the panes. The pane with focus has no mark of its own.
 - Past the sidebar the held tab becomes a small page: a `sheet` card on the row radius with the one shadow, its site icon over its title, centered on the pointer. The page from before the press shows again, and the drop line hides, as nothing lands in the list.
 - Near the left or right side of the page, the page slides over and an empty pane opens where the tab would land. It is `wash` with a 2 pt `ink-3` outline on the sheet radius, 8 pt of `paper` from the page. It never shows the tab's own page, so it reads as a place and not as a result. It opens over `fast` with `ease-out` and closes over `fast` with `ease-in`.

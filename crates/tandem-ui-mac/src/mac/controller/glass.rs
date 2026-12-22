@@ -173,7 +173,7 @@ impl State {
     }
 
     /// True when `space`'s active tab is a hole: a row beside the page, not in the hand.
-    fn has_hole(&self, space: &Space) -> bool {
+    pub(super) fn has_hole(&self, space: &Space) -> bool {
         !self.on_top()
             && space
                 .active()

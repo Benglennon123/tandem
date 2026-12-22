@@ -116,6 +116,7 @@ mod spaces;
 mod split;
 mod split_card;
 mod split_drag;
+mod split_group;
 mod strip;
 mod swipe;
 mod tab_ahead;

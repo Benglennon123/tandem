@@ -14,6 +14,8 @@ pub(super) struct PageViews {
     pub(super) agent_rule: Retained<Surface>,
     /// Carries the active row into the page.
     pub(super) cut: super::cut::CutView,
+    /// The blocks behind the rows of splits.
+    pub(super) groups: Vec<super::split_group::GroupBlock>,
     pub(super) rows: HashMap<SidebarItem, RowViews>,
 }
 
@@ -71,6 +73,7 @@ impl State {
                     list,
                     agent_rule,
                     cut,
+                    groups: Vec::new(),
                     rows: HashMap::new(),
                 }
             });
@@ -94,6 +97,7 @@ impl State {
                     page.rows.insert(*item, row);
                 }
             }
+            super::split_group::sync_blocks(mtm, page, layout, first);
         }
 
         // Space dots.
@@ -236,6 +240,13 @@ impl State {
                     SidebarItem::Header(_) => Fill::Clear,
                     // What shows through the hole behind the row is its fill.
                     _ if self.in_hole(space, *item) => Fill::Clear,
+                    // On a split's block a row's own hover would not show.
+                    SidebarItem::Tab(t) if !selected && hovered && page.is_grouped(*t) => {
+                        Fill::Wash {
+                            hovered: true,
+                            pressed: false,
+                        }
+                    }
                     _ => seen.map_or(Fill::Row { selected, hovered }, Fill::Seen),
                 });
                 if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
