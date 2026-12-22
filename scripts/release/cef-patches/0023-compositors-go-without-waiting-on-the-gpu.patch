@@ -1,0 +1,54 @@
+Stops the browser's main thread waiting on the GPU process when a page's
+compositor goes, as it does when a tab is hidden or closed.
+
+InvalidateFrameSinkId made a synchronous call, DestroyCompositorFrameSink, for
+every root frame sink drawn on the GPU. The wait is for X11 and Windows, where
+a surface must stop drawing before its window goes. On macOS viz draws into
+IOSurfaces it hands the browser and never holds the NSWindow. The ordered,
+asynchronous InvalidateFrameSinkId that follows destroys the sink as well.
+
+--disable-features=AsyncRootFrameSinkTeardown brings the wait back. Chromium
+160 still waits on macOS, though it no longer does on Ozone.
+
+From Ardia, https://github.com/ardia-browser/ardia at 563b86e207, copyright
+2026 Mantra Patel, Apache License 2.0.
+engine/patches/chromium-mac-async-root-frame-sink-teardown.patch. Changed for
+Chromium 158, which has no Ozone branch here.
+
+diff --git a/content/browser/compositor/viz_process_transport_factory.cc b/content/browser/compositor/viz_process_transport_factory.cc
+index 0a63628..d3449bb 100644
+--- a/content/browser/compositor/viz_process_transport_factory.cc
++++ b/content/browser/compositor/viz_process_transport_factory.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "base/command_line.h"
+ #include "base/debug/dump_without_crashing.h"
++#include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/scoped_refptr.h"
+@@ -63,6 +64,11 @@
+ namespace content {
+ namespace {
+ 
++#if BUILDFLAG(IS_MAC)
++// tandem: see CreateRootCompositorFrameSink below.
++BASE_FEATURE(kAsyncRootFrameSinkTeardown, base::FEATURE_ENABLED_BY_DEFAULT);
++#endif
++
+ // The client id for the browser process. It must not conflict with any
+ // child process client id.
+ constexpr uint32_t kBrowserClientId = 0u;
+@@ -464,6 +470,12 @@ void VizProcessTransportFactory::OnEstablishedGpuChannel(
+   // CompositorFrameSink.
+   GetHostFrameSinkManager()->CreateRootCompositorFrameSink(
+       std::move(root_params), !using_direct_composition);
++#elif BUILDFLAG(IS_MAC)
++  // tandem: viz draws into IOSurfaces it hands over and never holds the
++  // NSWindow, so a compositor can go without waiting on the GPU process.
++  GetHostFrameSinkManager()->CreateRootCompositorFrameSink(
++      std::move(root_params),
++      !base::FeatureList::IsEnabled(kAsyncRootFrameSinkTeardown));
+ #else
+   GetHostFrameSinkManager()->CreateRootCompositorFrameSink(
+       std::move(root_params));

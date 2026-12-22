@@ -11,10 +11,12 @@
 //! minutes away. Its windows take focus, so the human runs it. `--quick` runs tandem and
 //! its variants on six fixture pages, launched in the background. `--day` has
 //! tandem and its variants replay a day of browsing in the background, and reports
-//! memory next to the reloads it cost. See docs/performance.md.
+//! memory next to the reloads it cost. `--everyday` has them walk through sites, then
+//! leaves one page in front and tandem in the background, as it mostly runs. See docs/performance.md.
 
 mod args;
 mod day;
+mod everyday;
 mod run;
 mod summary;
 
@@ -68,6 +70,9 @@ fn main() -> anyhow::Result<()> {
     fixtures::set_cacheable(args.fixtures_cacheable);
     if args.day {
         return day::run(&args);
+    }
+    if args.everyday {
+        return everyday::run(&args);
     }
     let plan = args.plan()?;
     let pages = tandem_memstat::pages::read_pages(&plan.pages)?;

@@ -6,7 +6,7 @@ Can a hidden live tab, such as the tab left last, cost less without unloading it
 
 | Route | Reaches one renderer | Cost | Verdict |
 | --- | --- | --- | --- |
-| `Memory.simulatePressureNotification` | No. It runs `base::MemoryPressureSource::SimulatePressureNotification` in the browser process only | | Already sent to every process by front and background relief |
+| `Memory.simulatePressureNotification` | No. It runs `base::MemoryPressureSource::SimulatePressureNotification` in the browser process only | | Already sent by front and background relief. The browser process passes it on to the GPU and network processes only |
 | The browser forwarding pressure to renderers | No, on macOS. `RenderProcessHostImpl::OnMemoryPressureLevelUpdated` calls `child_process_->OnMemoryPressure` only on Android, CastOS and Fuchsia | | Needs a patch, below |
 | `HeapProfiler.collectGarbage` through the tab's DevTools | Yes. It posts `v8::debug::ForceGarbageCollection` to the page's isolate, a full V8 and Oilpan collection | Opens a DevTools session on the tab for its life. Chromium turns prerendering off in a page with a CEF-attached session | Loss, measured below |
 | `Memory.forciblyPurgeJavaScriptMemory` | Yes | Calls `LocalFrame::ForciblyPurgeV8Memory`, which ends the page's script context. The page stops working | Not usable |
@@ -17,15 +17,15 @@ So without a patch only a V8 collection can be aimed at one hidden tab. Blink's 
 
 ## The patch for a real per-renderer signal
 
-Not built. A follow-up for the next CEF rebuild, on top of patch 0011, which already answers `Tandem.*` methods in CEF's DevTools controller without a session:
+Built and measured on December 22 2026, and not adopted. It stays on the local branch `t3/mem-hidden-relief-patch-experiment`, as CEF patch 0022 and `crates/tandem-engine-cef/src/embed/hidden_relief.rs`.
 
-- `content/public/browser/render_process_host.h`: add `virtual void NotifyMemoryPressure(base::MemoryPressureLevel level) {}`.
-- `RenderProcessHostImpl::NotifyMemoryPressure`: `child_process_->OnMemoryPressure(level)` on every platform. The renderer's `ChildThreadImpl::OnMemoryPressureFromBrowserReceived` sets the level in that process, so Blink, V8, the compositor and PartitionAlloc drop what they drop on macOS's own warning.
-- `cef/libcef/browser/devtools/devtools_controller.cc`: `Tandem.relieveRenderer` with `params.level`, `moderate` or `none`, sent to `inspected_contents_->GetPrimaryMainFrame()->GetProcess()`. The level is a state, not an event, so tandem sends `none` when the tab is shown again.
-
-The engine side is the module tried below, kept on the local branch `t3/mem-hidden-live-tabs-experiment` (`crates/tandem-engine-cef/src/embed/hidden_relief.rs`). It waits N seconds after `LivePage::set_hidden(true)` and sends to that tab only if it is still hidden from the same hide. With the patch it would send `Tandem.relieveRenderer` instead of the DevTools call, and `none` on show. That opens no session, so prerendering stays on.
+- `Tandem.relieveRenderer` in CEF's DevTools controller, with `params.level` `moderate` or `none`, sent to every renderer that holds a frame of the page. A renderer that also holds a page on screen is skipped for `moderate`. It opens no DevTools session, so prerendering stays on.
+- It calls `child_process_->OnMemoryPressure(level)` in `RenderProcessHostImpl`, which macOS never does by itself.
+- tandem sends `moderate` once a tab has been hidden for `TANDEM_HIDDEN_RELIEF_SECS`, and `none` when it is shown again.
 
 ## Measured
+
+### A forced collection through DevTools
 
 `TANDEM_HIDDEN_RELIEF_SECS=N` sent `HeapProfiler.collectGarbage` to each tab hidden for N seconds. `just mem-quick --off-screen --hold 75`, 3 runs each, alternating, one batch, December 21 2026:
 
@@ -39,4 +39,17 @@ The engine side is the module tried below, kept on the local branch `t3/mem-hidd
 - The browser process grew 28 MB in every run, the cost of a DevTools session on each hidden tab.
 - A loss on memory alone, so the return cost and `just mem-day` were not run. It would also have turned prerendering off in each relieved tab.
 
-What could still pay is what a GC does not reach: Blink's caches, decoded images and PartitionAlloc's free pages in the hidden tab's renderer. Only the patch above can signal one renderer. Front relief already sends pressure while tandem is quiet, but on macOS it never reaches a renderer, so how much the patch frees is unknown until it is built. Measure it with the same `mem-quick` batch, then on a 2 page `mem-day`.
+### The per-renderer pressure signal
+
+`just mem-quick --off-screen --hold 75`, 3 runs each, one batch, December 22 2026, on a CEF with patches 0021 and 0022:
+
+| Variant | Total | Browser | Renderers | GPU |
+| --- | --- | --- | --- | --- |
+| Off | 886 MB (879 to 887) | 84 MB | 328 MB | 451 MB |
+| 10 s | 884 MB (879 to 891), -2 MB | 83 MB | 328 MB | 454 MB |
+| 30 s | 877 MB (873 to 884), -10 MB, -1% | 83 MB | 318 MB | 454 MB |
+
+- No clear gain. The ranges overlap, and 10 s frees nothing.
+- The signal does arrive. A probe page that drops objects every second logged when they were collected, 2 runs each. With relief at 10 s the first collection came 10.1 and 10.2 s after the hide. With it off, V8 ran its own at 17.6 and 17.8 s. The probe's renderers ended at the same size either way.
+- So for these pages the signal only brings forward what a hidden page does by itself. Blink's caches and decoded images, the hope for this patch, did not show up as a saving.
+- As a loss, the return cost and `just mem-day` were not run. The fixtures are local pages, so a real page with large image caches could still differ. That was not measured.
