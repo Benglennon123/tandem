@@ -14,17 +14,21 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
+use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::NSView;
 use tandem_core::flags::STREAMING_IN_WEBKIT;
 use tandem_core::{SessionId, TabId};
 use tandem_engine_cef::edge::{self, EdgePoint};
 use tandem_engine_cef::embed::post_to_ui;
+use tandem_engine_cef::pip;
 use tandem_ui_mac::mac::BrowserChrome;
+use tandem_ui_mac::model::music_player::{Position, Track, TrackAction};
+use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
 use tandem_ui_mac::model::{Command, NavState, Tab, zoom};
-use tandem_webkit::{SavedPage, Store, WebEvent, WebEvents, WebPage, sites};
+use tandem_webkit::{SavedPage, Store, WebEvent, WebEvents, WebPage, sites, track};
 
-use super::content::PrivateSession;
+use super::content::{PrivateSession, pip_event};
 use crate::problems;
 
 /// CEF's status for a page process that crashed, which the problem page explains.
@@ -114,7 +118,13 @@ pub(super) fn start(
         tracing::error!(%tab, "webkit has no store for this tab");
         return false;
     };
-    let page = WebPage::new(view, &store, env!("CARGO_PKG_VERSION"), events_for(tab));
+    let page = WebPage::new(
+        view,
+        &store,
+        env!("CARGO_PKG_VERSION"),
+        &pip::watcher(),
+        events_for(tab),
+    );
     let waiting = SAVED
         .with(|s| s.borrow_mut().remove(&tab))
         .map_or_else(|| Waiting::Url(url.to_owned()), Waiting::Saved);
@@ -167,6 +177,12 @@ pub(super) fn save(tab: TabId) {
 pub(super) fn close(tab: TabId) -> bool {
     // Dropped outside the borrow: closing reports to its delegate.
     let web = TABS.with(|t| t.borrow_mut().remove(&tab));
+    if web.is_some() {
+        // The page can no longer say so itself, and the tab may go on in Chromium.
+        post_to_ui(move || {
+            super::with_tab(tab, |chrome| pip_page_gone(chrome, tab));
+        });
+    }
     web.is_some()
 }
 
@@ -201,6 +217,34 @@ pub(super) fn ask_page_color(tab: TabId, point: EdgePoint, canvas: u32) -> bool 
             }
         });
     })
+}
+
+/// The picture in picture window the tab's page opened, for tandem's floating window.
+pub(super) fn document_view(tab: TabId) -> Option<Retained<NSView>> {
+    TABS.with(|t| t.borrow().get(&tab)?.page.document_view())
+}
+
+/// Works the song the tab's page plays.
+pub(super) fn control_track(tab: TabId, action: TrackAction) {
+    with(tab, |page| {
+        page.control_track(match action {
+            TrackAction::Toggle => track::TrackAction::Toggle,
+            TrackAction::Previous => track::TrackAction::Previous,
+            TrackAction::Next => track::TrackAction::Next,
+        });
+    });
+}
+
+/// The tab's page went, and its video, its song and its own window with it.
+fn pip_page_gone(chrome: &BrowserChrome, tab: TabId) {
+    for event in [
+        PipEvent::Video(None),
+        PipEvent::Exit,
+        PipEvent::DocumentClosed,
+    ] {
+        chrome.picture_in_picture(tab, event);
+    }
+    chrome.set_tab_track(tab, None);
 }
 
 /// Deletes the WebKit data of spaces deleted since the last launch. It runs with the flag
@@ -257,6 +301,7 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
         WebEvent::Committed => {
             crate::launch::page_committed(tab);
             problems::load_started(tab);
+            pip_page_gone(chrome, tab);
             chrome.tab_painted(tab);
         }
         WebEvent::Audio(playing) => chrome.set_tab_audio(tab, playing),
@@ -267,8 +312,37 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
             crate::launch::page_failed(tab);
             problems::load_failed(tab, &url, code);
         }
-        WebEvent::Crashed => problems::crashed(tab, CRASHED),
+        WebEvent::Crashed => {
+            pip_page_gone(chrome, tab);
+            problems::crashed(tab, CRASHED);
+        }
         WebEvent::NotFound => chrome.set_find_count(tab, 0, 0),
+        WebEvent::Watched(message) => {
+            if let Some(report) = pip::read(&message) {
+                chrome.picture_in_picture(tab, pip_event(report));
+            }
+        }
+        WebEvent::Track(track) => chrome.set_tab_track(
+            tab,
+            Some(Track {
+                title: track.title,
+                artist: track.artist,
+                playing: track.playing,
+                previous: track.previous,
+                next: track.next,
+                cover: track.cover,
+                position: track.position.map(|p| Position {
+                    at: p.at,
+                    length: p.length,
+                    rate: p.rate,
+                }),
+            }),
+        ),
+        WebEvent::Cover { url, png } => chrome.set_tab_cover(tab, &url, png),
+        WebEvent::Document { width, height } => {
+            chrome.picture_in_picture(tab, PipEvent::Document(VideoSize { width, height }));
+        }
+        WebEvent::DocumentClosed => chrome.picture_in_picture(tab, PipEvent::DocumentClosed),
     }
 }
 

@@ -187,7 +187,8 @@ impl State {
     /// `tab` leaves the screen with its `page`. Returns true if it floats already,
     /// so the page stays awake.
     pub(in crate::mac::controller) fn pip_keeps(&mut self, tab: TabId, page: &NSView) -> bool {
-        if self.pip.model.tab() != Some(tab) {
+        // Behind the music player the page is hidden as any other.
+        if self.pip.model.tab() != Some(tab) || self.pip.music.is_some() {
             return false;
         }
         if let Some(window) = self.pip.document.as_mut() {

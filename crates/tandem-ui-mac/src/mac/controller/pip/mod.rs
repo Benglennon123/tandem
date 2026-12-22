@@ -14,6 +14,8 @@ mod away;
 mod document;
 mod flight;
 mod leave;
+mod music;
+mod progress;
 mod shell;
 mod window;
 
@@ -22,9 +24,11 @@ use objc2_app_kit::{NSApplication, NSScreen, NSTextAlignment};
 
 use self::document::DocumentWindow;
 use self::leave::Leaving;
+use self::music::MusicPlayer;
 use self::shell::Shell;
 use self::window::PipWindow;
 use super::*;
+use crate::model::music_player::TrackAction;
 use crate::model::pip::{
     Answer, Button, End, Kind, PLACEHOLDER, PictureInPicture, PipEvent, TabState, call_frame,
     window_frame,
@@ -38,6 +42,8 @@ pub(super) struct Pip {
     window: Option<PipWindow>,
     /// Holds the window the floating tab's page opened.
     document: Option<DocumentWindow>,
+    /// Shows the floating tab's song. Never open along with the other two.
+    music: Option<MusicPlayer>,
     /// The window on its way out, until it lands.
     leaving: Option<Leaving>,
     /// Counts ways out, so a late landing knows it was overtaken.
@@ -62,12 +68,18 @@ impl Pip {
     /// The floating window, whatever it holds.
     fn shell(&self) -> Option<&Shell> {
         let document = self.document.as_ref().map(|d| &d.shell);
-        document.or(self.window.as_ref().map(|w| &w.shell))
+        let music = self.music.as_ref().map(|m| &m.shell);
+        document
+            .or(music)
+            .or(self.window.as_ref().map(|w| &w.shell))
     }
 
     fn shell_mut(&mut self) -> Option<&mut Shell> {
         let document = self.document.as_mut().map(|d| &mut d.shell);
-        document.or(self.window.as_mut().map(|w| &mut w.shell))
+        let music = self.music.as_mut().map(|m| &mut m.shell);
+        document
+            .or(music)
+            .or(self.window.as_mut().map(|w| &mut w.shell))
     }
 
     /// Nothing floating, reporting the window's events to `controller`.
@@ -76,6 +88,7 @@ impl Pip {
             model: PictureInPicture::default(),
             window: None,
             document: None,
+            music: None,
             leaving: None,
             generation: 0,
             placeholder: None,
@@ -163,12 +176,20 @@ impl State {
     /// Floats what the model says of `tab`: its video or whole page, in `view`, or
     /// the window its page opens. Returns true if `view` stays awake for it.
     fn pip_start(&mut self, tab: TabId, view: &NSView) -> bool {
-        if self.pip.model.floating().map(|f| f.kind) == Some(Kind::Document) {
-            self.pip_ask_document(tab, view);
-            return self.pip.document.is_some();
+        match self.pip.model.floating().map(|f| f.kind) {
+            Some(Kind::Document) => {
+                self.pip_ask_document(tab, view);
+                self.pip.document.is_some()
+            }
+            Some(Kind::Music) => {
+                self.pip_music(tab);
+                false
+            }
+            _ => {
+                self.pip_float(tab, view);
+                true
+            }
         }
-        self.pip_float(tab, view);
-        true
     }
 
     /// `tab` came on screen. Its floating video comes back to its page.
@@ -200,11 +221,11 @@ impl State {
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         // A page that opened its own window from a click stays on its sheet.
         let tucked = self.pip.document.as_ref().is_some_and(|w| w.has_page());
-        let away = self
-            .pip
-            .model
-            .floating()
-            .filter(|f| f.kind != Kind::Document || tucked);
+        let away = self.pip.model.floating().filter(|f| match f.kind {
+            Kind::Video | Kind::Call => true,
+            Kind::Document => tucked,
+            Kind::Music => false,
+        });
         let show = away.is_some() && away.map(|f| f.tab) == mounted;
         match (show, &self.pip.placeholder) {
             (true, None) => {
@@ -235,6 +256,10 @@ impl State {
 
     /// An event from the floating window.
     pub(super) fn pip_event(&mut self, event: ViewEvent) -> bool {
+        if let (ViewEvent::Resized, Some(bar)) = (&event, &self.pip.music) {
+            bar.layout();
+            return true;
+        }
         let Some(window) = self.pip.shell_mut() else {
             return false;
         };
@@ -283,7 +308,12 @@ impl State {
             return;
         };
         match button {
+            Button::Play if self.pip.music.is_some() => {
+                self.content.control_track(tab, TrackAction::Toggle);
+            }
             Button::Play => self.content.toggle_pip(tab),
+            Button::Previous => self.content.control_track(tab, TrackAction::Previous),
+            Button::Next => self.content.control_track(tab, TrackAction::Next),
             Button::Close => self.pip_close_now(End::Closed),
             Button::Back => {
                 tracing::info!(%tab, "picture in picture back to its tab");
@@ -396,6 +426,10 @@ impl State {
             shown: self.ui.mounted.as_ref().map(|m| m.0) == Some(tab),
             split: self.browser.split_of(tab).is_some() || self.is_split_mate(tab),
             fullscreen: self.fullscreen_tab() == Some(tab),
+            sound: self
+                .browser
+                .tab(tab)
+                .is_some_and(|t| t.audio.playing && !t.audio.muted),
         }
     }
 }

@@ -634,6 +634,26 @@ pub mod pip {
     /// The most of the screen a call's window takes when it opens, as a share of
     /// each side. `pip-call-most`.
     pub const CALL_MOST: f64 = 0.8;
+    /// The music player when it opens, width by height. `pip-music`.
+    pub const MUSIC: (f64, f64) = (380.0, 88.0);
+    /// The narrowest the music player gets. `pip-music-min`.
+    pub const MUSIC_MIN: f64 = 320.0;
+    /// The widest the music player gets. `pip-music-most`.
+    pub const MUSIC_MOST: f64 = 560.0;
+    /// Around and between the parts of the music player. `pip-music-pad`.
+    pub const MUSIC_PAD: f64 = 12.0;
+    /// The side of the song's cover. `pip-cover`.
+    pub const COVER: f64 = 64.0;
+    /// The music player's round play button. `pip-play`.
+    pub const PLAY: f64 = 40.0;
+    /// The symbols of the music player's controls. `pip-play-symbol`.
+    pub const PLAY_SYMBOL: f64 = 16.0;
+    /// The music player's close button. `pip-music-close`.
+    pub const MUSIC_CLOSE: f64 = 20.0;
+    /// The symbol inside it. `pip-music-close-symbol`.
+    pub const MUSIC_CLOSE_SYMBOL: f64 = 9.0;
+    /// The height of the line that shows how far the song is. `pip-line`.
+    pub const LINE: f64 = 3.0;
     /// The symbol inside a button. `pip-symbol`.
     pub const SYMBOL: f64 = 12.0;
     /// Around a video of another shape than the window: Ink `paper`, in every

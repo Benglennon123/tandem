@@ -57,6 +57,11 @@ impl State {
             self.pip_finish_document(window, tab, why);
             return;
         }
+        if let Some(bar) = self.pip.music.take() {
+            // The page never left its tab, and plays on.
+            bar.leave();
+            return;
+        }
         let Some(mut window) = self.pip.window.take() else {
             if why.tells_page() {
                 self.content.leave_pip(tab, why.pauses());
@@ -78,7 +83,7 @@ impl State {
                 // A call's whole page grows onto the whole sheet.
                 let video = match window.shell.kind() {
                     Kind::Video => window.video(),
-                    Kind::Call | Kind::Document => page_shape(home),
+                    Kind::Call | Kind::Document | Kind::Music => page_shape(home),
                 };
                 let flight = Flight::start(
                     self.mtm,
