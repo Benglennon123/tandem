@@ -118,6 +118,17 @@ Measured on 2026-12-06, on an M4 Pro with 12 cores and 24 GB, 8 jobs, with the r
 
 A one-patch rebuild compiles the few files the patch touches, 14 s here, then relinks the framework. The link is most of it: 81 s with ThinLTO's cache warm, 150 s cold. The cache is on by default in `out/Release_GN_arm64/thinlto-cache` and holds about 1.2 GB. With distrib and install, a patch change goes from 100 minutes to under 3, about 35 times faster.
 
+Skipping `gn gen` and the archive when they are not needed took a one-file rebuild from 204 s to 116 s, the average of two runs each on 2026-12-22, with warm caches and the runs interleaved.
+
+| Phase | Before | Now |
+| --- | --- | --- |
+| gen | 13 s | 1 s |
+| build | 128 s | 111 s |
+| distrib | 55 s | skipped |
+| install | 7 s | 3 s |
+
+A patch that touches more files takes longer: 78 steps took 3.5 minutes and 625 steps took 9.
+
 On the Rust side, cargo watches the files under `CEF_PATH`, so a new install recompiles `cef-dll-sys`, `cef`, `tandem-engine-cef` and `tandem-shell`, 6 s in a debug build. Pointing `CEF_PATH` at a new folder for the first time took 49 s. Neither is worth working around.
 
 ### Why APFS
