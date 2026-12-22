@@ -6,12 +6,9 @@ use tandem_history::HistoryEntry;
 
 /// Most Essentials the welcome suggests: three rows of the picker.
 pub const MAX_SUGGESTIONS: usize = 12;
-/// How many of the suggestions start ticked.
+/// How many Essentials the grid starts with: what is there already, then the best
+/// suggestions.
 pub const PRESELECTED: usize = 4;
-
-/// Shown on the Essentials step when history has nothing to suggest.
-pub const NO_SUGGESTIONS: &str =
-    "Nothing to suggest yet. You can add Essentials later from any tab's menu.";
 
 /// A site the welcome offers as an Essential.
 #[derive(Debug, Clone, PartialEq, Eq)]

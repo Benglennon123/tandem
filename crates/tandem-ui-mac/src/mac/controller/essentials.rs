@@ -26,7 +26,7 @@ pub(super) struct TileViews {
     pub(super) root: Retained<Surface>,
     badge: Retained<Surface>,
     letter: Retained<NSTextField>,
-    favicon: (Retained<NSImageView>, ShownFavicon),
+    pub(super) favicon: (Retained<NSImageView>, ShownFavicon),
     marker: Retained<NSImageView>,
 }
 
@@ -72,17 +72,20 @@ fn build_tile(mtm: MainThreadMarker) -> TileViews {
 }
 
 impl State {
-    /// Adds pages to the end of the Essentials without showing them, as the welcome
-    /// does. Stops when the grid is full. Returns how many were added.
-    pub(crate) fn add_essential_pages(&mut self, pages: &[(String, String)]) -> usize {
-        let added = pages
-            .iter()
-            .map_while(|(url, title)| self.browser.add_essential_page(url.clone(), title.clone()))
-            .count();
-        if added > 0 {
+    /// Adds a page to the end of the Essentials without showing it, as the welcome
+    /// does. Returns its tab, or `None` when the grid is full.
+    pub(super) fn add_essential_page(&mut self, url: &str, title: &str) -> Option<TabId> {
+        let tab = self.browser.add_essential_page(url, title)?;
+        self.render(ROWS_DURATION);
+        Some(tab)
+    }
+
+    /// Takes back a page the welcome added. It was never open, so it leaves no
+    /// closed tab behind.
+    pub(super) fn drop_essential_page(&mut self, tab: TabId) {
+        if self.browser.drop_essential_page(tab) {
             self.render(ROWS_DURATION);
         }
-        added
     }
 
     /// Creates tiles for new Essentials and drops tiles for ones that left.

@@ -198,6 +198,10 @@ impl State {
             tracing::info!(%tab, %error, "tab not taken");
             return false;
         }
+        if self.is_on_screen(tab) {
+            // It may have unloaded while the human was away. It gets its page back.
+            self.back_in_sight();
+        }
         if let Some(model) = self.browser.tab(tab).cloned() {
             let (mtm, profile) = (self.mtm, self.browser.profile_of(tab));
             let content = &mut self.content;

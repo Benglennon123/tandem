@@ -5,9 +5,11 @@
 //! the picker's own, so they include what the import just merged. Each tile shows
 //! its site's icon, fetched before any visit by the same service the sidebar
 //! uses, and redrawn as icons arrive. Picking is `model::welcome::EssentialPicks`,
-//! which keeps the picks within the room the Essentials grid has left.
+//! which keeps the picks within the room the Essentials grid has left. Each pick
+//! joins the sidebar's own Essentials at once, and leaves them when unpicked.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -16,15 +18,16 @@ use objc2::rc::Retained;
 use objc2::{AllocAnyThread, MainThreadOnly};
 use objc2_app_kit::{NSImage, NSImageScaling, NSImageView, NSTextField, NSView};
 use objc2_foundation::{NSData, NSString};
+use tandem_core::TabId;
 
 use super::super::{BODY_WIDTH, Cx, Flipped, place_text};
 use crate::mac::style::{center_text, color, ns_rect, set_text};
 use crate::mac::views::{Fill, Outline, Surface};
 use crate::mac::{CoverHost, IconWatcher, main_queue};
+
 use crate::model::layout::{Rect, tile_radius};
 use crate::model::welcome::{
-    EssentialPicks, EssentialSuggestion, MAX_SUGGESTIONS, NO_SUGGESTIONS, PICK_ICON, pick_grid,
-    suggest_essentials,
+    EssentialPicks, EssentialSuggestion, MAX_SUGGESTIONS, PICK_ICON, pick_grid, suggest_essentials,
 };
 use crate::tokens::{Color, HAIRLINE, space, text};
 
@@ -51,12 +54,17 @@ pub(super) struct EssentialsPicker {
     cx: Rc<Cx>,
     host: CoverHost,
     view: Retained<Flipped>,
-    empty: Retained<NSTextField>,
     caption: Retained<NSTextField>,
     tiles: RefCell<Vec<Tile>>,
     picks: RefCell<EssentialPicks>,
-    /// How many Essentials the window has already.
-    existing: Cell<usize>,
+    /// The Essentials the picker added, by URL.
+    added: RefCell<HashMap<String, TabId>>,
+    /// The step is on screen.
+    showing: Cell<bool>,
+    /// Lookups of history still running.
+    loads: Cell<usize>,
+    /// Runs each time suggestions have loaded.
+    on_loaded: RefCell<Option<Box<dyn Fn()>>>,
     /// Redraws icons as they arrive, while the picker lives.
     watcher: RefCell<Option<IconWatcher>>,
 }
@@ -67,14 +75,15 @@ impl EssentialsPicker {
             cx: Rc::clone(cx),
             host,
             view: Flipped::new(cx.mtm),
-            empty: cx.paragraph(NO_SUGGESTIONS, text::BODY, Color::Ink2),
             caption: cx.paragraph("", text::SMALL, Color::Ink2),
             tiles: RefCell::new(Vec::new()),
             picks: RefCell::new(EssentialPicks::default()),
-            existing: Cell::new(0),
+            added: RefCell::new(HashMap::new()),
+            showing: Cell::new(false),
+            loads: Cell::new(0),
+            on_loaded: RefCell::new(None),
             watcher: RefCell::new(None),
         });
-        this.view.addSubview(&this.empty);
         this.view.addSubview(&this.caption);
         let weak: Weak<Self> = Rc::downgrade(&this);
         let watcher: IconWatcher = Rc::new(move || {
@@ -91,9 +100,40 @@ impl EssentialsPicker {
         &self.view
     }
 
-    /// Loads suggestions from history, leaving out the sites in `existing`.
-    pub(super) fn load(self: &Rc<Self>, existing: Vec<String>) {
-        self.existing.set(existing.len());
+    /// Sets what runs each time suggestions have loaded.
+    pub(super) fn on_loaded(&self, f: impl Fn() + 'static) {
+        *self.on_loaded.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// True while suggestions are being looked up.
+    pub(super) fn loading(&self) -> bool {
+        self.loads.get() > 0
+    }
+
+    /// True when there is something to pick from.
+    pub(super) fn any(&self) -> bool {
+        !self.tiles.borrow().is_empty()
+    }
+
+    /// Says whether the step is on screen. The sites that start picked join the
+    /// sidebar when the human first sees them here, never before.
+    pub(super) fn set_showing(&self, showing: bool) {
+        self.showing.set(showing);
+        self.sync();
+    }
+
+    /// The Essentials that were there before the picker added any.
+    fn others(&self) -> Vec<String> {
+        let added = self.added.borrow();
+        let mut urls = self.host.essential_urls();
+        urls.retain(|u| !added.contains_key(u));
+        urls
+    }
+
+    /// Loads suggestions from history, leaving out sites that are Essentials already.
+    pub(super) fn load(self: &Rc<Self>) {
+        self.loads.set(self.loads.get() + 1);
+        let existing = self.others();
         let profile = self.cx.profile.clone();
         let weak: Weak<Self> = Rc::downgrade(self);
         main_queue::spawn(
@@ -110,22 +150,18 @@ impl EssentialsPicker {
                 }
             },
             move |suggestions| {
-                if let Some(this) = weak.upgrade() {
-                    this.show(suggestions);
+                let Some(this) = weak.upgrade() else { return };
+                this.loads.set(this.loads.get().saturating_sub(1));
+                // An import that landed since has a newer look at history coming.
+                if this.loading() {
+                    return;
+                }
+                this.show(suggestions);
+                if let Some(f) = this.on_loaded.borrow().as_ref() {
+                    f();
                 }
             },
         );
-    }
-
-    /// The picked suggestions, as URL and title, in order.
-    pub(super) fn chosen(&self) -> Vec<(String, String)> {
-        let tiles = self.tiles.borrow();
-        self.picks
-            .borrow()
-            .picked()
-            .filter_map(|i| tiles.get(i))
-            .map(|t| (t.suggestion.url.clone(), t.suggestion.title.clone()))
-            .collect()
     }
 
     /// Every tile's view, in order, for the stage to report clicks on.
@@ -133,11 +169,40 @@ impl EssentialsPicker {
         self.tiles.borrow().iter().map(|t| t.root.clone()).collect()
     }
 
-    /// Picks or unpicks tile `i`, when the grid has room for it.
+    /// Picks or unpicks tile `i`, when the grid has room for it. The sidebar
+    /// follows at once.
     pub(super) fn toggle(&self, i: usize) {
         if self.picks.borrow_mut().toggle(i) {
-            self.show_picks();
+            self.sync();
         }
+    }
+
+    /// Makes the sidebar's Essentials match the picks, then shows the picks.
+    fn sync(&self) {
+        if self.showing.get() {
+            let mut added = self.added.borrow_mut();
+            let mut picks = self.picks.borrow_mut();
+            for (i, tile) in self.tiles.borrow().iter().enumerate() {
+                let site = &tile.suggestion;
+                match (picks.is_picked(i), added.get(&site.url).copied()) {
+                    (true, None) => match self.host.add_essential_page(&site.url, &site.title) {
+                        Some(tab) => {
+                            added.insert(site.url.clone(), tab);
+                        }
+                        // The grid filled up some other way.
+                        None => {
+                            picks.toggle(i);
+                        }
+                    },
+                    (false, Some(tab)) => {
+                        self.host.drop_essential_page(tab);
+                        added.remove(&site.url);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        self.show_picks();
     }
 
     fn show(&self, suggestions: Vec<EssentialSuggestion>) {
@@ -155,15 +220,25 @@ impl EssentialsPicker {
         for tile in self.tiles.borrow_mut().drain(..) {
             tile.root.removeFromSuperview();
         }
+        let others = self.others().len();
+        let picks = {
+            let added = self.added.borrow();
+            if added.is_empty() {
+                EssentialPicks::new(suggestions.len(), others)
+            } else {
+                let picked = suggestions.iter().map(|s| added.contains_key(&s.url));
+                EssentialPicks::kept(picked.collect(), others)
+            }
+        };
         let urls: Vec<String> = suggestions.iter().map(|s| s.url.clone()).collect();
         let tiles: Vec<Tile> = suggestions.into_iter().map(|s| self.build(s)).collect();
-        *self.picks.borrow_mut() = EssentialPicks::new(tiles.len(), self.existing.get());
+        *self.picks.borrow_mut() = picks;
         *self.tiles.borrow_mut() = tiles;
         if let Some(watcher) = self.watcher.borrow().as_ref() {
             self.host.request_site_icons(&urls, watcher);
         }
         self.show_icons();
-        self.show_picks();
+        self.sync();
         self.render();
         self.cx.relayout();
     }
@@ -261,13 +336,6 @@ impl EssentialsPicker {
 
     fn render(&self) {
         let tiles = self.tiles.borrow();
-        self.empty.setHidden(!tiles.is_empty());
-        self.caption.setHidden(tiles.is_empty());
-        if tiles.is_empty() {
-            let height = place_text(&self.empty, 0.0, 0.0, BODY_WIDTH);
-            self.view.set_height(height);
-            return;
-        }
         let frames = pick_grid(tiles.len(), BODY_WIDTH);
         let mut bottom: f64 = 0.0;
         for (tile, frame) in tiles.iter().zip(&frames) {

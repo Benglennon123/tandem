@@ -34,10 +34,11 @@ use super::import_passwords::{self, Passwords};
 use super::import_sources::{added_line, ready_line, record, set_record};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_right, place_text, plural};
 use crate::mac::main_queue;
-use crate::mac::style::{color, font, set_text};
+use crate::mac::style::{self, color, font, set_text};
+use crate::mac::views::{Fill, Surface};
 use crate::model::browser::ImportedCounts;
 use crate::model::import_setup::ImportSetup;
-use crate::tokens::{Color, Face, settings, space, text};
+use crate::tokens::{Color, Face, HAIRLINE, radius, settings, space, text};
 
 /// The Full Disk Access pane in System Settings.
 const FULL_DISK_ACCESS_URL: &str =
@@ -134,6 +135,13 @@ fn checkbox(cx: &Cx, title: &str) -> Retained<NSButton> {
     checkbox
 }
 
+/// Every browser, the one with bundle ID `default` first.
+fn default_first(default: Option<&str>) -> Vec<Source> {
+    let mut sources = Source::ALL.to_vec();
+    sources.sort_by_key(|s| default != Some(s.bundle_id()));
+    sources
+}
+
 /// How many passwords an earlier import from `source` brought, if it did.
 fn kept(settings: &Settings, source: Source) -> Option<usize> {
     record(&settings.import, source).and_then(|r| r.passwords)
@@ -155,6 +163,10 @@ struct Row {
     /// The browser's app icon. Hidden when the app is gone.
     icon: Retained<NSImageView>,
     name: Retained<NSTextField>,
+    /// Says this is the default browser, in the welcome.
+    tag: Option<Retained<NSTextField>>,
+    /// Parts it from the row above, in the welcome's card.
+    line: Retained<Surface>,
     status: Retained<NSTextField>,
     button: Retained<NSButton>,
     state: RefCell<State>,
@@ -165,7 +177,12 @@ struct Row {
 
 pub(super) struct ImportSection {
     cx: Rc<Cx>,
+    /// The welcome's version: the browsers, the default one first, and only the
+    /// passwords checkbox.
+    brief: bool,
     view: Retained<Flipped>,
+    /// Behind the browsers in the welcome.
+    card: Retained<Surface>,
     intro: Retained<NSTextField>,
     rows: Vec<Row>,
     /// Turns imported folders into Pinned folders.
@@ -179,10 +196,44 @@ pub(super) struct ImportSection {
 }
 
 impl ImportSection {
+    /// The settings pane's version.
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
+        Self::build(cx, false)
+    }
+
+    /// The welcome's version, in fewer words.
+    pub(super) fn brief(cx: &Rc<Cx>) -> Rc<Self> {
+        Self::build(cx, true)
+    }
+
+    /// True while an import reads bookmarks and history.
+    pub(super) fn running(&self) -> bool {
+        self.any(|s| *s == State::Running)
+    }
+
+    /// True once a browser was imported.
+    pub(super) fn imported_any(&self) -> bool {
+        self.any(|s| matches!(s, State::Done(_)))
+    }
+
+    /// True once a browser was imported, or when there is none to import from.
+    pub(super) fn nothing_left(&self) -> bool {
+        self.imported_any() || !self.any(|s| *s != State::Missing)
+    }
+
+    fn any(&self, is: impl Fn(&State) -> bool) -> bool {
+        self.rows.iter().any(|r| is(&r.state.borrow()))
+    }
+
+    fn build(cx: &Rc<Cx>, brief: bool) -> Rc<Self> {
+        let default = if brief {
+            super::default_browser::current_bundle_id()
+        } else {
+            None
+        };
         let this = Rc::new_cyclic(|weak: &Weak<Self>| {
             let settings = cx.prefs.get();
-            let rows = Source::ALL
+            let rows = default_first(default.as_deref())
                 .into_iter()
                 .map(|source| {
                     let weak = weak.clone();
@@ -206,6 +257,9 @@ impl ImportSection {
                         source,
                         icon,
                         name: cx.label(source.name(), text::BODY, Color::Ink),
+                        tag: (default.as_deref() == Some(source.bundle_id()))
+                            .then(|| cx.label("Your default", text::SMALL, Color::Ink2)),
+                        line: Surface::new(cx.mtm, Fill::Separator, 0.0),
                         status: cx.paragraph("", text::SMALL, Color::Ink2),
                         button,
                         state: RefCell::new(State::initial(source, &settings, present)),
@@ -221,7 +275,9 @@ impl ImportSection {
             });
             Self {
                 cx: Rc::clone(cx),
+                brief,
                 view: Flipped::new(cx.mtm),
+                card: Surface::new(cx.mtm, Fill::Bar, radius::ROW),
                 intro: cx.paragraph(
                     "macOS asks you to choose the browser's folder, so tandem reads only what \
                      you allow. Cookies stay where they are.",
@@ -243,6 +299,7 @@ impl ImportSection {
                 open_settings,
             }
         });
+        this.view.addSubview(&this.card);
         this.view.addSubview(&this.intro);
         this.view.addSubview(&this.sidebar);
         let weak = Rc::downgrade(&this);
@@ -264,6 +321,10 @@ impl ImportSection {
         });
         this.view.addSubview(&this.none);
         for row in &this.rows {
+            this.view.addSubview(&row.line);
+            if let Some(tag) = &row.tag {
+                this.view.addSubview(tag);
+            }
             this.view.addSubview(&row.icon);
             this.view.addSubview(&row.name);
             this.view.addSubview(&row.status);
@@ -420,12 +481,18 @@ impl ImportSection {
     }
 
     fn render(&self) {
-        let mut y = place_text(&self.intro, 0.0, 0.0, BODY_WIDTH) + space::S12;
+        self.intro.setHidden(self.brief);
+        self.sidebar.setHidden(self.brief);
+        let mut y = if self.brief {
+            0.0
+        } else {
+            place_text(&self.intro, 0.0, 0.0, BODY_WIDTH) + space::S12
+        };
         let import = self.cx.prefs.get().import;
         let keeps_passwords = self.cx.prefs.passwords_hook().is_some();
         self.with_passwords.setHidden(!keeps_passwords);
         for (checkbox, on, shown) in [
-            (&self.sidebar, import.add_to_sidebar, true),
+            (&self.sidebar, import.add_to_sidebar, !self.brief),
             (&self.with_passwords, import.with_passwords, keeps_passwords),
         ] {
             if !shown {
@@ -442,7 +509,16 @@ impl ImportSection {
             ));
             y += text::BODY.line + space::S8;
         }
-        y += space::S8;
+        if y > 0.0 {
+            y += space::S8;
+        }
+        // In the welcome the rows sit in a card, inset from its edges.
+        let (inset, pad) = if self.brief {
+            (space::S16, space::S12)
+        } else {
+            (0.0, 0.0)
+        };
+        let top = y;
         let mut blocked = false;
         let mut any = false;
         for row in &self.rows {
@@ -453,10 +529,16 @@ impl ImportSection {
             row.name.setHidden(!shown);
             row.status.setHidden(!shown);
             row.button.setHidden(!shown);
+            row.line.setHidden(!shown || !self.brief || !any);
             if !shown {
                 continue;
             }
             any = true;
+            row.line.setFrame(NSRect::new(
+                NSPoint::new(inset, y),
+                NSSize::new(BODY_WIDTH - 2.0 * inset, HAIRLINE),
+            ));
+            y += pad;
             let passwords = row.passwords.borrow();
             let brings = self.brings_passwords(row.source);
             let (mut line, tint) = state.line(row.source, brings && passwords.can_start());
@@ -473,10 +555,19 @@ impl ImportSection {
             row.button.setEnabled(enabled);
             blocked |= *state == State::Blocked;
 
-            let button_width = place_right(&row.button, y + space::S4, CONTROL_HEIGHT);
+            let button_width = place_right(&row.button, y + space::S4, CONTROL_HEIGHT) + inset;
+            row.button
+                .setFrameOrigin(NSPoint::new(BODY_WIDTH - button_width, y + space::S4));
             // Every row's words start in one column, icon or not.
-            let left = settings::IMPORT_ICON + space::S12;
+            let left = inset + settings::IMPORT_ICON + space::S12;
             let text_width = BODY_WIDTH - left - button_width - space::S16;
+            if let Some(tag) = &row.tag {
+                let name = style::text_width(&row.name).ceil() + space::S8;
+                tag.setFrame(NSRect::new(
+                    NSPoint::new(left + name, y + (text::BODY.line - text::SMALL.line)),
+                    NSSize::new((text_width - name).max(0.0), text::SMALL.line),
+                ));
+            }
             row.name.setFrame(NSRect::new(
                 NSPoint::new(left, y),
                 NSSize::new(text_width, text::BODY.line),
@@ -488,10 +579,18 @@ impl ImportSection {
                 .max(0.0)
                 .round();
             row.icon.setFrame(NSRect::new(
-                NSPoint::new(0.0, y + icon_top),
+                NSPoint::new(inset, y + icon_top),
                 NSSize::new(settings::IMPORT_ICON, settings::IMPORT_ICON),
             ));
             y += text::BODY.line + status + space::S12;
+        }
+        self.card.setHidden(!self.brief || !any);
+        self.card.setFrame(NSRect::new(
+            NSPoint::new(0.0, top),
+            NSSize::new(BODY_WIDTH, y - space::S12 + pad - top),
+        ));
+        if self.brief && any {
+            y += pad;
         }
         self.none.setHidden(any);
         if !any {
@@ -545,6 +644,14 @@ impl Section for ImportSection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_browser_comes_first() {
+        let sources = default_first(Some(Source::Arc.bundle_id()));
+        assert_eq!(sources.first(), Some(&Source::Arc));
+        assert_eq!(sources.len(), Source::ALL.len());
+        assert_eq!(default_first(None), Source::ALL, "unknown keeps the order");
+    }
 
     #[test]
     fn imports_once() {

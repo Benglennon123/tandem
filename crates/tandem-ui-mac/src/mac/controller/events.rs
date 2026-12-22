@@ -20,10 +20,12 @@ impl State {
                 }
                 true
             }
-            // A page covers the window. The sidebar waits for it.
-            (Source::Root, ViewEvent::Pointer { .. }) if self.cover_open() => true,
             (Source::Root, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.panel_reveal(kind, x, y);
+                // A peeking sidebar stays while its tab card is out.
+                if self.tab_card.is_open() {
+                    return true;
+                }
                 let x = self
                     .sidebar
                     .edge_distance(x, y, self.ui.root.bounds().size.width);
@@ -38,8 +40,15 @@ impl State {
                 true
             }
             (Source::Sidebar, ViewEvent::Pointer { kind, x, y, clicks }) => {
-                self.sidebar_pointer(kind, x, y, clicks)
+                let handled = self.sidebar_pointer(kind, x, y, clicks);
+                self.aim_tab_card(kind, x, y);
+                handled
             }
+            (Source::TabCard, ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.tab_card_pointer(kind, x, y)
+            }
+            // The card takes scrolls, so they never reach the page.
+            (Source::TabCard, ViewEvent::Scroll { .. }) => true,
             (Source::Downloads, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.downloads_pointer(kind, x, y)
             }
@@ -50,6 +59,7 @@ impl State {
             (Source::Closed, ViewEvent::Scroll { dy, .. }) => self.closed_scroll(dy),
             (Source::ClosedRow, ViewEvent::Pointer { kind, .. }) => self.closed_row_pointer(kind),
             (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {
+                self.dismiss_tab_card();
                 self.sidebar_swipe(dx, dy, phase)
             }
             (Source::Results, ViewEvent::Pointer { kind, y, .. })

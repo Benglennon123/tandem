@@ -26,14 +26,23 @@ pub struct EssentialPicks {
 
 impl EssentialPicks {
     /// Picks for `count` suggestions when the grid already holds `existing`
-    /// Essentials. The first few start picked, as room allows.
+    /// Essentials. The first few start picked, until the grid has [`PRESELECTED`].
     #[must_use]
     pub fn new(count: usize, existing: usize) -> Self {
         let limit = MAX_ESSENTIALS.saturating_sub(existing);
-        let start = PRESELECTED.min(limit);
+        let start = PRESELECTED.saturating_sub(existing);
         Self {
             picked: (0..count).map(|i| i < start).collect(),
             limit,
+        }
+    }
+
+    /// Picks as they stood, when the suggestions are looked up again.
+    #[must_use]
+    pub fn kept(picked: Vec<bool>, existing: usize) -> Self {
+        Self {
+            picked,
+            limit: MAX_ESSENTIALS.saturating_sub(existing),
         }
     }
 
@@ -67,14 +76,6 @@ impl EssentialPicks {
     #[must_use]
     pub fn count(&self) -> usize {
         self.picked.iter().filter(|p| **p).count()
-    }
-
-    /// The indexes picked, in order.
-    pub fn picked(&self) -> impl Iterator<Item = usize> + '_ {
-        self.picked
-            .iter()
-            .enumerate()
-            .filter_map(|(i, on)| on.then_some(i))
     }
 
     /// The line under the grid: how many are picked out of the room left.
@@ -120,7 +121,6 @@ mod tests {
         let picks = EssentialPicks::new(12, 0);
         assert_eq!(picks.count(), PRESELECTED);
         assert!(picks.is_picked(0) && !picks.is_picked(PRESELECTED));
-        assert_eq!(picks.picked().collect::<Vec<_>>(), [0, 1, 2, 3]);
     }
 
     #[test]
@@ -139,8 +139,10 @@ mod tests {
 
     #[test]
     fn existing_essentials_take_room() {
-        let picks = EssentialPicks::new(12, MAX_ESSENTIALS - 2);
-        assert_eq!(picks.count(), 2, "starts with only the room left");
+        assert_eq!(EssentialPicks::new(12, 1).count(), PRESELECTED - 1);
+        let mut picks = EssentialPicks::new(12, MAX_ESSENTIALS - 1);
+        assert_eq!(picks.count(), 0, "an import brought plenty");
+        assert!(picks.toggle(5) && !picks.toggle(6), "room for one");
         let mut full = EssentialPicks::new(12, MAX_ESSENTIALS);
         assert_eq!(full.count(), 0);
         assert!(!full.toggle(0));

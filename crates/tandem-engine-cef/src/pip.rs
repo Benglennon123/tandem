@@ -12,8 +12,10 @@
 //! window shows only the video. A page that moves its player, as YouTube does when
 //! it lays out for the window's size, takes the video out of the top layer, and its
 //! player writes its own size and offset over the video's styles. So while it floats,
-//! the script puts the video back on top and its styles back too. The page keeps playing as it was: same element, same
-//! sound, same controls in the page once it comes back.
+//! the script puts the video back on top and its styles back too. It keeps what the
+//! page wrote meanwhile and puts that back at the end, as a page lays its player out
+//! for its home size once, while the video is still lifted. The page keeps playing as
+//! it was: same element, same sound, same controls in the page once it comes back.
 //!
 //! The script reports, as marked console messages that [`parse`] reads:
 //! - `request:W:H` when the page asks for picture in picture,
@@ -34,7 +36,8 @@
 //!
 //! Blink adds `MediaSession` and `DocumentPictureInPicture` to a page right after the
 //! watcher runs, so the script wraps them when the document gets its first node. The
-//! parser runs no script of the page's before that. Known gap: a video inside an iframe, such as an embedded
+//! parser runs no script of the page's before that. A page tandem shows in WebKit runs
+//! the same script, from [`watcher`], and the app reads it with [`read`]. Known gap: a video inside an iframe, such as an embedded
 //! player, keeps the Alloy behavior and rejects.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
@@ -103,11 +106,13 @@ pub(crate) const WATCHER_PART: &str = r"
     let pending = null;
     let saved = null;
     let lastVideo = '';
+    let again = null;
     let lastPlaying = '';
     const send = (s) => log(pipTag + s);
     const size = (v) => Math.round(v.videoWidth || v.clientWidth || 16) + ':' +
       Math.round(v.videoHeight || v.clientHeight || 9);
     const candidate = () => {
+      if (document.fullscreenElement) return null;
       let best = null;
       let area = 0;
       for (const v of document.querySelectorAll('video')) {
@@ -135,26 +140,26 @@ pub(crate) const WATCHER_PART: &str = r"
       v.dispatchEvent(e);
     };
     const lift = (v, bg) => {
-      const style = {};
-      for (const k of [...Object.keys(LIFT), 'background']) {
-        style[k] = [v.style.getPropertyValue(k), v.style.getPropertyPriority(k)];
-      }
-      saved = { style, popover: v.getAttribute('popover'), bg, keep: 0, watch: null };
+      const probe = document.createElement('div').style;
+      for (const [k, val] of Object.entries({ ...LIFT, background: bg })) probe.setProperty(k, val);
+      const pins = [...probe].map((k) => [k, probe.getPropertyValue(k)]);
+      saved = { pins, style: {}, popover: v.getAttribute('popover'), keep: 0, watch: null };
       if (saved.popover === null) v.setAttribute('popover', 'manual');
       raise(v);
       saved.keep = setInterval(() => { if (current === v) raise(v); }, 200);
       saved.watch = new MutationObserver(() => { if (current === v) raise(v); });
       saved.watch.observe(v, { attributes: true, attributeFilter: ['style', 'popover'] });
     };
-    const pin = (v, k, val) => {
-      if (v.style.getPropertyValue(k) !== val || v.style.getPropertyPriority(k) !== 'important') {
-        v.style.setProperty(k, val, 'important');
-      }
+    const keepOwn = (v, k) => {
+      saved.style[k] = [v.style.getPropertyValue(k), v.style.getPropertyPriority(k)];
     };
+    const pinned = (v, k, val) =>
+      v.style.getPropertyValue(k) === val && v.style.getPropertyPriority(k) === 'important';
     const raise = (v) => {
       if (!saved) return;
-      for (const [k, val] of Object.entries(LIFT)) pin(v, k, val);
-      pin(v, 'background', saved.bg);
+      const moved = saved.pins.filter(([k, val]) => !pinned(v, k, val));
+      for (const [k] of moved) keepOwn(v, k);
+      for (const [k, val] of moved) v.style.setProperty(k, val, 'important');
       if (v.getAttribute('popover') === null) v.setAttribute('popover', 'manual');
       try { if (v.isConnected && !v.matches(':popover-open')) v.showPopover(); } catch (e) {}
     };
@@ -162,6 +167,7 @@ pub(crate) const WATCHER_PART: &str = r"
       if (saved) { clearInterval(saved.keep); saved.watch.disconnect(); }
       try { if (v.matches(':popover-open')) v.hidePopover(); } catch (e) {}
       if (!saved) return;
+      for (const [k, val] of saved.pins) if (!pinned(v, k, val)) keepOwn(v, k);
       for (const [k, [val, prio]] of Object.entries(saved.style)) {
         if (val) v.style.setProperty(k, val, prio); else v.style.removeProperty(k);
       }
@@ -185,6 +191,10 @@ pub(crate) const WATCHER_PART: &str = r"
     const pipReport = () => {
       if (current && !current.isConnected) { leave(false); send('exit'); }
       const v = current || candidate();
+      // A page may take a video away with no event, as a player does between a video
+      // and a song. So look again now and then while there is one.
+      if (v && !again) again = setInterval(pipReport, 1000);
+      if (!v && again) { clearInterval(again); again = null; }
       const s = v ? 'video:' + size(v) : 'video:none';
       if (s !== lastVideo) { lastVideo = s; send(s); }
       if (current) {
@@ -192,7 +202,7 @@ pub(crate) const WATCHER_PART: &str = r"
         if (p !== lastPlaying) { lastPlaying = p; send('playing:' + p); }
       }
     };
-    for (const k of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'loadedmetadata', 'resize']) {
+    for (const k of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'loadedmetadata', 'resize', 'fullscreenchange']) {
       document.addEventListener(k, pipReport, true);
     }
     const requestWas = HTMLVideoElement.prototype.requestPictureInPicture;
@@ -205,6 +215,9 @@ pub(crate) const WATCHER_PART: &str = r"
       }
       if (navigator.userActivation && !navigator.userActivation.isActive) {
         return Promise.reject(new DOMException('Picture in picture needs a click or key press.', 'NotAllowedError'));
+      }
+      if (document.fullscreenElement) {
+        return Promise.reject(new DOMException('Picture in picture is not available in fullscreen.', 'NotAllowedError'));
       }
       if (current === this) return Promise.resolve(win);
       settle(false, new DOMException('Another request took its place.', 'AbortError'));
@@ -293,6 +306,26 @@ pub(crate) const WATCHER_PART: &str = r"
   }
 ";
 
+/// The script on its own, for the main frame of a page tandem shows in WebKit. It
+/// expects a function `log` in scope, which takes each message for [`read`].
+#[must_use]
+pub fn watcher() -> String {
+    let marker = crate::media::marker();
+    format!(
+        "const key = '{marker}';
+  const tag = '{marker}webkit:';
+  {}
+{WATCHER_PART}",
+        crate::media::NATIVE
+    )
+}
+
+/// Reads what [`watcher`] logged.
+#[must_use]
+pub fn read(message: &str) -> Option<PipReport> {
+    parse(message, crate::media::marker())
+}
+
 /// Reads a picture in picture message from the watcher. `None` for any other
 /// console message.
 #[must_use]
@@ -347,7 +380,7 @@ fn on_hooks(call: &str) -> String {
 /// Shows the video that asked, or the largest one playing with sound, over a
 /// letterbox of `letterbox`, an `0xRRGGBB` color.
 #[must_use]
-pub(crate) fn show_script(letterbox: u32) -> String {
+pub fn show_script(letterbox: u32) -> String {
     on_hooks(&format!("show('#{:06x}')", letterbox & 0x00FF_FFFF))
 }
 
@@ -364,17 +397,20 @@ pub(crate) fn enter_script() -> String {
 }
 
 /// Turns down the page's request.
-pub(crate) fn refuse_script() -> String {
+#[must_use]
+pub fn refuse_script() -> String {
     on_hooks("refuse()")
 }
 
 /// Puts the video back in the page. `pause` pauses it too, as closing the window does.
-pub(crate) fn leave_script(pause: bool) -> String {
+#[must_use]
+pub fn leave_script(pause: bool) -> String {
     on_hooks(&format!("leave({pause})"))
 }
 
 /// Plays or pauses the video in picture in picture.
-pub(crate) fn toggle_script() -> String {
+#[must_use]
+pub fn toggle_script() -> String {
     on_hooks("toggle()")
 }
 
@@ -495,6 +531,38 @@ mod tests {
         assert!(WATCHER_PART.contains("clearInterval(saved.keep)"));
         assert!(WATCHER_PART.contains("attributeFilter: ['style', 'popover']"));
         assert!(WATCHER_PART.contains("saved.watch.disconnect()"));
+    }
+
+    #[test]
+    fn the_page_gets_its_latest_styles_back() {
+        let part = |from: &str, to: &str| {
+            let rest = WATCHER_PART.split_once(from).map(|(_, r)| r);
+            rest.and_then(|r| r.split_once(to)).map(|(p, _)| p)
+        };
+        // What the page wrote is kept before the pins cover it, and before the end.
+        let raise = part("const raise =", "const drop =").unwrap();
+        assert!(raise.find("keepOwn(v, k)").unwrap() < raise.find("setProperty").unwrap());
+        let drop = part("const drop =", "const leave =").unwrap();
+        assert!(drop.find("keepOwn(v, k)").unwrap() < drop.find("setProperty").unwrap());
+    }
+
+    #[test]
+    fn a_webkit_page_runs_the_same_script() {
+        let script = watcher();
+        let marker = crate::media::marker();
+        assert!(script.contains(&format!("const tag = '{marker}webkit:';")));
+        assert!(script.ends_with(WATCHER_PART));
+        assert_eq!(
+            read(&format!("{marker}webkit:pip:video:640:360")),
+            Some(PipReport::Video(Some(size(640, 360))))
+        );
+        assert_eq!(read("webkit:pip:exit"), None);
+    }
+
+    #[test]
+    fn nothing_floats_out_of_fullscreen() {
+        assert!(WATCHER_PART.contains("if (document.fullscreenElement) return null;"));
+        assert!(WATCHER_PART.contains("'fullscreenchange'"));
     }
 
     #[test]

@@ -5,8 +5,8 @@ use cef::*;
 use tandem_core::SitePermission;
 
 use super::{
-    Callback, NewPrompt, OwnerSlot, PENDING, PromptKind, Save, grant_after_system, installed,
-    owner_of, present, split, withdraw,
+    Callback, First, NewPrompt, OwnerSlot, PENDING, PromptKind, Save, ask_system, first_for,
+    grant_after_system, host_for, owner_of, present, split, withdraw,
 };
 use crate::site::{self, Dialog};
 use tandem_session::origin_of;
@@ -37,9 +37,9 @@ wrap_jsdialog_handler! {
             callback: Option<&mut JsdialogCallback>,
             suppress_message: Option<&mut ::std::os::raw::c_int>,
         ) -> ::std::os::raw::c_int {
-            let (Some(installed), Some(browser), Some(callback)) = (installed(), browser, callback)
-            else {
-                // No host: suppress rather than hang the page on an invisible dialog.
+            let host = browser.as_deref().and_then(host_for);
+            let (Some(installed), Some(browser), Some(callback)) = (host, browser, callback) else {
+                // Suppress rather than hang the page on an invisible dialog.
                 if let Some(suppress) = suppress_message {
                     *suppress = 1;
                 }
@@ -83,8 +83,15 @@ wrap_jsdialog_handler! {
                 reply.cont(1, None);
                 return 1;
             }
-            let (Some(installed), Some(browser), Some(callback)) = (installed(), browser, callback)
-            else {
+            let host = browser.as_deref().and_then(host_for);
+            let (Some(installed), Some(browser)) = (host, browser) else {
+                // Let the page go. Returning 0 would have CEF ask in a dialog of its own.
+                if let Some(reply) = callback {
+                    reply.cont(1, None);
+                }
+                return 1;
+            };
+            let Some(callback) = callback else {
                 return 0;
             };
             let url = browser
@@ -149,7 +156,8 @@ wrap_permission_handler! {
                 callback.cancel();
                 return 1;
             }
-            let (Some(installed), Some(browser)) = (installed(), browser) else {
+            let host = browser.as_deref().and_then(host_for);
+            let (Some(installed), Some(browser)) = (host, browser) else {
                 callback.cancel();
                 return 1;
             };
@@ -172,9 +180,37 @@ wrap_permission_handler! {
                     callback.cancel();
                 } else {
                     let callback = callback.clone();
-                    grant_after_system(&allowed, move || callback.cont(granted));
+                    grant_after_system(browser.identifier(), &allowed, move || callback.cont(granted));
                 }
                 return 1;
+            }
+            // A page with part of it allowed already keeps to the card, which grants both.
+            let first = if granted == 0 {
+                first_for(&installed, browser, origin.as_deref(), &ask)
+            } else {
+                First::Card
+            };
+            match first {
+                First::Card => {}
+                First::Refuse => {
+                    callback.cancel();
+                    return 1;
+                }
+                First::System => {
+                    let callback = callback.clone();
+                    ask_system(&installed, origin, &ask, move |allowed| {
+                        let bits = asked_for
+                            .iter()
+                            .filter(|(p, _)| allowed.contains(p))
+                            .fold(0, |acc, (_, b)| acc | b);
+                        if bits == 0 {
+                            callback.cancel();
+                        } else {
+                            callback.cont(bits);
+                        }
+                    });
+                    return 1;
+                }
             }
             present(
                 &installed,
@@ -219,16 +255,19 @@ wrap_permission_handler! {
                 return 1;
             }
             let (permissions, unknown) = site::prompt_permissions(requested_permissions);
-            let installed = installed();
-            let (Some(installed), Some(browser), 0, false) =
-                (installed, browser, unknown, permissions.is_empty())
-            else {
-                // Nothing tandem asks about, or no host: refuse rather than leave the
-                // page waiting forever.
+            let host = browser.as_deref().and_then(host_for);
+            let (Some(installed), Some(browser)) = (host, browser) else {
+                // Nobody said no, so this is no answer to remember for the site.
+                callback.cont(PermissionRequestResult::DISMISS);
+                return 1;
+            };
+            if unknown != 0 || permissions.is_empty() {
+                // Nothing tandem asks about: refuse rather than leave the page waiting
+                // forever.
                 tracing::info!(requested_permissions, "permission request denied");
                 callback.cont(PermissionRequestResult::DENY);
                 return 1;
-            };
+            }
             let url = requesting_origin.map(CefString::to_string).unwrap_or_default();
             let origin = origin_of(&url);
             let owner = owner_of(&self.owner);
@@ -237,13 +276,38 @@ wrap_permission_handler! {
             if ask.is_empty() {
                 if denied.is_empty() {
                     let callback = callback.clone();
-                    grant_after_system(&permissions, move || {
+                    grant_after_system(browser.identifier(), &permissions, move || {
                         callback.cont(PermissionRequestResult::ACCEPT);
                     });
                 } else {
                     callback.cont(PermissionRequestResult::DENY);
                 }
                 return 1;
+            }
+            // Every part must be up to the system. Anything else keeps to the card.
+            let first = if ask.len() == permissions.len() {
+                first_for(&installed, browser, origin.as_deref(), &ask)
+            } else {
+                First::Card
+            };
+            match first {
+                First::Card => {}
+                First::Refuse => {
+                    callback.cont(PermissionRequestResult::DISMISS);
+                    return 1;
+                }
+                First::System => {
+                    let callback = callback.clone();
+                    ask_system(&installed, origin, &ask, move |allowed| {
+                        // No is no answer to remember for the site, so it may ask again.
+                        callback.cont(if allowed.len() == permissions.len() {
+                            PermissionRequestResult::ACCEPT
+                        } else {
+                            PermissionRequestResult::DISMISS
+                        });
+                    });
+                    return 1;
+                }
             }
             present(
                 &installed,

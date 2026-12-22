@@ -184,6 +184,7 @@ pub fn layout_strip(page: &Space, essentials: &[TabId], width: f64, center: f64)
     placed.agents_to_the_end(width);
     let (fixed, fixed_gaps) = (placed.items.len(), placed.gaps.len());
     SpaceLayout {
+        splits: super::split_group::shown(page, &placed.items),
         items: placed.items,
         height: TRAFFIC_LIGHT_ZONE,
         // The strip never scrolls, and every point is in its row.
@@ -237,8 +238,8 @@ impl Placer {
         self.listed(page, Section::Tabs);
         self.push(SidebarItem::NewTab, STRIP_ICON);
         let agents = page.section(Section::Agents);
-        if !agents.is_empty() {
-            self.agent_tabs(agents);
+        if agents.iter().any(|t| page.rows_at(*t) != [None, None]) {
+            self.agent_tabs(page, agents);
         }
         self
     }
@@ -318,13 +319,20 @@ impl Placer {
             self.gaps.push(gap(0, None, before, before, true));
         }
         for entry in entries {
+            if let SectionEntry::Tab(id) = entry
+                && page.rows_at(id) == [None, None]
+            {
+                // It shows in its split's group, somewhere else.
+                p += 1;
+                continue;
+            }
             let nudge = if after_folder { NUDGE } else { 0.0 };
             let before = self.before();
             self.gaps.push(gap(p, None, before + nudge, before, true));
             after_folder = false;
             let folder = match entry {
                 SectionEntry::Tab(id) => {
-                    self.place(id, pinned);
+                    self.place(page, id);
                     p += 1;
                     continue;
                 }
@@ -345,7 +353,8 @@ impl Placer {
                 .iter()
                 .copied()
                 .enumerate()
-                .filter(|(_, t)| !folded || page.active() == Some(*t))
+                .filter(|(_, t)| page.rows_at(*t) != [None, None])
+                .filter(|(_, t)| !folded || page.is_on_page(*t))
                 .collect();
             for (i, id) in shown {
                 if !folded && i > 0 {
@@ -353,7 +362,7 @@ impl Placer {
                     self.gaps
                         .push(gap(p + i, Some(folder), before, before, false));
                 }
-                self.place(id, pinned);
+                self.place(page, id);
             }
             if !folded {
                 let after = self.before();
@@ -373,12 +382,20 @@ impl Placer {
         }
     }
 
-    /// A tab of a listed section: an icon when pinned, a tab otherwise.
-    fn place(&mut self, id: TabId, pinned: bool) {
-        if pinned {
-            self.icon(id);
-        } else {
-            self.tab(id);
+    /// What shows at a listed tab's place: the tab, or both tabs of its split
+    /// as one block. An icon when pinned, a tab otherwise.
+    fn place(&mut self, page: &Space, tab: TabId) {
+        let rows = page.rows_at(tab);
+        for (n, id) in rows.into_iter().flatten().enumerate() {
+            if n > 0 {
+                // The two are one block, with no gap between them.
+                self.x -= ROW_GAP;
+            }
+            if page.pinned().contains(&id) {
+                self.icon(id);
+            } else {
+                self.tab(id);
+            }
         }
     }
 
@@ -400,7 +417,7 @@ impl Placer {
 
     /// The agent tabs, after an upright hairline in a band of their own. Each
     /// shows its title over the agent's status line, as in the sidebar.
-    fn agent_tabs(&mut self, tabs: &[TabId]) {
+    fn agent_tabs(&mut self, page: &Space, tabs: &[TabId]) {
         self.x += GROUP_GAP - ROW_GAP;
         self.agents_from = (self.items.len(), self.gaps.len());
         let start = self.x;
@@ -409,11 +426,14 @@ impl Placer {
         let first = self.before();
         self.gap(Section::Agents, 0, start, first);
         for (index, id) in tabs.iter().enumerate() {
+            if page.rows_at(*id) == [None, None] {
+                continue;
+            }
             if index > 0 {
                 let before = self.before();
                 self.gap(Section::Agents, index, before, before);
             }
-            self.tab(*id);
+            self.place(page, *id);
         }
         let after = self.before();
         self.gap(Section::Agents, tabs.len(), after, after);

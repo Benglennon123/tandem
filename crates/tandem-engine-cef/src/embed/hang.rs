@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use objc2_app_kit::{NSView, NSWindowOcclusionState};
+use objc2_app_kit::NSWindowOcclusionState;
 
 use super::*;
 use crate::hang_watch::{Answer, HangWatch, Step, TICK, cadence};
@@ -86,16 +86,8 @@ fn wake_if_wanted(id: i32) {
 /// Whether the page's window is at least partly on screen: not minimized, not
 /// fully covered, and on an awake display.
 fn on_screen(browser: &Browser) -> bool {
-    let Some(host) = browser.host() else {
-        return false;
-    };
-    let view = host.window_handle().cast::<NSView>();
-    // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
-    // the browser is, and this runs on the main thread that owns it.
-    let Some(view) = (unsafe { view.as_ref() }) else {
-        return false;
-    };
-    view.window().is_some_and(|window| {
+    let window = host_view::of(browser).and_then(|view| view.window());
+    window.is_some_and(|window| {
         window
             .occlusionState()
             .contains(NSWindowOcclusionState::Visible)

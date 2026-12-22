@@ -40,6 +40,12 @@ When a new crate fails the check, don't add its license to `accepted`. Ask the h
 
 Type `chrome://credits` in the address bar to see Chromium's credits page. Agents cannot open it, as with every `chrome://` page. `about:credits` is blocked by Chromium and shows a blank page. The bundled `chromium.html` is the same page.
 
+## Patches from Ardia
+
+CEF patches `0023` to `0025` come from [Ardia](https://github.com/ardia-browser/ardia). Its `NOTICE` puts Ardia's own files under the Apache License 2.0, copyright 2026 Mantra Patel. The whole Ardia app is GPL-3.0 because it builds on Helium. We took only patches Ardia wrote, and searched Helium for each. Each patch's note names the Ardia file and says what we changed, as section 4 of the license asks, and `NOTICE` credits Ardia. The license text is the one in `LICENSE.txt`.
+
+Before taking another, check its header and its history. Leave out anything that comes from Helium. See [Ardia's Chromium patches](research/ardia-patches.md).
+
 ## Source for each release
 
 Some of what tandem ships is under copyleft licenses that ask for its source to be available to users. `scripts/release/publish-macos.sh` runs `scripts/release/sources.sh`, which uploads four files to each GitHub release, next to `tandem.dmg`:

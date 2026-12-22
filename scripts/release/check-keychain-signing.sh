@@ -5,9 +5,10 @@
 #
 # Usage: scripts/release/check-keychain-signing.sh <profile | app>
 #   profile  the provisioning profile, checked before a build: a Developer ID profile
-#            for this team and tandem's bundle ID that has not expired.
-#   app      the signed app, checked before it is notarized: it holds the access group,
-#            and the profile inside it passes the same check.
+#            for this team and tandem's bundle ID that has not expired, and that allows
+#            both keychain access groups.
+#   app      the signed app, checked before it is notarized: it holds the access groups,
+#            its own first, and the profile inside it passes the same check.
 # Needs TANDEM_SIGN_IDENTITY, for the team ID at its end.
 set -euo pipefail
 
@@ -42,6 +43,9 @@ if [[ "$target" == *.app ]]; then
   group="$(value "$work/entitlements.plist" :keychain-access-groups:0)"
   [[ "$group" == "$app_id" ]] \
     || fail "$target is signed with the keychain access group '${group:-none}', not $app_id."
+  group="$(value "$work/entitlements.plist" :keychain-access-groups:1)"
+  [[ "$group" == "$app_id.webauthn" ]] \
+    || fail "$target is signed with the passkey group '${group:-none}', not $app_id.webauthn."
   profile="$target/Contents/embedded.provisionprofile"
 fi
 
@@ -56,6 +60,24 @@ fi
 profile_id="$(value "$work/profile.plist" :Entitlements:com.apple.application-identifier)"
 [[ "$profile_id" == "$app_id" ]] \
   || fail "$profile is for '${profile_id:-no Mac app}', not $app_id. macOS would refuse to launch the app."
+# Developer ID profiles allow every group of the team, as TEAM.*. One that lists groups
+# by name must list both, or macOS refuses to launch the app.
+allowed=()
+while group="$(value "$work/profile.plist" ":Entitlements:keychain-access-groups:${#allowed[@]}")" \
+  && [[ -n "$group" ]]; do
+  allowed+=("$group")
+done
+for group in "$app_id" "$app_id.webauthn"; do
+  found=0
+  for pattern in ${allowed[@]+"${allowed[@]}"}; do
+    if [[ "$pattern" == "$group" ]] \
+      || { [[ "$pattern" == *'*' ]] && [[ "$group" == "${pattern%'*'}"* ]]; }; then
+      found=1
+    fi
+  done
+  [[ "$found" == 1 ]] \
+    || fail "$profile does not allow the keychain access group $group. macOS would refuse to launch the app."
+done
 # A development profile names its Macs, so the app would launch here and nowhere else.
 [[ "$(value "$work/profile.plist" :ProvisionsAllDevices)" == true ]] \
   || fail "$profile is not a Developer ID profile. The app would launch only on the Macs it names."

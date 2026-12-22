@@ -49,10 +49,6 @@ define_class!(
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
-                // A page covers the window. Its keys reach it, not the menu.
-                Some(command) if self.with_state(|s| s.cover_blocks(command)) == Some(true) => {
-                    false
-                }
                 Some(
                     command @ (Command::Find
                     | Command::FindNext
@@ -95,8 +91,20 @@ define_class!(
     unsafe impl NSWindowDelegate for ChromeController {
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _notification: &NSNotification) {
-            self.with_state(|s| s.request(super::super::windows::WindowRequest::Focused));
+            self.with_state(|s| {
+                s.back_in_sight();
+                s.request(super::super::windows::WindowRequest::Focused);
+            });
             self.flush_requests();
+        }
+
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn window_did_change_occlusion_state(&self, _notification: &NSNotification) {
+            self.with_state(|s| {
+                s.sight_changed();
+                // Back in sight, the active tab follows its page again.
+                s.sync_page_color();
+            });
         }
 
         #[unsafe(method(windowWillClose:))]
@@ -160,6 +168,7 @@ impl ChromeController {
         let ui = Timed::quiet("window views", || build_ui(mtm, &this));
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let tab_card = tab_card::TabCardView::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadsView::new(mtm, &this, &ui.sidebar, &ui.downloads_card);
         let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
         let panels =
@@ -179,6 +188,8 @@ impl ChromeController {
             chrome_hover: None,
             drag: None,
             hold: hold::Holding::new(&this),
+            split_drag: split_drag::SplitDrag::new(&this),
+            tab_card,
             menu: tab_menu::TabMenu::default(),
             swipe: None,
             see_through: see_through::SeeThrough::new(&this),
@@ -239,9 +250,6 @@ impl ChromeController {
 
     /// Applies a command the human asked for by `via`.
     pub(crate) fn perform_via(&self, command: Command, via: tandem_telemetry::Via) {
-        if self.with_state(|s| s.cover_blocks(command)) == Some(true) {
-            return;
-        }
         tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
             command: command.name(),
             via,

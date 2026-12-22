@@ -1,0 +1,41 @@
+[package]
+name = "tandem-webkit"
+description = "Streaming sites in WebKit, which plays Apple FairPlay media."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+psl.workspace = true
+sha2.workspace = true
+tandem-core.workspace = true
+tracing.workspace = true
+url.workspace = true
+tandem-workspace-hack.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = [
+    "NSAlert", "NSBitmapImageRep", "NSButton", "NSCell", "NSControl", "NSGraphics", "NSImageRep", "NSPanel", "NSView", "NSWindow", "block2",
+] }
+objc2-foundation = { workspace = true, features = [
+    "NSArray", "NSBundle", "NSData", "NSDate", "NSDictionary", "NSError", "NSGeometry", "NSKeyValueObserving", "NSObject",
+    "NSProcessInfo", "NSRunLoop", "NSString", "NSURL", "NSURLRequest", "NSURLResponse", "NSURLSession", "NSUUID", "block2",
+] }
+objc2-web-kit = { workspace = true, features = [
+    "WKContentWorld", "WKFindConfiguration", "WKFindResult", "WKFrameInfo", "WKNavigation", "WKNavigationAction",
+    "WKNavigationDelegate", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKSecurityOrigin",
+    "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration",
+    "WKWebsiteDataStore", "WKWindowFeatures", "block2", "objc2-app-kit", "objc2-core-foundation",
+] }
+
+[[test]]
+name = "delete_store"
+harness = false # WebKit needs the main thread, which the harness keeps for itself.
+
+[lints]
+workspace = true

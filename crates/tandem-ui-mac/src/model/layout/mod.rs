@@ -16,6 +16,7 @@ mod hold;
 mod listed;
 mod page;
 mod scroll;
+mod split_group;
 mod strip;
 
 pub use self::agents::{AGENT_ROW_HEIGHT, AGENT_RULE_BAND};

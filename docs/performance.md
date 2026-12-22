@@ -725,7 +725,7 @@ Record what you see in the findings below.
 
 People do not feel megabytes. They feel a tab loading again when they come back to it, a wait after going back, and the Mac slowing down. tandem counts all three, so memory and responsiveness can be weighed with numbers. `tandem_memory::feel` holds the logic, with tests.
 
-- A return is the human selecting a tab that unloaded. `feel::Returns` follows the tab from leaving the screen, through its unload, to the new page committing and finishing its load. Each logs at debug as `what=tab return` with `reason` (`idle` or `pressure`), `away_s`, the time off screen, `unloaded_s`, `commit_ms` and `done_ms`, both counted from the selection.
+- A return is the human selecting a tab that unloaded. `feel::Returns` follows the tab from leaving the screen, through its unload, to the new page committing and finishing its load. Each logs at debug as `what=tab return` with `reason` (`idle`, `pressure` or `away`), `away_s`, the time off screen, `unloaded_s`, `commit_ms` and `done_ms`, both counted from the selection.
 - A step is a back or forward navigation. A page restored from the back/forward cache makes no request, so the engine tells the two apart by whether `on_before_browse` saw a back or forward request (`tandem_engine_cef::history_step`). Each logs at debug as `what=history step` with `cached`, `commit_ms` and `done_ms`, counted from asking. Steps a page takes itself, such as `history.back()`, count only when they miss.
 - A switch is selecting a tab shown before. Opening a tab is not one.
 - An unload's saving is the memory of the renderers that exited in the 5 seconds after it. The total moves with everything else the browser does meanwhile, so it is not used. GPU memory the tab held is left out, so the saving reads low.
@@ -733,7 +733,7 @@ People do not feel megabytes. They feel a tab loading again when they come back 
 
 Returns, steps and unloads go to the memory history as lines of their own, tagged `kind`, in the same day files as the samples. The sample carries the switch count since launch and the Mac's reading. Private windows are left out. `just mem-history` ends each app's summary with what the savings cost:
 
-- For each reason, idle and pressure: tabs unloaded, the memory that freed, returns, unloads nobody came back to in the span, and the median commit and load wait on a return, with the 90th percentile and the median time away.
+- For each reason, idle, pressure and away: tabs unloaded, the memory that freed, returns, unloads nobody came back to in the span, and the median commit and load wait on a return, with the 90th percentile and the median time away.
 - Reloads per hour tandem ran, and per active hour, an hour with at least one tab switch.
 - The share of tab switches that came back to an unloaded tab.
 - Back and forward steps, the share the cache missed and the wait on those.
@@ -755,6 +755,7 @@ just mem-day --day-squeeze 60 --variant late= --variant-env late=TANDEM_BENCH_PR
 
 - The day is a script written from a seed (`membench/day/script.rs`), so every variant gets the same one. Eight tabs open in the first hour, more through the day up to 25, from the session fixtures. Most switches go back to the last few tabs and some to tabs left hours ago, one over the rank of how recently each was shown. A tab reads one to three pages on and often goes back one to four. Old tabs close now and then, and breaks run from five minutes to an hour.
 - `TANDEM_BENCH_DAY` names the script and `chrome::bench_day` runs it inside tandem, switching tabs as clicking a row does. `TANDEM_BENCH_TIME_SCALE` speeds the day up, 30 times by default: script waits, the unload time, the wait under pressure and the unload check all divide by it.
+- A `return` step brings the page in front back as if the human came back to the window. The human in the script is at the browser, so the front page stays loaded unless `TANDEM_BENCH_AWAY_AFTER_SECS`, in day time, is set.
 - `TANDEM_BENCH_UNLOAD_AFTER_SECS`, `TANDEM_BENCH_PRESSURE_AFTER_SECS` and `TANDEM_BENCH_PRESSURE_MIN_MB` tune unloading for a variant, in day time. `--day-squeeze MIN` pretends warning pressure for that long from the middle of the day.
 - The table shows the mean and 95th percentile of the total over the day, unloads, the memory they freed, returns per run and per day hour, the wait on each, back steps and how many the cache missed. Results go to `target/membench/day/`.
 
@@ -885,6 +886,41 @@ Keep in mind:
 - Change a fixture page in its own commit. Results from different fixtures do not compare.
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
 - A variant can only pass switches. To try code, build it, copy the old bundle aside with `cp -cR`, and compare the two with `--browser`.
+
+### The everyday run
+
+`just mem-everyday` measures tandem as it mostly runs for a person: one page in front and tandem in the background. The quick loop's six tabs are heavy on the GPU and on blobs, and mislead about that. About 11 minutes a run, in the background, so agents may run it.
+
+```sh
+TANDEM_BUNDLE_ID=com.tandem-browser.tandem.dev.bench just bundle-shell --release
+just mem-everyday --runs 3
+just mem-everyday --runs 1 --idle 3 --variant b="--switch-b"     # a shorter look
+```
+
+- One tab walks through the 14 sites of `fixtures/everyday.txt`, 10 s each, so the browser process has grown. Then a page like a pull request, `code.html`, opens in a tab of its own and the walked tab closes.
+- 30 s later tandem counts as in the background. It measures then, and 3 and 8 minutes later, past the first and the second background relief.
+- Pictures are served over HTTP, not made as blobs. See [what a relief frees](#what-a-relief-frees-december-21-2026).
+- The table shows each role at each point, and the last one next to the medians of one person's history, December 16 to 21 2026. Under each run it prints what each relief gave back.
+- Build with a `TANDEM_BUNDLE_ID` of its own, as above. A plain dev bundle shares the everyday app's, so when tandem is the default browser macOS may hand a link the human clicks to the hidden test window. That happened once on December 21 2026.
+- Results go to `target/membench/everyday/`.
+
+First results, December 22 2026, release dev bundle, CEF 158.0.7, 3 runs, median MB with the range:
+
+| | Total | Browser | Renderers | GPU | Utility |
+| --- | --- | --- | --- | --- | --- |
+| In front, after the walk | 297 (296 to 305) | 90 | 136 | 51 | 20 |
+| Away 3 min | 265 (264 to 265) | 90 | 103 | 51 | 20 |
+| Away 8 min | 265 (263 to 265) | 90 | 103 | 51 | 20 |
+| History, median | 531 | 168 | 166 | 103 | 61 |
+
+It repeats to within 2 MB once away, so it can show small changes to the fixed cost. It is still half the size of real use. Where it differs, and the likely reasons:
+
+- Browser, 78 MB lower. The walk takes it from about 64 to 90 MB. A walk through 30 real sites took it to 141 MB, and it goes on growing for a day. See [the memory floor](research/memory-floor.md#the-bisect-december-21-2026). Local pages have no TLS, cookies or large caches.
+- Renderers, 63 MB lower. The front page holds 91 MB against 147 MB for a code host in the history. Real use also keeps other tabs live and leftover renderers.
+- GPU, 52 MB lower. The window is 1280 by 820 and transparent, and the front page is still.
+- Utility, 41 MB lower. The network service holds 14 MB against about 32 MB on real sites, and no page starts audio or video capture, about 20 MB.
+
+So use it to compare builds and switches on one quiet page. For the size of real use, read `just mem-history`.
 
 ### A quick check at many tabs
 
@@ -1120,6 +1156,7 @@ The last row matches a warm launch of the same build, which put the window at 55
 - Small writes still on the main thread, rare and tiny: zoom levels and `settings.json` when the human changes a setting.
 - Command bar history lookups are out of scope here. They are being reworked separately.
 - The command bar's fuzzy matcher built its whole scoring table for every row, even rows that could never match, and lowercased each character through the Unicode tables. It now rejects a row that does not hold the pattern in one pass first, uses flat tables and folds ASCII directly. Scores are unchanged. In a debug build, typing 11 keys over 200 tabs and a 100,000 page history went from 640 to 740 ms to 55 to 131 ms, and matching 5000 URLs from 340 to 450 ms to 16 to 18 ms.
+- Chromium made the main thread wait on the GPU process each time a page's compositor went, at a tab switch, a close and a split. With a busy WebGL page a tab switch took up to 246 ms. CEF patch `0023` takes the wait away: 0 hangs over 100 ms against 6 in three runs each. See [Ardia's Chromium patches](research/ardia-patches.md).
 
 ### Clicks inside apps
 
@@ -1196,7 +1233,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 
 What the numbers show:
 
-- The browser process grows with decoded images. With the app page alone it holds 72 MB, with the photos page alone 141 MB, with all six 192 MB. Renderers keep decoded images in discardable shared memory, which the browser process allocates, so macOS counts it toward the browser. `vmmap` shows it as App-Specific Tag 14, 160 MB of the 192 MB footprint. Chromium lets it go only under memory pressure, and has no switch for its limit. `malloc_zone_pressure_relief` frees none of it.
+- The browser process grows with the fixtures' pictures. With the app page alone it holds 72 MB, with the photos page alone 141 MB, with all six 192 MB. These are not decoded images, as this list said until December 21 2026. They are the PNG bytes of pictures the fixtures make with `toBlob`, which the browser process holds as blobs, in PartitionAlloc (`vmmap` App-Specific Tag 14). See [what a relief frees](#what-a-relief-frees-december-21-2026).
 - A moderate memory pressure notification, sent by hand over DevTools, cut the browser process from 192 to 100 MB in every run, renderers by about 70 MB and the GPU by about 25 MB. A critical one freed less, and never the browser's share.
 - The GPU process holds about 540 MB, nearly all for the photos and map pages. No GPU switch that costs nothing moved it.
 - Chromium feature names in the framework's strings start with `k`, as in `kSkiaGraphite`. The name to pass drops the `k`. A misspelled feature is ignored without a word, so a variant that changes nothing may be a typo.
@@ -1334,14 +1371,14 @@ Freeing more of hidden tabs needs them unloaded: their renderers hold their own 
 
 #### Freeing caches in the background
 
-Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends again every five checks while the app stays away, since pages that keep running, such as mail and chat, fill their caches again. When the human comes back, pages decode the images they show again, which may cost a moment on the first paint of an image heavy tab.
+Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends again every five checks while the app stays away. The saving below is the fixtures' blobs, and real use does not show it: see [what a relief frees](#what-a-relief-frees-december-21-2026).
 
 Measured against the build before it, with a 150 s settle so the notification falls inside the run: 1137 MB against 1261 MB, ranges 1117 to 1158 MB and 1255 to 1271 MB.
 
 Not yet done:
 
 - `just mem-bench` measures it in its idle phase, where tandem is in the background and frees caches about two minutes in. The saving holds only while tandem is in the background, so say so wherever the number is shown.
-- While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
+- Hidden tabs keep their decoded images. Freeing them would need a renderer level purge that Chromium does not expose.
 
 #### Freeing caches in front
 
@@ -1354,10 +1391,53 @@ Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternat
 | `TANDEM_FRONT_RELIEF_SECS=10` | -77 MB (-7%): 1076 MB (1069 to 1091) against 1153 MB (1150 to 1238) | Browser 167 to 77 MB, GPU 595 to 574 MB. Renderers flat | Win. On by default since December 14 2026. |
 | `--tandem-discardable-limit-mb=64` (patch 0017) | -1 MB: 1152 MB (1151 to 1183) | Nothing. Browser still 167 MB | Noise. |
 
-- The discardable limit purges only unlocked memory. Renderers keep their decoded images locked in the compositor's image cache, so a cap never reaches them. Pressure works because renderers drop that cache first. 32 and 128 MB were not measured after 64 MB moved nothing.
+- The discardable limit moved nothing because the browser's 90 MB was never discardable memory. It was the fixtures' blobs. 32 and 128 MB were not measured after 64 MB moved nothing.
 - Blank tiles: a fast scroll of the English Wikipedia United States article over DevTools, right after a relief, checkerboarded 157 and 91 frames against 141 to 151 for the baseline. No added blank tiles.
 - `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
-- Not yet measured: the first paint of an image heavy hidden tab selected right after a relief. Renderers barely shrink, so most of what goes is the browser's share of decoded images. Try 20 and 30 s too.
+- The win holds only for pages that hold blobs. See [what a relief frees](#what-a-relief-frees-december-21-2026).
+
+#### What a relief frees, December 21 2026
+
+On macOS a relief frees one thing that shows: blobs. The fixtures make blobs, real pages mostly do not, so the bench's 90 MB never showed up in real use.
+
+In the everyday memory history of December 16 to 21 2026, 1,697 reliefs ran. 1,657 left the browser process at the same whole megabyte, and none freed 5 MB of it.
+
+What Chromium 158.0.8127.89 does with a moderate notification on macOS, from its source:
+
+- `BlobMemoryController` writes every blob it holds in memory to disk, once they come to 5 MB. At `critical` it does nothing, which is why critical freed less. It listens each time, so later reliefs work too.
+- `DiscardableSharedMemoryManager`, which holds decoded images, only trims to half of its 512 MB limit. It is also skipped when the same level comes twice, since `StatefulMemoryPressure` is on. Nothing here comes near 256 MB.
+- Pressure is not forwarded to renderers. The GPU process and the network service do get it.
+- `SuppressMemoryListeners` masks some listeners, but not the blob controller. Blobs and discardable memory now hear of pressure through the memory coordinator, whose own listener is not masked. The mask is not the cause.
+
+The check, one tab with the photos fixture, 60 pictures, one run each. "Served" loads the same number of pictures over HTTP, with `?served=1`, instead of making them with `toBlob`:
+
+| Build | Pictures | Browser before | Browser after | Written to `blob_storage` |
+| --- | --- | --- | --- | --- |
+| Release dev bundle | Blobs | 138 MB | 62 MB | 73 MB |
+| The same, a second photos tab, second relief | Blobs | 146 MB | 70 MB | 74 MB more |
+| The same | Served | 61 MB | 61 MB | 0 |
+| The same, `SuppressMemoryListeners` off | Blobs | 141 MB | 65 MB | 73 MB |
+| Signed 0.2.7, the background relief | Blobs | 137 MB | 61 MB | 73 MB |
+
+So the notification arrives in both builds, and what it frees equals what lands on disk. No other role moved.
+
+On the six quick pages, 3 runs each, the browser process held 168 MB with blob pictures and no relief. With served pictures it held 72 to 80 MB, relief or not, and four front reliefs freed 0 to 2 MB.
+
+`--disable-features=SuppressMemoryListeners` wins nothing, so it stays off `DISABLED_FEATURES`. December 22 2026, 3 runs each, alternating on the quick loop, MB:
+
+| Run | Variant | Total | Browser | Renderers | GPU | Utility |
+| --- | --- | --- | --- | --- | --- | --- |
+| `just mem-quick --idle 3` | As shipped | 897 (891 to 902) | 99 | 324 | 451 | 20 |
+| | Listeners not suppressed | 875 (875 to 880) | 98 | 309 | 450 | 20 |
+| `just mem-everyday`, away 8 min | As shipped | 265 (263 to 265) | 90 | 103 | 51 | 20 |
+| | Listeners not suppressed | 264 (263 to 268) | 92 | 102 | 51 | 20 |
+
+- The 22 MB on the quick loop is all in renderers, which on macOS never hear the notification, so it can't come from the switch. The app page's renderer swings by more than that between runs.
+- On the quick loop the background relief took the browser from 161 to 189 MB down to 72 to 99 MB in both variants.
+- On the everyday run all 12 background reliefs changed the browser by 0 to 1 MB, as in the history.
+- The switch won nothing, so its cost to tab switching and scrolling was not measured.
+
+Recommendation: remove both reliefs. They run every five minutes while tandem is away and free nothing people have. What removing them costs is on the fixtures only, where tandem would read about 90 MB higher. That number was never a saving for people, so comparisons with other browsers are fairer without it. The human decides.
 
 #### Hidden tab relief, December 21 2026
 
@@ -1830,6 +1910,64 @@ What it shows:
 - Keeping the tabs switched to most often live (a `TANDEM_KEEP_FREQUENT_TABS` prototype, counts that halve every 30 minutes) gave back exactly the old rule's memory and returns. The day picks tabs by how recently each was shown, so frequency adds nothing over the tab left last. Not kept. Real history may differ.
 
 Recommendation: keep the shipped rules. A shorter 10 minute rule saves memory only by reloading the tab people come back to most.
+
+#### Unloading the page in front while away, December 22 2026
+
+The tab in front and the tab left last stay live, so they are most of what is left while the human works in other apps. Both now unload once tandem has been inactive for 30 minutes. The human turned it on by default on December 22 2026. How it decides is in [architecture](architecture/chrome.md#idle-tabs).
+
+Six fixture pages, one release bundle, window minimized, tabs unloading 3 minutes after they leave the screen, away time 30 s, 3 runs each, medians with the range:
+
+| | Flag off | Flag on | Difference |
+| --- | --- | --- | --- |
+| After 2 minutes, the tab left last still loaded | 559 MB (557 to 564) | 196 MB (194 to 201) | -363 MB, -65% |
+| After 4 minutes, only the front page loaded | 264 MB (263 to 268) | 196 MB (194 to 200) | -68 MB, -26% |
+
+| Role after 4 minutes | Flag off | Flag on |
+| --- | --- | --- |
+| Browser | 97 MB | 99 MB |
+| Renderers | 40 MB | 11 MB |
+| GPU | 109 MB | 67 MB |
+| Utility | 19 MB | 19 MB |
+
+The front fixture is a light page. The peak did not change.
+
+Real sites, one run and up to three trips away each, window minimized, away time 30 s. Totals just before the unload and 5 s after. Waits count from the window coming back to the page committing and finishing:
+
+| Front page | Before | After | Commit | Done |
+| --- | --- | --- | --- | --- |
+| Video page | 560 to 617 MB | 259 to 292 MB | 72 to 87 ms | 835 to 1117 ms |
+| Video site's home | 418 to 430 MB | 187 to 210 MB | 117 to 145 ms | 569 to 674 ms |
+| News front page | 319 to 605 MB | 182 to 213 MB | 42 to 47 ms | 241 to 250 ms |
+| Code host repository | 297 to 342 MB | 175 to 217 MB | 43 to 451 ms | 175 to 601 ms |
+| Search results | 327 to 361 MB | 228 to 321 MB | 29 to 44 ms | 83 to 121 ms |
+| Link list | 206 to 232 MB | 160 to 192 MB | 44 to 46 ms | 61 to 64 ms |
+| Encyclopedia article | Never unloaded | | | |
+
+- The last frame goes up when the window comes back, 12 to 44 ms of main thread work as a rule, 167 ms at worst. The live page then takes over.
+- A `no-store` page, such as the video site, keeps no picture. It comes back to a blank sheet for 0.5 to 0.8 s.
+- These returns came 20 to 40 s after the unload, with a warm HTTP cache and server. Real ones come much later and will be slower.
+- On two fixture pages, history and scroll came back. After the return, stepping to the first history entry and forward again over DevTools landed on the right pages at their scroll positions, as with the flag off. The step back loaded its page again, since the back/forward cache goes with the page. The Back button itself was not tested: the script's Back command did nothing with the flag on or off.
+- The encyclopedia article stayed loaded on every trip. Its picture was kept, so the unsent input check is the likely cause. Not proven. The 120 s rule shares that check.
+- The search page's first reading was taken before its renderer had gone.
+
+The rule replayed over the everyday memory history, December 16 to 21 2026, 5.9 days and 24 stretches in the background:
+
+| Away time | Samples with the page unloaded | Returns to an unloaded page a day | Off the mean total |
+| --- | --- | --- | --- |
+| 15 minutes | 95% | 1.5 | 130 MB |
+| 30 minutes | 94% | 0.7 | 126 MB |
+| 60 minutes | 92% | 0.7 | 123 MB |
+| 120 minutes | 89% | 0.5 | 119 MB |
+
+The mean total was 582 MB. At 30 minutes the median falls from 531 to 381 MB. Most of the time away sits in a few very long stretches, so the limit hardly matters to the saving.
+
+Limits of the replay:
+
+- The history does not say whether the window was in sight. A window left visible beside another app keeps its page, so the real saving is smaller. How much is unknown.
+- Uncovering the window or waking the display also brings the page back, so returns read low. Visits under a minute are missed too.
+- It cannot tell a pinned tab, an Essential or a page with unsent input, which stay loaded.
+- It counts only the front page's renderer. GPU memory comes on top.
+- One person, six days, four returns at 30 minutes.
 
 ### Agent responsiveness
 

@@ -192,6 +192,12 @@ impl Browser {
         Some(id)
     }
 
+    /// Removes an Essential for good, with nothing to reopen, as the welcome does
+    /// when a site it just added is unpicked. False for a tab that is not one.
+    pub fn drop_essential_page(&mut self, tab: TabId) -> bool {
+        self.is_essential(tab) && self.take_out(tab).is_ok()
+    }
+
     /// Adds a tab to the Essentials, or takes it out if it is one. Returns true
     /// when it changed.
     pub fn toggle_essential(&mut self, tab: TabId) -> Result<bool, UiMacError> {
@@ -343,5 +349,21 @@ mod tests {
         assert_eq!(b.essentials(), &[ids[0]]);
         let copy = b.duplicate(ids[0]).unwrap();
         assert_eq!(b.position(copy), Some((Section::Tabs, 0)));
+    }
+
+    #[test]
+    fn a_dropped_essential_leaves_nothing_to_reopen() {
+        let mut b = Browser::new("Personal");
+        let (Some(keep), Some(drop)) = (
+            b.add_essential_page("https://a.test/", "A"),
+            b.add_essential_page("https://b.test/", "B"),
+        ) else {
+            panic!("the grid has room");
+        };
+        assert!(b.drop_essential_page(drop));
+        assert!(!b.drop_essential_page(drop), "gone already");
+        assert_eq!(b.essentials(), [keep]);
+        assert_eq!(b.closed_count(), 0);
+        assert!(b.active_tab().is_none(), "nothing was opened");
     }
 }

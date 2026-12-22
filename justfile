@@ -318,6 +318,20 @@ scroll-bench *ARGS:
 mem-day *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --day {{ARGS}}
 
+# Memory as tandem mostly runs for a person: a walk through fixture sites, then one page
+# in front and tandem in the background past two cache reliefs, by role, next to one
+# person's history. About 11 minutes a run, in the background, so agents may run it.
+# Build with a TANDEM_BUNDLE_ID of its own, or it may catch links the human clicks.
+# Takes --runs, --idle 3,8 and --variant like mem-quick. See docs/performance.md.
+mem-everyday *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-membench -- --everyday {{ARGS}}
+
+# Hang the GPU process's compositor thread in a background run and check that Chromium
+# replaces the process (CEF patch 0024). Takes about a minute. Build first with
+# `just bundle-shell`. --off checks that the hang stays without the watchdog.
+gpu-hang-check *ARGS:
+    python3 scripts/check/gpu-hang-check.py {{ARGS}}
+
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
@@ -331,7 +345,8 @@ prerender-check APP="target/bundle/tandem-shell.app":
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" node scripts/check/prerender-check.mjs {{APP}}
 
 # Check in a hidden background run that no password or log of the human's reaches an
-# agent when a tab changes hands, with a made-up login on local pages. About 30 seconds.
+# agent when a tab changes hands, with a made-up login on local pages, and that tandem
+# then quits at once with no crash. About 30 seconds.
 # Build first with `just bundle-shell`. Run it before each release.
 handover-check *ARGS="target/bundle/tandem-shell.app":
     node scripts/check/handover-check.mjs {{ARGS}}
@@ -347,6 +362,12 @@ crash-test *ARGS:
 # `just bundle-shell`. Pass --app PATH, --keep. `just release` runs it.
 sandbox-check *ARGS:
     python3 scripts/check/sandbox-check.py {{ARGS}}
+
+# Check that a page in the background, or in an agent's tab, can't start a passkey request.
+# Hidden, on a temp profile, about 20 seconds. Build first with `just bundle-shell`, against
+# a CEF with patch 0030. Pass --app PATH, --keep.
+passkey-check *ARGS:
+    python3 scripts/check/passkey-check.py {{ARGS}}
 
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
@@ -397,9 +418,9 @@ site:
 bundle-shell *ARGS: seed
     scripts/release/bundle-shell-macos.sh {{ARGS}}
 
-# Build CEF from source with H.264 and AAC. A full build takes nearly 2 hours, a patch change with --from gen about 3 minutes. Takes --work DIR, --jobs N, --from PHASE, --dev. See docs/cef-codecs.md.
+# Build CEF from source with H.264 and AAC. A full build takes nearly 2 hours, a patch change with --from gen a few minutes. Runs as a background job and waits for it; `--attach` waits for one already going. Takes --work DIR, --jobs N, --from PHASE, --dev. See docs/cef-codecs.md.
 build-cef-codecs *ARGS:
-    scripts/release/build-cef-codecs.sh {{ARGS}}
+    scripts/release/cef-build-job.sh {{ARGS}}
 
 # Build the release app and package it as a disk image, ready for another Mac.
 # Pass --debug to try the packaging without a release build. See docs/setup.md.

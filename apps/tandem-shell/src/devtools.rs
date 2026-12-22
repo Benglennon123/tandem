@@ -70,6 +70,15 @@ pub(crate) fn detach(tab: TabId) {
     drop(gone);
 }
 
+/// True while the tab's page has DevTools open, docked or in their own window.
+pub(crate) fn is_open(tab: TabId) -> bool {
+    with_tabs(|tabs| {
+        tabs.get(&tab)
+            .and_then(|t| t.tools.as_ref())
+            .is_some_and(PageTools::has_dev_tools)
+    })
+}
+
 /// Runs a DevTools command on a tab. Returns false for any other command.
 pub(crate) fn command(tab: TabId, command: Command) -> bool {
     if !matches!(command, Command::DevTools | Command::DevConsole) {

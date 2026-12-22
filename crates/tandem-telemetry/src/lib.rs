@@ -42,7 +42,7 @@ pub use crash::install_panic_hook;
 pub use errors::ErrorLayer;
 pub use event::{
     Actor, CLIENTS, Event, Feature, HANG_ENDS, Missing, NAMES, NET_KINDS, SETUP_OUTCOMES, Via,
-    WAIT_BUCKETS, client_kind, net_kind, wait_bucket,
+    WAIT_BUCKETS, WELCOME_ENDS, WELCOME_STEPS, client_kind, net_kind, wait_bucket,
 };
 pub use exit::PreviousExit;
 pub use perf::{

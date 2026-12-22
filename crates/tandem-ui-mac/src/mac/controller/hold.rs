@@ -64,7 +64,7 @@ impl State {
         let dragged_tab = drag
             .item
             .tab()
-            .filter(|_| !drag.item.is_tile())
+            .filter(|t| !self.browser.is_essential(*t))
             .filter(|t| self.browser.tab(*t).is_some_and(|t| t.agent.is_none()));
         let target = dragged_tab
             .and_then(|_| layout.hold_target(x, y, drag.item))
@@ -87,7 +87,10 @@ impl State {
     /// folded folder.
     fn can_hold(&self, target: HoldTarget) -> bool {
         match target {
-            HoldTarget::Tab(t) => self.browser.tab(t).is_some_and(|t| t.agent.is_none()),
+            HoldTarget::Tab(t) => {
+                !self.browser.is_essential(t)
+                    && self.browser.tab(t).is_some_and(|t| t.agent.is_none())
+            }
             HoldTarget::Folder(f) => self
                 .browser
                 .active_space()

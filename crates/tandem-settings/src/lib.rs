@@ -181,9 +181,9 @@ impl TabSettings {
 pub struct WelcomeSettings {
     /// Set once the welcome was shown, whether or not it was finished.
     pub shown: bool,
-    /// Where the welcome was while it was open. Allowing screen recording makes
-    /// macOS quit tandem, so the next launch reopens the welcome here. Cleared
-    /// when the welcome is finished or skipped.
+    /// Where the welcome was while it was open. If tandem quits then, such as to
+    /// take Full Disk Access for an import, the next launch reopens it here.
+    /// Cleared when the human finishes or leaves the welcome.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resume: Option<WelcomeResume>,
 }
@@ -194,8 +194,6 @@ pub struct WelcomeSettings {
 pub struct WelcomeResume {
     /// The step that was showing, by its key.
     pub step: String,
-    /// The Essentials picked so far, as URL and title. They are added at the end.
-    pub essentials: Vec<(String, String)>,
 }
 
 /// The telemetry section. Both are on by default and either can be turned off.
@@ -384,8 +382,7 @@ mod tests {
         let open = WelcomeSettings {
             shown: true,
             resume: Some(WelcomeResume {
-                step: "permissions".into(),
-                essentials: vec![("https://a.test/".into(), "A".into())],
+                step: "agents".into(),
             }),
         };
         let back: WelcomeSettings = serde_json::from_str(&serde_json::to_string(&open)?)?;

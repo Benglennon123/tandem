@@ -22,6 +22,7 @@ mod report;
 pub(crate) mod served;
 mod set_aside;
 pub(crate) mod sign_in;
+pub(crate) mod webkit_tabs;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -60,8 +61,8 @@ thread_local! {
 /// Opens the browser window. Call on the main thread from CEF's ready hook.
 ///
 /// Restores the last session from the profile, and opens `url` in a new tab when
-/// given. A fresh profile opens no tab and a closed sidebar: the first-run welcome
-/// covers the window, then the command bar opens. Only the active tab loads now;
+/// given. A fresh profile opens no tab: the first-run welcome shows on the page
+/// sheet and brings the sidebar out, then the command bar opens. Only the active tab loads now;
 /// the chrome asks for a page view the first time each other tab is shown.
 /// `reporter` tells the broker when the human takes over or hands back an agent's tab.
 pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Result<()> {
@@ -82,6 +83,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
         .map(SavedSession::profiles_to_delete)
         .unwrap_or_default();
     tandem_engine_cef::profile::delete_dropped(&dropped);
+    webkit_tabs::delete_dropped(&profile, &dropped, mtm);
     let mut restored = crate::launch::step("startup session model", || {
         saved
             .as_ref()
@@ -294,11 +296,11 @@ pub(crate) fn start_unloader() {
                 }
                 let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
-                        let mut idle = 0;
-                        windows.each(|chrome| idle += chrome.unload_idle_tabs());
+                        let unloaded = unload_idle(&windows);
                         let squeezed = pressure::relieve(&windows, squeeze.as_ref());
-                        live::after_unload([idle, squeezed]);
+                        live::after_unload(unloaded, squeezed);
                         crate::last_frames::expire();
+                        crate::veils::expire_resting();
                         crate::picture_book::expire();
                         crate::ghost_history::expire();
                         live::check(&windows);
@@ -321,6 +323,14 @@ pub(crate) fn start_unloader() {
     }
 }
 
+/// Unloads the tabs due in every window, for the human's time away too.
+fn unload_idle(windows: &BrowserWindows) -> tandem_ui_mac::model::Unloaded {
+    let active = relief::is_active();
+    let mut unloaded = tandem_ui_mac::model::Unloaded::default();
+    windows.each(|chrome| unloaded += chrome.unload_idle_tabs(active));
+    unloaded
+}
+
 /// How often to look for quiet tabs with `TANDEM_ONE_LIVE_PAGE`. A tab may unload
 /// up to this long after its 120 s.
 const SOON_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
@@ -337,9 +347,7 @@ fn start_soon_unloader() {
                 std::thread::sleep(every);
                 let posted = post_to_ui(|| {
                     if let Some(windows) = windows() {
-                        let mut idle = 0;
-                        windows.each(|chrome| idle += chrome.unload_idle_tabs());
-                        live::after_unload([idle, 0]);
+                        live::after_unload(unload_idle(&windows), 0);
                     }
                 });
                 if !posted {
@@ -409,7 +417,7 @@ pub(crate) fn open_agent_tab(
 }
 
 /// The human's tabs no agent holds, in normal windows only. A private window's tabs
-/// are never offered.
+/// are never offered, nor those in WebKit, which agents cannot drive.
 pub(crate) fn human_tabs() -> Vec<tandem_core::HumanTab> {
     let mut tabs = Vec::new();
     if let Some(windows) = windows() {
@@ -419,6 +427,7 @@ pub(crate) fn human_tabs() -> Vec<tandem_core::HumanTab> {
             }
         });
     }
+    tabs.retain(|tab| !webkit_tabs::holds(tab.id) && !webkit_tabs::is_for(&tab.url));
     tabs
 }
 
@@ -557,6 +566,13 @@ pub(crate) fn open_urls(urls: &[String]) {
         chrome.open_tab(url);
     }
     chrome.show();
+}
+
+/// tandem came in front, or another app did, so a video or call can float.
+pub(crate) fn app_in_front(front: bool) {
+    if let Some(windows) = windows() {
+        windows.app_in_front(front);
+    }
 }
 
 /// Opens links from other apps, such as one clicked in Slack or Mail, as the

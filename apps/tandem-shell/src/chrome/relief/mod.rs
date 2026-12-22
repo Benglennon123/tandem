@@ -72,6 +72,12 @@ fn relieve(relief: tandem_memory::feel::Relief) {
     }
 }
 
+/// Whether tandem counts as the active app now, see [`in_front`]. The unload
+/// rules for the human's time away ask it. Call on the main thread.
+pub(super) fn is_active() -> bool {
+    in_front(front::since_start())
+}
+
 /// Whether the app counts as in front `secs` seconds after launch: active, or
 /// held in front by the benchmark. Call on the main thread.
 fn in_front(secs: f64) -> bool {

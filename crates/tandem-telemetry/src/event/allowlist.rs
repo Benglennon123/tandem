@@ -57,6 +57,8 @@ pub(crate) fn strings_allowed() -> Vec<(&'static str, &'static str, Allowed)> {
             ]),
         ),
         ("agent_connected", "client", words(&CLIENTS)),
+        ("welcome_step", "step", words(&super::WELCOME_STEPS)),
+        ("welcome_step", "ended", words(&super::WELCOME_ENDS)),
         ("agent_setup", "client", words(&CLIENTS)),
         ("agent_setup", "outcome", words(&super::SETUP_OUTCOMES)),
         ("agent_setup", "place", words(&["welcome", "agents_page"])),
@@ -297,6 +299,10 @@ mod tests {
             },
             Event::SettingChanged {
                 section: "appearance",
+            },
+            Event::WelcomeStep {
+                step: "import",
+                ended: "done",
             },
             Event::AgentSetup {
                 client: "claude-code",

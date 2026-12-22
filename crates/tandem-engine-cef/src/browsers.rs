@@ -36,6 +36,8 @@ pub(crate) fn set_running(running: bool) {
 /// Tracks a browser, so [`close_all_browsers`] reaches it.
 pub(crate) fn register_browser(browser: Browser) {
     crate::screen_reader::arrived(&browser);
+    #[cfg(target_os = "macos")]
+    crate::embed::host_view::opened(&browser);
     BROWSERS.with(|b| b.borrow_mut().insert(browser.identifier(), browser));
 }
 
@@ -56,6 +58,8 @@ pub(crate) fn all() -> Vec<Browser> {
 
 /// Forgets a browser. Ends the message loop if it was the last and `quit_if_empty`.
 pub(crate) fn unregister_browser(id: i32, quit_if_empty: bool) {
+    #[cfg(target_os = "macos")]
+    crate::embed::host_view::closed(id);
     let empty = BROWSERS.with(|b| {
         let mut b = b.borrow_mut();
         b.remove(&id);
@@ -84,6 +88,8 @@ pub(crate) fn unregister_stray(id: i32) {
 /// Asks `browser` to close, with no "Leave site?" prompt: the windows are already
 /// off screen, so it could never be answered.
 fn close(browser: &Browser) {
+    #[cfg(target_os = "macos")]
+    crate::embed::host_view::closing(browser.identifier());
     if let Some(host) = browser.host() {
         host.close_browser(1);
     }

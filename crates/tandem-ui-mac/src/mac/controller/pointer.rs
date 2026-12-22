@@ -50,6 +50,7 @@ impl State {
             .and_then(|_| shown_in(&self.ui.command.host, root));
         let overlays = Overlays {
             downloads: shown_in(self.downloads.host(), root),
+            tab_card: shown_in(self.tab_card.host(), root),
             panel: self.panel_layer(root),
             pill: shown_in(&self.ui.pill.host, root),
             trail: shown_in(&self.ui.trail.host, root),
@@ -60,8 +61,7 @@ impl State {
             }),
             command,
             prompts: crate::mac::prompt::prompts_in(&self.ui.clip, root),
-            page_cover: self.cover_in_page(),
-            window_cover: self.cover_open() && !self.cover_in_page(),
+            page_cover: self.cover_open(),
             fullscreen: self.fullscreen_tab(),
             // Decorations only paint, so they never change the answer.
             decorations: Vec::new(),

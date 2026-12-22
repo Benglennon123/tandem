@@ -48,6 +48,7 @@ MAC = {
     "tandem-passkeys",
     "tandem-shell",
     "tandem-ui-mac",
+    "tandem-webkit",
 }
 
 # Files outside a crate that the crate's own tests read. Only the crate itself is

@@ -23,11 +23,10 @@ use super::connect::Connect;
 use super::list::fill_list;
 use super::rules::Rules;
 use super::{AgentsAction, AgentsView};
-use crate::mac::controller::cover::AGENTS_TITLE;
 use crate::mac::settings::{ButtonLook, ButtonViews, Flipped, Stage, StageEvent, StageKey};
 use crate::mac::style::{breathe, color, label, set_text, text_width};
 use crate::mac::views::{Fill, Surface};
-use crate::mac::{CoverHost, CoverMode};
+use crate::mac::{CoverHost, CoverPage};
 use crate::model::agent_center::{AgentHeader, Dot, HaltButton, Pick, body_rows, list_rows};
 use crate::model::agent_mark::mark_for;
 use crate::model::settings_page::NAV;
@@ -165,10 +164,7 @@ impl Page {
     }
 
     pub(super) fn show(&self, view: &AgentsView<'_>) {
-        if !self
-            .host
-            .show_titled(&self.stage, CoverMode::Page, AGENTS_TITLE)
-        {
+        if !self.host.show(&self.stage, CoverPage::Agents) {
             tracing::warn!("no window to show the agents page in");
         }
         self.render(view);

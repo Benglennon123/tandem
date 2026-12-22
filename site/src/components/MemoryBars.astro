@@ -1,0 +1,55 @@
+---
+// The home page's memory chart: every browser in the newest benchmark, one bar each, from
+// src/data/membench.json through lib/facts. tandem's bar is ink and shows the cautious
+// figure the headline uses. Without a claim that holds across every run, nothing renders.
+import { memoryBars, memoryClaim, type Bench } from '../lib/facts';
+
+const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
+const bench = found[0] as Bench | undefined;
+const claim = memoryClaim(bench);
+const bars = claim ? memoryBars(bench, claim.tabs) : [];
+const most = Math.max(...bars.map((b) => b.mb), 1);
+const ours = bars.find((b) => b.browser === 'tandem');
+const list = (names: string[]) => new Intl.ListFormat('en-GB').format(names);
+const tied = list(bars.filter((b) => b.tied).map((b) => b.name));
+const fewer = list(bars.filter((b) => ours && b.runs < ours.runs).map((b) => `${b.runs} for ${b.name}`));
+---
+{claim && ours && (
+  <section id="memory">
+    <div class="wrap">
+      <p class="eyebrow chapter">Memory</p>
+      <h2>{claim.percent}% less memory than Chrome.</h2>
+      <p class="intro">The same {claim.tabs} tabs in every browser: mail, chat, documents, a video and articles. Lower is better.</p>
+      <dl class="bars">
+        {bars.map((b) => (
+          <div class={b === ours ? 'us' : ''}>
+            <dt>{b.name}</dt>
+            <dd>
+              <span class="track" aria-hidden="true"><span class="bar" style={`width: ${((b.mb / most) * 100).toFixed(1)}%`}></span></span>
+              <span class="value">{b.mb.toLocaleString('en-GB')} MB</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p class="fine">
+        Median of {ours.runs} runs{fewer && `, ${fewer}`}.{tied && ` ${tied} is too close to call.`}
+        {claim.runner && ' Measured on GitHub’s macOS runner, a virtual Mac, with numbers from a real Mac to follow.'}
+        {' '}<a href="/benchmarks">See the method and rerun it</a>
+      </p>
+    </div>
+  </section>
+)}
+
+<style>
+  .bars { display: grid; gap: 14px; max-width: 760px; margin: 0; }
+  .bars div { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: center; }
+  dt { color: var(--ink-2); font-size: 15px; }
+  dd { display: grid; grid-template-columns: 1fr 72px; gap: 16px; align-items: center; margin: 0; }
+  .track { height: 20px; border-radius: var(--r-control); background: var(--wash); }
+  .bar { display: block; height: 100%; border-radius: var(--r-control); background: var(--ink-3); }
+  .value { color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .us dt, .us .value { color: var(--ink); font-weight: 500; }
+  .us .bar { background: var(--ink); }
+  .fine { max-width: 620px; margin-top: 24px; }
+  .fine a { color: var(--ink); }
+</style>

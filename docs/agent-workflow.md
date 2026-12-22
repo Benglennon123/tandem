@@ -14,7 +14,7 @@ Run `just audit` after adding or bumping one. It checks the RustSec advisories a
 
 Each checkout runs on its own profile and socket (`scripts/dev/dev-env.sh`), so builds from different worktrees run side by side and never touch the human's everyday tandem. `TANDEM_DEV_SHARED=1` opts back into the shared defaults.
 
-Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/dev/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. `just setup` also installs a background job (`scripts/dev/auto-warm.sh`) that rebuilds the base after each pull in the main checkout, and checks every 15 minutes. It runs under launchd, so the build survives whatever ran the pull exiting. `just warm-base` does it by hand. Log: `~/Library/Logs/tandem/warm-base.log`.
+Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/dev/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. CMake caches that belong to another checkout are dropped, since CMake refuses to use them. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. `just setup` also installs a background job (`scripts/dev/auto-warm.sh`) that rebuilds the base after each pull in the main checkout, and checks every 15 minutes. It runs under launchd, so the build survives whatever ran the pull exiting. `just warm-base` does it by hand. Log: `~/Library/Logs/tandem/warm-base.log`.
 
 Disk cleans itself. `just setup` installs a background job (`scripts/dev/auto-clean.sh`) that runs `scripts/dev/clean-stale.sh` every 15 minutes. It frees the `target/` of merged or long-idle worktrees, and when the disk drops below 60 GB free, the least recently built `target/` with no build running, until there is room. It never touches code, the main checkout or a running build. Build recipes and new worktrees also make room first when the disk is low. `just clean-stale` shows what it would free and whether the job is on. Log: `~/Library/Logs/tandem/clean-stale.log`.
 
@@ -26,7 +26,7 @@ Launch it through Launch Services without activating (`open -g`), with `TANDEM_L
 
 ## Seeing UI changes
 
-- `just snapshot <path.png>` draws the chrome offscreen to a PNG with the chrome flags (`--demo compact|peek|command|edit|space|agent|notice`, `--dark`, `--light`). It never shows a window or takes focus, and needs no permission. Pages are placeholders, so it does not show web content.
+- `just snapshot <path.png>` draws the chrome offscreen to a PNG with the chrome flags (`--demo compact|peek|command|edit|space|agent|notice|hold-left|hold-right|tab-card`, `--dark`, `--light`). It never shows a window or takes focus, and needs no permission. Pages are placeholders, so it does not show web content.
 - `just bundle-shell` then `just visual-check` checks for stray dialogs or clipped and overlapping text. It draws each welcome step from inside a background run, with no screen permission. See `docs/visual-checks.md`.
 - Every image you read stays in context for the rest of the session. Crop to the part you need and read as few as you can.
 

@@ -7,8 +7,8 @@
 //! Chromium keeps it running and laying out: the page's scripts fill the window.
 //! Chrome keeps such a page painting too.
 //!
-//! Leaving a call's tab asks the page for its window. The floating window stays
-//! clear until that comes. If none does, the whole page floats instead.
+//! Leaving a call's tab, or tandem while it shows, asks the page for its window. The
+//! floating window stays clear until that comes. If none does, the whole page floats instead.
 
 use objc2::Message as _;
 use objc2_app_kit::NSApplication;
@@ -40,6 +40,11 @@ impl DocumentWindow {
             below,
         );
         self.page = Some(page.retain());
+    }
+
+    /// True while the tab's page waits in this window.
+    pub(super) fn has_page(&self) -> bool {
+        self.page.is_some()
     }
 
     /// Hands the tab's page back, out of the window.
@@ -146,6 +151,7 @@ impl State {
                 self.pip_close_now(End::Closed);
             }
         }
+        self.sync_pip();
     }
 
     /// `tab`'s page was asked for its window and opened none.
@@ -167,20 +173,23 @@ impl State {
     /// Ends `tab`'s own window. Its page goes back to its tab, or off screen.
     pub(super) fn pip_finish_document(&mut self, mut window: DocumentWindow, tab: TabId, why: End) {
         let page = window.untuck();
-        if page.is_some() && why != End::TabGone {
-            self.content.tab_hidden(tab);
-            if self.tab_views.contains(tab) {
-                self.idle.hidden(tab, Instant::now());
-            }
-        }
+        let shown = match page {
+            Some(page) if why != End::TabGone => self.pip_put_home(&page, tab),
+            _ => false,
+        };
         self.content.close_pip_document(tab);
         window.leave();
+        if shown {
+            self.content.tab_shown(tab);
+        }
+        self.sync_pip();
     }
 
     /// `tab` leaves the screen with its `page`. Returns true if it floats already,
     /// so the page stays awake.
     pub(in crate::mac::controller) fn pip_keeps(&mut self, tab: TabId, page: &NSView) -> bool {
-        if self.pip.model.tab() != Some(tab) {
+        // Behind the music player the page is hidden as any other.
+        if self.pip.model.tab() != Some(tab) || self.pip.music.is_some() {
             return false;
         }
         if let Some(window) = self.pip.document.as_mut() {
@@ -202,7 +211,11 @@ impl State {
     /// its own window, nobody would see it, so this goes back to the tab.
     pub(crate) fn pip_reveal(&mut self, tab: TabId) {
         let tucked = self.pip.model.tab() == Some(tab)
-            && self.pip.document.as_ref().is_some_and(|w| w.page.is_some());
+            && self
+                .pip
+                .document
+                .as_ref()
+                .is_some_and(DocumentWindow::has_page);
         if tucked {
             self.pip_button(Button::Back);
         }

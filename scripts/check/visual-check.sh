@@ -15,7 +15,7 @@ set -euo pipefail
 
 app=target/bundle/tandem-shell.app
 out=target/visual
-steps=hello,import,essentials,search,permissions,default_browser,agents
+steps=import,essentials,agents,default_browser
 seed=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -50,7 +50,7 @@ for step in "${list[@]}"; do
   # A profile to start from, such as one with history for the Essentials step.
   if [[ -n "$seed" ]]; then cp -R "$seed/." "$dir/profile/"; fi
   # A welcome left open at this step, as if tandem quit there.
-  printf '{"welcome":{"shown":true,"resume":{"step":"%s","essentials":[]}}}\n' "$step" > "$dir/profile/settings.json"
+  printf '{"welcome":{"shown":true,"resume":{"step":"%s"}}}\n' "$step" > "$dir/profile/settings.json"
   log="$out/$step/app.log"
   open_args=(-g -n -a "$app" --stdout "$log" --stderr "$log")
   for e in "TANDEM_PROFILE=$dir/profile" "TANDEM_SOCKET=$dir/tandem.sock" "TANDEM_CEF_CACHE=$dir/cef" \

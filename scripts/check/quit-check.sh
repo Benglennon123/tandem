@@ -10,6 +10,8 @@
 # exit logged. Exits 1 if any run failed. See issue #552.
 set -euo pipefail
 
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
 app=target/bundle/tandem-shell.app
 runs=3
 while [[ $# -gt 0 ]]; do
@@ -59,12 +61,14 @@ for ((r = 1; r <= runs; r++)); do
   fi
   sleep 1
   began=$(python3 -I -c 'import time; print(time.time())')
-  kill -TERM "$pid"
-  for ((i = 0; i < 20; i++)); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  problem=$("$here/quit_app.py" "$pid" --timeout 2) || true
   took=$(python3 -I -c "import time; print(f'{time.time() - $began:.1f}')")
   if kill -0 "$pid" 2>/dev/null; then
     echo "run $r: FAIL still running 2 s after SIGTERM"
     kill -KILL "$pid" 2>/dev/null || true
+    failures=$((failures + 1))
+  elif [[ -n "$problem" ]]; then
+    echo "run $r: FAIL tandem $problem"
     failures=$((failures + 1))
   elif ! grep -q 'session and history saved for quit' "$log"; then
     echo "run $r: FAIL quit without saving the session"

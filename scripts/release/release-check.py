@@ -145,6 +145,9 @@ def check_app(app, version, team_expected):
                         "keychain-access-groups"):
                 if key in got:
                     want[key] = got[key]
+            # New keychain items go to the first group, so the app's own must stay first.
+            app_id = got.get("com.apple.application-identifier")
+            want["keychain-access-groups"] = [app_id, f"{app_id}.webauthn"]
         if got != want:
             extra = sorted(set(got) - set(want))
             missing = sorted(set(want) - set(got))
@@ -246,7 +249,7 @@ def fetch_status(url):
 
 
 def check_live(site, appcast, enclosures):
-    urls = [f"{site}/appcast.xml", f"{site}/download"] + [e.get("url") for e in enclosures if e is not None]
+    urls = [f"{site}/appcast.xml", f"{site}/download/tandem.dmg"] + [e.get("url") for e in enclosures if e is not None]
     bad = []
     for url in urls:
         status, final = fetch_status(url)

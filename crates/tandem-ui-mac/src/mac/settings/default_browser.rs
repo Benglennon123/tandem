@@ -100,6 +100,22 @@ pub fn is_default_browser() -> Option<bool> {
     }
 }
 
+/// The bundle ID of the app that opens links now, if macOS names one.
+pub(super) fn current_bundle_id() -> Option<String> {
+    let probe = NSURL::URLWithString(&NSString::from_str("https://example.com/"))?;
+    let current = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&probe)?;
+    bundle_id(&current)
+}
+
+/// Asks macOS to make tandem the default browser, then runs `done` on the main
+/// thread, whatever the human answered. Runs it at once outside an app bundle.
+pub(super) fn make_default(done: Rc<dyn Fn()>) {
+    match own_bundle() {
+        Some(app) => set_default(app, &SCHEMES, done),
+        None => done(),
+    }
+}
+
 /// Asks macOS to make tandem the handler for `schemes`, one at a time, then runs `done`
 /// on the main thread.
 fn set_default(app: Retained<NSURL>, schemes: &'static [&'static str], done: Rc<dyn Fn()>) {
@@ -142,20 +158,13 @@ impl DefaultBrowserSection {
                 let Some(this) = weak.upgrade() else {
                     return;
                 };
-                let Some(app) = own_bundle() else {
-                    return;
-                };
                 this.button.setEnabled(false);
                 let weak = Rc::downgrade(&this);
-                set_default(
-                    app,
-                    &SCHEMES,
-                    Rc::new(move || {
-                        if let Some(this) = weak.upgrade() {
-                            this.refresh();
-                        }
-                    }),
-                );
+                make_default(Rc::new(move || {
+                    if let Some(this) = weak.upgrade() {
+                        this.refresh();
+                    }
+                }));
             });
             let form = Form::new(cx.mtm);
             let row = form.row(cx, "");

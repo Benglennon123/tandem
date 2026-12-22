@@ -9,6 +9,7 @@
 //! borrow across an AppKit call, because AppKit sends window notifications, such as
 //! "became key", synchronously.
 
+mod pip;
 mod target;
 
 use std::cell::RefCell;
@@ -37,6 +38,8 @@ pub(crate) enum WindowRequest {
     Focused,
     /// The window is closing.
     Closed,
+    /// What floats in picture in picture from the window changed.
+    PipChanged,
     /// The window changed the web panels. The others and the settings follow.
     PanelsChanged,
     /// Links from other apps to a site open in a space from now on.
@@ -229,15 +232,31 @@ impl BrowserWindows {
 
     /// Every normal window, the one used last first.
     fn normal(&self) -> Vec<Rc<BrowserChrome>> {
-        let all: Vec<Rc<BrowserChrome>> = {
-            let inner = self.shared.inner.borrow();
-            inner
-                .list
-                .ids()
-                .filter_map(|id| inner.chromes.get(&id).cloned())
-                .collect()
-        };
+        let all = self.by_use();
         all.into_iter().filter(|c| !c.kind().is_private()).collect()
+    }
+
+    /// Every window, the one used last first.
+    fn by_use(&self) -> Vec<Rc<BrowserChrome>> {
+        let inner = self.shared.inner.borrow();
+        let ids = inner.list.ids();
+        ids.filter_map(|id| inner.chromes.get(&id).cloned())
+            .collect()
+    }
+
+    /// tandem came in front, or another app did. Leaving floats the video or call
+    /// on screen in one window, the one used last that has any. Coming back brings
+    /// it home.
+    pub fn app_in_front(&self, front: bool) {
+        let all = self.by_use();
+        if front {
+            all.iter().for_each(|c| c.app_returned());
+        } else {
+            // What floats already stays, whichever window it came from.
+            let floats =
+                all.iter().any(|c| c.pip_floats().is_some()) || all.iter().any(|c| c.app_left());
+            tracing::debug!(floats, "left for another app");
+        }
     }
 
     /// Runs `f` on every open window.
@@ -377,6 +396,7 @@ fn open_model(
         .borrow_mut()
         .chromes
         .insert(id, Rc::clone(&chrome));
+    pip::share_calls(shared);
     if front {
         Timed::quiet("window show", || chrome.show());
     } else if let Some(window) = chrome.window() {
@@ -408,6 +428,7 @@ fn handle(shared: &Rc<Shared>, id: WindowId, request: WindowRequest) {
         WindowRequest::Focused => shared.inner.borrow_mut().list.focus(id),
         WindowRequest::Closed => close_window(shared, id),
         WindowRequest::MoveTab { tab, at } => move_tab(shared, id, tab, at),
+        WindowRequest::PipChanged => pip::changed(shared, id),
         WindowRequest::PanelsChanged => panels_changed(shared, id),
         WindowRequest::LinkRule { site, space } => {
             let keep = shared.inner.borrow().on_link_rule.clone();

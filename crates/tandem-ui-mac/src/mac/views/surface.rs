@@ -45,6 +45,8 @@ pub(crate) enum Fill {
         /// The pointer is over it.
         hovered: bool,
     },
+    /// The block behind the two rows of a split.
+    Group,
     /// The square behind a stand-in favicon.
     Badge,
     /// A space dot.
@@ -174,6 +176,7 @@ impl Fill {
             | Self::Address { hovered: true }
             | Self::Tile { selected: true, .. }
             | Self::Tile { hovered: true, .. }
+            | Self::Group
             | Self::Bar
             | Self::Tag => Some((Color::Wash, 1.0)),
             Self::Tile { .. } => Some((Color::Wash, TILE_REST)),

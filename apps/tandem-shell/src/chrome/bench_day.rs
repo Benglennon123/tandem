@@ -11,6 +11,9 @@
 //! - `go URL`: loads URL in the front tab, as following a link does.
 //! - `back`: goes back one page in the front tab.
 //! - `close N`: closes tab N.
+//! - `return`: every window comes back in sight, as when the human returns. Tabs
+//!   that unloaded while the human was away load again. The script's human is at
+//!   the browser, so only `TANDEM_BENCH_AWAY_AFTER_SECS` turns that rule on.
 //! - `pressure LEVEL`: pretends macOS reports `normal`, `warn` or `critical`.
 //!
 //! `TANDEM_BENCH_TIME_SCALE` speeds the day up: waits, the unload time, the wait
@@ -39,6 +42,8 @@ const PRESSURE_AFTER_ENV: &str = "TANDEM_BENCH_PRESSURE_AFTER_SECS";
 /// Day-time seconds off screen before a quiet tab unloads with
 /// `TANDEM_ONE_LIVE_PAGE`, over its 120.
 const SOON_AFTER_ENV: &str = "TANDEM_BENCH_SOON_AFTER_SECS";
+/// Day-time seconds away before the front page unloads, over its 30 minutes.
+const AWAY_AFTER_ENV: &str = "TANDEM_BENCH_AWAY_AFTER_SECS";
 /// The least a tab must hold to unload under pressure, in megabytes.
 const PRESSURE_MIN_ENV: &str = "TANDEM_BENCH_PRESSURE_MIN_MB";
 
@@ -51,6 +56,7 @@ enum Step {
     Go(String),
     Back,
     Close(usize),
+    Return,
     Pressure(Pressure),
 }
 
@@ -79,6 +85,7 @@ fn step(line: &str) -> Option<Step> {
         "show" => Step::Show(number()?),
         "close" => Step::Close(number()?),
         "back" if rest.is_empty() => Step::Back,
+        "return" if rest.is_empty() => Step::Return,
         "pressure" => Step::Pressure(tandem_memory::Pressure::from_name(rest)?),
         _ => return None,
     })
@@ -106,6 +113,10 @@ pub(crate) fn policy(policy: UnloadPolicy) -> UnloadPolicy {
         Some(after) => Some(after),
         None => policy.after,
     };
+    let away = match env_secs(AWAY_AFTER_ENV) {
+        Some(away) => Some(away).filter(|a| !a.is_zero()),
+        None => policy.away.filter(|_| std::env::var_os(DAY_ENV).is_none()),
+    };
     let min_mb = std::env::var(PRESSURE_MIN_ENV)
         .ok()
         .and_then(|mb| mb.parse::<u64>().ok());
@@ -118,6 +129,7 @@ pub(crate) fn policy(policy: UnloadPolicy) -> UnloadPolicy {
         soon: policy
             .soon
             .map(|s| env_secs(SOON_AFTER_ENV).unwrap_or(s).div_f64(scale)),
+        away: away.map(|a| a.div_f64(scale)),
     }
 }
 
@@ -232,6 +244,10 @@ fn run(step: Step) {
                 });
             }
         }
+        Step::Return => windows.each(|chrome| {
+            tracing::info!("day script comes back");
+            chrome.back_in_sight();
+        }),
         Step::Pressure(level) => {
             tracing::info!(?level, "day script pretends memory pressure");
             tandem_memory::pretend(Some(level));
@@ -245,7 +261,7 @@ mod tests {
 
     #[test]
     fn scripts_parse_line_by_line() {
-        let text = "# a day\nopen http://a.localhost/\n\nwait 90\nshow 2\ngo http://b.localhost/x\nback\nclose 3\npressure warn\nwait 0.5\n";
+        let text = "# a day\nopen http://a.localhost/\n\nwait 90\nshow 2\ngo http://b.localhost/x\nback\nclose 3\nreturn\npressure warn\nwait 0.5\n";
         assert_eq!(
             parse(text),
             Ok(vec![
@@ -255,6 +271,7 @@ mod tests {
                 Step::Go("http://b.localhost/x".into()),
                 Step::Back,
                 Step::Close(3),
+                Step::Return,
                 Step::Pressure(Pressure::Warn),
                 Step::Wait(Duration::from_millis(500)),
             ])

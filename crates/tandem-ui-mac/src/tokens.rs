@@ -281,8 +281,8 @@ pub mod text {
     };
     /// The first-run welcome's titles, in the serif. Only there.
     pub const HERO: TypeStyle = TypeStyle {
-        size: 56.0,
-        line: 64.0,
+        size: 44.0,
+        line: 50.0,
         weight: Weight::Regular,
     };
 }
@@ -389,6 +389,36 @@ pub mod motion {
             }
         }
     }
+}
+
+/// Split view: a tab dragged onto the page.
+pub mod split {
+    /// `split-pane-min`: the narrowest pane a dropped tab may make.
+    pub const PANE_MIN: f64 = 320.0;
+    /// `split-reach`: how far past the sidebar a dragged tab leaves the list.
+    pub const REACH: f64 = 24.0;
+    /// `split-edge`: how much of the page's width at each side opens a pane.
+    pub const EDGE: f64 = 0.25;
+    /// `split-slack`: how far past its side a held tab keeps the pane open.
+    pub const SLACK: f64 = 24.0;
+    /// `split-card`: width and height of a held tab once it is out of the list.
+    pub const CARD: (f64, f64) = (168.0, 112.0);
+}
+
+/// The card beside a tab row the pointer rests on.
+pub mod tab_card {
+    /// `tab-card-width`.
+    pub const WIDTH: f64 = 248.0;
+    /// `tab-card-icon`: side of the site icon.
+    pub const ICON: f64 = 20.0;
+    /// `tab-card-button`: height of a button, its icon over its word.
+    pub const BUTTON: f64 = 48.0;
+    /// `tab-card-delay`: how long the pointer rests on a row first, in seconds.
+    pub const DELAY: f64 = 0.8;
+    /// `tab-card-leave`: how long the card waits for a pointer heading its way.
+    pub const LEAVE: f64 = 0.16;
+    /// How far along a move must go, per point across, to head for the card.
+    pub const AIM: f64 = 0.5;
 }
 
 /// The S-curve that carries the active tab into the page, `tab-slope`.
@@ -604,6 +634,26 @@ pub mod pip {
     /// The most of the screen a call's window takes when it opens, as a share of
     /// each side. `pip-call-most`.
     pub const CALL_MOST: f64 = 0.8;
+    /// The music player when it opens, width by height. `pip-music`.
+    pub const MUSIC: (f64, f64) = (380.0, 88.0);
+    /// The narrowest the music player gets. `pip-music-min`.
+    pub const MUSIC_MIN: f64 = 320.0;
+    /// The widest the music player gets. `pip-music-most`.
+    pub const MUSIC_MOST: f64 = 560.0;
+    /// Around and between the parts of the music player. `pip-music-pad`.
+    pub const MUSIC_PAD: f64 = 12.0;
+    /// The side of the song's cover. `pip-cover`.
+    pub const COVER: f64 = 64.0;
+    /// The music player's round play button. `pip-play`.
+    pub const PLAY: f64 = 40.0;
+    /// The symbols of the music player's controls. `pip-play-symbol`.
+    pub const PLAY_SYMBOL: f64 = 16.0;
+    /// The music player's close button. `pip-music-close`.
+    pub const MUSIC_CLOSE: f64 = 20.0;
+    /// The symbol inside it. `pip-music-close-symbol`.
+    pub const MUSIC_CLOSE_SYMBOL: f64 = 9.0;
+    /// The height of the line that shows how far the song is. `pip-line`.
+    pub const LINE: f64 = 3.0;
     /// The symbol inside a button. `pip-symbol`.
     pub const SYMBOL: f64 = 12.0;
     /// Around a video of another shape than the window: Ink `paper`, in every

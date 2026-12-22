@@ -103,6 +103,12 @@ pub(crate) struct Args {
     /// waits. Results go to target/membench/day/.
     #[arg(long)]
     pub(crate) day: bool,
+    /// The everyday benchmark: tandem and its variants walk through fixture sites,
+    /// then sit in the background with one page in front, past two cache reliefs.
+    /// Reports memory by role next to one person's history. Takes --idle for the
+    /// minutes away. Results go to target/membench/everyday/.
+    #[arg(long, conflicts_with = "day")]
+    pub(crate) everyday: bool,
     /// With --day, hours of the day to replay.
     #[arg(long, default_value_t = 6.0, requires = "day")]
     pub(crate) day_hours: f64,
@@ -142,8 +148,7 @@ pub(crate) struct Plan {
 impl Args {
     /// Resolves browsers and variants and fills in the mode's defaults.
     pub(crate) fn plan(&self) -> anyhow::Result<Plan> {
-        // The day benchmark runs in the background, with the quick loop's timings.
-        let quick = self.quick || self.day;
+        let quick = self.in_background();
         let pick = |given: Option<u64>, full: u64, fast: u64| {
             given.unwrap_or(if quick { fast } else { full })
         };
@@ -175,7 +180,13 @@ impl Args {
         if let Some(dup) = duplicate(&subjects) {
             bail!("two runs are named {dup}. Give each variant its own name");
         }
-        let pages = self.pages.clone().unwrap_or_else(|| default_pages(quick));
+        let pages = self.pages.clone().unwrap_or_else(|| {
+            if self.everyday {
+                tandem_memstat::fixtures::dir().join("everyday.txt")
+            } else {
+                default_pages(quick)
+            }
+        });
         let count = read_pages(&pages)?.len();
         let schedule = self.schedule(count);
         schedule
@@ -196,9 +207,14 @@ impl Args {
         })
     }
 
+    /// Whether the mode runs in the background, with the quick loop's timings.
+    fn in_background(&self) -> bool {
+        self.quick || self.day || self.everyday
+    }
+
     /// The schedule for `count` pages, with the mode's defaults.
     fn schedule(&self, count: usize) -> Schedule {
-        let quick = self.quick || self.day;
+        let quick = self.in_background();
         let pick = |given: Option<u64>, full: u64, fast: u64| {
             given.unwrap_or(if quick { fast } else { full })
         };
@@ -235,7 +251,7 @@ impl Args {
     fn default_browsers(&self) -> Vec<String> {
         if !self.browsers.is_empty() {
             self.browsers.clone()
-        } else if self.quick || self.day || !self.variants.is_empty() {
+        } else if self.in_background() || !self.variants.is_empty() {
             vec!["tandem".into()]
         } else {
             vec!["tandem".into(), "chrome".into()]

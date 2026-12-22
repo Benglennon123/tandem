@@ -80,15 +80,11 @@ for (let i = 0; i < 100 && !pid; i++) {
   await sleep(100);
   pid = running().find((p) => !theirs.has(p)) || '';
 }
-// SIGTERM, then SIGKILL after 15 s, as scripts/dev/launch-test.sh does.
+// SIGTERM, then SIGKILL after 15 s. False unless it exited cleanly.
 const quit = () => {
   if (!pid) return false;
-  try { execFileSync('kill', ['-TERM', pid]); } catch { return false; }
-  for (let i = 0; i < 150; i++) {
-    try { execFileSync('kill', ['-0', pid], { stdio: 'ignore' }); } catch { return true; }
-    execFileSync('sleep', ['0.1']);
-  }
-  try { execFileSync('kill', ['-KILL', pid]); } catch {}
+  try { execFileSync(new URL('quit_app.py', import.meta.url).pathname, [pid]); return true; } catch (e) { console.error(`tandem ${e.stdout}`); }
+  try { execFileSync('kill', ['-KILL', pid], { stdio: 'ignore' }); } catch {}
   return false;
 };
 let failed = 0;
@@ -167,6 +163,15 @@ try {
   s = await seen();
   check('going back closes it and the page has its tiles', !s.open && s.home && s.log.includes('pagehide'), s);
   check('the page is on screen', s.page === 'visible', s);
+
+  // Another app comes in front, then tandem again.
+  await act('away');
+  s = await seen();
+  check('leaving tandem opens it too', s.open && s.mute && s.log.length === 1 && s.log[0] === 'auto contentoccluded', s);
+  await act('here');
+  s = await seen();
+  check('coming back closes it, with the page whole on screen',
+    !s.open && s.home && s.page === 'visible' && String(s.size) === String(before.size), s);
 
   await run(`popOut('asked')`, true);
   await sleep(1000);

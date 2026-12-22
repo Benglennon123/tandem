@@ -1,0 +1,38 @@
+name: indexnow
+
+# Tells Bing and the other IndexNow engines which site pages changed, once the deploy is
+# live. Bing's index also feeds AI assistants. The key is public by design, so this needs
+# no secrets. See "Search" in site/README.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/src/data/updated.ts"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Send every page, not only the newest
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node site/scripts/indexnow.ts ${ALL:+--all}
+        env:
+          ALL: ${{ inputs.all && '1' || '' }}

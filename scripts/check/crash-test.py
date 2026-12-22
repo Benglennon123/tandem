@@ -37,6 +37,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from quit_app import quit_app  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "crates/tandem-ui-mac/tests/fixtures/profiles/0002-2026-12-04-every-window"
 
@@ -175,7 +178,10 @@ class App:
     def kill(self):
         """SIGKILL, as a crash or a forced quit. Helpers left behind go too."""
         kids = self.children()
-        os.kill(self.pid, signal.SIGKILL)
+        try:
+            os.kill(self.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # It went on its own just now.
         for _ in range(40):
             if not self.alive():
                 break
@@ -199,17 +205,16 @@ class App:
                 pass
 
     def stop(self):
-        """SIGTERM, the way Cmd+Q quits. True if it exited within 15 s."""
+        """SIGTERM, the way Cmd+Q quits. True if it exited cleanly within 15 s."""
         if not self.alive():
             return True
-        os.kill(self.pid, signal.SIGTERM)
-        for _ in range(60):
-            if not self.alive():
-                self.pid = None
-                return True
-            time.sleep(0.25)
-        self.kill()
-        return False
+        problem = quit_app(self.pid)
+        if problem:
+            print(f"  the app {problem}", flush=True)
+        if self.alive():
+            self.kill()
+        self.pid = None
+        return not problem
 
     def execute(self, code, params=None, timeout=60):
         """Runs code mode JavaScript over the stdio bridge. Returns the tool result text."""
@@ -320,7 +325,7 @@ def main():
             sys.exit(f"the baseline launch never finished. See {log}")
         time.sleep(2)
         if not app.stop():
-            fail("the baseline launch did not quit within 15 s of SIGTERM")
+            fail("the baseline launch did not quit cleanly on SIGTERM")
         base, _ = read_session(profile)
         if base is None:
             sys.exit("no session after the baseline launch")
@@ -417,7 +422,7 @@ def main():
             if "page process ended" not in log.read_text(errors="replace"):
                 fail("the renderer kill was not seen as a page process ending")
             if not app.stop():
-                fail("did not quit within 15 s of SIGTERM after the helper kills")
+                fail("did not quit cleanly on SIGTERM after the helper kills")
             got, _ = read_session(profile)
             if got is None or shape(got) != want:
                 fail("the session changed after the helper kills")

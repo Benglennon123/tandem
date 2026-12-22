@@ -100,7 +100,7 @@ pub struct MacRow {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Feel {
     /// Each reason, by [`Reason::index`].
-    pub reasons: [ReasonRow; 2],
+    pub reasons: [ReasonRow; Reason::COUNT],
     /// Tab switches to a tab shown before.
     pub switches: u64,
     /// Hours the browser ran, from its samples.
@@ -122,9 +122,9 @@ impl Feel {
     #[must_use]
     pub fn of(samples: &[&Sample], notes: &[&Note]) -> Feel {
         let mut feel = Feel::default();
-        let mut waits: [Vec<u64>; 2] = Default::default();
-        let mut commits: [Vec<u64>; 2] = Default::default();
-        let mut away: [Vec<u64>; 2] = Default::default();
+        let mut waits: [Vec<u64>; Reason::COUNT] = Default::default();
+        let mut commits: [Vec<u64>; Reason::COUNT] = Default::default();
+        let mut away: [Vec<u64>; Reason::COUNT] = Default::default();
         let mut misses = Vec::new();
         for note in notes {
             match **note {
@@ -201,7 +201,7 @@ impl Feel {
         self.active_hours = active.len() as u64;
     }
 
-    /// Returns of both reasons.
+    /// Returns of every reason.
     #[must_use]
     pub fn returns(&self) -> u64 {
         self.reasons.iter().map(|r| r.returns).sum()

@@ -23,6 +23,7 @@ mod cursor;
 mod devtools_dock;
 mod feedback;
 mod frame_watch;
+mod haptic;
 mod history_swipe;
 mod input_field;
 mod key_alert;
@@ -63,7 +64,7 @@ pub use self::account::set_account_handler;
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::choice_menu::{MenuLine, pop_up_at_pointer};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
-pub(crate) use self::controller::CoverMode;
+pub(crate) use self::controller::CoverPage;
 pub(crate) use self::controller::IconWatcher;
 pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, TabLabel};
 pub use self::controller::sign_in::SignInSpot;
@@ -311,6 +312,18 @@ impl BrowserChrome {
             .with_state(|s| s.picture_in_picture(tab, event));
     }
 
+    /// The song a tab's page plays changed, or its page went. The music player shows it
+    /// when you leave the tab. See [`crate::model::music_player`].
+    pub fn set_tab_track(&self, tab: TabId, track: Option<crate::model::music_player::Track>) {
+        self.controller.with_state(|s| s.set_tab_track(tab, track));
+    }
+
+    /// The cover at `url` of the song a tab plays came as PNG bytes, or could not be had.
+    pub fn set_tab_cover(&self, tab: TabId, url: &str, png: Option<Vec<u8>>) {
+        self.controller
+            .with_state(|s| s.set_tab_cover(tab, url, png));
+    }
+
     /// A tab's page shows a prompt over itself. Goes back to the tab if its page
     /// waits behind its own picture in picture window, where nobody would see it.
     pub fn reveal_prompt(&self, tab: TabId) {
@@ -325,8 +338,38 @@ impl BrowserChrome {
             .unwrap_or(false)
     }
 
+    /// Another app came in front. Floats the video or call on screen here, if
+    /// automatic picture in picture is on. Returns true if something floats.
+    #[must_use]
+    pub fn app_left(&self) -> bool {
+        self.controller
+            .with_state(|s| s.pip_app_left())
+            .unwrap_or(false)
+    }
+
+    /// tandem is in front again. What [`Self::app_left`] floated comes home.
+    pub fn app_returned(&self) {
+        self.controller.with_state(|s| s.pip_app_returned());
+    }
+
+    /// What floats in picture in picture from this window: `Some(true)` for a call.
+    #[must_use]
+    pub(crate) fn pip_floats(&self) -> Option<bool> {
+        self.controller.with_state(|s| s.pip_floats()).flatten()
+    }
+
+    /// Ends what floats here, as another window floats something now.
+    pub(crate) fn pip_yield(&self) {
+        self.controller.with_state(|s| s.pip_yield());
+    }
+
+    /// Says whether another window floats a call.
+    pub(crate) fn pip_call_elsewhere(&self, call: bool) {
+        self.controller.with_state(|s| s.pip_call_elsewhere(call));
+    }
+
     /// Turns automatic picture in picture on or off: a video playing with sound
-    /// floats when you leave its tab.
+    /// floats when you leave its tab or tandem.
     pub fn set_auto_pip(&self, on: bool) {
         self.controller.with_state(|s| s.set_auto_pip(on));
     }
@@ -532,6 +575,17 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_peek(peek));
     }
 
+    /// Presses `tab`'s row and drags it to `x`, `y` in the window, from its top
+    /// left, as the pointer does, and holds it there.
+    pub fn hold_tab_at(&self, tab: TabId, x: f64, y: f64) {
+        self.controller.hold_tab_at(tab, x, y);
+    }
+
+    /// Rests the pointer on `tab`'s row, so its card comes.
+    pub fn rest_on_tab(&self, tab: TabId) {
+        self.controller.rest_on_tab(tab);
+    }
+
     /// Types into the open command bar, replacing its input.
     pub fn set_command_query(&self, query: &str) {
         self.controller.with_state(|s| s.set_command_query(query));
@@ -594,16 +648,23 @@ impl BrowserChrome {
     /// Unloads tabs that have been off screen past the policy's time, archives
     /// tabs unused past the auto-archive time, and forgets closed tabs kept past
     /// their time. Call now and then, such as once a minute.
-    /// Returns how many tabs unloaded.
-    pub fn unload_idle_tabs(&self) -> usize {
+    /// `app_active` says whether tandem is the active app, for the tabs that unload
+    /// while the human is away. Returns how many tabs unloaded.
+    pub fn unload_idle_tabs(&self, app_active: bool) -> crate::model::Unloaded {
         self.controller
             .with_state(|s| {
-                let unloaded = s.unload_idle_tabs();
+                let unloaded = s.unload_idle_tabs(app_active);
                 s.archive_stale_tabs();
                 s.forget_old_closed();
                 unloaded
             })
-            .unwrap_or(0)
+            .unwrap_or_default()
+    }
+
+    /// Loads the window's tabs that unloaded while the human was away, as the
+    /// window coming into sight does. The day benchmark uses it.
+    pub fn back_in_sight(&self) {
+        self.controller.with_state(|s| s.back_in_sight());
     }
 
     /// Under memory pressure: unloads up to `count` hidden tabs whose pages hold

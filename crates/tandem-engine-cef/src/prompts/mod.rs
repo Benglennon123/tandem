@@ -13,8 +13,8 @@
 //!   waits on, such as a dialog, pauses the agent through its [`PageOwner`] until the
 //!   human answers. A permission prompt leaves the tab with the agent, which is told
 //!   in a note. Only the human can allow it.
-//! - With no host installed, dialogs are suppressed and permissions denied, so a page
-//!   never hangs.
+//! - With no host installed, or once the page is closing, dialogs are suppressed and
+//!   permissions denied, so a page never hangs. See [`host_for`].
 //!
 //! Everything here runs on the CEF UI thread.
 
@@ -40,6 +40,7 @@ pub(crate) use handlers::{dialog_handler, permission_handler};
 pub(crate) use requests::{ask_login, ask_open_app};
 pub(crate) use sign_in::{ask_sign_in, withdraw_one};
 
+use crate::embed::host_view;
 use crate::notify::NOTIFY_MESSAGE;
 use crate::site;
 pub use crate::site::{Copy, Dialog, Field, Row};
@@ -149,6 +150,17 @@ pub struct WebNotification {
     pub tag: String,
 }
 
+/// Who answers first when a site asks for something the human has not decided.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum First {
+    /// tandem's own prompt over the page.
+    Card,
+    /// The system's prompt. A yes there counts for this site, so no card shows.
+    System,
+    /// Nobody. The system keeps it from tandem, and the host has said so.
+    Refuse,
+}
+
 /// Draws prompts for the human. The app implements it. Called on the UI thread.
 pub trait PromptHost {
     /// Shows a prompt over its tab. Answer it with [`Prompt::reply`].
@@ -157,20 +169,78 @@ pub trait PromptHost {
     fn dismiss(&self, id: PromptId);
     /// Posts a web notification to the system.
     fn notify(&self, notification: WebNotification);
+    /// Who answers when the page of `browser` asks for `asked`. `same_origin` is true
+    /// when the asking frame has the page's own origin.
+    fn first(&self, browser: i32, same_origin: bool, asked: &[SitePermission]) -> First {
+        let _ = (browser, same_origin, asked);
+        First::Card
+    }
+    /// Has the system ask for `asked`, then calls `done` on the UI thread with the ones
+    /// it allowed. Called only after [`First::System`].
+    fn ask_system(&self, asked: &[SitePermission], done: Box<dyn FnOnce(Vec<SitePermission>)>) {
+        let _ = asked;
+        done(Vec::new());
+    }
     /// Makes sure the system has been asked for the devices behind `permissions`,
     /// then calls `done` on the UI thread. tandem calls it before it grants a site
-    /// any of them, from a click or a saved decision.
-    fn before_grant(&self, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
-        let _ = permissions;
+    /// in `browser` any of them, from a click or a saved decision.
+    fn before_grant(&self, browser: i32, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
+        let _ = (browser, permissions);
         done();
     }
 }
 
+/// Who answers when a frame at `origin` in `browser` asks for `asked`.
+fn first_for(
+    installed: &Installed,
+    browser: &Browser,
+    origin: Option<&str>,
+    asked: &[SitePermission],
+) -> First {
+    let page = browser
+        .main_frame()
+        .and_then(|f| origin_of(&CefString::from(&f.url()).to_string()));
+    let same_origin = origin.is_some() && origin == page.as_deref();
+    installed
+        .host
+        .first(browser.identifier(), same_origin, asked)
+}
+
+/// Has the system ask for `asked` and saves what it allowed for `origin`, then calls
+/// `done` with that. A no is not saved: it was about tandem, not the site.
+fn ask_system(
+    installed: &Installed,
+    origin: Option<String>,
+    asked: &[SitePermission],
+    done: impl FnOnce(Vec<SitePermission>) + 'static,
+) {
+    let store = installed.store.clone();
+    let save = move |allowed: Vec<SitePermission>| {
+        if let Some(origin) = origin.filter(|_| !allowed.is_empty()) {
+            let permissions = allowed.clone();
+            Save {
+                store,
+                origin,
+                permissions,
+            }
+            .apply(true);
+        }
+        done(allowed);
+    };
+    installed.host.ask_system(asked, Box::new(save));
+}
+
 /// Runs `grant` once the host has asked the system for `permissions`, or at once
 /// when no host is installed.
-pub(crate) fn grant_after_system(permissions: &[SitePermission], grant: impl FnOnce() + 'static) {
+pub(crate) fn grant_after_system(
+    browser: i32,
+    permissions: &[SitePermission],
+    grant: impl FnOnce() + 'static,
+) {
     match installed() {
-        Some(installed) => installed.host.before_grant(permissions, Box::new(grant)),
+        Some(installed) => installed
+            .host
+            .before_grant(browser, permissions, Box::new(grant)),
         None => grant(),
     }
 }
@@ -194,6 +264,41 @@ pub fn install(host: Rc<dyn PromptHost>, store: Arc<SitePermissions>) {
 
 fn installed() -> Option<Rc<Installed>> {
     INSTALLED.with(|i| i.borrow().clone())
+}
+
+/// The host to ask the human through for `browser`, or `None` if nothing can be asked.
+///
+/// A closing page asks nothing. CEF runs its `beforeunload` again as its view is freed,
+/// so a request can arrive with no view left to draw over and nobody to answer it.
+/// Every request that ends in [`present`] starts here, and answers the page itself on
+/// `None`, so the page never waits.
+fn host_for(browser: &Browser) -> Option<Rc<Installed>> {
+    if host_view::is_closing(browser) {
+        let has_view = host_view::of(browser).is_some();
+        tracing::info!(
+            browser = browser.identifier(),
+            has_view,
+            "page is closing. it asks nothing"
+        );
+        return None;
+    }
+    installed()
+}
+
+/// Declines everything `browser` still asks and takes it off screen, as it is closing.
+pub(crate) fn page_closing(browser: i32) {
+    let ids: Vec<PromptId> = PENDING.with(|p| {
+        let pending = p.borrow();
+        let ours = pending.iter().filter(|(_, e)| e.browser == browser);
+        ours.map(|(id, _)| *id).collect()
+    });
+    let host = installed();
+    for id in ids {
+        complete(id, None);
+        if let Some(installed) = &host {
+            installed.host.dismiss(id);
+        }
+    }
 }
 
 /// Saves the answer to a permission prompt.
@@ -245,9 +350,9 @@ enum Callback {
 }
 
 impl Callback {
-    /// Answers the page. `None` means the human never answered. The strings are the
+    /// Answers the page in `browser`. `None` means the human never answered. The strings are the
     /// prompt's fields, in order.
-    fn finish(self, answer: Option<(bool, &[String])>) {
+    fn finish(self, browser: i32, answer: Option<(bool, &[String])>) {
         let accepted = answer.is_some_and(|(ok, _)| ok);
         let field = |i: usize| {
             answer
@@ -287,7 +392,7 @@ impl Callback {
                 if bits == 0 {
                     callback.cancel();
                 } else {
-                    grant_after_system(&permissions, move || callback.cont(bits));
+                    grant_after_system(browser, &permissions, move || callback.cont(bits));
                 }
             }
             Self::Permission {
@@ -305,7 +410,7 @@ impl Callback {
                     save.apply(accepted);
                 }
                 if result == PermissionRequestResult::ACCEPT {
-                    grant_after_system(&permissions, move || callback.cont(result));
+                    grant_after_system(browser, &permissions, move || callback.cont(result));
                 } else {
                     callback.cont(result);
                 }
@@ -344,8 +449,8 @@ impl Reply {
     /// Chooses the prompt's row at `index`. On a prompt without rows it accepts.
     pub fn pick(self, index: usize) {
         match take(self.id) {
-            Some(Callback::Choose(on_choice)) => on_choice(Some(Chosen::Row(index))),
-            Some(callback) => callback.finish(Some((true, &[]))),
+            Some((_, Callback::Choose(on_choice))) => on_choice(Some(Chosen::Row(index))),
+            Some((browser, callback)) => callback.finish(browser, Some((true, &[]))),
             None => {}
         }
     }
@@ -367,10 +472,10 @@ pub(crate) fn has_dialog(browser: i32) -> bool {
     })
 }
 
-/// Removes a pending prompt. Returns its callback, after letting the agent resume.
+/// Removes a pending prompt. Returns its browser and callback, after letting the agent resume.
 /// Returns `None` once the thread's locals are being torn down, as at exit, when a
 /// [`Reply`] held in another thread local can drop after `PENDING` is gone.
-fn take(id: PromptId) -> Option<Callback> {
+fn take(id: PromptId) -> Option<(i32, Callback)> {
     let entry = PENDING
         .try_with(|p| p.borrow_mut().remove(&id))
         .ok()
@@ -378,12 +483,12 @@ fn take(id: PromptId) -> Option<Callback> {
     if let Some(attention) = entry.attention {
         attention(Attention::Resolved);
     }
-    entry.callback
+    Some((entry.browser, entry.callback?))
 }
 
 fn complete(id: PromptId, answer: Option<(bool, &[String])>) {
-    if let Some(callback) = take(id) {
-        callback.finish(answer);
+    if let Some((browser, callback)) = take(id) {
+        callback.finish(browser, answer);
     }
 }
 
@@ -454,18 +559,10 @@ fn present(installed: &Installed, new: NewPrompt) -> PromptId {
         agent: new.owner.map(|o| o.agent),
         kind: new.kind,
         copy: new.copy,
-        view: browser_view(&new.browser),
+        view: host_view::of(&new.browser),
         reply: Reply { id },
     });
     id
-}
-
-/// The `NSView` CEF draws the browser in.
-fn browser_view(browser: &Browser) -> Option<Retained<NSView>> {
-    let handle = browser.host()?.window_handle();
-    // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while the
-    // browser is. Retaining keeps it valid for as long as we hold it.
-    unsafe { Retained::retain(handle.cast::<NSView>()) }
 }
 
 /// The agent driving the page, if an agent does.

@@ -4,13 +4,13 @@ How tandem looks, moves and speaks. Follow this when you build UI, write copy or
 
 ## What tandem is
 
-tandem is the browser I wish I had. A Mac browser for you and your agents, built to make the web feel instant without eating all your memory. Pages render before you click, and it aims to use less memory than Chrome, Zen and the rest. Agents work beside you, with your logins, for as little as each task can cost.
+tandem is the Mac browser you share with your coding agents, built to make the web feel instant without eating all your memory. Pages render before you click, and it aims to use less memory than Chrome, Zen and the rest. Agents work beside you, with your logins, for as little as each task can cost.
 
 It is a work in progress, and the copy should say so. We measure every change to make it faster, lighter and cheaper.
 
-Speak of you and your agents together, never agents as an add-on. Lead with speed and feel.
+Speak of you and your agents together, never agents as an add-on. Say what tandem is first, then lead with speed and feel.
 
-One line: **The browser I wish I had.**
+One line: **The Mac browser you share with your coding agents.** It says what tandem is to someone who has never heard of it.
 
 ## Personality
 
@@ -160,7 +160,7 @@ With Increase Contrast on in System Settings, the quiet tokens step up, so secon
 | `heading` | 20 / 26 | 500 | Settings sections, and the command bar input at 400 |
 | `name` | 22 / 28 | 400 | An agent's name at the top of its panel, serif |
 | `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
-| `hero` | 56 / 64 | 400 | The first-run welcome's titles, serif. Only there |
+| `hero` | 44 / 50 | 400 | The first-run welcome's titles, serif. Only there |
 
 Use two weights at most in one view. Use sentence case everywhere. Group headers may use `caption` in sentence case with ink-3, never all caps.
 
@@ -225,19 +225,37 @@ Tab handling is yours, so it stays in ink.
 | `list-scroller` | 3 pt wide, `ink-3`, fully round, at least 24 pt long | The scroll bar at the sidebar's right edge while your tabs overflow |
 
 - The active tab is a hole cut through to the page. Its row takes the color the page shows beside it, and runs flat into the page's left edge, like a folder tab. Until the page reports a color, the row is `sheet`. Its left corners are round, and above and below it a `tab-slope` widens it into the page on one long S-curve with no corner, so the two read as one sheet cut like a paper folder. The slopes mirror with the sidebar on the right. A sidebar floating over the page keeps the same cut, and in dark mode its edge hairline leaves the edge to run around the tab, so the cut shows on a page as dark as the paper. In light mode its shadow breaks there too.
-- The page's color is the page, not tandem, so it may be any color, pure white and black included. It shows nowhere but through the active tab. It follows the page as you scroll. The row's ink is the Paper or the Ink set, whichever reads best on that color, whatever the window wears. A quiet status line steps up from `ink-3` to `ink-2`.
-- While the sidebar floats over the page, the active tab is glass. The paper has a real hole there. The live page shows softly through macOS's clear glass, under the page's own color at `tab-glass`, so the title still reads. Glass brightens a dark page, so the color over it is darker by as much and the tab comes out in the page's own color. Before macOS 26 there is no glass, only the color. The hole morphs when the tab's row moves. Beside the page nothing lies behind the sidebar, so the tab is solid. It is solid too while you drag it, and with Reduce Transparency or Increase Contrast on.
+- The page's color is the page, not tandem, so it may be any color, pure white and black included. It shows nowhere but through the active tab. It follows the page as you scroll, and when the page changes by itself. The row's ink is the Paper or the Ink set, whichever reads best on that color, whatever the window wears. A quiet status line steps up from `ink-3` to `ink-2`.
+- While the sidebar floats over the page, the active tab is glass. The paper has a real hole there. The live page shows softly through macOS's clear glass, under the page's own color at `tab-glass`, so the title still reads. Here the color is what lies under the tab, not beside it. Glass brightens a dark page, so the color over it is darker by as much and the tab comes out in the page's own color. Before macOS 26 there is no glass, only the color. The hole morphs when the tab's row moves. Beside the page nothing lies behind the sidebar, so the tab is solid. It is solid too while you drag it, and with Reduce Transparency or Increase Contrast on.
 - Hover is `wash` at 60 percent, so it never looks like the active tab.
 - Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
 - The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
 - Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
-- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
+- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Near a side of the page it opens in split view, see [Split view](#split-view). Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
 - No heading sits in the tab list. The address bar, Essentials, pinned tabs and your tabs run as one column.
 - Pinned tabs come first, with no header. One `rule` hairline parts them from your tabs, and the "New tab" row sits just under it.
 - "Clear" shows in `ink-2` at the hairline's right end while it is hovered, and turns `ink` under the pointer. The line stops short of it.
 - A pinned tab that left its pinned page shows a small return arrow in `ink-3`, the size of the close button. Its tooltip says "Back to pinned page".
 - The address bar ends in a copy button: a `doc.on.doc` symbol in `ink-3` on the `control` radius. Under the pointer it takes `wash` and its symbol turns `ink`, while the bar stays at rest. Its tooltip names the shortcut, "Copy URL  ⇧⌘C". It shows only when the tab has a URL, and it is yours, so never the accent.
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
+
+### Tab card
+
+Rest the pointer on a tab's row and a small card comes beside the sidebar, with its two quickest actions. It is yours, so it is paper and ink. The idea comes from [Ardia](https://github.com/ardia-browser/ardia)'s tab hover card.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `tab-card-width` | 248 pt | The card |
+| `tab-card-icon` | 20 pt | The site icon |
+| `tab-card-button` | 48 pt | A button's height |
+| `tab-card-delay` | 800 ms | How long the pointer rests on a row before the card comes, so passing over the list shows nothing |
+| `tab-card-leave` | 160 ms | How long the card waits while the pointer heads for it |
+
+- The card is a `sheet` on the row radius with the one shadow, in line with its row. The site icon, the title in `ink` and the site in `ink-3` sit over the buttons.
+- A button is a `wash` tile with its symbol over its word. "Pin" keeps the tab, and says "Unpin" on a pinned one. "Split" puts the tab beside the one showing, and says "Unsplit" on a tab in a split. The tab showing has no "Split".
+- An agent's tab offers only "Split". A tab with nothing to offer gets no card.
+- It fades in and out over `fast`. A press, a scroll or a drag in the sidebar takes it away, and that row brings no card until the pointer leaves it.
+- The tab's menu has the same actions, so the card is hidden from VoiceOver.
 
 ### Tabs on top
 
@@ -534,6 +552,32 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 - Closing draws it back toward the link as it and the scrim fade out, over `fast` with `ease-in`, and the page goes once they are gone. "Open as tab" puts the page in its tab at once, then the card empties to its header and edge and grows out to the page sheet's edges over `layout` (240 ms) with `ease-out`, fading as it goes, so the page shows through the whole way and you see the card become the tab. With Reduce Motion, opening only fades and closing and "Open as tab" are a cut.
 - The header's buttons are measured to their text, never a fixed width.
 
+## Split view
+
+Two tabs of a space side by side on the page sheet. It is yours, so it is paper and ink. No accent, except the outline an agent's pane keeps.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `split-pane-min` | 320 pt | The narrowest pane a dropped tab may make. On a narrower page nothing opens |
+| `split-reach` | 24 pt | How far past the sidebar a dragged tab goes before it leaves the list, so a loose reorder never splits |
+| `split-edge` | 25% | How much of the page's width, at each side, opens a pane. The middle opens nothing |
+| `split-slack` | 24 pt | How far past its side a held tab keeps the pane open, so it never flickers |
+| `split-card` | 168 x 112 pt | A held tab once it is out of the list |
+
+- In the sidebar the two tabs are one block, the left pane's row right over the other, with no outline and no line between them. With tabs on top the two sit side by side.
+- While the split is on the page, the block is the active tab: one cut, two rows tall, that runs into the page in the focused page's color. The focused title is `ink` and medium weight, its mate's `ink-2`. While it is not, the block is `wash`, so you always see which tabs are split.
+- Grouping moves no tab for good. The group shows at one tab's place: a pinned tab's before one in your list, yours before an agent's. The other goes back to its own place when the split ends. An Essential keeps its tile and shows a row in the group too.
+- Pull a row off the block and the block hides. Letting go ends the split, and the tab lands at the drop line. Let go on the block and nothing changes.
+
+- One `rule` hairline parts the panes. The pane with focus has no mark of its own.
+- Past the sidebar the held tab becomes a small page: a `sheet` card on the row radius with the one shadow, its site icon over its title, centered on the pointer. The page from before the press shows again, and the drop line hides, as nothing lands in the list.
+- Near the left or right side of the page, the page slides over and an empty pane opens where the tab would land. It is `wash` with a 2 pt `ink-3` outline on the sheet radius, 8 pt of `paper` from the page. It never shows the tab's own page, so it reads as a place and not as a result. It opens over `fast` with `ease-out` and closes over `fast` with `ease-in`.
+- Letting go puts the tab in the pane, with focus. The page beside it does not move. Let go in the middle, over the sidebar or with Escape and the page is as it was.
+- On a page already split, all of it is panes. The empty pane fades in over the one the tab would take. A tab already on the page trades sides.
+- Only layers slide. A page lays out once for its new size, never on each move.
+- One light trackpad tap as a pane opens. None as it closes or as the tab lands. Nothing else in tandem taps.
+- With Reduce Motion nothing slides. The page takes its place at once and the empty pane fades in over `fast`.
+
 ## Picture in picture
 
 A tab's video in a small window that floats over every app. See [media](media.md#picture-in-picture).
@@ -549,16 +593,27 @@ A tab's video in a small window that floats over every app. See [media](media.md
 | `pip-call` | 400 by 300 pt | A call under its bar when it opens, unless its page asks for a size |
 | `pip-call-min` | 240 by 160 pt | The smallest a call gets, under its bar |
 | `pip-call-most` | 80 percent | The most of the screen's width and height a call opens at |
+| `pip-music` | 380 by 88 pt | The music player when it opens |
+| `pip-music-min` | 320 pt | The narrowest it gets |
+| `pip-music-most` | 560 pt | The widest it gets |
+| `pip-music-pad` | 12 pt | Around and between its parts |
+| `pip-cover` | 64 pt | The song's cover, with `radius-row` corners |
+| `pip-play` | 40 pt | Its round play button |
+| `pip-play-symbol` | 16 pt | The symbols of its controls |
+| `pip-music-close` | 20 pt | Its close button |
+| `pip-music-close-symbol` | 9 pt | The symbol inside its close button |
+| `pip-line` | 3 pt | The line that shows how far the song is |
 | `pip-symbol` | 12 pt | The symbol inside a button, medium weight |
 | `pip-letterbox` | `#1A1917` | Around a video of another shape, in every appearance: Ink `paper`, as video sits on dark |
 
 - The window is the video and nothing else: no title bar, no frame of its own beyond the system's rounded corners and shadow. It keeps the video's shape.
 - Its three buttons are `sheet` circles with `ink` symbols, so they read on any picture: close at the top left, back to tab at the top right, play or pause in the middle. They fade in over `fast` while the pointer is over the window and out when it leaves. Nothing moves.
 - A call takes clicks, so nothing covers it. A `paper` bar above it holds close at the left, the site's name in `small` and `ink-2` in the middle, and back to tab at the right. They always show. The bar drags the window, which takes any shape.
+- A song with no video shows as the music player: a `paper` card with the cover at the left, the song's name in `title` and `ink` over its artist in `body` and `ink-2`, and previous, play and next at the right. Play is a solid `ink` circle with a `paper` symbol, the one strong button. The others have no circle, and turn `ink-3` when the page has no use for them. Under them runs a thin line, `ink` on `rule`, that steps once a second. It is left out when the page does not say how far the song is. Close at the cover's corner and back to tab on the cover are `sheet` circles that fade in over `fast` under the pointer. A song with no cover shows a note on `wash`. The player gets wider or narrower, never taller, and fades in and out.
 - Going back to its tab, the window flies onto the page's sheet over `layout` (240 ms) with `ease-out`, and the page takes the video back where it lands. Closing it fades it out over `fast` with `ease-in`. With Reduce Motion, going back fades too.
 - Picture in picture is yours, so it is paper and ink. No accent. An agent's tab never floats.
 - A window the page opened itself fades out instead of flying, as its page never left the tab.
-- While a video the page asked to float is away, its page sheet says "Playing in picture in picture" in `body` and `ink-2`.
+- While the page of the tab on screen is away in the floating window, its sheet says "Playing in picture in picture" in `body` and `ink-2`.
 - The window fades in over `fast`. Reduce Motion keeps the fade, as it moves nothing.
 
 ## Quick window
@@ -606,22 +661,24 @@ Small pages beside the page, such as a chat, music or notes, opened from icons i
 
 ## Welcome
 
-The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.
+The first launch opens on a welcome on the page sheet, with the sidebar out beside it. What you pick lands in the sidebar as you pick it, so tandem builds itself while you watch. It is the one place for big type.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `welcome-column` | 640 pt | The widest the welcome's column grows. It sits centred, 48 pt from the window edges at least |
-| `welcome-progress` | 2 pt | The progress track in `rule` and the bar in `ink` that fills it |
+| `welcome-column` | `settings-body` | The width of the welcome's column. It sits centred on the sheet, 48 pt from its top and bottom at least |
 | `welcome-shift` | 24 pt | How far a new step slides as it fades in |
 | `welcome-button` | 40 pt | The height of the welcome's buttons |
 
-- The welcome sits on `paper`. Titles are `hero` in the serif, `ink`. The line under each is `heading` size at 400, `ink-2`.
-- The top row shows "2 of 4" in `caption` `ink-2` and "Skip setup" in `ink-2` at the right. The progress track runs under it, the width of the column.
+- It has four steps at most, one decision each: import, Essentials, agents, default browser. A step with nothing to decide is left out. Search and site permissions are not here. They have good defaults or are asked for when a site needs them.
+- The welcome sits on `sheet`, like any page. Titles are `hero` in the serif, `ink`. The line under each is `title` size at 400, `ink-2`.
 - The title rests at the same height on every step, so only the body changes.
-- "Continue" is filled with `ink`, its words in `sheet`. "Back" and "Skip setup" are quiet words in `ink-2`. It is all yours, so never the accent.
-- Return moves on. Escape skips.
-- A new step fades in over `base` and slides `welcome-shift` the way you went, in the same frame as the press. The bar runs to its new length over 240 ms, ease out. Reduce Motion keeps a `fast` fade and nothing moves.
-- The welcome fades in over `fast` and out over `base`, ease in.
+- The browsers to import from sit in a card, the default one first, with "Your default" beside its name in `small` `ink-2`. Under it, one line of `small` checkboxes for blocking and the two reports, always in view.
+- An Essential joins the sidebar's grid the moment it is picked and leaves when it is unpicked. Imported folders and favorites arrive the same way. Rows and tiles come in as they always do.
+- The agents step adds nothing to the sidebar by itself. An agent's first tab does, in the accent, when it is really working.
+- The foot shows "2 of 4" in `caption` `ink-2`, then "Back" in quiet words, or "Skip setup" on the first step. At the right sits the way on. It is filled with `ink`, its words in `sheet`, only when it does the step or the step is done. Moving on without it is quiet words in `ink-2`, such as "Start fresh", "Later" or "Not now". It is all yours, so never the accent.
+- Return presses the filled button and does nothing when there is none. Escape leaves. So does opening any tab. Leaving keeps what was picked.
+- A new step fades in over `base` and slides `welcome-shift` the way you went, in the same frame as the press. Reduce Motion keeps a `fast` fade and nothing moves.
+- The welcome fades in over `fast` and out over `base`, ease in. With no page open, the command bar opens after it.
 
 ## Settings
 

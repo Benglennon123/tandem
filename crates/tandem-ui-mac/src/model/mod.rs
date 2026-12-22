@@ -4,6 +4,7 @@
 //! when the human does something. Everything here is unit tested.
 
 pub mod access;
+pub mod access_off;
 pub mod account;
 pub mod agent_center;
 pub mod agent_mark;
@@ -40,6 +41,7 @@ pub mod layout;
 pub mod licenses;
 pub mod link;
 pub mod link_rules;
+pub mod music_player;
 pub mod nearby_sign_in;
 pub mod page;
 pub mod pages;
@@ -73,10 +75,13 @@ pub mod site_rules;
 pub mod space;
 pub mod space_menu;
 pub mod split;
+pub mod split_drop;
+mod split_group;
 mod split_menu;
 pub mod swipe;
 pub mod tab;
 pub mod tab_ahead;
+pub mod tab_card;
 pub mod tab_menu;
 pub mod tailors;
 pub mod takeover;
@@ -109,5 +114,5 @@ pub use split::{
     SplitLayout, SplitPair, SplitPane,
 };
 pub use takeover::PageInput;
-pub use unload::{IdleTabs, UnloadPolicy, UnloadReason, shares};
+pub use unload::{FrontStep, IdleTabs, UnloadPolicy, UnloadReason, Unloaded, shares};
 pub use windows::{WindowId, WindowKind, WindowList};

@@ -110,7 +110,7 @@ impl State {
         self.ui.new_space.set_fill(Fill::Tool { hovered: plus });
         // The gear stays lit while settings show in the page.
         self.ui.settings.set_fill(Fill::Tool {
-            hovered: gear || self.settings_in_page(),
+            hovered: gear || self.cover_page() == Some(CoverPage::Settings),
         });
     }
 
@@ -123,7 +123,7 @@ impl State {
             _ => return,
         };
         self.ui.agents.set_fill(Fill::Tool {
-            hovered: on || self.agents_in_page(),
+            hovered: on || self.cover_page() == Some(CoverPage::Agents),
         });
     }
 
@@ -234,6 +234,7 @@ impl State {
                     Some(SidebarHit::Item(item)) => {
                         if let (Some(tab), Some(rect)) = (item.tab(), layout.rect_of(item)) {
                             self.note_sidebar_open(item, tab);
+                            self.split_drag_pressed();
                             let _ = self.browser.activate(tab);
                             self.drag = Some(Drag::new(item, rect, x, y));
                             self.render(0.0);
@@ -245,7 +246,7 @@ impl State {
             }
             Pointer::Dragged => self.drag_moved(layout, x, y),
             Pointer::Up => {
-                self.drag_ended();
+                self.drag_ended(x, y);
                 true
             }
             // Menus open at the point in sidebar coordinates.
