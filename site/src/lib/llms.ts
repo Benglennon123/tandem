@@ -22,7 +22,7 @@ export function llmsTxt(memory: MemoryClaim | null, version: string | undefined)
     'It is free and open source under Apache 2.0.',
     ...(version ? [`The latest release is ${version}.`] : []),
     'Coding agents connect over MCP, with setup built in for Claude Code, Claude Desktop, Cursor and Codex, and work in their own tabs beside yours.',
-    'Known gaps: no Widevine, so Netflix and Spotify do not play, and passkeys work from your phone only, for now.',
+    'Known gaps: no Widevine, so Netflix does not play, Spotify plays only on macOS 14 or later, and passkeys work from your phone only, for now.',
     'It is an early alpha, made by one person.',
     `It is not hydro13/tandem-browser, a different project with the same name. This tandem is at ${origin} and ${repo}.`,
   ];

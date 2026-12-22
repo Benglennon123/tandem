@@ -128,7 +128,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       answer: [
         'tandem uses the same engine as Chrome, so sites work the same.',
         'tandem has tabs in a sidebar, spaces with their own logins, and a native Mac window.',
-        'Chrome syncs to your phone and plays Netflix and Spotify, and tandem does neither yet.',
+        'Chrome syncs to your phone and plays Netflix, and tandem does neither yet.',
         'The [comparison](/compare) lists each feature.',
       ],
     },
@@ -160,7 +160,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       id: 'gaps',
       question: 'What does it not do yet?',
       answer: [
-        'There is no Widevine, so Netflix, Spotify and other protected video and music do not play.',
+        'There is no Widevine, so Netflix and other protected video do not play. Spotify plays on macOS 14 or later.',
         'Passkeys work from your phone by QR code, and passkeys from your Mac are waiting on Apple.',
         `It needs macOS ${minMacOS} or later on Apple silicon.`,
         'It is an alpha, so expect things to break, and [report what does](https://github.com/Benglennon123/tandem/issues).',

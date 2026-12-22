@@ -28,7 +28,6 @@ pub struct EdgePoint {
 
 /// An element narrower than this, in CSS pixels, is a mark on the page and not the
 /// page: a highlighted word, a chip, a button.
-#[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const LEAST_WIDTH: u32 = 40;
 
 /// The script that reads the color at `point`, over `canvas`, `0xRRGGBB`. It ends in
@@ -38,8 +37,10 @@ const LEAST_WIDTH: u32 = 40;
 /// their way. Backgrounds blend front to back until nothing shows through. Under them all is
 /// the root's own background, which fills the canvas wherever its box ends, then
 /// Chromium's dark canvas for a page in a dark `color-scheme`, then `canvas`.
-#[cfg_attr(not(feature = "cef"), allow(dead_code))]
-fn read_script(point: EdgePoint, canvas: u32) -> String {
+///
+/// Public because the app runs it in WebKit pages too.
+#[must_use]
+pub fn read_script(point: EdgePoint, canvas: u32) -> String {
     let [_, r, g, b] = canvas.to_be_bytes();
     format!(
         "(() => {{\
@@ -100,8 +101,8 @@ fn read_script(point: EdgePoint, canvas: u32) -> String {
 
 /// Parses the page's answer into `0xRRGGBB`. The page can change what its script
 /// sees, so anything but three channels is dropped.
-#[cfg_attr(not(feature = "cef"), allow(dead_code))]
-fn parse(text: &str) -> Option<u32> {
+#[must_use]
+pub fn parse(text: &str) -> Option<u32> {
     let mut channels = text.split(',').map(|c| c.parse::<u8>().ok());
     let (r, g, b) = (channels.next()??, channels.next()??, channels.next()??);
     channels
