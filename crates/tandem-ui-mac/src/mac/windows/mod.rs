@@ -9,6 +9,7 @@
 //! borrow across an AppKit call, because AppKit sends window notifications, such as
 //! "became key", synchronously.
 
+mod pip;
 mod target;
 
 use std::cell::RefCell;
@@ -37,6 +38,8 @@ pub(crate) enum WindowRequest {
     Focused,
     /// The window is closing.
     Closed,
+    /// What floats in picture in picture from the window changed.
+    PipChanged,
     /// The window changed the web panels. The others and the settings follow.
     PanelsChanged,
     /// Links from other apps to a site open in a space from now on.
@@ -249,7 +252,9 @@ impl BrowserWindows {
         if front {
             all.iter().for_each(|c| c.app_returned());
         } else {
-            let floats = all.iter().any(|c| c.app_left());
+            // What floats already stays, whichever window it came from.
+            let floats =
+                all.iter().any(|c| c.pip_floats().is_some()) || all.iter().any(|c| c.app_left());
             tracing::debug!(floats, "left for another app");
         }
     }
@@ -391,6 +396,7 @@ fn open_model(
         .borrow_mut()
         .chromes
         .insert(id, Rc::clone(&chrome));
+    pip::share_calls(shared);
     if front {
         Timed::quiet("window show", || chrome.show());
     } else if let Some(window) = chrome.window() {
@@ -422,6 +428,7 @@ fn handle(shared: &Rc<Shared>, id: WindowId, request: WindowRequest) {
         WindowRequest::Focused => shared.inner.borrow_mut().list.focus(id),
         WindowRequest::Closed => close_window(shared, id),
         WindowRequest::MoveTab { tab, at } => move_tab(shared, id, tab, at),
+        WindowRequest::PipChanged => pip::changed(shared, id),
         WindowRequest::PanelsChanged => panels_changed(shared, id),
         WindowRequest::LinkRule { site, space } => {
             let keep = shared.inner.borrow().on_link_rule.clone();
