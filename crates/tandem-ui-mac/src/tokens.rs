@@ -339,9 +339,11 @@ pub mod motion {
     pub const FAST: f64 = 0.12;
     /// Rows, pills, menus.
     pub const BASE: f64 = 0.2;
-    /// Shortest layout change: peek.
+    /// The quickest a thrown space comes to rest.
+    pub const SETTLE: f64 = 0.16;
+    /// Shortest layout change: peek, sidebar collapse, space switching.
     pub const LAYOUT_MIN: f64 = 0.24;
-    /// Longest layout change: space switching.
+    /// Longest layout change: page fullscreen.
     pub const LAYOUT_MAX: f64 = 0.38;
     /// One full breath of the agent working dot.
     pub const BREATHE: f64 = 2.4;
@@ -365,6 +367,15 @@ pub mod motion {
                 Self::Out => (0.2, 0.9, 0.3, 1.0),
                 Self::In => (0.3, 0.0, 0.8, 0.15),
             }
+        }
+
+        /// How fast the curve sets off, against an even pace: its slope at the
+        /// start. A slide that starts at a given speed takes this many times as
+        /// long as that speed would need for the distance.
+        #[must_use]
+        pub fn start_slope(self) -> f64 {
+            let (x1, y1, _, _) = self.points();
+            f64::from(y1) / f64::from(x1)
         }
 
         /// The curve for a layout change: ease in when something that was shown
@@ -409,6 +420,26 @@ pub mod tab_card {
     /// How far along a move must go, per point across, to head for the card.
     pub const AIM: f64 = 0.5;
 }
+
+/// The S-curve that carries the active tab into the page, `tab-slope`.
+pub mod tab_slope {
+    /// How far from the page the tab starts to widen.
+    pub const RUN: f64 = 34.0;
+    /// How far above and below the tab it has widened where it meets the page.
+    pub const RISE: f64 = 12.0;
+    /// How far in from the page the curve holds the tab's own edge.
+    pub const LEAVE: f64 = 10.0;
+    /// How far from the tab's edge the curve starts to follow the page's.
+    pub const MEET: f64 = 2.0;
+}
+
+/// Opacity of the page's color over the glass in the active tab, `tab-glass`. The
+/// page shows through what is left.
+pub const TAB_GLASS: f64 = 0.65;
+
+/// The same over a dark page, `tab-glass-dark`. Light text behind a dark tab stands
+/// out more than dark text behind a light one, so less of it shows.
+pub const TAB_GLASS_DARK: f64 = 0.8;
 
 /// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.
 pub const TILE_REST: f64 = 0.5;

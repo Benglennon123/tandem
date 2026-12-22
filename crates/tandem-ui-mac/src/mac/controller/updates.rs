@@ -25,6 +25,7 @@ impl State {
             self.clear_link_hover(tab);
             self.history_url_committed(tab);
             self.render(0.0);
+            self.page_moved(tab);
         }
     }
 
@@ -86,6 +87,9 @@ impl State {
             && self.browser.set_nav(tab, nav).is_ok()
         {
             self.refresh();
+            if !nav.loading {
+                self.page_moved(tab);
+            }
         }
     }
 

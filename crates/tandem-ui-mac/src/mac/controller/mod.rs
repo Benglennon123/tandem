@@ -75,6 +75,7 @@ mod closed;
 mod command;
 mod command_feed;
 mod cover;
+mod cut;
 mod downloads;
 mod essentials;
 mod events;
@@ -82,6 +83,7 @@ mod find;
 mod folders;
 mod fullscreen;
 mod glance;
+mod glass;
 mod history;
 mod hold;
 mod imported;
@@ -101,6 +103,7 @@ mod recent;
 mod replay;
 mod rows;
 mod scripted;
+mod see_through;
 mod session;
 mod sidebar;
 mod sidebar_focus;
@@ -114,6 +117,7 @@ mod split;
 mod split_card;
 mod split_drag;
 mod strip;
+mod swipe;
 mod tab_ahead;
 mod tab_card;
 mod tab_drag;
@@ -189,7 +193,7 @@ use crate::model::sidebar::SidebarSide;
 use crate::model::{
     Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
-use crate::tokens::motion::Ease;
+use crate::tokens::motion::{self, Ease};
 use crate::tokens::{Color, Face, HAIRLINE, SHEET_OUTLINE, TypeStyle, Weight, radius, space, text};
 
 /// Model plus views. Lives in the controller's `RefCell`.
@@ -213,7 +217,9 @@ pub(crate) struct State {
     tab_card: tab_card::TabCardView,
     /// The tab row's context menu.
     menu: tab_menu::TabMenu,
-    swipe: Option<f64>,
+    swipe: Option<swipe::Tracked>,
+    /// The page's color, seen through the active tab.
+    see_through: see_through::SeeThrough,
     /// How far each space's tab list is scrolled.
     list_scroll: crate::model::sidebar_scroll::SidebarScroll,
     shown_space: usize,
@@ -470,7 +476,9 @@ impl State {
         let space_changed = self.shown_space != self.browser.active_space_index();
         let duration = match (reduce, space_changed) {
             (true, _) => 0.0,
-            (false, true) => duration.max(SPACE_DURATION),
+            // A thrown space brings its own time. Anything shorter gets the full slide.
+            (false, true) if duration < motion::SETTLE => SPACE_DURATION,
+            (false, true) => duration,
             (false, false) => duration,
         };
 
@@ -536,6 +544,7 @@ impl State {
         self.sync_command(&chrome);
         self.sync_link_hover();
         self.sync_tab_card();
+        self.sync_page_color();
     }
 
     fn apply_frames(&self, chrome: &ChromeLayout, top: &SidebarChrome) {

@@ -2,6 +2,7 @@
 //! offsets are `model::sidebar_scroll`, the geometry `SpaceLayout::scrolled`.
 
 use super::*;
+use crate::tokens::tab_slope;
 
 impl State {
     /// Where the visible part of the tab list ends, in page coordinates: above
@@ -66,7 +67,7 @@ impl State {
                 .iter()
                 .position(|(i, _)| *i == SidebarItem::Tab(t))?;
             let r = plain.items[n].1;
-            (n >= plain.fixed).then_some((r.y, r.max_y()))
+            (n >= plain.fixed).then_some((r.y, r.max_y() + tab_slope::RISE))
         });
         if let Some(row) = row {
             self.list_scroll
@@ -93,8 +94,12 @@ impl State {
             return;
         }
         let r = plain.items[n].1;
-        self.list_scroll
-            .reveal(id, (r.y, r.max_y()), (plain.list_top, bottom), max);
+        self.list_scroll.reveal(
+            id,
+            (r.y, r.max_y() + tab_slope::RISE),
+            (plain.list_top, bottom),
+            max,
+        );
         self.render(0.0);
     }
 

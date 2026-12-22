@@ -14,6 +14,10 @@ impl State {
             // Icons are fitted to the tile of one appearance. Fit them again.
             (Source::Root, ViewEvent::Appearance) => {
                 self.site_icons_changed();
+                // A page that follows the appearance changes with it.
+                if let Some(tab) = self.browser.active_tab().map(|t| t.id) {
+                    self.page_moved(tab);
+                }
                 true
             }
             // A page covers the window. The sidebar waits for it.

@@ -5,17 +5,17 @@ use std::cell::{Cell, RefCell};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSAppearanceCustomization, NSResponder, NSView};
-use objc2_core_foundation::CGSize;
+use objc2_app_kit::{NSAppearanceCustomization, NSColor, NSResponder, NSView};
+use objc2_core_foundation::{CFRetained, CGSize};
 use objc2_core_graphics::CGPath;
 use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize};
-use objc2_quartz_core::kCACornerCurveContinuous;
+use objc2_quartz_core::{CALayer, kCACornerCurveContinuous};
 
-use super::hit_answer;
+use super::{glow, hit_answer};
 use crate::mac::style::{is_dark, resolved, srgb};
 use crate::model::access::Access;
 use crate::model::pointer::HitRule;
-use crate::tokens::{Accent, Color, HAIRLINE, TILE_REST, shadow};
+use crate::tokens::{Accent, Color, HAIRLINE, Rgb, TILE_REST, motion, shadow};
 
 /// What a [`Surface`] paints. Every fill is a brand token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +28,9 @@ pub(crate) enum Fill {
     PrivatePaper,
     /// A raised surface: the command bar and the control pill.
     Sheet,
+    /// The page's own color, showing through the active tab. The one fill that is no
+    /// token: it is the page, not tandem.
+    Seen(Rgb),
     /// A tab row.
     Row {
         /// The row's tab is active.
@@ -53,6 +56,9 @@ pub(crate) enum Fill {
     Page,
     /// A hairline.
     Separator,
+    /// The edge of a floating surface that something runs across: a `rule` hairline
+    /// in Ink, and nothing in Paper, where the shadow lifts it.
+    FloatEdge,
     /// A command bar result.
     Result {
         /// The result is highlighted.
@@ -115,6 +121,9 @@ pub(crate) enum Fill {
 /// so hover reads lighter than selection.
 const HOVER_WASH: f64 = 0.6;
 
+/// The tone a small button dips to when pressed.
+const PRESSED: Color = Color::Rule;
+
 /// Opacity of a primary button's ink under the pointer, so it lifts a little.
 const PRIMARY_HOVER: f64 = 0.86;
 
@@ -122,11 +131,22 @@ const PRIMARY_HOVER: f64 = 0.86;
 const PRIMARY_PRESSED: f64 = 0.72;
 
 impl Fill {
+    /// The color this fill paints in one appearance, or `None` for nothing.
+    fn color(self, dark: bool) -> Option<Retained<NSColor>> {
+        match self {
+            Self::Swatch(accent) => Some(srgb(accent.pair().pick(dark), 1.0)),
+            Self::Seen(page) => Some(srgb(page, 1.0)),
+            Self::FloatEdge if !dark => None,
+            _ => self.token().map(|(c, a)| resolved(c, dark, a)),
+        }
+    }
+
     /// The token and opacity this fill paints, or `None` for nothing.
     fn token(self) -> Option<(Color, f64)> {
         match self {
             Self::Clear
             | Self::Swatch(_)
+            | Self::Seen(_)
             | Self::Row {
                 selected: false,
                 hovered: false,
@@ -158,7 +178,7 @@ impl Fill {
             | Self::Tag => Some((Color::Wash, 1.0)),
             Self::Tile { .. } => Some((Color::Wash, TILE_REST)),
             Self::Row { hovered: true, .. } => Some((Color::Wash, HOVER_WASH)),
-            Self::Badge | Self::Separator => Some((Color::Rule, 1.0)),
+            Self::Badge | Self::Separator | Self::FloatEdge => Some((Color::Rule, 1.0)),
             Self::Dot { active: true } | Self::AgentBadge => Some((Color::Ink, 1.0)),
             Self::Dot { active: false } => Some((Color::Ink3, 1.0)),
             Self::Status(color) => Some((color, 1.0)),
@@ -196,8 +216,12 @@ pub(crate) enum PressAt {
 /// Instance variables of [`Surface`].
 pub(crate) struct SurfaceIvars {
     fill: Cell<Fill>,
+    /// The lit fill to fade from when next drawn, once the pointer left.
+    fading: Cell<Option<Fill>>,
     radius: Cell<f64>,
     shadow: Cell<bool>,
+    /// The part of the shape that casts no shadow, in the surface's coordinates.
+    notch: RefCell<Option<CFRetained<CGPath>>>,
     outline: Cell<Option<Outline>>,
     passive: Cell<bool>,
     /// Set while VoiceOver sees this surface as one control: where a press lands.
@@ -306,8 +330,10 @@ impl Surface {
     pub(crate) fn new(mtm: MainThreadMarker, fill: Fill, radius: f64) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SurfaceIvars {
             fill: Cell::new(fill),
+            fading: Cell::new(None),
             radius: Cell::new(radius),
             shadow: Cell::new(false),
+            notch: RefCell::new(None),
             outline: Cell::new(None),
             passive: Cell::new(false),
             press: Cell::new(None),
@@ -335,11 +361,34 @@ impl Surface {
         this
     }
 
-    /// Changes what the surface paints. Cheap when nothing changed.
+    /// Changes what the surface paints. Cheap when nothing changed. Shows in the
+    /// next frame, except that a fill the pointer left fades out, see `glow`.
     pub(crate) fn set_fill(&self, fill: Fill) {
-        if self.ivars().fill.replace(fill) != fill {
-            self.setNeedsDisplay(true);
+        let old = self.ivars().fill.replace(fill);
+        if old == fill {
+            return;
         }
+        let fades = old.fades_to(fill);
+        self.ivars().fading.set(fades.then_some(old));
+        if !fades && let Some(layer) = self.layer() {
+            glow::stop_fade(&layer);
+        }
+        self.setNeedsDisplay(true);
+    }
+
+    /// Answers a press in the same frame: the surface dips to the pressed tone,
+    /// then eases back to its fill over `base`.
+    pub(crate) fn press(&self) {
+        let Some(layer) = self.layer() else { return };
+        let dark = is_dark(&self.effectiveAppearance());
+        let rest = self.ivars().fill.get().color(dark);
+        let rest = rest.unwrap_or_else(|| resolved(PRESSED, dark, 0.0));
+        glow::press(
+            &layer,
+            &resolved(PRESSED, dark, 1.0).CGColor(),
+            &rest.CGColor(),
+            motion::BASE,
+        );
     }
 
     /// Sets the corner radius. Animates when called inside an animation group.
@@ -350,6 +399,15 @@ impl Surface {
         }
         if self.ivars().shadow.get() {
             self.update_shadow_path();
+        }
+    }
+
+    /// Shows the surface only through `mask`, in the surface's own coordinates, or
+    /// whole again with `None`.
+    pub(crate) fn set_mask(&self, mask: Option<&CALayer>) {
+        if let Some(layer) = self.layer() {
+            // SAFETY: the mask is no layer's sublayer, and masks only this one.
+            unsafe { layer.setMask(mask) };
         }
     }
 
@@ -430,23 +488,41 @@ impl Surface {
         self.setNeedsDisplay(true);
     }
 
+    /// Cuts `notch` out of the shape that casts the shadow, or nothing.
+    pub(crate) fn set_shadow_notch(&self, notch: Option<CFRetained<CGPath>>) {
+        self.ivars().notch.replace(notch);
+        if self.ivars().shadow.get() {
+            self.update_shadow_path();
+        }
+    }
+
     fn update_shadow_path(&self) {
         let Some(layer) = self.layer() else { return };
         let radius = self.ivars().radius.get();
         // SAFETY: a null transform is allowed and means identity.
         let path =
             unsafe { CGPath::with_rounded_rect(self.bounds(), radius, radius, std::ptr::null()) };
-        layer.setShadowPath(Some(&path));
+        let notched = self.ivars().notch.borrow().as_ref().and_then(|notch| {
+            CGPath::new_copy_by_subtracting_path(Some(&path), Some(notch), false)
+        });
+        layer.setShadowPath(Some(notched.as_ref().unwrap_or(&path)));
     }
 
     fn apply(&self) {
         let Some(layer) = self.layer() else { return };
         let dark = is_dark(&self.effectiveAppearance());
         let fill = self.ivars().fill.get();
-        let color = match fill {
-            Fill::Swatch(accent) => Some(srgb(accent.pair().pick(dark), 1.0)),
-            _ => fill.token().map(|(c, a)| resolved(c, dark, a)),
-        };
+        let color = fill.color(dark);
+        if let Some((lit, alpha)) = self.ivars().fading.take().and_then(Fill::token) {
+            // Back to nothing is the lit color fading, not a fade through black.
+            let (rest, rest_alpha) = fill.token().unwrap_or((lit, 0.0));
+            glow::fade(
+                &layer,
+                &resolved(lit, dark, alpha).CGColor(),
+                &resolved(rest, dark, rest_alpha).CGColor(),
+                motion::FAST,
+            );
+        }
         layer.setBackgroundColor(color.map(|c| c.CGColor()).as_deref());
         layer.setCornerRadius(self.ivars().radius.get());
 

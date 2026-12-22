@@ -32,6 +32,7 @@ mod main_queue;
 mod menu;
 mod on_screen;
 mod page_veil;
+mod path;
 mod picture;
 #[cfg(test)]
 mod pointer_guard;
@@ -283,6 +284,18 @@ impl BrowserChrome {
     pub fn set_tab_audio(&self, tab: TabId, playing: bool) {
         self.controller
             .with_state(|s| s.set_tab_audio(tab, playing));
+    }
+
+    /// Sets the color a tab's page shows beside its row, `0xRRGGBB`, after
+    /// [`ContentSource::ask_page_color`].
+    pub fn set_tab_page_color(&self, tab: TabId, color: u32) {
+        self.controller
+            .with_state(|s| s.set_tab_page_color(tab, crate::tokens::Rgb::hex(color)));
+    }
+
+    /// A tab's page painted a new document for the first time.
+    pub fn tab_painted(&self, tab: TabId) {
+        self.controller.with_state(|s| s.tab_painted(tab));
     }
 
     /// A tab's page entered or left HTML fullscreen, such as a video player's

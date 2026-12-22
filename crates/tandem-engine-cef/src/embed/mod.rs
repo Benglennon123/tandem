@@ -30,6 +30,7 @@ mod discard;
 mod display;
 mod document_pip;
 mod download;
+mod edge;
 mod favicon_fetch;
 mod find;
 mod frame_check;
@@ -180,6 +181,9 @@ pub enum PageEvent {
     /// Where the page was scrolled to as its tab was hidden, after
     /// [`LiveBrowser::ask_place`]. None for a page at its top.
     Place(Option<crate::place::Place>),
+    /// The color the page shows at a point, `0xRRGGBB`, after
+    /// [`LiveBrowser::ask_edge_color`].
+    EdgeColor(u32),
     /// A back or forward step finished: shown from the back/forward cache, or
     /// loaded again. See [`crate::history_step`].
     HistoryStep(crate::history_step::HistoryStep),

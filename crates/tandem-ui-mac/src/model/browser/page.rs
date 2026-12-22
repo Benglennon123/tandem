@@ -7,6 +7,7 @@ use tandem_core::TabId;
 use super::super::tab::host_of;
 use super::{Browser, NavState};
 use crate::UiMacError;
+use crate::tokens::Rgb;
 
 /// Most typed URLs kept for command bar suggestions.
 const TYPED_LIMIT: usize = 256;
@@ -47,6 +48,12 @@ impl Browser {
     /// Sets whether a tab plays sound, as the page reports it.
     pub fn set_audio_playing(&mut self, tab: TabId, playing: bool) -> Result<(), UiMacError> {
         self.tab_mut(tab)?.audio.playing = playing;
+        Ok(())
+    }
+
+    /// Sets the color a tab's page shows beside its row, as the page reports it.
+    pub fn set_page_color(&mut self, tab: TabId, color: Rgb) -> Result<(), UiMacError> {
+        self.tab_mut(tab)?.page_color = Some(color);
         Ok(())
     }
 

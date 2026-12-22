@@ -15,7 +15,12 @@ pub(super) struct Ui {
     /// The line under a private window's empty state. None in a normal window.
     pub(super) empty_note: Option<Retained<NSTextField>>,
     pub(super) sidebar_host: Retained<Surface>,
+    /// The sidebar's paper, and the glass in its active tab.
+    pub(super) glass: super::glass::Glass,
+    /// Holds everything on the paper. Paints nothing itself.
     pub(super) sidebar_bg: Retained<Surface>,
+    /// The hairline down a floating sidebar's edge in Ink, behind the tabs.
+    pub(super) sidebar_edge: Retained<Surface>,
     /// Holds the Downloads list under the tab strip, where the strip has no room for it.
     pub(super) downloads_card: Retained<Surface>,
     /// The tab strip's own buttons: space, downloads and settings.
@@ -180,7 +185,12 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
 
     let sidebar_host = Surface::new(mtm, Fill::Clear, 0.0);
     root.addSubview(&sidebar_host);
-    let sidebar_bg = Surface::new(mtm, Fill::Paper, 0.0);
+    let glass = super::glass::Glass::new(mtm, &sidebar_host);
+    // In the paper, so a hole in it breaks the hairline too.
+    let sidebar_edge = Surface::decoration(mtm, Fill::FloatEdge, 0.0);
+    sidebar_edge.setHidden(true);
+    glass.paper.addSubview(&sidebar_edge);
+    let sidebar_bg = Surface::new(mtm, Fill::Clear, 0.0);
     sidebar_host.addSubview(&sidebar_bg);
     let sidebar = EventView::new(mtm, Source::Sidebar, true, false);
     sidebar.set_handler(handler(controller));
@@ -256,7 +266,9 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         empty,
         empty_note: None,
         sidebar_host,
+        glass,
         sidebar_bg,
+        sidebar_edge,
         downloads_card,
         strip,
         sidebar,

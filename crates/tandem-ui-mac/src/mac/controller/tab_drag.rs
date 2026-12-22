@@ -68,6 +68,9 @@ impl State {
             }
             // Before anything renders, so the row stays in hand.
             self.drag = Some(drag);
+            // A row in the hand is solid, and leaves whole paper behind.
+            self.ui.glass.close();
+            self.update_fills();
             self.split_drag_started();
         }
         if !drag.active {

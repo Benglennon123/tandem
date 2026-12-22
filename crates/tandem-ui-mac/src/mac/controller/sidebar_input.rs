@@ -1,11 +1,7 @@
-//! Pointer and swipe input on the sidebar. Dragging a tab lives in `tab_drag`.
+//! Pointer input on the sidebar. Dragging a tab lives in `tab_drag`, swiping
+//! between spaces in `swipe`.
 
 use super::*;
-
-/// Fraction of the sidebar width a swipe must travel to switch spaces.
-pub(super) const SWIPE_FRACTION: f64 = 0.22;
-/// How much a swipe past the first or last space moves, as a fraction of the finger travel.
-pub(super) const RUBBER_BAND: f64 = 0.25;
 
 impl State {
     pub(super) fn sidebar_size(&self) -> (f64, f64) {
@@ -50,6 +46,7 @@ impl State {
         }
         if in_bar && kind == Pointer::Down {
             if downloads.contains(x, y) {
+                self.downloads.press_button();
                 let duration = self.show_downloads();
                 self.render(duration);
                 return true;
@@ -67,6 +64,7 @@ impl State {
                 return true;
             }
             if agents.contains(x, y) {
+                self.ui.agents.press();
                 // The page needs the state free, so it opens after this event.
                 self.deferred
                     .push((Command::OpenAgents, tandem_telemetry::Via::Mouse));
@@ -141,11 +139,13 @@ impl State {
     ) -> Option<bool> {
         // The sheets these open need the state free, so they run after this event.
         if settings.contains(x, y) {
+            self.ui.settings.press();
             self.deferred
                 .push((Command::OpenSettings, tandem_telemetry::Via::Mouse));
             return Some(true);
         }
         if new_space.contains(x, y) {
+            self.ui.new_space.press();
             self.deferred
                 .push((Command::NewSpace, tandem_telemetry::Via::Mouse));
             return Some(true);
@@ -280,58 +280,6 @@ impl State {
                 }
                 _ => false,
             },
-        }
-    }
-
-    pub(super) fn sidebar_swipe(&mut self, dx: f64, dy: f64, phase: ScrollPhase) -> bool {
-        match phase {
-            ScrollPhase::Began => {
-                self.swipe = Some(0.0);
-                true
-            }
-            ScrollPhase::Changed => {
-                let Some(total) = self.swipe else {
-                    // A vertical gesture scrolls the tab list.
-                    return self.scroll_list(dy);
-                };
-                if total == 0.0 && dy.abs() > dx.abs() {
-                    // Vertical scroll, not a space swipe.
-                    self.swipe = None;
-                    return self.scroll_list(dy);
-                }
-                self.swipe = Some(total + dx);
-                self.render(0.0);
-                true
-            }
-            ScrollPhase::Ended | ScrollPhase::Cancelled => {
-                let Some(total) = self.swipe.take() else {
-                    return false;
-                };
-                let threshold = (self.sidebar.width() * SWIPE_FRACTION).max(40.0);
-                if phase == ScrollPhase::Ended && total.abs() >= threshold {
-                    self.browser.cycle_space(total < 0.0);
-                    crate::mac::usage::feature_via(
-                        tandem_telemetry::Feature::SpaceSwitched,
-                        tandem_telemetry::Via::Swipe,
-                    );
-                }
-                self.render(SPACE_DURATION);
-                true
-            }
-            // Momentum and mouse wheels scroll the list when they run up or down.
-            ScrollPhase::Other => dy.abs() > dx.abs() && self.scroll_list(dy),
-        }
-    }
-
-    /// The swipe offset to draw, with resistance past the first and last space.
-    pub(super) fn swipe_offset(&self) -> f64 {
-        let Some(total) = self.swipe else { return 0.0 };
-        let index = self.browser.active_space_index();
-        let last = self.browser.spaces().len() - 1;
-        if (index == 0 && total > 0.0) || (index == last && total < 0.0) {
-            total * RUBBER_BAND
-        } else {
-            total
         }
     }
 }
