@@ -1,5 +1,5 @@
 //! The card beside a tab row the pointer rests on: the tab's icon, title and
-//! site over buttons to pin and split it.
+//! site over buttons for its quickest actions.
 //!
 //! The timing, the buttons and the layout are `model::tab_card`. This module
 //! runs its clock, draws it and passes presses on as tab actions.
