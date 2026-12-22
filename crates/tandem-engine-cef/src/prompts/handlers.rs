@@ -180,7 +180,7 @@ wrap_permission_handler! {
                     callback.cancel();
                 } else {
                     let callback = callback.clone();
-                    grant_after_system(&allowed, move || callback.cont(granted));
+                    grant_after_system(browser.identifier(), &allowed, move || callback.cont(granted));
                 }
                 return 1;
             }
@@ -248,7 +248,7 @@ wrap_permission_handler! {
             if ask.is_empty() {
                 if denied.is_empty() {
                     let callback = callback.clone();
-                    grant_after_system(&permissions, move || {
+                    grant_after_system(browser.identifier(), &permissions, move || {
                         callback.cont(PermissionRequestResult::ACCEPT);
                     });
                 } else {

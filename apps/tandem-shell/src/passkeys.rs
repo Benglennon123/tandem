@@ -64,9 +64,9 @@ pub(crate) fn install() {
 fn may_start(asking: &Asking) -> bool {
     let decided = match asking.popup {
         Some(popup) => chrome::sign_in::check_popup(popup),
-        None => TABS
-            .with(|t| t.borrow().get(&asking.browser).copied())
-            .map_or(Err(Refusal::NotFront), chrome::sign_in::check_chromium),
+        None => {
+            tab_of(asking.browser).map_or(Err(Refusal::NotFront), chrome::sign_in::check_chromium)
+        }
     };
     if let Err(refusal) = decided {
         tracing::info!(
@@ -81,6 +81,11 @@ fn may_start(asking: &Asking) -> bool {
 /// Remembers which tab a browser belongs to.
 pub(crate) fn track(browser: i32, tab: TabId) {
     TABS.with(|t| t.borrow_mut().insert(browser, tab));
+}
+
+/// The tab `browser` shows, if it is still open.
+pub(crate) fn tab_of(browser: i32) -> Option<TabId> {
+    TABS.with(|t| t.borrow().get(&browser).copied())
 }
 
 /// Forgets a closed tab's browser.
