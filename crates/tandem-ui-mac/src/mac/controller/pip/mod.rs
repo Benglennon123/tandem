@@ -14,6 +14,7 @@ mod away;
 mod document;
 mod flight;
 mod leave;
+mod others;
 mod shell;
 mod window;
 
@@ -34,6 +35,8 @@ use crate::tokens::pip::LETTERBOX;
 /// The floating video, its window, and every tab's video.
 pub(super) struct Pip {
     model: PictureInPicture,
+    /// What the coordinator last heard floats here: the tab, and if it is a call.
+    told: Option<(TabId, bool)>,
     /// Holds the floating tab's page view. Never open along with `document`.
     window: Option<PipWindow>,
     /// Holds the window the floating tab's page opened.
@@ -74,6 +77,7 @@ impl Pip {
     pub(super) fn new(controller: &ChromeController) -> Self {
         Self {
             model: PictureInPicture::default(),
+            told: None,
             window: None,
             document: None,
             leaving: None,
@@ -139,6 +143,7 @@ impl State {
         if let Some(end) = end {
             self.pip_finish(tab, end);
         }
+        self.pip_tell();
     }
 
     /// The showing tab `tab` is leaving the screen with its `view`. Returns true if
@@ -197,6 +202,7 @@ impl State {
     /// Shows the placeholder on the page sheet while the tab that asked shows and
     /// its video floats. Called from render.
     pub(super) fn sync_pip(&mut self) {
+        self.pip_tell();
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         // A page that opened its own window from a click stays on its sheet.
         let tucked = self.pip.document.as_ref().is_some_and(|w| w.has_page());

@@ -340,6 +340,22 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.pip_app_returned());
     }
 
+    /// What floats in picture in picture from this window: `Some(true)` for a call.
+    #[must_use]
+    pub(crate) fn pip_floats(&self) -> Option<bool> {
+        self.controller.with_state(|s| s.pip_floats()).flatten()
+    }
+
+    /// Ends what floats here, as another window floats something now.
+    pub(crate) fn pip_yield(&self) {
+        self.controller.with_state(|s| s.pip_yield());
+    }
+
+    /// Says whether another window floats a call.
+    pub(crate) fn pip_call_elsewhere(&self, call: bool) {
+        self.controller.with_state(|s| s.pip_call_elsewhere(call));
+    }
+
     /// Turns automatic picture in picture on or off: a video playing with sound
     /// floats when you leave its tab or tandem.
     pub fn set_auto_pip(&self, on: bool) {

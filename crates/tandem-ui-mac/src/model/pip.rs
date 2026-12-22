@@ -8,7 +8,9 @@
 //! does. A call whose page has no such window floats its whole page. A page may
 //! also open its window itself, from a click, with
 //! `documentPictureInPicture.requestWindow()`. One tab floats at a
-//! time. The window closes, and the video goes
+//! time, across every browser window, and the latest wins. A floating call only
+//! gives way to a page you ask yourself, so leaving a video never takes its mute
+//! button away. The window closes, and the video goes
 //! back to its page, when you return to its tab, press its back button, close it,
 //! or the page leaves picture in picture. Closing it pauses the video.
 //!
@@ -185,6 +187,9 @@ pub struct Floating {
     pub playing: bool,
     /// The page was asked for its own window, which has not come yet.
     pub waiting: bool,
+    /// Its tab is in a call. Muting a call's own window does not end this, as a
+    /// page that is muted looks the same as one that hung up.
+    pub call: bool,
 }
 
 /// What the chrome knows about a tab when it decides.
@@ -241,6 +246,8 @@ pub struct PictureInPicture {
     floating: Option<Floating>,
     /// Automatic picture in picture is off.
     auto_off: bool,
+    /// Another browser window floats a call.
+    call_elsewhere: bool,
 }
 
 impl PictureInPicture {
@@ -265,6 +272,11 @@ impl PictureInPicture {
     #[must_use]
     pub fn auto(&self) -> bool {
         !self.auto_off
+    }
+
+    /// Says whether another browser window floats a call.
+    pub fn set_call_elsewhere(&mut self, call: bool) {
+        self.call_elsewhere = call;
     }
 
     /// True while the tab's page uses the camera, microphone or screen: a call.
@@ -293,10 +305,19 @@ impl PictureInPicture {
             }
             PipEvent::Call(true) => {
                 self.calls.insert(tab);
+                if let Some(f) = self.floating.as_mut().filter(|f| f.tab == tab) {
+                    f.call = true;
+                }
                 None
             }
             PipEvent::Call(false) => {
                 self.calls.remove(&tab);
+                if let Some(f) = self.floating.as_mut()
+                    && f.tab == tab
+                    && f.kind == Kind::Video
+                {
+                    f.call = false;
+                }
                 let call = self.floating.is_some_and(|f| f.kind == Kind::Call);
                 if call {
                     self.end_if(tab, End::PageLeft)
@@ -376,7 +397,8 @@ impl PictureInPicture {
     /// `Some(old)`, when the tab starts floating, and `None` when it does not.
     /// `Some(None)` means it floats and nothing was floating before. A call
     /// floats ahead of any video: the window its page opens, which the chrome now
-    /// asks for, or its whole page if it has none.
+    /// asks for, or its whole page if it has none. A call floating already stays,
+    /// in this browser window or another.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
         self.leave(tab, state, Origin::Auto)
     }
@@ -400,6 +422,9 @@ impl PictureInPicture {
             return None;
         }
         if self.tab() == Some(tab) {
+            return None;
+        }
+        if self.call_elsewhere || self.floating.is_some_and(|f| f.call) {
             return None;
         }
         if self.calls.contains(&tab) {
@@ -458,6 +483,7 @@ impl PictureInPicture {
             video,
             playing: true,
             waiting: kind == Kind::Document && origin != Origin::Asked,
+            call: self.calls.contains(&tab),
         });
         before
     }
@@ -1094,6 +1120,52 @@ mod tests {
         pip.report(tab, PipEvent::Call(true));
         pip.left(tab, TabState::default());
         assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Call));
+    }
+
+    #[test]
+    fn leaving_a_video_never_replaces_a_floating_call() {
+        let (mut pip, call) = left_a_call();
+        let video = TabId::new();
+        pip.report(video, PipEvent::Video(Some(HD)));
+        assert_eq!(pip.left(video, TabState::default()), None);
+        // Muted, it is still the call.
+        pip.document(call, ASKED, TabState::default());
+        pip.report(call, PipEvent::Call(false));
+        assert_eq!(pip.left(video, TabState::default()), None);
+        assert_eq!(pip.tab(), Some(call));
+        // Asking for it yourself does replace it.
+        let Answer::Show { replaces } = pip.request(video, HD, on_screen()) else {
+            unreachable!()
+        };
+        assert_eq!(replaces.map(|f| f.tab), Some(call));
+    }
+
+    #[test]
+    fn a_video_whose_call_ended_can_be_replaced() {
+        let mut pip = PictureInPicture::default();
+        let (call, video) = (TabId::new(), TabId::new());
+        pip.report(video, PipEvent::Video(Some(HD)));
+        pip.request(call, HD, on_screen());
+        pip.report(call, PipEvent::Call(true));
+        assert_eq!(pip.left(video, TabState::default()), None);
+        pip.report(call, PipEvent::Call(false));
+        let replaced = pip.left(video, TabState::default());
+        assert_eq!(replaced.flatten().map(|f| f.tab), Some(call));
+    }
+
+    #[test]
+    fn a_call_in_another_window_stops_only_automatic_floating() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Video(Some(HD)));
+        pip.set_call_elsewhere(true);
+        assert_eq!(pip.left(tab, TabState::default()), None);
+        assert!(!pip.left_app(tab, on_screen()));
+        let asked = pip.request(tab, HD, on_screen());
+        assert_eq!(asked, Answer::Show { replaces: None });
+        pip.end(End::Closed);
+        pip.set_call_elsewhere(false);
+        assert_eq!(pip.left(tab, TabState::default()), Some(None));
     }
 
     #[test]

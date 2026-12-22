@@ -61,6 +61,7 @@ impl State {
             if why.tells_page() {
                 self.content.leave_pip(tab, why.pauses());
             }
+            self.sync_pip();
             return;
         };
         let home = self.pip_home(tab);

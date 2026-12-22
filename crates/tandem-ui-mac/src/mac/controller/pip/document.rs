@@ -151,6 +151,7 @@ impl State {
                 self.pip_close_now(End::Closed);
             }
         }
+        self.sync_pip();
     }
 
     /// `tab`'s page was asked for its window and opened none.
