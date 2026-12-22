@@ -231,7 +231,6 @@ impl State {
         let blocked = self.drag.is_some_and(|d| d.active)
             || self.swipe.is_some()
             || self.command.is_open()
-            || (self.cover_open() && !self.cover_in_page())
             || self.fullscreen_tab().is_some()
             || !self.sidebar.is_visible();
         let offers = card_buttons(&self.browser, tab);

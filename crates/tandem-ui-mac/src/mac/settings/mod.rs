@@ -1,5 +1,5 @@
 //! Settings and the first-run welcome, the two pages the chrome shows in place of
-//! the web. Settings sit on the page sheet. The welcome covers the whole window.
+//! the web, on the page sheet with the sidebar beside them.
 //!
 //! Settings open from the sidebar's gear, Cmd+Comma or the command bar. A list of panes runs down
 //! the left and the pane you pick shows on the right. A pane's body is a type
@@ -533,7 +533,7 @@ impl SettingsUi {
             old.close();
         }
         if let Some(old) = self.welcome.borrow_mut().take() {
-            old.close();
+            old.leave();
         }
     }
 
@@ -616,8 +616,7 @@ impl SettingsUi {
 
     /// Shows the welcome where it was when tandem quit, or from the start if it
     /// was never shown. It records that it was shown, so it does not come back on
-    /// the next launch once it is finished or skipped. Allowing screen recording makes macOS restart tandem, and
-    /// this brings the human back to the step they were on.
+    /// the next launch once it is finished or left.
     pub fn resume_welcome(&self, host: CoverHost) {
         // Read first: leaving an open welcome clears where it was.
         let resume = self.cx.prefs.get().welcome.resume;

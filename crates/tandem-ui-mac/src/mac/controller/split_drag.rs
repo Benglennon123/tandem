@@ -73,7 +73,7 @@ impl State {
     /// settings, is no tab to split with.
     pub(super) fn split_drag_pressed(&mut self) {
         self.split_drag.reset();
-        if !self.cover_in_page() && self.fullscreen_tab().is_none() {
+        if !self.cover_open() && self.fullscreen_tab().is_none() {
             self.split_drag.shown = self.browser.shown();
         }
     }

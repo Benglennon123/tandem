@@ -12,7 +12,7 @@ use objc2::rc::Retained;
 use objc2::{MainThreadMarker, msg_send};
 use objc2_app_kit::{NSButton, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
-use tandem_connect::{Client, Setup};
+use tandem_connect::{Client, Setup, Status};
 use tandem_telemetry::Event;
 
 use super::controller::copy_to_clipboard;
@@ -45,6 +45,8 @@ pub(super) struct ConnectPanel {
     last: Cell<Option<Client>>,
     /// Why the last press failed, until the next look at the configs.
     failed: RefCell<Option<(Client, String)>>,
+    /// Whether any app runs this tandem, as of the last look at the configs.
+    connected: Cell<bool>,
     /// The button that copies the first task, while it shows.
     copy: RefCell<Option<Retained<NSButton>>>,
     /// Runs after a press changed the height.
@@ -71,6 +73,7 @@ impl ConnectPanel {
             width: Cell::new(0.0),
             last: Cell::new(None),
             failed: RefCell::new(None),
+            connected: Cell::new(false),
             copy: RefCell::new(None),
             on_resize: Box::new(on_resize),
             bound: RefCell::new([Vec::new(), Vec::new()]),
@@ -88,6 +91,11 @@ impl ConnectPanel {
         self.width.set(width);
         *self.failed.borrow_mut() = None;
         self.build();
+    }
+
+    /// True when an app is connected, as of the last look at the configs.
+    pub(super) fn connected(&self) -> bool {
+        self.connected.get()
     }
 
     /// Connects `client`, as its button asks.
@@ -136,6 +144,8 @@ impl ConnectPanel {
             old.removeFromSuperview();
         }
         let found = self.found();
+        self.connected
+            .set(found.iter().any(|(_, s)| s == &Ok(Status::Connected)));
         let mut bound = Vec::new();
         let mut y = 0.0;
         if let Err(why) = self.setup.bridge {

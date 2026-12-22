@@ -27,6 +27,11 @@ impl AgentsSection {
         );
         Rc::new(Self { panel })
     }
+
+    /// True when an agent app is connected.
+    pub(super) fn connected(&self) -> bool {
+        self.panel.connected()
+    }
 }
 
 impl Section for AgentsSection {

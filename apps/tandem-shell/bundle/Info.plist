@@ -48,11 +48,11 @@
        macOS checks the app that owns the helpers. -->
   <key>NSBluetoothAlwaysUsageDescription</key><string>A site you allow can use a nearby security key or phone to sign you in.</string>
   <key>NSBluetoothPeripheralUsageDescription</key><string>A site you allow can use a nearby security key or phone to sign you in.</string>
-  <key>NSCameraUsageDescription</key><string>A site you allow can use your camera.</string>
-  <key>NSMicrophoneUsageDescription</key><string>A site you allow can use your microphone.</string>
+  <key>NSCameraUsageDescription</key><string>Lets the site that asked use your camera, and no other site without asking you.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Lets the site that asked use your microphone, and no other site without asking you.</string>
   <key>NSAudioCaptureUsageDescription</key><string>A site you allow can capture audio while you share your screen.</string>
-  <key>NSLocationUsageDescription</key><string>A site you allow can know your location.</string>
-  <key>NSLocationWhenInUseUsageDescription</key><string>A site you allow can know your location.</string>
+  <key>NSLocationUsageDescription</key><string>Lets the site that asked know your location, and no other site without asking you.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Lets the site that asked know your location, and no other site without asking you.</string>
   <key>NSLocalNetworkUsageDescription</key><string>A site you allow can find and use devices on your local network.</string>
   <key>NSWebBrowserPublicKeyCredentialUsageDescription</key><string>A site you allow can sign you in with a passkey you saved.</string>
 </dict>

@@ -61,8 +61,7 @@ impl State {
             }),
             command,
             prompts: crate::mac::prompt::prompts_in(&self.ui.clip, root),
-            page_cover: self.cover_in_page(),
-            window_cover: self.cover_open() && !self.cover_in_page(),
+            page_cover: self.cover_open(),
             fullscreen: self.fullscreen_tab(),
             // Decorations only paint, so they never change the answer.
             decorations: Vec::new(),

@@ -155,7 +155,7 @@ impl Browser {
 
     /// Takes a tab out of its space or the Essentials, fixes the active tab, and
     /// returns what reopening needs.
-    fn take_out(&mut self, tab: TabId) -> Result<ClosedTab, UiMacError> {
+    pub(super) fn take_out(&mut self, tab: TabId) -> Result<ClosedTab, UiMacError> {
         let index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;

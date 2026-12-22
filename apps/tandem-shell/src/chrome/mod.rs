@@ -61,8 +61,8 @@ thread_local! {
 /// Opens the browser window. Call on the main thread from CEF's ready hook.
 ///
 /// Restores the last session from the profile, and opens `url` in a new tab when
-/// given. A fresh profile opens no tab and a closed sidebar: the first-run welcome
-/// covers the window, then the command bar opens. Only the active tab loads now;
+/// given. A fresh profile opens no tab: the first-run welcome shows on the page
+/// sheet and brings the sidebar out, then the command bar opens. Only the active tab loads now;
 /// the chrome asks for a page view the first time each other tab is shown.
 /// `reporter` tells the broker when the human takes over or hands back an agent's tab.
 pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Result<()> {

@@ -12,11 +12,14 @@ use std::sync::{Arc, OnceLock};
 use objc2::MainThreadMarker;
 use tandem_access::Access;
 use tandem_core::SitePermission;
-use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
+use tandem_engine_cef::prompts::{
+    self, First, Prompt, PromptHost, PromptId, PromptKind, WebNotification,
+};
 use tandem_session::SitePermissions;
 use tandem_ui_mac::mac::{Choice, ChooserSpec, PromptField, PromptRow, PromptSpec, TabPrompt};
+use tandem_ui_mac::model::access_off::tells;
 
-use crate::notifications;
+use crate::{access_first, access_off, chrome, notifications, passkeys};
 
 thread_local! {
     /// Prompts on screen, with the browser each belongs to.
@@ -53,6 +56,7 @@ pub(crate) fn store() -> Arc<SitePermissions> {
 /// Installs the host. Call on the main thread from CEF's ready hook, before any tab.
 pub(crate) fn install() {
     prompts::install(Rc::new(Host), store());
+    access_first::warm();
 }
 
 /// Gives keyboard focus to the open prompt of a browser, if it has one.
@@ -71,27 +75,39 @@ pub(crate) fn focus(browser: i32) -> bool {
 fn system_access(permissions: &[SitePermission]) -> Vec<Access> {
     permissions
         .iter()
-        .filter_map(|p| match p {
-            SitePermission::Camera => Some(Access::Camera),
-            SitePermission::Microphone => Some(Access::Microphone),
-            SitePermission::Location => Some(Access::Location),
-            _ => None,
-        })
+        .filter_map(|p| access_first::access_of(*p))
         .collect()
 }
 
-/// Asks macOS for each access in turn, then calls `done` on the main thread. macOS
-/// shows its prompt only for one it has not asked about, so the rest answer at once.
-fn ask_then(mut left: Vec<Access>, done: impl FnOnce() + 'static) {
+/// Asks macOS for each access in turn, then calls `done` on the main thread with the
+/// ones to tell the human are off. macOS shows its prompt only for one it has not
+/// asked about, so the rest answer at once.
+fn ask_then(mut left: Vec<Access>, mut off: Vec<Access>, done: impl FnOnce(Vec<Access>) + 'static) {
     if left.is_empty() {
-        done();
+        done(off);
         return;
     }
     let next = left.remove(0);
-    tandem_access::ask(next, move |state| {
-        tracing::info!(access = ?next, ?state, "macOS access before a site permission");
-        ask_then(left, done);
+    tandem_access::check(next, move |before| {
+        tandem_access::ask(next, move |after| {
+            tracing::info!(access = ?next, ?before, ?after, "macOS access before a site permission");
+            if tells(next, before, after) {
+                off.push(next);
+            }
+            ask_then(left, off, done);
+        });
     });
+}
+
+/// Says over the page of `browser` that `off` is kept from tandem. Only a page the
+/// human drives says so: an agent cannot open System Settings.
+fn tell_off(browser: i32, off: &[Access]) {
+    let Some(tab) = passkeys::tab_of(browser).filter(|_| !off.is_empty()) else {
+        return;
+    };
+    if chrome::with_tab(tab, |chrome| chrome::human_drives(chrome, tab)) == Some(true) {
+        access_off::tell(tab, off);
+    }
 }
 
 struct Host;
@@ -192,11 +208,22 @@ impl PromptHost for Host {
         notifications::post(&notification);
     }
 
-    fn before_grant(&self, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
+    fn first(&self, browser: i32, same_origin: bool, asked: &[SitePermission]) -> First {
+        access_first::who(browser, same_origin, asked)
+    }
+
+    fn ask_system(&self, asked: &[SitePermission], done: Box<dyn FnOnce(Vec<SitePermission>)>) {
+        access_first::ask(asked.to_vec(), Vec::new(), done);
+    }
+
+    fn before_grant(&self, browser: i32, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
         // macOS is asked first, as Chrome does, so its dialog comes before the page
         // starts the camera, and a site never holds a grant macOS has not been asked
         // about.
-        ask_then(system_access(permissions), done);
+        ask_then(system_access(permissions), Vec::new(), move |off| {
+            done();
+            tell_off(browser, &off);
+        });
     }
 }
 

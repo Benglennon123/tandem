@@ -141,9 +141,6 @@ impl State {
     /// How the active tab wants its panel: `None` on a tab no agent owns.
     fn wanted_dock(&self) -> Option<Dock> {
         self.browser.active_tab()?.agent.as_ref()?;
-        if self.cover_open() {
-            return None;
-        }
         Some(if self.trail_open() {
             Dock::Open
         } else {

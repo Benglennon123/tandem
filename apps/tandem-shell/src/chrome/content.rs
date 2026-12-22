@@ -32,7 +32,7 @@ use tandem_ui_mac::model::{
 
 use super::webkit_tabs;
 use crate::control::ControlReporter;
-use crate::{nearby_sign_in, page_tools, passkeys, problems, protected_media};
+use crate::{access_off, nearby_sign_in, page_tools, passkeys, problems, protected_media};
 
 /// One Chromium browser per tab, across every window. A tab's entry exists from
 /// the moment its view is made. The browser itself arrives a moment later, and
@@ -151,7 +151,7 @@ fn detach_services(tab: TabId) {
     problems::detach(tab);
     protected_media::detach(tab);
     crate::passwords::detach(tab);
-    nearby_sign_in::detach(tab);
+    access_off::detach(tab);
     crate::tailor_review::detach(tab);
     passkeys::untrack(tab);
 }
@@ -186,7 +186,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     page_tools::address_changed(tab, &url);
                     problems::address_changed(tab, &url);
                     protected_media::address_changed(tab, &url);
-                    nearby_sign_in::address_changed(tab, &url);
+                    access_off::address_changed(tab, &url);
                 }
                 PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
                 PageEvent::FindResult { active, total } => {
@@ -282,7 +282,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                     protected_media::load_started(tab, &url);
-                    nearby_sign_in::load_started(tab, &url);
+                    access_off::load_started(tab, &url);
                     crate::tailor_review::load_started(tab);
                 }
                 PageEvent::Loading {
@@ -451,7 +451,7 @@ impl PageStart {
             problems::set_browser(id, live.clone());
             protected_media::set_browser(id, live.clone());
             crate::passwords::set_browser(id, live.clone());
-            nearby_sign_in::set_browser(id, live.clone());
+            access_off::set_browser(id, live.clone());
             crate::tailor_review::set_browser(id, live.clone());
             passkeys::track(live.id(), id);
         });

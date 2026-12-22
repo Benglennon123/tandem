@@ -110,7 +110,7 @@ impl State {
         self.ui.new_space.set_fill(Fill::Tool { hovered: plus });
         // The gear stays lit while settings show in the page.
         self.ui.settings.set_fill(Fill::Tool {
-            hovered: gear || self.settings_in_page(),
+            hovered: gear || self.cover_page() == Some(CoverPage::Settings),
         });
     }
 
@@ -123,7 +123,7 @@ impl State {
             _ => return,
         };
         self.ui.agents.set_fill(Fill::Tool {
-            hovered: on || self.agents_in_page(),
+            hovered: on || self.cover_page() == Some(CoverPage::Agents),
         });
     }
 

@@ -27,6 +27,8 @@ thread_local! {
     /// True once screen recording was asked for in this run. macOS cannot tell an
     /// unasked app from one that was told no.
     static SCREEN_ASKED: Cell<bool> = const { Cell::new(false) };
+    /// Asks macOS has not answered yet.
+    static ASKING: Cell<u32> = const { Cell::new(0) };
 }
 
 /// Reads where `access` stands, then calls `done` with it on the main thread.
@@ -43,10 +45,32 @@ pub fn check(access: Access, done: impl FnOnce(State) + 'static) {
     }
 }
 
+/// Where the camera, the microphone or location stands, without waiting. `None` when
+/// macOS has not said yet, as for location just after launch, and for the others.
+#[must_use]
+pub fn now(access: Access) -> Option<State> {
+    match access {
+        Access::Camera => Some(media::state(media::Kind::Video)),
+        Access::Microphone => Some(media::state(media::Kind::Audio)),
+        Access::Location => location::known(),
+        _ => None,
+    }
+}
+
+/// True while macOS still has a question open that [`ask`] put to it.
+#[must_use]
+pub fn asking() -> bool {
+    ASKING.with(Cell::get) > 0
+}
+
 /// Asks macOS for `access`, showing its prompt if it has not asked before, then
 /// calls `done` with the answer on the main thread.
 pub fn ask(access: Access, done: impl FnOnce(State) + 'static) {
-    let reply = Reply::hold(done);
+    ASKING.with(|a| a.set(a.get() + 1));
+    let reply = Reply::hold(move |state| {
+        ASKING.with(|a| a.set(a.get().saturating_sub(1)));
+        done(state);
+    });
     tracing::info!(?access, "asking macOS for access");
     match access {
         Access::Notifications => notify::ask(reply),

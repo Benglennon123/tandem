@@ -1,4 +1,4 @@
-//! The permissions list, shown in the welcome and in Settings: what each row
+//! The permissions list, shown in Settings: what each row
 //! shows for where its [`Access`] stands, and the line above the list.
 //!
 //! macOS asks about each permission once. Asking them all here keeps the

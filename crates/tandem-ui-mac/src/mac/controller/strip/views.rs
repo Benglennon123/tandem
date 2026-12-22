@@ -164,7 +164,7 @@ impl State {
             hovered: on(StripButton::Downloads) || self.downloads.is_open(),
         });
         strip.settings.set_fill(Fill::Tool {
-            hovered: on(StripButton::Settings) || self.cover_in_page(),
+            hovered: on(StripButton::Settings) || self.cover_page() == Some(CoverPage::Settings),
         });
     }
 

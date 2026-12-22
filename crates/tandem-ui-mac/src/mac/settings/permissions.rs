@@ -1,6 +1,5 @@
 //! The permissions section: what macOS lets tandem use for sites, with a button to
-//! ask for each and one to ask for all of them in turn. The welcome and Settings
-//! both show it.
+//! ask for each and one to ask for all of them in turn.
 //!
 //! The states come from `tandem_access`, which talks to each framework. What a row
 //! shows for a state is `model::permissions`.

@@ -4,7 +4,7 @@
 //! after it is made, on the thread that made it. Only a settled answer counts. The
 //! manager stays alive after, so later asks answer at once.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
@@ -18,6 +18,8 @@ thread_local! {
     static MANAGER: RefCell<Option<(Retained<CLLocationManager>, Retained<Delegate>)>> =
         const { RefCell::new(None) };
     static WAITING: RefCell<Vec<Reply>> = const { RefCell::new(Vec::new()) };
+    /// True once the manager told its delegate where location stands.
+    static HEARD: Cell<bool> = const { Cell::new(false) };
 }
 
 fn from_status(status: CLAuthorizationStatus) -> State {
@@ -54,6 +56,13 @@ pub(super) fn state() -> State {
     from_status(unsafe { manager(mtm).authorizationStatus() })
 }
 
+/// Where location stands, once macOS has said. A new manager may read as not asked
+/// before then, even when the human answered long ago.
+pub(super) fn known() -> Option<State> {
+    let now = state();
+    HEARD.with(Cell::get).then_some(now)
+}
+
 /// Asks for location.
 pub(super) fn ask(reply: Reply) {
     let now = state();
@@ -81,6 +90,7 @@ define_class!(
         fn did_change_authorization(&self, manager: &CLLocationManager) {
             // SAFETY: a property read on the manager calling us.
             let now = from_status(unsafe { manager.authorizationStatus() });
+            HEARD.with(|h| h.set(true));
             if now == State::NotAsked {
                 return;
             }

@@ -49,10 +49,6 @@ define_class!(
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
-                // A page covers the window. Its keys reach it, not the menu.
-                Some(command) if self.with_state(|s| s.cover_blocks(command)) == Some(true) => {
-                    false
-                }
                 Some(
                     command @ (Command::Find
                     | Command::FindNext
@@ -254,9 +250,6 @@ impl ChromeController {
 
     /// Applies a command the human asked for by `via`.
     pub(crate) fn perform_via(&self, command: Command, via: tandem_telemetry::Via) {
-        if self.with_state(|s| s.cover_blocks(command)) == Some(true) {
-            return;
-        }
         tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
             command: command.name(),
             via,

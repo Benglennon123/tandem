@@ -137,8 +137,8 @@ impl State {
         let text = active
             .map(crate::model::Tab::address_label)
             .unwrap_or_default();
-        let (shown, tint, icon) = if self.cover_in_page() {
-            let (words, icon) = self.cover_title();
+        let (shown, tint, icon) = if let Some(page) = self.cover_page() {
+            let (words, icon) = page.title();
             (words.to_owned(), Color::Ink, icon)
         } else if text.is_empty() && self.kind().is_private() {
             (

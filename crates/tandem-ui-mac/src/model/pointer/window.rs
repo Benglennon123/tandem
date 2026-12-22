@@ -114,10 +114,8 @@ pub struct Overlays {
     pub command: Option<Rect>,
     /// Dialogs over the pages, modal ones covering their page.
     pub prompts: Vec<Rect>,
-    /// Settings shown on the sheet, over its pages.
+    /// Settings, the agents page or the welcome on the sheet, over its pages.
     pub page_cover: bool,
-    /// A cover over the whole window, such as the welcome.
-    pub window_cover: bool,
     /// The tab whose page fills the window in HTML fullscreen.
     pub fullscreen: Option<TabId>,
     /// Views that only paint: the link pill, the copy toast, the zoom badge.
@@ -197,9 +195,6 @@ pub fn window_scene(scene: &WindowScene) -> PointerScene {
     }
     for &decoration in &overlays.decorations {
         out.push(Layer::paint_only(clip(decoration, window)));
-    }
-    if overlays.window_cover {
-        out.push(Layer::clicks(window, chrome(ChromePart::Cover)));
     }
     out
 }
@@ -840,22 +835,6 @@ mod tests {
         assert_eq!(w.target_at(c.x + 10.0, c.y + 10.0), part(ChromePart::Cover));
         assert_ne!(w.target_at(c.x + 10.0, c.y + 10.0), page(tab));
         assert_eq!(w.target_at(100.0, 400.0), SIDEBAR);
-    }
-
-    #[test]
-    fn a_window_cover_takes_everything() {
-        let (mut w, tab) = tab_window(Mode::Peek, SidebarSide::Left);
-        w.overlays.window_cover = true;
-        w.overlays.fullscreen = Some(tab);
-        w.overlays.command = Some(command_bar_frame(w.chrome.content, 0.0, true));
-        for (x, y) in [
-            (0.0, 0.0),
-            (100.0, 400.0),
-            (W / 2.0, 60.0),
-            (W - 0.5, H - 0.5),
-        ] {
-            assert_eq!(w.target_at(x, y), part(ChromePart::Cover));
-        }
     }
 
     #[test]
