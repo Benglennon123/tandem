@@ -35,6 +35,8 @@ mod browser_slot;
 mod browsers;
 mod cdp;
 mod cef_patches;
+#[cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
+mod closing;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 #[cfg(all(feature = "cef", target_os = "macos"))]

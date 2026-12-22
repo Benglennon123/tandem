@@ -248,8 +248,9 @@ check(!reqs.slice(agentFrom).some((r) => r.path.startsWith('/beacon?page=b')), "
 let alive = true;
 try { execFileSync('kill', ['-0', pid]); } catch { alive = false; }
 check(alive, 'tandem is still running');
-quit();
-await sleep(2000);
+let left = '';
+try { execFileSync(new URL('quit_app.py', import.meta.url).pathname, [pid]); } catch (e) { left = String(e.stdout || e.message); }
+check(!left, 'tandem quits cleanly on SIGTERM', left.trim());
 const crashes = appLog().split('\n').filter((l) => /check failed|fatal|connection retry/i.test(l));
 check(crashes.length === 0, 'no crash lines in the log', crashes.slice(0, 3).join(' | '));
 server.close();
