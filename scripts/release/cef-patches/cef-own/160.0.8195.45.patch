@@ -1,0 +1,255 @@
+Moves three of CEF 160.1.0's own patches onto Chromium 160.0.8195.45. CEF
+wrote them for 160.0.8195.19, and one hunk of each no longer applies. The
+changes are the same, only the lines around them moved:
+
+chrome_browser_dialogs_native  a comment in FileSelectHelper::RunFileChooser
+chrome_runtime_views           the edit commands in Chrome's own app menu
+linux_gtk_theme_3610           GTK theme signals, which macOS never builds
+
+diff --git a/patch/patches/chrome_browser_dialogs_native.patch b/patch/patches/chrome_browser_dialogs_native.patch
+index fd518b3a9..64fcc369d 100644
+--- a/patch/patches/chrome_browser_dialogs_native.patch
++++ b/patch/patches/chrome_browser_dialogs_native.patch
+@@ -1,5 +1,5 @@
+ diff --git chrome/browser/file_select_helper.cc chrome/browser/file_select_helper.cc
+-index 64b6ee15772e13db046688ba26d12a2012a57d4d..302810011bd622f078e76150d41150e356aa429c 100644
++index cd017ce0928759e030a7c29b779dcdcb9d892a01..662b62a97e13b95f531b84e499a2e159cfde7815 100644
+ --- chrome/browser/file_select_helper.cc
+ +++ chrome/browser/file_select_helper.cc
+ @@ -338,6 +338,12 @@ void FileSelectHelper::OnListDone(int error) {
+@@ -113,9 +113,9 @@ index 64b6ee15772e13db046688ba26d12a2012a57d4d..302810011bd622f078e76150d41150e3
+ -    const FileChooserParams& params) {
+ +    const FileChooserParams& params,
+ +    bool run_from_cef) {
+-   // An actor task acting on this tab may have staged files for upload, in
+-   // which case the request is answered with those files and no file picker is
+-   // shown.
++   // An actor task acting on this tab may handle the chooser request (either
++   // answering it with staged files or suppressing it while controlling the
++   // tab), in which case no file picker is shown.
+ @@ -673,6 +716,7 @@ void FileSelectHelper::RunFileChooser(
+    // message.
+    scoped_refptr<FileSelectHelper> file_select_helper(
+@@ -175,7 +175,7 @@ index 993b89dca34875d458370dc0730a98fb36bf7bff..d82beccf7014fe79c84b82d549d4015e
+    raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> source_contents_;
+  };
+ diff --git ui/shell_dialogs/execute_select_file_win.cc ui/shell_dialogs/execute_select_file_win.cc
+-index 35e98dfbe78612bbe7470df95142a151b41e703a..8fad3ff6639249576e95753977b4b480384d6ea2 100644
++index 384e9f06a3c7c1ac90d31637c5ec5f06b0956796..6308a759e6654389dccbee00515b17f220e54613 100644
+ --- ui/shell_dialogs/execute_select_file_win.cc
+ +++ ui/shell_dialogs/execute_select_file_win.cc
+ @@ -33,7 +33,7 @@ namespace ui {
+diff --git a/patch/patches/chrome_runtime_views.patch b/patch/patches/chrome_runtime_views.patch
+index e8b7464ff..8bb56f890 100644
+--- a/patch/patches/chrome_runtime_views.patch
++++ b/patch/patches/chrome_runtime_views.patch
+@@ -66,7 +66,7 @@ index d9c2776a57968cffbb0c73a3412f603fe8dab504..a01ec52f7f91621b55f2885236f29250
+  
+  void BrowserCommandController::InitCommandState() {
+ diff --git chrome/browser/ui/toolbar/app_menu_model.cc chrome/browser/ui/toolbar/app_menu_model.cc
+-index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7eb13425d8 100644
++index de96cb29ea772d444279c32c7a903e73274677a7..06805405a69ca2cf4f315bfa773204ff3ea96d37 100644
+ --- chrome/browser/ui/toolbar/app_menu_model.cc
+ +++ chrome/browser/ui/toolbar/app_menu_model.cc
+ @@ -204,6 +204,10 @@
+@@ -80,7 +80,7 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+  using base::UserMetricsAction;
+  using content::WebContents;
+  
+-@@ -824,18 +828,20 @@ FindAndEditSubMenuModel::FindAndEditSubMenuModel(
++@@ -827,22 +831,24 @@ FindAndEditSubMenuModel::FindAndEditSubMenuModel(
+    AddItemWithStringIdAndVectorIcon(
+        this, IDC_FIND, IDS_FIND,
+        features::IsRoundedIconsEnabled() ? kFindInPageIcon : kSearchMenuOldIcon);
+@@ -96,6 +96,10 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+ -                                   features::IsRoundedIconsEnabled()
+ -                                       ? kContentPasteIcon
+ -                                       : kPasteMenuOldIcon);
++-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_CUT).value(),
++-                         AppMenuModel::kCutMenuItem);
++-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_PASTE).value(),
++-                         AppMenuModel::kPasteMenuItem);
+ +  if (delegate->IsCommandIdVisible(AppMenuModel::kEditMenuPlaceholder)) {
+ +    AddSeparator(ui::NORMAL_SEPARATOR);
+ +    AddItemWithStringIdAndVectorIcon(
+@@ -109,11 +113,15 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+ +                                     features::IsRoundedIconsEnabled()
+ +                                         ? kContentPasteIcon
+ +                                         : kPasteMenuOldIcon);
+++    SetElementIdentifierAt(GetIndexOfCommandId(IDC_CUT).value(),
+++                           AppMenuModel::kCutMenuItem);
+++    SetElementIdentifierAt(GetIndexOfCommandId(IDC_PASTE).value(),
+++                           AppMenuModel::kPasteMenuItem);
+ +  }
+  }
+  
+  class SaveAndShareSubMenuModel : public ui::SimpleMenuModel {
+-@@ -946,6 +952,57 @@ bool ArePromotionsEnabled() {
++@@ -953,6 +959,57 @@ bool ArePromotionsEnabled() {
+    return local_state && local_state->GetBoolean(prefs::kPromotionsEnabled);
+  }
+  
+@@ -171,7 +179,7 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+  }  // namespace
+  
+  ////////////////////////////////////////////////////////////////////////////////
+-@@ -2092,7 +2149,7 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
++@@ -2099,7 +2156,7 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+    return false;
+  }
+  
+@@ -180,7 +188,7 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+    GlobalError* error =
+        GlobalErrorServiceFactory::GetForProfile(browser_->GetProfile())
+            ->GetGlobalErrorByMenuItemCommandID(command_id);
+-@@ -2115,6 +2172,30 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
++@@ -2122,6 +2179,30 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
+    }
+  }
+  
+@@ -211,7 +219,7 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+  bool AppMenuModel::IsCommandIdAlerted(int command_id) const {
+    if (command_id == IDC_VIEW_PASSWORDS ||
+        command_id == IDC_SHOW_PASSWORD_MANAGER) {
+-@@ -2380,8 +2461,10 @@ void AppMenuModel::Build() {
++@@ -2387,8 +2468,10 @@ void AppMenuModel::Build() {
+    SetElementIdentifierAt(GetIndexOfCommandId(IDC_CLEAR_BROWSING_DATA).value(),
+                           kClearBrowsingDataMenuItem);
+  
+@@ -224,7 +232,7 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+    AddSeparator(ui::NORMAL_SEPARATOR);
+  
+    AddItemWithStringIdAndVectorIcon(
+-@@ -2573,6 +2656,11 @@ void AppMenuModel::Build() {
++@@ -2580,6 +2663,11 @@ void AppMenuModel::Build() {
+    }
+  #endif  // !BUILDFLAG(IS_CHROMEOS)
+  
+@@ -237,10 +245,10 @@ index 5948689e73c2d41c2a2ed141cfdba1d6a76198e0..45cda739f93e7f114f26c2d0a2b6ee7e
+  }
+  
+ diff --git chrome/browser/ui/toolbar/app_menu_model.h chrome/browser/ui/toolbar/app_menu_model.h
+-index 99e353b08b2b38e78dcdafb29a64c5d62aca1638..6659aea555ad30f4403e8abe0faf94b30812ccfa 100644
++index 3cc242460d80c46fdf82e15413e3bc91d58c7fa7..efc93d55cefc5a8cca937d87dec4182d1452be98 100644
+ --- chrome/browser/ui/toolbar/app_menu_model.h
+ +++ chrome/browser/ui/toolbar/app_menu_model.h
+-@@ -348,6 +348,7 @@ class AppMenuModel : public ui::SimpleMenuModel,
++@@ -351,6 +351,7 @@ class AppMenuModel : public ui::SimpleMenuModel,
+    void ExecuteCommand(int command_id, int event_flags) override;
+    bool IsCommandIdChecked(int command_id) const override;
+    bool IsCommandIdEnabled(int command_id) const override;
+@@ -248,7 +256,7 @@ index 99e353b08b2b38e78dcdafb29a64c5d62aca1638..6659aea555ad30f4403e8abe0faf94b3
+    bool IsCommandIdAlerted(int command_id) const override;
+    bool GetAcceleratorForCommandId(int command_id,
+                                    ui::Accelerator* accelerator) const override;
+-@@ -387,6 +388,8 @@ class AppMenuModel : public ui::SimpleMenuModel,
++@@ -390,6 +391,8 @@ class AppMenuModel : public ui::SimpleMenuModel,
+    void LogSafetyHubInteractionMetrics(safety_hub::SafetyHubModuleType sh_module,
+                                        int event_flags);
+  
+@@ -305,7 +313,7 @@ index 234e7a390abf8ea6129503181a9f682767e87c6e..8998b8de6dc86a727b487085cf654089
+  }
+  
+ diff --git chrome/browser/ui/views/frame/browser_view.cc chrome/browser/ui/views/frame/browser_view.cc
+-index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72e42f459d 100644
++index 27d263869758b35bb1b47480f81f2086bd2975b6..73f51a5939e6d091d7c6775f677dde2f8fbaf8cd 100644
+ --- chrome/browser/ui/views/frame/browser_view.cc
+ +++ chrome/browser/ui/views/frame/browser_view.cc
+ @@ -54,6 +54,7 @@
+@@ -454,7 +462,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+  bool BrowserView::IsLoadingAnimationRunning() const {
+    return !loading_animation_start_.is_null();
+  }
+-@@ -3050,6 +3113,9 @@ ShowTranslateBubbleResult BrowserView::ShowTranslateBubble(
++@@ -3056,6 +3119,9 @@ ShowTranslateBubbleResult BrowserView::ShowTranslateBubble(
+  
+  DownloadBubbleUIController* BrowserView::GetDownloadBubbleUIController() {
+  #if !BUILDFLAG(IS_CHROMEOS)
+@@ -464,7 +472,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+    if (auto* download_controller =
+            DownloadToolbarUIController::From(browser_.get())) {
+      return download_controller->bubble_controller();
+-@@ -4001,7 +4067,10 @@ bool BrowserView::GetSavedWindowPlacement(
++@@ -4017,7 +4083,10 @@ bool BrowserView::GetSavedWindowPlacement(
+  }
+  
+  views::View* BrowserView::GetContentsView() {
+@@ -476,7 +484,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+  }
+  
+  views::ClientView* BrowserView::CreateClientView(views::Widget* widget) {
+-@@ -4179,9 +4248,22 @@ void BrowserView::DeleteBrowserWindow() {
++@@ -4195,9 +4264,22 @@ void BrowserView::DeleteBrowserWindow() {
+    // before the frame is destroyed to mitigate UAF risk.
+    browser_widget_->SaveWindowPlacementIfNeeded();
+  
+@@ -502,7 +510,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+  }
+  
+  void BrowserView::SetForceShowBookmarkBarFlag(
+-@@ -4423,12 +4505,39 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
++@@ -4439,12 +4521,39 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
+  bool BrowserView::ShouldDescendIntoChildForEventHandling(
+      gfx::NativeView child,
+      const gfx::Point& location) {
+@@ -544,7 +552,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+      gfx::Point point_in_browser_view_coords(location);
+      views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this,
+                                        &point_in_browser_view_coords);
+-@@ -4441,9 +4550,8 @@ bool BrowserView::ShouldDescendIntoChildForEventHandling(
++@@ -4457,9 +4566,8 @@ bool BrowserView::ShouldDescendIntoChildForEventHandling(
+  
+      // Draggable regions should be ignored for clicks into any browser view's
+      // owned widgets, for example alerts, permission prompts or find bar.
+@@ -556,7 +564,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+             WidgetOwnedByAnchorContainsPoint(point_in_browser_view_coords);
+    }
+  
+-@@ -4803,7 +4911,9 @@ void BrowserView::Layout(PassKey) {
++@@ -4819,7 +4927,9 @@ void BrowserView::Layout(PassKey) {
+    LayoutSuperclass<views::View>(this);
+  
+    // TODO(jamescook): Why was this in the middle of layout code?
+@@ -567,7 +575,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+    GetFrameView()->UpdateMinimumSize();
+  
+    // Some of the situations when the BrowserView is laid out are:
+-@@ -5074,6 +5184,16 @@ void BrowserView::AddedToWidget() {
++@@ -5090,6 +5200,16 @@ void BrowserView::AddedToWidget() {
+    fallback_popup_anchor_ = std::make_unique<views::ViewSubregionAnchor>(
+        kFallbackPopupAnchorElementId, *this);
+  
+@@ -584,7 +592,7 @@ index 12c6d09eab416c302c88c92a849fdfd3ae07145c..95bb5eb3d3f4051459ae4a1437476f72
+    initialized_ = true;
+    // `View::AddChildViewAtImpl()` runs `PropagateThemeChanged()` before
+    // `AddedToWidget()`, so the initial `OnThemeChanged()` returned early before
+-@@ -6104,6 +6224,13 @@ void BrowserView::FrameColorsChanged() {
++@@ -6127,6 +6247,13 @@ void BrowserView::FrameColorsChanged() {
+      web_app_window_title_->SetBackgroundColor(frame_color);
+      web_app_window_title_->SetEnabledColor(caption_color);
+    }
+diff --git a/patch/patches/linux_gtk_theme_3610.patch b/patch/patches/linux_gtk_theme_3610.patch
+index 09b7b698a..0588eaeef 100644
+--- a/patch/patches/linux_gtk_theme_3610.patch
++++ b/patch/patches/linux_gtk_theme_3610.patch
+@@ -1,5 +1,5 @@
+ diff --git ui/gtk/gtk_ui.cc ui/gtk/gtk_ui.cc
+-index ec7f38b4d8e291653a35a7bc8134c06850e98369..4a913fce178e79d153cec4a2f69d90a75f20d912 100644
++index 05064fed8df900cd9d24e48a253ee050700e529a..a5e2372c7844a96ccd3db23bd3d0347219ad3ef3 100644
+ --- ui/gtk/gtk_ui.cc
+ +++ ui/gtk/gtk_ui.cc
+ @@ -31,6 +31,7 @@
+@@ -18,10 +18,10 @@ index ec7f38b4d8e291653a35a7bc8134c06850e98369..4a913fce178e79d153cec4a2f69d90a7
+ +  // Light/dark theme changes will still be detected via DarkModeManagerLinux.
+ +  // See https://issues.chromium.org/issues/40280130#comment7
+ +#if !BUILDFLAG(ENABLE_CEF)
+-   connect(settings, "notify::gtk-theme-name", &GtkUi::OnThemeChanged);
++   for (const auto& signal : GetThemeChangedSignals(settings)) {
++     connect(settings, signal.c_str(), &GtkUi::OnThemeChanged);
++   }
+    connect(settings, "notify::gtk-icon-theme-name", &GtkUi::OnThemeChanged);
+-   connect(settings, "notify::gtk-application-prefer-dark-theme",
+-           &GtkUi::OnThemeChanged);
+ +#endif
+    connect(settings, "notify::gtk-cursor-theme-name",
+            &GtkUi::OnCursorThemeNameChanged);

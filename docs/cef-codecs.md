@@ -47,7 +47,7 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## What it builds
 
-- CEF 160.1.0, branch 8195, commit `2ac1e63`, on Chromium 160.0.8195.45. CEF itself names 160.0.8195.19, which lacks some of the critical security fixes 158 carried as patches. So `chromium_version` in the script takes Chrome's stable release instead, and the sync checks CEF's own patches against it. CEF calls this branch a beta until January 5 2027, when Chrome 160 reaches everyone. When CEF names a Chromium at least as new, set `chromium_version` to empty.
+- CEF 160.1.0, branch 8195, commit `2ac1e63`, on Chromium 160.0.8195.45. CEF itself names 160.0.8195.19, which lacks some of the critical security fixes 158 carried as patches. So `chromium_version` in the script takes Chrome's stable release instead, and `cef-patches/cef-own/160.0.8195.45.patch` moves the three of CEF's own patches that no longer fit. The sync stops if one still does not apply. CEF calls this branch a beta until January 5 2027, when Chrome 160 reaches everyone. When CEF names a Chromium at least as new, set `chromium_version` to empty and delete `cef-own/`.
 - arm64, Release only, minimal distribution.
 - `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium media_use_openh264=false`, with ThinLTO and PGO as Chrome ships. `proprietary_codecs` turns on Chromium's MP4, ADTS and MPEG-2 TS parsers and the macOS decoder paths. The `Chromium` FFmpeg config has no H.264 or AAC decoder. `media_use_openh264=false` leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
 - Our patches from `scripts/release/cef-patches/`, applied after CEF's own. See below.

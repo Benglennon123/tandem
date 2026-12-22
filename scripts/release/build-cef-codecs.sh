@@ -332,6 +332,7 @@ phase_sync() {
   # Chromium tag, so on a CEF branch bump automate-git deletes it and checks the new
   # tag out from the git cache. Without the flag it stops instead. On the same tag it
   # only re-runs gclient sync, which resets the tree, and our patches go back on below.
+  local synced=1
   python3 "$tools/automate-git-$cef_commit.py" \
     --download-dir="$download_dir" \
     --depot-tools-dir="$depot_tools" \
@@ -345,13 +346,38 @@ phase_sync() {
     --force-update \
     --no-build \
     --no-distrib \
-    2>&1 | tee "$logs/sync.log"
+    2>&1 | tee "$logs/sync.log" || synced=0
+  if [[ "$synced" == 0 ]]; then
+    # The one failure to go on from: every source is there, and only CEF's patches miss.
+    [[ -f "$(cef_patch_fixes)" ]] && grep -qF 'FAILED PATCHES' "$logs/sync.log" \
+      || die "the sync failed. See $logs/sync.log."
+  fi
   [[ -d "$src/cef" ]] || die "sync left no $src/cef"
   local head
   head="$(git -C "$src/cef" rev-parse HEAD)"
   [[ "$head" == "$cef_commit" ]] || die "CEF is at $head, expected $cef_commit"
   chromium_is_pinned || die "the checkout is not Chromium $chromium_version"
+  fix_cef_patches
   apply_patches
+}
+
+# Our changes to CEF's own patch files, for a Chromium newer than the one they were
+# written for. No file when they all apply.
+cef_patch_fixes() {
+  echo "$patches/cef-own/$chromium_version.patch"
+}
+
+# Puts CEF's patches on again with those changes. patch_updater.py takes its patches off
+# each file first, and fails if any does not apply, so nothing is left half patched.
+fix_cef_patches() {
+  local fixes
+  fixes="$(cd "$patches" && pwd)/cef-own/$chromium_version.patch"
+  [[ -f "$fixes" ]] || return 0
+  git -C "$src/cef" checkout -- patch/patches
+  git -C "$src/cef" apply "$fixes" || die "$fixes does not apply to CEF $cef_version"
+  (cd "$src/cef" && python3 tools/patch_updater.py) 2>&1 | tee "$logs/cef-patches.log" \
+    || die "a CEF patch does not apply to Chromium $chromium_version. See $logs/cef-patches.log."
+  log "CEF's own patches applied with the fixes for Chromium $chromium_version"
 }
 
 # Reverses the patches an earlier build left in the tree that this build's folder does not
