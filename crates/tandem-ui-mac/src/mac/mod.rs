@@ -526,6 +526,11 @@ impl BrowserChrome {
         self.controller.hold_tab_at(tab, x, y);
     }
 
+    /// Rests the pointer on `tab`'s row, so its card comes.
+    pub fn rest_on_tab(&self, tab: TabId) {
+        self.controller.rest_on_tab(tab);
+    }
+
     /// Types into the open command bar, replacing its input.
     pub fn set_command_query(&self, query: &str) {
         self.controller.with_state(|s| s.set_command_query(query));

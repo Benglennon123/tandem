@@ -26,7 +26,7 @@ Launch it through Launch Services without activating (`open -g`), with `TANDEM_L
 
 ## Seeing UI changes
 
-- `just snapshot <path.png>` draws the chrome offscreen to a PNG with the chrome flags (`--demo compact|peek|command|edit|space|agent|notice|hold-left|hold-right`, `--dark`, `--light`). It never shows a window or takes focus, and needs no permission. Pages are placeholders, so it does not show web content.
+- `just snapshot <path.png>` draws the chrome offscreen to a PNG with the chrome flags (`--demo compact|peek|command|edit|space|agent|notice|hold-left|hold-right|tab-card`, `--dark`, `--light`). It never shows a window or takes focus, and needs no permission. Pages are placeholders, so it does not show web content.
 - `just bundle-shell` then `just visual-check` checks for stray dialogs or clipped and overlapping text. It draws each welcome step from inside a background run, with no screen permission. See `docs/visual-checks.md`.
 - Every image you read stays in context for the rest of the session. Crop to the part you need and read as few as you can.
 

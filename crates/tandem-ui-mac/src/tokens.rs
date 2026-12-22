@@ -394,6 +394,22 @@ pub mod split {
     pub const CARD: (f64, f64) = (168.0, 112.0);
 }
 
+/// The card beside a tab row the pointer rests on.
+pub mod tab_card {
+    /// `tab-card-width`.
+    pub const WIDTH: f64 = 248.0;
+    /// `tab-card-icon`: side of the site icon.
+    pub const ICON: f64 = 20.0;
+    /// `tab-card-button`: height of a button, its icon over its word.
+    pub const BUTTON: f64 = 48.0;
+    /// `tab-card-delay`: how long the pointer rests on a row first, in seconds.
+    pub const DELAY: f64 = 0.8;
+    /// `tab-card-leave`: how long the card waits for a pointer heading its way.
+    pub const LEAVE: f64 = 0.16;
+    /// How far along a move must go, per point across, to head for the card.
+    pub const AIM: f64 = 0.5;
+}
+
 /// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.
 pub const TILE_REST: f64 = 0.5;
 

@@ -1,6 +1,7 @@
 //! What a tab dragged out of the list looks like: the card in hand, and the
 //! empty pane that opens on the page where it would land.
 
+use super::tab_icon::TabIcon;
 use super::*;
 use crate::model::Tab;
 use crate::model::split::SplitPane;
@@ -12,9 +13,7 @@ const ICON: f64 = space::S24;
 /// The tab in hand, as a small page: its icon over its title.
 pub(super) struct SplitCard {
     root: Retained<Surface>,
-    icon: Retained<NSImageView>,
-    badge: Retained<Surface>,
-    letter: Retained<NSTextField>,
+    icon: TabIcon,
     title: Retained<NSTextField>,
 }
 
@@ -26,17 +25,8 @@ impl SplitCard {
         root.setHidden(true);
         let line = text::BODY.line;
         let top = ((h - ICON - space::S8 - line) / 2.0).round();
-        let at = ns_rect(Rect::new((w - ICON) / 2.0, top, ICON, ICON));
-        let badge = Surface::new(mtm, Fill::Badge, BADGE_RADIUS);
-        badge.setFrame(at);
-        let letter = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink);
-        center_text(&letter);
-        place_label(&letter, 0.0, ICON, ICON);
-        badge.addSubview(&letter);
-        root.addSubview(&badge);
-        let icon = NSImageView::initWithFrame(NSImageView::alloc(mtm), at);
-        icon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
-        root.addSubview(&icon);
+        let at = Rect::new((w - ICON) / 2.0, top, ICON, ICON);
+        let icon = TabIcon::new(mtm, &root, at);
         let title = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
         center_text(&title);
         title.setFrame(ns_rect(Rect::new(
@@ -47,20 +37,12 @@ impl SplitCard {
         )));
         root.addSubview(&title);
         window.addSubview(&root);
-        Self {
-            root,
-            icon,
-            badge,
-            letter,
-            title,
-        }
+        Self { root, icon, title }
     }
 
     /// Picks `tab` up, with the icon its row shows.
     pub(super) fn show(&self, tab: &Tab, icon: Option<&NSImage>) {
-        self.icon.setImage(icon);
-        self.badge.setHidden(icon.is_some());
-        set_text(&self.letter, &tab.badge().to_string());
+        self.icon.show(tab, icon);
         set_text(&self.title, &tab.display_title());
         self.root.setHidden(false);
         self.root.setAlphaValue(0.0);

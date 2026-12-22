@@ -28,7 +28,8 @@
 //! signed in, for its button on the tool shelf. `--needs-you` puts the needs-you
 //! dot on the agents button. `--update-ready` shows tandem 0.2.0 ready to install:
 //! its button on the tool shelf and its toast. `hold-left` and `hold-right` hold a
-//! tab over that side of the page, before it is let go. `--snapshot <path>` draws the window to a PNG and quits, and with
+//! tab over that side of the page, before it is let go. `tab-card` rests the pointer
+//! on a tab. `--snapshot <path>` draws the window to a PNG and quits, and with
 //! `--accessibility` also logs what VoiceOver finds in it. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
@@ -299,6 +300,7 @@ fn main() -> anyhow::Result<()> {
     }
     match demo.as_deref() {
         Some(which @ ("hold-left" | "hold-right")) => hold_tab(&chrome, which == "hold-left"),
+        Some("tab-card") => rest_on_tab(&chrome),
         Some("compact") => chrome.perform(Command::ToggleCompact),
         Some("peek") => {
             chrome.perform(Command::ToggleCompact);
@@ -462,6 +464,19 @@ fn main() -> anyhow::Result<()> {
             chrome.hold_tab_at(*tab, x, size.height * 0.4);
             // The slide starts once the first frame is out.
             settle::settle(std::time::Duration::from_secs(1));
+        }
+    }
+
+    // Rests the pointer on the first tab that is not showing, until its card comes.
+    fn rest_on_tab(chrome: &BrowserChrome) {
+        let Some(browser) = chrome.browser() else {
+            return;
+        };
+        let active = browser.active_tab().map(|t| t.id);
+        let tabs = browser.active_space().section(Section::Tabs);
+        if let Some(tab) = tabs.iter().find(|t| Some(**t) != active) {
+            chrome.rest_on_tab(*tab);
+            settle::settle(std::time::Duration::from_millis(1200));
         }
     }
 

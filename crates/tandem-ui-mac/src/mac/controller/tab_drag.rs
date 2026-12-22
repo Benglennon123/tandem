@@ -297,18 +297,15 @@ impl ChromeController {
     /// sidebar's own events, and holds it there. For the screenshots.
     pub(crate) fn hold_tab_at(&self, tab: TabId, x: f64, y: f64) {
         let found = self.with_state(|s| {
-            let bar = s.bar_if_top();
-            let (width, _) = s.sidebar_size();
-            let layout = s.space_layout(s.browser.active_space(), width, bar.as_ref());
-            let item = match s.browser.is_essential(tab) {
-                true => SidebarItem::Essential(tab),
-                false => SidebarItem::Tab(tab),
+            let item = if s.browser.is_essential(tab) {
+                SidebarItem::Essential(tab)
+            } else {
+                SidebarItem::Tab(tab)
             };
-            let (rx, ry) = layout.rect_of(item)?.center();
-            let (ox, oy) = s.page_origin();
+            let (rx, ry) = s.row_in_window(item)?.center();
             let at = s.chrome_now().sidebar;
             let to = (x - at.x, y - at.y);
-            Some((s.ui.sidebar.clone(), (rx + ox, ry + oy), to))
+            Some((s.ui.sidebar.clone(), (rx - at.x, ry - at.y), to))
         });
         let Some((sidebar, from, to)) = found.flatten() else {
             return;

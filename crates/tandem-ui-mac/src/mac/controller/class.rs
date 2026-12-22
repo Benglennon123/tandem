@@ -160,6 +160,7 @@ impl ChromeController {
         let ui = Timed::quiet("window views", || build_ui(mtm, &this));
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let tab_card = tab_card::TabCardView::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadsView::new(mtm, &this, &ui.sidebar, &ui.downloads_card);
         let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
         let panels =
@@ -180,6 +181,7 @@ impl ChromeController {
             drag: None,
             hold: hold::Holding::new(&this),
             split_drag: split_drag::SplitDrag::new(&this),
+            tab_card,
             menu: tab_menu::TabMenu::default(),
             swipe: None,
             list_scroll: Default::default(),

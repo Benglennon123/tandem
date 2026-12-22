@@ -229,6 +229,24 @@ Tab handling is yours, so it stays in ink.
 - The address bar ends in a copy button: a `doc.on.doc` symbol in `ink-3` on the `control` radius. Under the pointer it takes `wash` and its symbol turns `ink`, while the bar stays at rest. Its tooltip names the shortcut, "Copy URL  ⇧⌘C". It shows only when the tab has a URL, and it is yours, so never the accent.
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
 
+### Tab card
+
+Rest the pointer on a tab's row and a small card comes beside the sidebar, with its two quickest actions. It is yours, so it is paper and ink.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `tab-card-width` | 248 pt | The card |
+| `tab-card-icon` | 20 pt | The site icon |
+| `tab-card-button` | 48 pt | A button's height |
+| `tab-card-delay` | 800 ms | How long the pointer rests on a row before the card comes, so passing over the list shows nothing |
+| `tab-card-leave` | 160 ms | How long the card waits while the pointer heads for it |
+
+- The card is a `sheet` on the row radius with the one shadow, in line with its row. The site icon, the title in `ink` and the site in `ink-3` sit over the buttons.
+- A button is a `wash` tile with its symbol over its word. "Pin" keeps the tab, and says "Unpin" on a pinned one. "Split" puts the tab beside the one showing, and says "Unsplit" on a tab in a split. The tab showing has no "Split".
+- An agent's tab offers only "Split". A tab with nothing to offer gets no card.
+- It fades in and out over `fast`. A press, a scroll or a drag in the sidebar takes it away, and that row brings no card until the pointer leaves it.
+- The tab's menu has the same actions, so the card is hidden from VoiceOver.
+
 ### Tabs on top
 
 The Top sidebar setting lays your tabs across the top of the window, in a strip, instead of down the side. It keeps the sidebar's rows, fills and agent rows, but gives each row one job.

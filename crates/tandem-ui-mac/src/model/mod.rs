@@ -76,6 +76,7 @@ pub mod split_drop;
 mod split_menu;
 pub mod tab;
 pub mod tab_ahead;
+pub mod tab_card;
 pub mod tab_menu;
 pub mod tailors;
 pub mod takeover;
