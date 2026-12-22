@@ -20,13 +20,15 @@ impl State {
         self.pip_land_now();
         if let Some((old, view)) = self.ui.mounted.take() {
             self.stale.seen(old, Instant::now());
+            // A tab that unloaded while the human was away has no page to float.
+            let loaded = self.tab_views.contains(old);
             // A video floating in picture in picture keeps its page awake.
-            let floats = self.pip_keeps(old, &view) || self.pip_on_leave(old, &view);
+            let floats = loaded && (self.pip_keeps(old, &view) || self.pip_on_leave(old, &view));
             if !floats {
                 view.removeFromSuperview();
                 // Tell the old page it is off screen, so Chromium throttles it.
                 self.content.tab_hidden(old);
-                if self.tab_views.contains(old) {
+                if loaded {
                     self.idle.hidden(old, Instant::now());
                 }
             }

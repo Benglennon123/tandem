@@ -1,11 +1,16 @@
-//! Passkeys through the macOS system manager.
+//! Which pages may use passkeys, and the bridge to the macOS system manager.
 //!
-//! The engine forwards each page's WebAuthn request here. We refuse it unless the page
+//! Chromium runs passkeys itself, and asks [`may_start`] before each request that would
+//! show something. The rest of this module is the bridge, a second way that is off
+//! until Apple grants its entitlement. It hides the passkeys Chromium saved on this
+//! Mac, see the passkey flow in `docs/architecture/pages.md`.
+//!
+//! With the bridge on, the engine forwards each page's WebAuthn request here. We refuse it unless the page
 //! is the focused one in front of the key window and the human drives it (see
 //! `chrome::sign_in`), check it with `tandem-passkeys`, and run it in the system
 //! passkey sheet over that window. Keys never leave iCloud Keychain.
 //!
-//! Passkeys are on only when the app is signed with Apple's browser passkey
+//! The bridge is on only when the app is signed with Apple's browser passkey
 //! entitlement. `TANDEM_PASSKEYS=1` turns the bridge on anyway, for development.
 //! Requests then reach this module but fail with `NotAllowedError` before the system
 //! is asked, since an unentitled call never completes. Runs on the main thread.
@@ -17,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::MainThreadMarker;
 use tandem_core::TabId;
+use tandem_engine_cef::passkey_gate::{self, Asking};
 use tandem_engine_cef::passkeys::{self, PasskeyHost, PasskeyKey, PasskeyRequest};
 use tandem_passkeys::system::{self, Handle};
 use tandem_passkeys::{Ceremony, Kind, PasskeysError};
@@ -37,18 +43,39 @@ thread_local! {
 /// Turns passkeys on if this build may use them. Call from CEF's ready hook, before
 /// the first tab opens.
 pub(crate) fn install() {
+    // Chromium's own passkeys ask here too, bridge or not.
+    passkey_gate::install(Box::new(may_start));
     let entitled = system::entitled();
     ENTITLED.store(entitled, Ordering::Relaxed);
     let forced = tandem_core::flags::PASSKEYS.is_on();
     if !entitled && !forced {
         tracing::info!(
             entitlement = system::ENTITLEMENT,
-            "passkeys off. the app is not signed with the browser passkey entitlement"
+            "passkey bridge off. the app is not signed with the browser passkey entitlement"
         );
         return;
     }
-    tracing::info!(entitled, "passkeys on");
+    tracing::info!(entitled, "passkey bridge on");
     passkeys::install(Rc::new(Host));
+}
+
+/// Whether a page may start one of Chromium's own passkey requests: only the focused
+/// page in front, or a sign-in popup, that the human drives.
+fn may_start(asking: &Asking) -> bool {
+    let decided = match asking.popup {
+        Some(popup) => chrome::sign_in::check_popup(popup),
+        None => TABS
+            .with(|t| t.borrow().get(&asking.browser).copied())
+            .map_or(Err(Refusal::NotFront), chrome::sign_in::check_chromium),
+    };
+    if let Err(refusal) = decided {
+        tracing::info!(
+            browser = asking.browser,
+            why = refusal.name(),
+            "passkey refused"
+        );
+    }
+    decided.is_ok()
 }
 
 /// Remembers which tab a browser belongs to.

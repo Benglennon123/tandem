@@ -345,7 +345,8 @@ prerender-check APP="target/bundle/tandem-shell.app":
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" node scripts/check/prerender-check.mjs {{APP}}
 
 # Check in a hidden background run that no password or log of the human's reaches an
-# agent when a tab changes hands, with a made-up login on local pages. About 30 seconds.
+# agent when a tab changes hands, with a made-up login on local pages, and that tandem
+# then quits at once with no crash. About 30 seconds.
 # Build first with `just bundle-shell`. Run it before each release.
 handover-check *ARGS="target/bundle/tandem-shell.app":
     node scripts/check/handover-check.mjs {{ARGS}}
@@ -361,6 +362,12 @@ crash-test *ARGS:
 # `just bundle-shell`. Pass --app PATH, --keep. `just release` runs it.
 sandbox-check *ARGS:
     python3 scripts/check/sandbox-check.py {{ARGS}}
+
+# Check that a page in the background, or in an agent's tab, can't start a passkey request.
+# Hidden, on a temp profile, about 20 seconds. Build first with `just bundle-shell`, against
+# a CEF with patch 0030. Pass --app PATH, --keep.
+passkey-check *ARGS:
+    python3 scripts/check/passkey-check.py {{ARGS}}
 
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.

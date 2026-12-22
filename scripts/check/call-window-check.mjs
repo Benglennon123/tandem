@@ -80,15 +80,11 @@ for (let i = 0; i < 100 && !pid; i++) {
   await sleep(100);
   pid = running().find((p) => !theirs.has(p)) || '';
 }
-// SIGTERM, then SIGKILL after 15 s, as scripts/dev/launch-test.sh does.
+// SIGTERM, then SIGKILL after 15 s. False unless it exited cleanly.
 const quit = () => {
   if (!pid) return false;
-  try { execFileSync('kill', ['-TERM', pid]); } catch { return false; }
-  for (let i = 0; i < 150; i++) {
-    try { execFileSync('kill', ['-0', pid], { stdio: 'ignore' }); } catch { return true; }
-    execFileSync('sleep', ['0.1']);
-  }
-  try { execFileSync('kill', ['-KILL', pid]); } catch {}
+  try { execFileSync(new URL('quit_app.py', import.meta.url).pathname, [pid]); return true; } catch (e) { console.error(`tandem ${e.stdout}`); }
+  try { execFileSync('kill', ['-KILL', pid], { stdio: 'ignore' }); } catch {}
   return false;
 };
 let failed = 0;

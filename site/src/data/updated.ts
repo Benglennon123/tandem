@@ -2,7 +2,7 @@
 // trust lastmod only while it is accurate, so change a page's date when you change what
 // it says, not for a typo or a style fix. A page with no entry has no lastmod.
 export const updated: Record<string, string> = {
-  '/': '2026-12-21',
+  '/': '2026-12-22',
   '/agents': '2026-12-21',
   '/arc-alternative': '2026-12-21',
   '/benchmarks': '2026-12-16',

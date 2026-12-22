@@ -127,6 +127,8 @@ impl AgentPage {
         crate::passwords::follow_owner(&browser);
         // Nor signs in with FedCM. See `fedcm`.
         crate::fedcm::follow_owner(&browser);
+        // Nor with a passkey. See `passkey_gate`.
+        crate::passkey_gate::follow_owner(&browser);
         Self {
             browser,
             devtools: None,

@@ -63,6 +63,9 @@ fn start_timers(tab: TabId, id: u64) {
 
 thread_local! {
     static VEILS: RefCell<HashMap<TabId, Veil>> = RefCell::new(HashMap::new());
+    /// Frames over the views of tabs that unloaded on screen while the human was
+    /// away. Apart from `VEILS`, so no late event of the old page lifts one.
+    static RESTING: RefCell<HashMap<TabId, PageVeil>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u64> = const { Cell::new(0) };
     /// The view each tab's browser fills, kept to cover a tab brought back.
     static VIEWS: RefCell<HashMap<TabId, Retained<NSView>>> = RefCell::new(HashMap::new());
@@ -109,6 +112,36 @@ pub(crate) fn cover(
     };
     let old = VEILS.with(|v| v.borrow_mut().insert(tab, veil));
     drop(old);
+    stop_resting(tab);
+}
+
+/// The tab unloaded while on screen, with nobody there to see it. Its empty
+/// `view` keeps its last frame, so the window never comes back blank in the
+/// moment before the tab loads again in a new view, which [`cover`] covers.
+pub(crate) fn rest(tab: TabId, view: &NSView) {
+    let Some(jpeg) = crate::last_frames::take(tab) else {
+        return;
+    };
+    let veil = PageVeil::cover_with_frame(view.mtm(), view, &jpeg, || {});
+    let old = RESTING.with(|r| r.borrow_mut().insert(tab, veil));
+    drop(old);
+}
+
+fn stop_resting(tab: TabId) {
+    let gone = RESTING.with(|r| r.borrow_mut().remove(&tab));
+    drop(gone);
+}
+
+/// Drops the frames of resting tabs whose last frame is gone, as when it grew too
+/// old or history was cleared. The sheet shows instead. Called once a minute.
+pub(crate) fn expire_resting() {
+    RESTING.with(|r| {
+        for (tab, veil) in r.borrow_mut().iter_mut() {
+            if veil.shows_frame() && !crate::last_frames::has(*tab) {
+                veil.drop_frame();
+            }
+        }
+    });
 }
 
 /// The loaded tab came to the front, in `view`. Covers it with its last frame,
@@ -330,6 +363,7 @@ pub(crate) fn detach(tab: TabId) {
     VIEWS.with(|v| v.borrow_mut().remove(&tab));
     let gone = VEILS.with(|v| v.borrow_mut().remove(&tab));
     drop(gone);
+    stop_resting(tab);
 }
 
 #[cfg(test)]

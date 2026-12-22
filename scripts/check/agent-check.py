@@ -33,11 +33,13 @@ import os
 import re
 import select
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from quit_app import quit_app  # noqa: E402
 
 CALL_TIMEOUT = 30
 
@@ -100,18 +102,11 @@ def newest_pid(shell):
 
 
 def stop(pid):
-    try:
-        os.kill(int(pid), signal.SIGTERM)
-    except ProcessLookupError:
-        print("the app had already exited")
-        return False
-    for _ in range(60):
-        try:
-            os.kill(int(pid), 0)
-        except ProcessLookupError:
-            return True
-        time.sleep(0.25)
-    return False
+    """Quits the app with SIGTERM. False, and says why, unless it exited cleanly."""
+    problem = quit_app(pid)
+    if problem:
+        print(f"the app {problem}")
+    return not problem
 
 
 class Client:
@@ -230,7 +225,6 @@ def main():
                     seen["$file"] = parsed["downloads"][-1]["name"]
     finally:
         if not stop(pid):
-            print("the app did not quit on SIGTERM")
             ok = False
         if not ok:
             with open(log) as f:

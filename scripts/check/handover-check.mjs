@@ -12,7 +12,8 @@
 //
 // An agent's script sends what it sees to the local server, so a value seen by a page
 // that is gone by now still counts. Each "reads nothing" has a control: the same read,
-// or the same script, sees another value. Exits 1 if any check fails.
+// or the same script, sees another value. Exits 1 if any check fails, or if tandem dies
+// on a signal as it quits. A page with a `beforeunload` handler is open by then.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -146,13 +147,30 @@ const launch = async (url) => {
   await waitFor(() => { pid = newest(); return pid && pid !== before; }, 15000);
   return waitFor(() => fs.existsSync(`${dir}/t.sock`) && appLog().includes('cef initialized'), 60000);
 };
-const quit = async () => {
-  if (pid && alive(pid)) process.kill(pid, 'SIGTERM');
-  return waitFor(() => !alive(pid), 15000);
+// Quits the app. Fails if it does not go, or if it crashes on the way out: it is not a
+// child of this script, so a pid that is gone does not say which.
+// The watcher is ready before SIGTERM goes out, so `also` runs at the same moment as it.
+const quit = async (what, also = () => {}) => {
+  const watcher = spawn(new URL('quit_app.py', import.meta.url).pathname, [String(pid), '--watch']);
+  let said = '';
+  const ended = new Promise((r) => watcher.on('close', r));
+  await new Promise((ready) => {
+    watcher.stderr.on('data', (d) => { said += d; });
+    watcher.stdout.on('data', (d) => { said += d; if (said.includes('watching')) ready(); });
+    ended.then(ready);
+  });
+  also();
+  if (alive(pid)) process.kill(pid, 'SIGTERM');
+  const status = await ended;
+  check(status === 0, `${what}: tandem quits cleanly on SIGTERM`, said.replace('watching', '').trim());
+  if (!alive(pid)) return true;
+  // One left running would be mistaken for the app by the next check.
+  process.kill(pid, 'SIGKILL');
+  return false;
 };
 const finish = async (why) => {
   if (why) { console.error(`error: ${why}`); failures.push(why); }
-  if (!(await quit())) check(false, 'tandem quits on SIGTERM');
+  if (pid && alive(pid)) await quit('cleaning up');
   server.close();
   const seconds = Math.round((Date.now() - began) / 1000);
   if (failures.length || keep) console.log(`kept ${dir}`);
@@ -184,7 +202,7 @@ const addLogin = () => {
 if (!(await launch(`${SITE}/empty`))) await finish('tandem did not start');
 await waitFor(() => fs.existsSync(store), 10000);
 await sleep(500);
-if (!(await quit())) await finish('tandem did not quit');
+if (!(await quit('first launch'))) await finish('tandem did not quit');
 addLogin();
 if (!(await launch(`${SITE}/empty?human`))) await finish('tandem did not start again');
 
@@ -567,6 +585,10 @@ check(dialogs() === opened, "dialogs: the human's is not kept for the agent");
 check(alive(pid), 'tandem is still running');
 const crashes = appLog().split('\n').filter((l) => /check failed|fatal|renderer.*(crash|gone)/i.test(l));
 check(crashes.length === 0, 'no crash in the log', crashes.slice(0, 3).join(' | '));
-agent.gone();
-ws.close();
+// `/late-unload` still asks before it unloads, and `/logs` has a dialog open. Neither may
+// crash the quit or hold it: a prompt over a page that is going can never be answered.
+await quit('at the end', () => { agent.gone(); ws.close(); });
+const quitting = appLog().split('quitting').slice(1).join('quitting');
+check(!quitting.includes('prompt shown'), 'no page asks anything once tandem quits');
+check(!quitting.includes('did not close in time'), 'every page closes at once on quit', quitting.match(/did not close in time.*/)?.[0]);
 await finish();

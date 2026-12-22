@@ -18,7 +18,21 @@ set -euo pipefail
 
 [[ "${TANDEM_NO_SEED:-}" == 1 ]] && exit 0
 here="$(git rev-parse --show-toplevel)"
-[[ -d "$here/target/debug/deps" ]] && exit 0
+
+# CMake refuses to run from a cache made in another folder, so a cloned one breaks the
+# build as soon as CEF's build script runs again. Without the cache it configures afresh.
+drop_foreign_cmake_caches() {
+  local cache
+  for cache in "$here"/target/debug/build/*/out/build/CMakeCache.txt; do
+    [[ -f "$cache" ]] || continue
+    grep -qxF "CMAKE_CACHEFILE_DIR:INTERNAL=${cache%/*}" "$cache" || rm -f "$cache"
+  done
+}
+
+if [[ -d "$here/target/debug/deps" ]]; then
+  drop_foreign_cmake_caches
+  exit 0
+fi
 
 # A usable base has a build and no build in progress, which could leave files half written.
 usable() {
@@ -85,3 +99,4 @@ for name in subprocess.run(["git", "ls-files", "-z"], check=True,
 print(f"seed-target: reused the build in {base} ({changed} of {same + changed} files differ)",
       file=sys.stderr)
 PY
+drop_foreign_cmake_caches

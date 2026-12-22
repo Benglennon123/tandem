@@ -17,7 +17,7 @@ export const minMacOS = '13';
 /** The memory benchmark as `src/data/membench.json` holds it, only the parts read here. */
 export type Bench = {
   run: string | null;
-  browsers: { browser: string; version: string; steps: { tabs: number; mb: number; minMb: number; maxMb: number }[] }[];
+  browsers: { browser: string; version: string; runs?: number; steps: { tabs: number; mb: number; minMb: number; maxMb: number }[] }[];
 };
 
 /** A memory claim against Chrome that holds across every run, or null. */
@@ -41,6 +41,31 @@ export function memoryClaim(bench: Bench | undefined): MemoryClaim | null {
   const them = chrome.steps.find((s) => s.tabs === tabs);
   if (tabs === undefined || !us || !them || us.maxMb >= them.minMb) return null;
   return { percent: Math.round((1 - us.mb / them.mb) * 100), tabs, runner: bench.run !== null };
+}
+
+/** Browser names as people write them. */
+export const browserNames: Record<string, string> = { tandem: 'tandem', chrome: 'Chrome', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', firefox: 'Firefox', zen: 'Zen', 'relief-off': 'tandem, relief off' };
+
+/** One browser's bar. `tied` means its best run is no higher than tandem's worst. */
+export type MemoryBar = { browser: string; name: string; mb: number; runs: number; tied: boolean };
+
+/**
+ * Every browser in the run at one tab count, lightest first. tandem has one bar, the
+ * relief-off figure when there is one, so the chart and `memoryClaim` agree.
+ */
+export function memoryBars(bench: Bench | undefined, tabs: number): MemoryBar[] {
+  const all = bench?.browsers ?? [];
+  const ours = all.find((b) => b.browser === 'relief-off') ?? all.find((b) => b.browser === 'tandem');
+  const worst = ours?.steps.find((s) => s.tabs === tabs)?.maxMb;
+  if (!ours || worst === undefined) return [];
+  return [{ ...ours, browser: 'tandem' }, ...all.filter((b) => b.browser !== 'tandem' && b.browser !== 'relief-off')]
+    .flatMap((b) => {
+      const step = b.steps.find((s) => s.tabs === tabs);
+      if (!step) return [];
+      const tied = b.browser !== 'tandem' && step.minMb <= worst;
+      return [{ browser: b.browser, name: browserNames[b.browser] ?? b.browser, mb: step.mb, runs: b.runs ?? 0, tied }];
+    })
+    .sort((a, b) => a.mb - b.mb);
 }
 
 /** The memory claim as one sentence, or a sentence that makes none. */
@@ -161,7 +186,7 @@ export function facts(memory: MemoryClaim | null, version: string | undefined): 
       question: 'What does it not do yet?',
       answer: [
         'There is no Widevine, so Netflix and other protected video do not play. Spotify plays on macOS 14 or later.',
-        'Passkeys work from your phone by QR code, and passkeys from your Mac are waiting on Apple.',
+        'Passkeys work from your phone by QR code. Passkeys with Touch ID come in an update.',
         `It needs macOS ${minMacOS} or later on Apple silicon.`,
         'It is an alpha, so expect things to break, and [report what does](https://github.com/Benglennon123/tandem/issues).',
       ],

@@ -99,7 +99,7 @@ def main():
         if not app.alive():
             crash.fail("tandem died")
         elif not app.stop():
-            crash.fail("did not quit within 15 s of SIGTERM")
+            crash.fail("did not quit cleanly on SIGTERM")
     finally:
         if app.alive():
             app.kill()

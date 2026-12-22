@@ -17,13 +17,13 @@ use std::cell::RefCell;
 use cef::*;
 use objc2::{MainThreadMarker, rc::Retained};
 use objc2_app_kit::{
-    NSApp, NSEvent, NSEventModifierFlags, NSEventType, NSScreen, NSView, NSWindow,
+    NSApp, NSEvent, NSEventModifierFlags, NSEventType, NSScreen, NSWindow, NSWindowOcclusionState,
     NSWindowOrderingMode,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 use crate::browsers;
-use crate::embed::{PageEvent, PageEvents};
+use crate::embed::{PageEvent, PageEvents, host_view};
 use crate::popup_rules::{self, Frame as ScreenFrame, Requested};
 
 thread_local! {
@@ -199,22 +199,31 @@ fn to_px(points: f64) -> i32 {
     px.max(1)
 }
 
-/// The `NSView` CEF hosts a browser in, from a CEF window handle.
-fn view_from_handle(handle: cef::sys::cef_window_handle_t) -> Option<Retained<NSView>> {
-    let ptr = handle.cast::<NSView>();
-    // SAFETY: on macOS a CEF window handle is an `NSView *`, or null. Retaining keeps
-    // the view alive while we use it on the main thread.
-    unsafe { Retained::retain(ptr) }
+/// The native window holding `browser`, while it has one.
+fn window_of(browser: &Browser) -> Option<Retained<NSWindow>> {
+    host_view::of(browser)?.window()
 }
 
-/// The native window holding `browser`, once it has one.
-fn window_of(browser: &Browser) -> Option<Retained<NSWindow>> {
-    view_from_handle(browser.host()?.window_handle())?.window()
+/// Where a popup's window is now, for a passkey request. `None` if `browser` is no popup.
+pub(crate) fn window_state(browser: &Browser) -> Option<crate::passkey_gate::PopupWindow> {
+    let id = browser.identifier();
+    if !POPUPS.with(|p| p.borrow().iter().any(|popup| popup.identifier() == id)) {
+        return None;
+    }
+    let window = window_of(browser);
+    Some(crate::passkey_gate::PopupWindow {
+        visible: window.as_ref().is_some_and(|w| {
+            w.isVisible()
+                && !w.isMiniaturized()
+                && w.occlusionState().contains(NSWindowOcclusionState::Visible)
+        }),
+        key: window.is_some_and(|w| w.isKeyWindow()),
+    })
 }
 
 /// The native window of the page that opened `browser`.
 fn opener_window_of(browser: &Browser) -> Option<Retained<NSWindow>> {
-    view_from_handle(browser.host()?.opener_window_handle())?.window()
+    host_view::of_opener(browser)?.window()
 }
 
 fn to_frame(rect: NSRect) -> ScreenFrame {
@@ -416,6 +425,7 @@ wrap_life_span_handler! {
             place(browser, &self.requested);
             POPUPS.with(|p| p.borrow_mut().push(browser.clone()));
             crate::live::opened(crate::live::Kind::Popup);
+            crate::passkey_gate::popup_arrived(browser);
             tracing::info!(browser = browser.identifier(), "popup opened");
         }
 
@@ -424,6 +434,7 @@ wrap_life_span_handler! {
             // `window.close()` from script and for the window's close button alike.
             if let Some(browser) = browser {
                 detach(browser);
+                host_view::closing(browser.identifier());
             }
             0
         }
@@ -436,6 +447,7 @@ wrap_life_span_handler! {
             POPUPS.with(|p| p.borrow_mut().retain(|popup| popup.identifier() != id));
             tracing::info!(browser = id, "popup closed");
             crate::live::closed(crate::live::Kind::Popup);
+            crate::passkey_gate::forget(id);
             browsers::unregister_browser(id, crate::embed::is_quitting());
         }
     }

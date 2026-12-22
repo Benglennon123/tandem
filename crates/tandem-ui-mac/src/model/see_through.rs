@@ -1,11 +1,14 @@
 //! The page's own color, seen through the active tab.
 //!
 //! The active tab is a hole in the sidebar's paper, so it takes the color the page
-//! shows beside it. The title still has to read, so the row's ink follows that
-//! color and not the window's appearance. The page is asked again as it moves:
-//! [`Follow`] is the clock. The app asks the engine, see `mac::controller::see_through`.
+//! shows beside it, or under it while the sidebar floats. The title still has to read, so the row's ink follows that
+//! color and not the window's appearance. The page is asked again as it moves, and
+//! for as long as the tab shows, since a page may change by itself: [`Follow`] is
+//! the clock. The app asks the engine, see `mac::controller::see_through`.
 
 use std::time::Duration;
+
+use tandem_settings::SidebarSide;
 
 use crate::tokens::{Color, Rgb, TAB_GLASS, TAB_GLASS_DARK};
 
@@ -30,6 +33,16 @@ impl PagePoint {
             y: (y / size.1).clamp(0.0, 1.0),
             height: height / size.1,
         })
+    }
+}
+
+/// How far across a page view `page` wide the middle of a sidebar `width` wide lies
+/// while it floats over it on `side`. There the tab shows what is under it.
+#[must_use]
+pub fn under_sidebar(side: SidebarSide, width: f64, page: f64) -> f64 {
+    match side {
+        SidebarSide::Right => page - width / 2.0,
+        _ => width / 2.0,
     }
 }
 
@@ -64,41 +77,70 @@ pub fn glass_tint(page: Rgb) -> (Rgb, f64) {
     (tint, TAB_GLASS_DARK)
 }
 
-/// How often a moving page is asked.
+/// How often a page that moves or changes is asked while its tab shows: every frame,
+/// so the tab and the page change as one.
+const FRAME: Duration = Duration::from_millis(16);
+/// How many frames after it last moved a page is still asked every frame, for a
+/// color that eases. About half a second.
+const FRAMES: u8 = 30;
+/// How often a still page is asked while its tab shows. It may change by itself, and
+/// the eye does not catch the tab this little behind.
+const WATCH: Duration = Duration::from_millis(50);
+/// How many of those asks a still page gets, about 30 seconds' worth.
+const WATCHES: u16 = 600;
+/// How often it is asked from then on, so a page left open all day costs next to
+/// nothing.
+const DOZE: Duration = Duration::from_millis(500);
+
+/// How often a moving page is asked while nobody sees its tab, so the color is right
+/// when the tab comes out.
 const TICK: Duration = Duration::from_millis(100);
-/// How long after it last moved a page is asked once more, for a color that eases.
+/// How long after it last moved such a page is asked once more.
 const SETTLE: Duration = Duration::from_millis(400);
 
 /// When to ask a page for its color again. Every time the clock runs out is one ask.
+/// `shown` is true while a human can see the tab.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Follow {
     /// Nothing moved. No clock runs.
     #[default]
     Still,
-    /// The page moves, and is asked every [`TICK`].
+    /// The page moves, and is asked often.
     Moving {
-        /// It moved since the last ask.
-        again: bool,
+        /// How many more asks it gets.
+        left: u8,
     },
-    /// It stopped. One last ask is due.
-    Settling,
+    /// It stopped. One more ask is due, and for a shown tab more after it: `left` at
+    /// [`WATCH`], then one every [`DOZE`].
+    Settling {
+        /// How many asks are left before it dozes.
+        left: u16,
+    },
 }
 
 impl Follow {
     /// The page moved or may look different. Returns the clock to start, if none
     /// runs that will do.
-    pub fn moved(&mut self) -> Option<Duration> {
+    pub fn moved(&mut self, shown: bool) -> Option<Duration> {
         let running = matches!(self, Self::Moving { .. });
-        *self = Self::Moving { again: running };
-        (!running).then_some(TICK)
+        let (left, after) = if shown { (FRAMES, FRAME) } else { (1, TICK) };
+        *self = Self::Moving { left };
+        (!running).then_some(after)
     }
 
-    /// The clock ran out and the page was asked. Returns the clock to start next.
-    pub fn asked(&mut self) -> Option<Duration> {
-        let (next, after) = match self {
-            Self::Moving { again: true } => (Self::Moving { again: false }, Some(TICK)),
-            Self::Moving { again: false } => (Self::Settling, Some(SETTLE)),
-            Self::Still | Self::Settling => (Self::Still, None),
+    /// The clock ran out and the page was asked. Returns the clock to start next. It
+    /// keeps running while the tab is `shown`, for a page that changes by itself.
+    pub fn asked(&mut self, shown: bool) -> Option<Duration> {
+        let (next, after) = match *self {
+            Self::Moving { left: left @ 1.. } if shown => {
+                (Self::Moving { left: left - 1 }, Some(FRAME))
+            }
+            Self::Moving { left: 1 } => (Self::Moving { left: 0 }, Some(TICK)),
+            Self::Settling { left: 0 } if shown => (*self, Some(DOZE)),
+            Self::Settling { left } if shown => (Self::Settling { left: left - 1 }, Some(WATCH)),
+            _ if shown => (Self::Settling { left: WATCHES }, Some(WATCH)),
+            Self::Moving { .. } => (Self::Settling { left: 0 }, Some(SETTLE)),
+            Self::Still | Self::Settling { .. } => (Self::Still, None),
         };
         *self = next;
         after
@@ -153,21 +195,54 @@ mod tests {
     }
 
     #[test]
-    fn a_moving_page_is_asked_steadily_then_once_more() {
+    fn a_moving_page_nobody_sees_is_asked_steadily_then_once_more() {
         let mut follow = Follow::default();
-        assert_eq!(follow.moved(), Some(TICK));
+        assert_eq!(follow.moved(false), Some(TICK));
         // More movement rides the clock that runs.
-        assert_eq!(follow.moved(), None);
-        assert_eq!(follow.asked(), Some(TICK));
-        assert_eq!(follow.asked(), Some(SETTLE));
-        assert_eq!(follow.asked(), None);
+        assert_eq!(follow.moved(false), None);
+        assert_eq!(follow.asked(false), Some(TICK));
+        assert_eq!(follow.asked(false), Some(SETTLE));
+        assert_eq!(follow.asked(false), None);
         assert_eq!(follow, Follow::Still);
     }
 
     #[test]
+    fn a_shown_page_is_asked_every_frame_then_watched() {
+        let mut follow = Follow::default();
+        assert_eq!(follow.moved(true), Some(FRAME));
+        for _ in 0..FRAMES {
+            assert_eq!(follow.asked(true), Some(FRAME));
+        }
+        for _ in 0..=WATCHES {
+            assert_eq!(follow.asked(true), Some(WATCH));
+        }
+        // Still for long, it dozes.
+        assert_eq!(follow.asked(true), Some(DOZE));
+        // Movement does not wait for the slower clock.
+        assert_eq!(follow.moved(true), Some(FRAME));
+    }
+
+    #[test]
+    fn the_clock_stops_once_the_tab_is_gone() {
+        for mut follow in [
+            Follow::Moving { left: FRAMES },
+            Follow::Settling { left: WATCHES },
+        ] {
+            let asks = (0..5).take_while(|_| follow.asked(false).is_some()).count();
+            assert!(asks < 3);
+            assert_eq!(follow, Follow::Still);
+        }
+    }
+
+    #[test]
+    fn a_floating_tab_reads_the_page_under_it() {
+        assert_eq!(under_sidebar(SidebarSide::Left, 240.0, 1200.0), 120.0);
+        assert_eq!(under_sidebar(SidebarSide::Right, 240.0, 1200.0), 1080.0);
+    }
+
+    #[test]
     fn moving_again_while_settling_starts_over() {
-        let mut follow = Follow::Settling;
-        assert_eq!(follow.moved(), Some(TICK));
-        assert_eq!(follow.asked(), Some(SETTLE));
+        let mut follow = Follow::Settling { left: 0 };
+        assert_eq!(follow.moved(false), Some(TICK));
     }
 }

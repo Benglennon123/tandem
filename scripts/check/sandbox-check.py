@@ -28,7 +28,6 @@ import ctypes
 import os
 import re
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -39,6 +38,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+from quit_app import quit_app  # noqa: E402
 
 # The status sandbox.c ends a process with, rather than run it unsandboxed.
 REFUSED = 78
@@ -239,14 +239,9 @@ def launch(app, dir_, env, args):
 
 
 def stop(pid):
-    os.kill(pid, signal.SIGTERM)
-    for _ in range(80):
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return
-        time.sleep(0.25)
-    fail("the app did not quit within 20 s of SIGTERM")
+    problem = quit_app(pid, 20)
+    if problem:
+        fail(f"the app {problem}")
 
 
 def use_every_process(app, sock):

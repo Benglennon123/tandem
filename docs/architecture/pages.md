@@ -16,6 +16,8 @@ Pages ask for the camera, microphone, screen, location, notifications or clipboa
 4. If an agent drives the page, the prompt names it, and the broker moves the tab to `AwaitingHuman` with a short reason. Agent calls return `Paused`.
 5. The human answers. Permission answers are saved for the origin. The tab goes back to the agent, unless the human took over in the meantime.
 
+A page that is closing asks nothing. CEF runs its `beforeunload` once more as its view is freed, so a request can come with no view left to draw over. `prompts::host_for` turns it away: the page may leave, and anything else is declined. Prompts already open on it are declined too, since an open prompt holds the view and CEF finishes closing only once that is freed. Read a browser's view only through `embed::host_view`, which holds it weakly. CEF's own window handle is a bare pointer that outlives the view.
+
 Web notifications from allowed origins go to the macOS notification center.
 
 ## Request flow
@@ -56,7 +58,27 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 
 ## Passkey flow
 
-Passkeys use the macOS system manager.
+Chromium runs passkeys itself: one kept on this Mac behind Touch ID, one on a phone by QR code, or a USB security key. CEF patch `0030` lets tandem say where.
+
+1. Passkeys are off in a tab until `tandem-engine-cef::passkey_gate` turns them on. It does so in the human's tabs and sign-in popups, and turns them off while an agent drives the tab. Off also ends a request the tab has, with its dialog or Touch ID prompt.
+2. Before a request that would show something, Chromium asks tandem and reads the answer in the same call. The shell answers with `model::sign_in_gate`: only the focused page in front of the key window, that the human drives. A page loading ahead is refused and dropped. No answer is a no, so a page never hangs.
+3. A refused page gets `NotAllowedError`. An agent calls `tandem.requestHuman` instead.
+4. Passkey autofill shows nothing until the human picks a passkey, so it may wait in any tab that is on. When an agent takes the tab it ends, and starts again when the page loads again.
+5. Chromium checks the origin, the RP ID and whether a cross-origin frame may ask.
+
+`scripts/check/passkey-check.py` checks the refusals in the background.
+
+Touch ID passkeys, from Chromium's code:
+
+- They need a build signed with the `.webauthn` keychain access group. In any other build Chromium offers a phone or a security key only.
+- The private key is made in the Secure Enclave and never leaves this Mac. It does not sync, and a copy of the profile on another Mac cannot use it. The dialog says "This passkey will only be saved on this device".
+- Each Chromium profile has a secret of its own, in its `Preferences`, that its passkeys are read with. So a space with its own profile sees only its own. The secret goes with the profile: closing a window whose spaces have their own profiles, while another stays open, deletes those profiles at the next launch, and their passkeys can't be used again.
+- A private window uses the Default profile's passkeys. Chromium asks first, and says a new one stays after the window closes.
+- "Clear browsing data" clears history only, and leaves passkeys alone.
+
+### The system passkey bridge
+
+`tandem-passkeys` is a second way, through the macOS system manager and iCloud Keychain. It is on only in builds signed with Apple's browser passkey entitlement, which Apple has not granted.
 
 1. A page in a chrome tab calls `navigator.credentials.create` or `get` with `publicKey`.
 2. A renderer shim sends the options to the browser process. The browser adds the frame's URL itself.
@@ -64,7 +86,9 @@ Passkeys use the macOS system manager.
 4. `tandem-passkeys` checks the origin and RP ID, then runs the request in the system passkey sheet.
 5. The page gets a `PublicKeyCredential`. Keys stay in iCloud Keychain.
 
-It is on only in builds signed with Apple's browser passkey entitlement. tandem cannot read or fill iCloud Keychain passwords. Apple offers no public API for that.
+The bridge replaces `navigator.credentials` in the page, so with it on, passkeys Chromium saved on this Mac can't be reached. Don't sign with the entitlement until that is settled. Chromium can use iCloud Keychain with the same entitlement (`device/fido/mac/icloud_keychain*`) and lists both kinds in one dialog, so it could replace the bridge. It takes the window for Apple's sheet from a Chromium window, which an Alloy tab is not in, so `ConfigureNSWindow` in `chrome_authenticator_request_delegate.cc` would likely need tandem's window. None of this can run before the entitlement.
+
+tandem cannot read or fill iCloud Keychain passwords. Apple offers no public API for that.
 
 ## Extensions
 

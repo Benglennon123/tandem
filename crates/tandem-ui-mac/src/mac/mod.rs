@@ -632,16 +632,23 @@ impl BrowserChrome {
     /// Unloads tabs that have been off screen past the policy's time, archives
     /// tabs unused past the auto-archive time, and forgets closed tabs kept past
     /// their time. Call now and then, such as once a minute.
-    /// Returns how many tabs unloaded.
-    pub fn unload_idle_tabs(&self) -> usize {
+    /// `app_active` says whether tandem is the active app, for the tabs that unload
+    /// while the human is away. Returns how many tabs unloaded.
+    pub fn unload_idle_tabs(&self, app_active: bool) -> crate::model::Unloaded {
         self.controller
             .with_state(|s| {
-                let unloaded = s.unload_idle_tabs();
+                let unloaded = s.unload_idle_tabs(app_active);
                 s.archive_stale_tabs();
                 s.forget_old_closed();
                 unloaded
             })
-            .unwrap_or(0)
+            .unwrap_or_default()
+    }
+
+    /// Loads the window's tabs that unloaded while the human was away, as the
+    /// window coming into sight does. The day benchmark uses it.
+    pub fn back_in_sight(&self) {
+        self.controller.with_state(|s| s.back_in_sight());
     }
 
     /// Under memory pressure: unloads up to `count` hidden tabs whose pages hold

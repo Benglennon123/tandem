@@ -95,8 +95,20 @@ define_class!(
     unsafe impl NSWindowDelegate for ChromeController {
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _notification: &NSNotification) {
-            self.with_state(|s| s.request(super::super::windows::WindowRequest::Focused));
+            self.with_state(|s| {
+                s.back_in_sight();
+                s.request(super::super::windows::WindowRequest::Focused);
+            });
             self.flush_requests();
+        }
+
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn window_did_change_occlusion_state(&self, _notification: &NSNotification) {
+            self.with_state(|s| {
+                s.sight_changed();
+                // Back in sight, the active tab follows its page again.
+                s.sync_page_color();
+            });
         }
 
         #[unsafe(method(windowWillClose:))]

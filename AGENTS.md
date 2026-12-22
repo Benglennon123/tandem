@@ -77,6 +77,12 @@ The human is almost always working on the same Mac at the same time. Work in the
 - Verify UI changes with unit tests on the model, logs, and a background run when needed. See a chrome change with `just snapshot <path.png>`. When something needs a human eye, build it and ask the human, listing exactly what to look at.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
+## Long commands
+
+- Run a build or check that may take over two minutes as a background task that wakes you when it exits, and write its output to a log. Never `sleep` or poll for it.
+- Give it `</dev/null`, so nothing can wait on input. Look at the log once early on: no output and no compiler running means it is stuck, not slow.
+- While it runs, do other work or end your turn.
+
 ## Speed
 
 The goal is the web feeling like a native Mac app, with less memory than other browsers. Fix speed and feel in tandem first. Patch CEF only when a measured limit sits inside CEF. Keep each patch small, behind a switch where possible, and measure its speed and memory.
