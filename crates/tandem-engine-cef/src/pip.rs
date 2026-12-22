@@ -36,7 +36,8 @@
 //!
 //! Blink adds `MediaSession` and `DocumentPictureInPicture` to a page right after the
 //! watcher runs, so the script wraps them when the document gets its first node. The
-//! parser runs no script of the page's before that. Known gap: a video inside an iframe, such as an embedded
+//! parser runs no script of the page's before that. A page tandem shows in WebKit runs
+//! the same script, from [`watcher`], and the app reads it with [`read`]. Known gap: a video inside an iframe, such as an embedded
 //! player, keeps the Alloy behavior and rejects.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
@@ -110,6 +111,7 @@ pub(crate) const WATCHER_PART: &str = r"
     const size = (v) => Math.round(v.videoWidth || v.clientWidth || 16) + ':' +
       Math.round(v.videoHeight || v.clientHeight || 9);
     const candidate = () => {
+      if (document.fullscreenElement) return null;
       let best = null;
       let area = 0;
       for (const v of document.querySelectorAll('video')) {
@@ -195,7 +197,7 @@ pub(crate) const WATCHER_PART: &str = r"
         if (p !== lastPlaying) { lastPlaying = p; send('playing:' + p); }
       }
     };
-    for (const k of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'loadedmetadata', 'resize']) {
+    for (const k of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'loadedmetadata', 'resize', 'fullscreenchange']) {
       document.addEventListener(k, pipReport, true);
     }
     const requestWas = HTMLVideoElement.prototype.requestPictureInPicture;
@@ -208,6 +210,9 @@ pub(crate) const WATCHER_PART: &str = r"
       }
       if (navigator.userActivation && !navigator.userActivation.isActive) {
         return Promise.reject(new DOMException('Picture in picture needs a click or key press.', 'NotAllowedError'));
+      }
+      if (document.fullscreenElement) {
+        return Promise.reject(new DOMException('Picture in picture is not available in fullscreen.', 'NotAllowedError'));
       }
       if (current === this) return Promise.resolve(win);
       settle(false, new DOMException('Another request took its place.', 'AbortError'));
@@ -296,6 +301,26 @@ pub(crate) const WATCHER_PART: &str = r"
   }
 ";
 
+/// The script on its own, for the main frame of a page tandem shows in WebKit. It
+/// expects a function `log` in scope, which takes each message for [`read`].
+#[must_use]
+pub fn watcher() -> String {
+    let marker = crate::media::marker();
+    format!(
+        "const key = '{marker}';
+  const tag = '{marker}webkit:';
+  {}
+{WATCHER_PART}",
+        crate::media::NATIVE
+    )
+}
+
+/// Reads what [`watcher`] logged.
+#[must_use]
+pub fn read(message: &str) -> Option<PipReport> {
+    parse(message, crate::media::marker())
+}
+
 /// Reads a picture in picture message from the watcher. `None` for any other
 /// console message.
 #[must_use]
@@ -350,7 +375,7 @@ fn on_hooks(call: &str) -> String {
 /// Shows the video that asked, or the largest one playing with sound, over a
 /// letterbox of `letterbox`, an `0xRRGGBB` color.
 #[must_use]
-pub(crate) fn show_script(letterbox: u32) -> String {
+pub fn show_script(letterbox: u32) -> String {
     on_hooks(&format!("show('#{:06x}')", letterbox & 0x00FF_FFFF))
 }
 
@@ -367,17 +392,20 @@ pub(crate) fn enter_script() -> String {
 }
 
 /// Turns down the page's request.
-pub(crate) fn refuse_script() -> String {
+#[must_use]
+pub fn refuse_script() -> String {
     on_hooks("refuse()")
 }
 
 /// Puts the video back in the page. `pause` pauses it too, as closing the window does.
-pub(crate) fn leave_script(pause: bool) -> String {
+#[must_use]
+pub fn leave_script(pause: bool) -> String {
     on_hooks(&format!("leave({pause})"))
 }
 
 /// Plays or pauses the video in picture in picture.
-pub(crate) fn toggle_script() -> String {
+#[must_use]
+pub fn toggle_script() -> String {
     on_hooks("toggle()")
 }
 
@@ -511,6 +539,25 @@ mod tests {
         assert!(raise.find("keepOwn(v, k)").unwrap() < raise.find("setProperty").unwrap());
         let drop = part("const drop =", "const leave =").unwrap();
         assert!(drop.find("keepOwn(v, k)").unwrap() < drop.find("setProperty").unwrap());
+    }
+
+    #[test]
+    fn a_webkit_page_runs_the_same_script() {
+        let script = watcher();
+        let marker = crate::media::marker();
+        assert!(script.contains(&format!("const tag = '{marker}webkit:';")));
+        assert!(script.ends_with(WATCHER_PART));
+        assert_eq!(
+            read(&format!("{marker}webkit:pip:video:640:360")),
+            Some(PipReport::Video(Some(size(640, 360))))
+        );
+        assert_eq!(read("webkit:pip:exit"), None);
+    }
+
+    #[test]
+    fn nothing_floats_out_of_fullscreen() {
+        assert!(WATCHER_PART.contains("if (document.fullscreenElement) return null;"));
+        assert!(WATCHER_PART.contains("'fullscreenchange'"));
     }
 
     #[test]

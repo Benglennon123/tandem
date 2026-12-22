@@ -2,6 +2,7 @@
 
 mod delegate;
 mod dialogs;
+mod document;
 mod favicon;
 mod page;
 mod popup;
@@ -50,6 +51,18 @@ pub enum WebEvent {
     Crashed,
     /// The page has no match for the text being searched.
     NotFound,
+    /// The app's watcher script logged this.
+    Watched(String),
+    /// The page opened a picture in picture window of its own, of this size in points.
+    /// [`WebPage::document_view`] shows it.
+    Document {
+        /// Width.
+        width: u32,
+        /// Height.
+        height: u32,
+    },
+    /// The window the page opened closed.
+    DocumentClosed,
 }
 
 /// Receives a page's events, on the main thread or, for the icon, another.

@@ -2,18 +2,19 @@
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
-use objc2_foundation::{NSError, NSProcessInfo, NSString, NSURL, NSURLRequest, ns_string};
+use objc2_foundation::{NSError, NSProcessInfo, NSString, NSURL, NSURLRequest, NSUUID, ns_string};
 use objc2_web_kit::{
-    WKAudiovisualMediaTypes, WKContentWorld, WKFindConfiguration, WKFindResult, WKWebView,
+    WKAudiovisualMediaTypes, WKContentWorld, WKFindConfiguration, WKFindResult,
+    WKUserContentController, WKUserScript, WKUserScriptInjectionTime, WKWebView,
     WKWebViewConfiguration,
 };
 
 use super::delegate::{Delegate, Role, address};
 use super::{Store, WebEvent, WebEvents, private_api};
-use crate::user_agent;
+use crate::{pip, user_agent};
 
 /// A page's place in its history, kept while its tab is unloaded.
 #[derive(Debug)]
@@ -33,8 +34,16 @@ impl std::fmt::Debug for WebPage {
 
 impl WebPage {
     /// Makes a page in `parent`, with nothing loaded. `tandem` is the app's version.
+    /// `watcher` runs in each document before the page's scripts, and what it passes to
+    /// its `log` function comes back as [`WebEvent::Watched`].
     #[must_use]
-    pub fn new(parent: &NSView, store: &Store, tandem: &str, events: WebEvents) -> Self {
+    pub fn new(
+        parent: &NSView,
+        store: &Store,
+        tandem: &str,
+        watcher: &str,
+        events: WebEvents,
+    ) -> Self {
         let mtm = MainThreadMarker::from(parent);
         let safari = private_api::safari_version().unwrap_or_else(|| {
             user_agent::safari_for_macos(
@@ -43,6 +52,7 @@ impl WebPage {
                     .majorVersion,
             )
         });
+        let delegate = Delegate::new(events, Role::Tab, mtm);
         // SAFETY: plain setters on a new configuration, on the main thread.
         let web = unsafe {
             let configuration = WKWebViewConfiguration::new(mtm);
@@ -56,6 +66,7 @@ impl WebPage {
             configuration
                 .preferences()
                 .setElementFullscreenEnabled(true);
+            listen(&configuration.userContentController(), &delegate, watcher);
             WKWebView::initWithFrame_configuration(
                 WKWebView::alloc(mtm),
                 parent.bounds(),
@@ -66,7 +77,6 @@ impl WebPage {
             NSAutoresizingMaskOptions::ViewWidthSizable
                 | NSAutoresizingMaskOptions::ViewHeightSizable,
         );
-        let delegate = Delegate::new(events, Role::Tab, mtm);
         delegate.watch(&web);
         parent.addSubview(&web);
         Self { web, delegate }
@@ -178,6 +188,26 @@ impl WebPage {
         read(&self.web, script, done);
     }
 
+    /// Runs the app's script among the page's own, where its watcher runs.
+    pub fn run(&self, script: &str) {
+        // SAFETY: on the main thread, with no answer asked for.
+        unsafe {
+            self.web
+                .evaluateJavaScript_completionHandler(&NSString::from_str(script), None);
+        }
+    }
+
+    /// The picture in picture window the page opened, for the app to show.
+    #[must_use]
+    pub fn document_view(&self) -> Option<Retained<NSView>> {
+        self.delegate.document_view()
+    }
+
+    /// Closes the window the page opened, telling the page as Chrome does.
+    pub fn close_document(&self) {
+        self.delegate.ask_document_to_close();
+    }
+
     /// Leaves full screen.
     pub fn exit_fullscreen(&self) {
         // SAFETY: on the main thread.
@@ -192,6 +222,43 @@ impl WebPage {
         if let Some(window) = self.web.window() {
             window.makeFirstResponder(Some(&self.web));
         }
+    }
+}
+
+/// Runs `watcher` and tandem's picture in picture in each document, and sends what they
+/// say to `delegate`. The way out runs in a world of tandem's own, so the page never sees
+/// a message handler.
+fn listen(controller: &WKUserContentController, delegate: &Delegate, watcher: &str) {
+    let mtm = MainThreadMarker::from(delegate);
+    let event = NSUUID::UUID().UUIDString().to_string();
+    let add = |source: &str, world: &WKContentWorld| {
+        // SAFETY: plain calls on the main thread.
+        unsafe {
+            controller.addUserScript(
+                &WKUserScript::initWithSource_injectionTime_forMainFrameOnly_inContentWorld(
+                    WKUserScript::alloc(mtm),
+                    &NSString::from_str(source),
+                    WKUserScriptInjectionTime::AtDocumentStart,
+                    true,
+                    world,
+                ),
+            );
+        }
+    };
+    // SAFETY: plain calls on the main thread. The controller holds the delegate until
+    // the page is dropped, which removes it.
+    unsafe {
+        let world = WKContentWorld::worldWithName(ns_string!("tandem"), mtm);
+        controller.addScriptMessageHandler_contentWorld_name(
+            ProtocolObject::from_ref(delegate),
+            &world,
+            &NSString::from_str(pip::HANDLER),
+        );
+        add(&pip::way_out(&event), &world);
+        add(
+            &pip::page_script(&event, watcher),
+            &WKContentWorld::pageWorld(mtm),
+        );
     }
 }
 
@@ -223,6 +290,10 @@ impl Drop for WebPage {
         // Sound ends now, not when the last reference goes.
         // SAFETY: on the main thread.
         unsafe {
+            self.web
+                .configuration()
+                .userContentController()
+                .removeAllScriptMessageHandlers();
             self.web
                 .setAllMediaPlaybackSuspended_completionHandler(true, None);
             self.web.stopLoading();

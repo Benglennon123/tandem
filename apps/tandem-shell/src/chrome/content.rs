@@ -20,7 +20,7 @@ use tandem_engine_cef::edge::EdgePoint;
 use tandem_engine_cef::embed::{
     EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
-use tandem_engine_cef::pip::PipReport;
+use tandem_engine_cef::pip::{self, PipReport};
 use tandem_engine_cef::private::PrivateContext;
 use tandem_ui_mac::mac::ContentSource;
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
@@ -312,7 +312,7 @@ fn events_for(tab: TabId) -> PageEvents {
 }
 
 /// The chrome's view of a page's picture in picture report.
-fn pip_event(report: PipReport) -> PipEvent {
+pub(super) fn pip_event(report: PipReport) -> PipEvent {
     let size = |s: tandem_engine_cef::pip::VideoSize| VideoSize {
         width: s.width,
         height: s.height,
@@ -840,14 +840,23 @@ impl ContentSource for CefContent {
     }
 
     fn show_pip(&mut self, tab: TabId, letterbox: u32) {
+        if webkit_tabs::with(tab, |page| page.run(&pip::show_script(letterbox))) {
+            return;
+        }
         self.with_page(tab, move |page| page.show_picture_in_picture(letterbox));
     }
 
     fn refuse_pip(&mut self, tab: TabId) {
+        if webkit_tabs::with(tab, |page| page.run(&pip::refuse_script())) {
+            return;
+        }
         self.with_page(tab, LiveBrowser::refuse_picture_in_picture);
     }
 
     fn leave_pip(&mut self, tab: TabId, pause: bool) {
+        if webkit_tabs::with(tab, |page| page.run(&pip::leave_script(pause))) {
+            return;
+        }
         self.with_page(tab, move |page| page.leave_picture_in_picture(pause));
     }
 
@@ -856,14 +865,21 @@ impl ContentSource for CefContent {
     }
 
     fn pip_document_view(&self, tab: TabId) -> Option<Retained<NSView>> {
-        self.pages.borrow().get(&tab)?.picture_in_picture_document()
+        webkit_tabs::document_view(tab)
+            .or_else(|| self.pages.borrow().get(&tab)?.picture_in_picture_document())
     }
 
     fn close_pip_document(&mut self, tab: TabId) {
+        if webkit_tabs::with(tab, tandem_webkit::WebPage::close_document) {
+            return;
+        }
         self.with_page(tab, LiveBrowser::close_picture_in_picture_document);
     }
 
     fn toggle_pip(&mut self, tab: TabId) {
+        if webkit_tabs::with(tab, |page| page.run(&pip::toggle_script())) {
+            return;
+        }
         self.with_page(tab, LiveBrowser::toggle_picture_in_picture_playback);
     }
 

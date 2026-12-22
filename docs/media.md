@@ -81,8 +81,10 @@ How it behaves:
 - A clicked link from Chromium to a listed site opens a new tab. A typed address or a redirect moves the tab over, and its history starts over.
 - Nothing is blocked. Blocking Spotify's audio host leaves its player silent at 0:00.
 - The user agent says Safari and then tandem. Without Safari's part, Spotify shows a page for phones with no player.
+- Picture in picture works as in a Chromium tab. A video playing with sound, such as a video podcast, floats as you leave the tab or tandem, by the same script and rules. Spotify's own miniplayer button opens its miniplayer in tandem's floating window, where it stays until you close it. Music alone never floats by itself. One gap: the page's context menu has no Picture in picture.
+- WebKit has no `documentPictureInPicture`, which the miniplayer needs, so `crates/tandem-webkit/src/pip.rs` adds it. Spotify also looks for Chrome 119 by name before it shows the button. That one check, a function named `isSupported`, reads a user agent that says Chrome. Everything else on the page still reads Safari's, as the player picks FairPlay by it. If the button goes missing one day, look there first.
 
-Not there yet: find counts, remembered zoom, print, developer tools, picture in picture, downloads, file uploads, saved passwords, passkeys, extensions, tailors, tandem's context menu, page pictures, prompts that name the space, and memory figures for these pages. Muting and the sound indicator use private WebKit methods, checked before use.
+Not there yet: find counts, remembered zoom, print, developer tools, downloads, file uploads, saved passwords, passkeys, extensions, tailors, tandem's context menu, page pictures, prompts that name the space, and memory figures for these pages. Muting and the sound indicator use private WebKit methods, checked before use.
 
 Memory, one run each, the signed-out Spotify home page after 40 s, a development build, all of tandem's processes: 592 MB in WebKit, 482 MB in Chromium.
 

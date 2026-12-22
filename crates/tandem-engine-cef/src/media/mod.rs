@@ -58,6 +58,10 @@ pub(crate) fn add_extra_info(extra: &mut Option<cef::DictionaryValue>) {
     }
 }
 
+/// Defines `native`, which wraps a function the watcher replaces in a proxy of it, so it
+/// still reads as native code.
+pub(crate) const NATIVE: &str = "const native = (orig, impl) => new Proxy(orig, { apply: (_, self, args) => impl.apply(self, args) });";
+
 /// The symbol name picture in picture's hooks hang off, in a page's `Symbol.for`.
 #[must_use]
 pub(crate) fn pip_key(marker: &str) -> String {
@@ -89,7 +93,7 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
   const log = console.debug.bind(console);
   const key = '{marker}';
   const tag = '{marker}{frame_id}:';
-  const native = (orig, impl) => new Proxy(orig, {{ apply: (_, self, args) => impl.apply(self, args) }});
+  {NATIVE}
 {drm}
   const kinds = ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied'];
   const seen = new Set();

@@ -7,23 +7,26 @@ use std::ptr::null_mut;
 
 use block2::DynBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEventModifierFlags, NSWindowDelegate};
+use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
+use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{NSEventModifierFlags, NSView, NSWindowDelegate};
 use objc2_foundation::{
     NSDictionary, NSError, NSKeyValueChangeKey, NSKeyValueObservingOptions, NSNotification,
     NSObjectNSKeyValueObserverRegistration as _, NSString,
 };
 use objc2_web_kit::{
     WKFrameInfo, WKMediaCaptureType, WKNavigation, WKNavigationAction, WKNavigationActionPolicy,
-    WKNavigationDelegate, WKNavigationType, WKPermissionDecision, WKSecurityOrigin, WKUIDelegate,
-    WKWebView, WKWebViewConfiguration, WKWindowFeatures,
+    WKNavigationDelegate, WKNavigationType, WKPermissionDecision, WKScriptMessage,
+    WKScriptMessageHandler, WKSecurityOrigin, WKUIDelegate, WKUserContentController, WKWebView,
+    WKWebViewConfiguration, WKWindowFeatures,
 };
 
+use super::document::Document;
 use super::popup::Popup;
 use super::{WebEvent, WebEvents, dialogs, favicon, private_api};
 use crate::failure;
 use crate::moves::{self, Move, Opens, Step};
+use crate::pip;
 
 /// The properties observed. Sound is private API, added when it is there.
 const KEYS: [&str; 5] = ["title", "URL", "loading", "canGoBack", "canGoForward"];
@@ -34,12 +37,18 @@ pub(super) enum Role {
     Tab,
     /// A window a page opened. Its delegate tells the opener's when it closes.
     Popup(Weak<Delegate>),
+    /// A picture in picture window a page opened and fills. It never loads anything.
+    Document(Weak<Delegate>),
 }
 
 pub(super) struct Ivars {
     events: WebEvents,
     role: Role,
     popups: RefCell<Vec<Popup>>,
+    /// The page's picture in picture window.
+    document: RefCell<Option<Document>>,
+    /// The next window the page opens is its picture in picture window.
+    document_next: Cell<bool>,
     /// A load has started and not yet committed or failed.
     on_its_way: Cell<bool>,
     /// What the running load asked for, to name it if it fails.
@@ -84,6 +93,27 @@ define_class!(
                 .collect();
             drop(closed);
         }
+
+        // SAFETY: takes nothing and returns nothing.
+        #[unsafe(method(dropClosedDocument))]
+        fn drop_closed_document(&self) {
+            let closed = self
+                .ivars()
+                .document
+                .borrow_mut()
+                .take_if(|document| document.closed());
+            if closed.is_some() {
+                self.tell(WebEvent::DocumentClosed);
+            }
+        }
+    }
+
+    // SAFETY: the signature is WKScriptMessageHandler's.
+    unsafe impl WKScriptMessageHandler for Delegate {
+        #[unsafe(method(userContentController:didReceiveScriptMessage:))]
+        fn said(&self, _controller: &WKUserContentController, message: &WKScriptMessage) {
+            self.heard(message);
+        }
     }
 
     // SAFETY: every signature is WKNavigationDelegate's.
@@ -106,6 +136,8 @@ define_class!(
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
             self.ivars().on_its_way.set(false);
+            // The window belongs to the page that opened it.
+            self.drop_document();
             self.tell(WebEvent::Committed);
         }
 
@@ -132,6 +164,7 @@ define_class!(
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
         fn process_ended(&self, _web: &WKWebView) {
             self.ivars().on_its_way.set(false);
+            self.drop_document();
             self.tell(WebEvent::Crashed);
         }
     }
@@ -151,10 +184,18 @@ define_class!(
 
         #[unsafe(method(webViewDidClose:))]
         fn closed(&self, web: &WKWebView) {
-            if !self.is_tab()
-                && let Some(window) = web.window()
-            {
-                window.close();
+            match &self.ivars().role {
+                Role::Tab => {}
+                Role::Popup(_) => {
+                    if let Some(window) = web.window() {
+                        window.close();
+                    }
+                }
+                Role::Document(opener) => {
+                    if let Some(opener) = opener.load() {
+                        opener.document_closed(web);
+                    }
+                }
             }
         }
 
@@ -203,16 +244,8 @@ define_class!(
             if let Role::Popup(opener) = &self.ivars().role
                 && let Some(opener) = opener.load()
             {
-                // After this call: the window is still in use while it closes.
-                // SAFETY: the method takes nothing.
-                let () = unsafe {
-                    msg_send![
-                        &*opener,
-                        performSelector: objc2::sel!(dropClosedPopups),
-                        withObject: None::<&AnyObject>,
-                        afterDelay: 0.0_f64
-                    ]
-                };
+                // The window is still in use while it closes.
+                opener.after_this_call(sel!(dropClosedPopups));
             }
         }
     }
@@ -224,6 +257,8 @@ impl Delegate {
             events,
             role,
             popups: RefCell::default(),
+            document: RefCell::default(),
+            document_next: Cell::new(false),
             on_its_way: Cell::new(false),
             asked: RefCell::default(),
         });
@@ -266,6 +301,73 @@ impl Delegate {
         for popup in &popups {
             popup.close();
         }
+        drop(self.ivars().document.take());
+    }
+
+    /// Runs one of this delegate's methods that takes nothing, once the call it is in
+    /// has returned.
+    fn after_this_call(&self, method: Sel) {
+        // SAFETY: every caller passes a method of this class that takes nothing.
+        let () = unsafe {
+            msg_send![
+                self,
+                performSelector: method,
+                withObject: None::<&AnyObject>,
+                afterDelay: 0.0_f64
+            ]
+        };
+    }
+
+    /// The page's picture in picture window.
+    pub(super) fn document_view(&self) -> Option<Retained<NSView>> {
+        self.ivars().document.borrow().as_ref().map(Document::view)
+    }
+
+    /// Asks the picture in picture window to close itself, so the page hears of it.
+    pub(super) fn ask_document_to_close(&self) {
+        if let Some(document) = &*self.ivars().document.borrow() {
+            document.ask_to_close();
+        }
+    }
+
+    /// The window `web` shows closed. One that took its place stays.
+    fn document_closed(&self, web: &WKWebView) {
+        let ours = self
+            .ivars()
+            .document
+            .borrow()
+            .as_ref()
+            .is_some_and(|document| document.closes(web));
+        if ours {
+            self.after_this_call(sel!(dropClosedDocument));
+        }
+    }
+
+    /// Ends the picture in picture window with the page that opened it.
+    fn drop_document(&self) {
+        let document = self.ivars().document.take();
+        if document.is_some() {
+            self.tell(WebEvent::DocumentClosed);
+        }
+    }
+
+    /// Takes a message from the tab's own scripts. A popup shares them, and is ignored.
+    fn heard(&self, message: &WKScriptMessage) {
+        // SAFETY: plain getters, on the main thread.
+        let (web, body) = unsafe { (message.webView(), message.body()) };
+        // SAFETY: a plain getter, on the main thread.
+        let ours = web
+            .and_then(|web| unsafe { web.navigationDelegate() })
+            .is_some_and(|to| std::ptr::addr_eq(Retained::as_ptr(&to), std::ptr::from_ref(self)));
+        let Some(text) = body.downcast_ref::<NSString>().filter(|_| ours) else {
+            return;
+        };
+        let text = text.to_string();
+        if text == pip::WINDOW_NEXT {
+            self.ivars().document_next.set(true);
+        } else {
+            self.tell(WebEvent::Watched(text));
+        }
     }
 
     pub(super) fn events(&self) -> WebEvents {
@@ -296,6 +398,14 @@ impl Delegate {
         features: &WKWindowFeatures,
     ) -> Option<Retained<WKWebView>> {
         let to = target(action);
+        if self.ivars().document_next.take() && to.is_empty() {
+            let (document, (width, height)) = Document::open(self, configuration, features);
+            let page = document.page();
+            let old = self.ivars().document.replace(Some(document));
+            drop(old);
+            self.tell(WebEvent::Document { width, height });
+            return Some(page);
+        }
         // SAFETY: plain getters, on the main thread.
         let link = unsafe { is_link(action) };
         if moves::opens(address(web).as_deref(), &to, link) == Opens::Tab {
@@ -328,6 +438,15 @@ impl Delegate {
             None if !command => return WKNavigationActionPolicy::Allow,
             _ => {}
         }
+        let in_document = matches!(self.ivars().role, Role::Document(_));
+        if in_document && !link {
+            // It opens blank and its opener fills it.
+            return if to.is_empty() || to == "about:blank" {
+                WKNavigationActionPolicy::Allow
+            } else {
+                WKNavigationActionPolicy::Cancel
+            };
+        }
         let step = Step {
             from: from.as_deref(),
             to: &to,
@@ -335,9 +454,14 @@ impl Delegate {
             command,
             redirect: self.ivars().on_its_way.get(),
         };
-        let verdict = moves::decide(step);
+        let verdict = match moves::decide(step) {
+            // A picture in picture window never loads a page itself.
+            Move::Refuse => Move::Refuse,
+            _ if in_document => Move::NewTab,
+            verdict => verdict,
+        };
         // A popup is part of a sign-in or the like: its links stay in it.
-        if verdict == Move::Refuse || (verdict == Move::NewTab && self.is_tab()) {
+        if verdict == Move::Refuse || (verdict == Move::NewTab && (self.is_tab() || in_document)) {
             if verdict == Move::NewTab {
                 (self.ivars().events)(WebEvent::OpenTab(to));
             }
@@ -351,8 +475,11 @@ impl Delegate {
         // SAFETY: plain getters, on the main thread.
         unsafe {
             if !self.is_tab() {
-                // A popup says whose page it is, never what the page calls itself.
-                if let Some(window) = web.window() {
+                // A popup says whose page it is, never what the page calls itself. A
+                // picture in picture window is in the app's own window, which it leaves be.
+                if matches!(self.ivars().role, Role::Popup(_))
+                    && let Some(window) = web.window()
+                {
                     let host = web.URL().and_then(|url| url.host()).unwrap_or_default();
                     window.setTitle(&host);
                 }
