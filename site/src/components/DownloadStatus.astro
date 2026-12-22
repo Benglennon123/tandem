@@ -1,0 +1,27 @@
+---
+// Starts the download when /download sent the visitor here, and says so. It needs a script:
+// the page has to load first, and the `download` parameter has to leave the address, so a
+// reload or a restored tab doesn't fetch the file again. Without scripts the first step's
+// link still downloads it.
+---
+<p class="status" role="status" hidden>Your download is starting. If it doesn’t, <a href="/download/tandem.dmg">download the disk image</a>.</p>
+
+<script is:inline>
+  (() => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('download')) return;
+    url.searchParams.delete('download');
+    history.replaceState(null, '', url);
+    const status = document.currentScript.parentElement.querySelector('.status');
+    const start = () => {
+      status.hidden = false;
+      location.href = `/download/tandem.dmg${url.search}`;
+    };
+    if (document.readyState === 'complete') start();
+    else addEventListener('load', start, { once: true });
+  })();
+</script>
+
+<style>
+  .status { max-width: 620px; margin: 32px 0 0; padding: 16px 20px; background: var(--sheet); border-radius: var(--r-row); font-size: 15px; }
+</style>

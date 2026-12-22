@@ -42,7 +42,7 @@ export function llmsTxt(memory: MemoryClaim | null, version: string | undefined)
     '',
     `- [GitHub repo](${repo}): the whole browser, Apache 2.0`,
     `- [Issues](${issues}): bugs and feedback`,
-    `- [Download](${origin}/download): the newest release's disk image`,
+    `- [Download](${origin}/download): the newest release, with the steps to install it`,
     '',
   ].join('\n');
 }

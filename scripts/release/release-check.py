@@ -249,7 +249,7 @@ def fetch_status(url):
 
 
 def check_live(site, appcast, enclosures):
-    urls = [f"{site}/appcast.xml", f"{site}/download"] + [e.get("url") for e in enclosures if e is not None]
+    urls = [f"{site}/appcast.xml", f"{site}/download/tandem.dmg"] + [e.get("url") for e in enclosures if e is not None]
     bad = []
     for url in urls:
         status, final = fetch_status(url)
