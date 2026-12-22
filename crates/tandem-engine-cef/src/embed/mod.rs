@@ -36,6 +36,7 @@ mod find;
 mod frame_check;
 mod hang;
 mod history_entries;
+pub(crate) mod host_view;
 pub(crate) mod jsdialog;
 mod keyboard;
 mod last_frame;

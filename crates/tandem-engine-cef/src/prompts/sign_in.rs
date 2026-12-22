@@ -2,18 +2,18 @@
 
 use cef::*;
 
-use super::{Callback, Chosen, NewPrompt, PromptId, PromptKind, installed, present, withdraw};
+use super::{Callback, Chosen, NewPrompt, PromptId, PromptKind, host_for, present, withdraw};
 use crate::site::Copy;
 
 /// Asks the human to sign in with one of `kind`'s rows. Returns the prompt, or `None`
-/// if no host can ask, in which case `on_choice` is dropped without a call.
+/// if nothing can ask, in which case `on_choice` is dropped without a call.
 pub(crate) fn ask_sign_in(
     browser: &Browser,
     kind: PromptKind,
     copy: Copy,
     on_choice: Box<dyn FnOnce(Option<Chosen>)>,
 ) -> Option<PromptId> {
-    let installed = installed()?;
+    let installed = host_for(browser)?;
     Some(present(
         &installed,
         NewPrompt {

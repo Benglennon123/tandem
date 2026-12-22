@@ -13,8 +13,8 @@
 //!   waits on, such as a dialog, pauses the agent through its [`PageOwner`] until the
 //!   human answers. A permission prompt leaves the tab with the agent, which is told
 //!   in a note. Only the human can allow it.
-//! - With no host installed, dialogs are suppressed and permissions denied, so a page
-//!   never hangs.
+//! - With no host installed, or once the page is closing, dialogs are suppressed and
+//!   permissions denied, so a page never hangs. See [`host_for`].
 //!
 //! Everything here runs on the CEF UI thread.
 
@@ -40,6 +40,7 @@ pub(crate) use handlers::{dialog_handler, permission_handler};
 pub(crate) use requests::{ask_login, ask_open_app};
 pub(crate) use sign_in::{ask_sign_in, withdraw_one};
 
+use crate::embed::host_view;
 use crate::notify::NOTIFY_MESSAGE;
 use crate::site;
 pub use crate::site::{Copy, Dialog, Field, Row};
@@ -194,6 +195,41 @@ pub fn install(host: Rc<dyn PromptHost>, store: Arc<SitePermissions>) {
 
 fn installed() -> Option<Rc<Installed>> {
     INSTALLED.with(|i| i.borrow().clone())
+}
+
+/// The host to ask the human through for `browser`, or `None` if nothing can be asked.
+///
+/// A closing page asks nothing. CEF runs its `beforeunload` again as its view is freed,
+/// so a request can arrive with no view left to draw over and nobody to answer it.
+/// Every request that ends in [`present`] starts here, and answers the page itself on
+/// `None`, so the page never waits.
+fn host_for(browser: &Browser) -> Option<Rc<Installed>> {
+    if host_view::is_closing(browser) {
+        let has_view = host_view::of(browser).is_some();
+        tracing::info!(
+            browser = browser.identifier(),
+            has_view,
+            "page is closing. it asks nothing"
+        );
+        return None;
+    }
+    installed()
+}
+
+/// Declines everything `browser` still asks and takes it off screen, as it is closing.
+pub(crate) fn page_closing(browser: i32) {
+    let ids: Vec<PromptId> = PENDING.with(|p| {
+        let pending = p.borrow();
+        let ours = pending.iter().filter(|(_, e)| e.browser == browser);
+        ours.map(|(id, _)| *id).collect()
+    });
+    let host = installed();
+    for id in ids {
+        complete(id, None);
+        if let Some(installed) = &host {
+            installed.host.dismiss(id);
+        }
+    }
 }
 
 /// Saves the answer to a permission prompt.
@@ -454,18 +490,10 @@ fn present(installed: &Installed, new: NewPrompt) -> PromptId {
         agent: new.owner.map(|o| o.agent),
         kind: new.kind,
         copy: new.copy,
-        view: browser_view(&new.browser),
+        view: host_view::of(&new.browser),
         reply: Reply { id },
     });
     id
-}
-
-/// The `NSView` CEF draws the browser in.
-fn browser_view(browser: &Browser) -> Option<Retained<NSView>> {
-    let handle = browser.host()?.window_handle();
-    // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while the
-    // browser is. Retaining keeps it valid for as long as we hold it.
-    unsafe { Retained::retain(handle.cast::<NSView>()) }
 }
 
 /// The agent driving the page, if an agent does.

@@ -212,10 +212,7 @@ impl LiveBrowser {
     /// above it in the same superview travels with the tab. `None` once closed.
     #[must_use]
     pub fn view(&self) -> Option<Retained<NSView>> {
-        let handle = self.browser.host()?.window_handle();
-        // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
-        // the browser is. Retaining keeps it valid for as long as we hold it.
-        unsafe { Retained::retain(handle.cast::<NSView>()) }
+        host_view::of(&self.browser)
     }
 
     /// Tells Chromium the page left the screen, or came back.
@@ -241,10 +238,7 @@ impl LiveBrowser {
         let Some(host) = self.browser.host() else {
             return;
         };
-        let handle = host.window_handle().cast::<NSView>();
-        // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
-        // the browser is. Retaining keeps it valid while we use it here.
-        let Some(view) = (unsafe { objc2::rc::Retained::retain(handle) }) else {
+        let Some(view) = self.view() else {
             return;
         };
         // SAFETY: reads the browser view's superview on the main thread.
@@ -263,13 +257,7 @@ impl LiveBrowser {
     /// closing only once that view is freed.
     pub(super) fn remove_view(&self) {
         hang::untrack(self.id());
-        let Some(host) = self.browser.host() else {
-            return;
-        };
-        let handle = host.window_handle().cast::<NSView>();
-        // SAFETY: as in `fill_parent`. The view is alive while the browser is, and
-        // retaining keeps it valid while we use it here, on the main thread.
-        if let Some(view) = unsafe { objc2::rc::Retained::retain(handle) } {
+        if let Some(view) = self.view() {
             view.removeFromSuperview();
         }
     }
@@ -304,6 +292,7 @@ impl LiveBrowser {
         // Its view may go before CEF reports the close, so the hang watch must
         // stop reading it now.
         hang::untrack(self.id());
+        host_view::closing(self.id());
         if let Some(host) = self.browser.host() {
             host.close_browser(1);
         }

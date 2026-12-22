@@ -16,6 +16,8 @@ Pages ask for the camera, microphone, screen, location, notifications or clipboa
 4. If an agent drives the page, the prompt names it, and the broker moves the tab to `AwaitingHuman` with a short reason. Agent calls return `Paused`.
 5. The human answers. Permission answers are saved for the origin. The tab goes back to the agent, unless the human took over in the meantime.
 
+A page that is closing asks nothing. CEF runs its `beforeunload` once more as its view is freed, so a request can come with no view left to draw over. `prompts::host_for` turns it away: the page may leave, and anything else is declined. Prompts already open on it are declined too, since an open prompt holds the view and CEF finishes closing only once that is freed. Read a browser's view only through `embed::host_view`, which holds it weakly. CEF's own window handle is a bare pointer that outlives the view.
+
 Web notifications from allowed origins go to the macOS notification center.
 
 ## Request flow

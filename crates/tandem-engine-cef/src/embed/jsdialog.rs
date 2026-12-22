@@ -38,9 +38,19 @@ pub(crate) fn answer(browser: i32, answer: DialogAnswer) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether an agent drives the page, and not the human who took it or was asked for.
-fn is_agent(owner: &OwnerSlot) -> bool {
-    crate::prompts::owner_of(owner).is_some_and(|o| !o.hold.human_drives())
+/// The page is closing, so nothing can answer its dialog now. Declines it, as the page
+/// waits on it and could not unload.
+pub(super) fn page_closing(browser: i32) {
+    if let Some(callback) = AGENT.with(|a| a.borrow_mut().reset(browser)) {
+        callback.cont(0, None);
+    }
+}
+
+/// Whether a dialog is kept for the agent: an agent drives the page, and not the human
+/// who took it or was asked for. A closing page's never is, as nothing would answer it.
+fn is_agent(owner: &OwnerSlot, browser: Option<&Browser>) -> bool {
+    !browser.is_some_and(host_view::is_closing)
+        && crate::prompts::owner_of(owner).is_some_and(|o| !o.hold.human_drives())
 }
 
 /// Keeps a dialog for the agent. Any dialog it replaced is declined.
@@ -83,7 +93,7 @@ wrap_jsdialog_handler! {
                 }
                 return 0;
             }
-            let (true, Some(page), Some(reply)) = (is_agent(&self.owner), browser.as_deref(), callback.as_deref()) else {
+            let (true, Some(page), Some(reply)) = (is_agent(&self.owner, browser.as_deref()), browser.as_deref(), callback.as_deref()) else {
                 return self.human.on_jsdialog(
                     browser,
                     origin_url,
@@ -120,7 +130,7 @@ wrap_jsdialog_handler! {
                 reply.cont(1, None);
                 return 1;
             }
-            let (true, Some(page), Some(reply)) = (is_agent(&self.owner), browser.as_deref(), callback.as_deref()) else {
+            let (true, Some(page), Some(reply)) = (is_agent(&self.owner, browser.as_deref()), browser.as_deref(), callback.as_deref()) else {
                 return self.human.on_before_unload_dialog(browser, message_text, is_reload, callback);
             };
             keep(page, &Dialog::BeforeUnload { is_reload: is_reload != 0 }, reply);

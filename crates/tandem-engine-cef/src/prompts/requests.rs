@@ -4,10 +4,10 @@ use cef::*;
 use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{NSString, NSURL};
 
-use super::{Callback, NewPrompt, PromptKind, installed, present};
+use super::{Callback, NewPrompt, PromptKind, host_for, present};
 use crate::{requests, site};
 
-/// Asks the human to sign in for an HTTP login. Returns false if no host can ask,
+/// Asks the human to sign in for an HTTP login. Returns false if nothing can ask,
 /// so CEF cancels the request rather than wait forever.
 pub(crate) fn ask_login(
     browser: &Browser,
@@ -16,7 +16,7 @@ pub(crate) fn ask_login(
     is_proxy: bool,
     callback: &AuthCallback,
 ) -> bool {
-    let Some(installed) = installed() else {
+    let Some(installed) = host_for(browser) else {
         return false;
     };
     present(
@@ -47,8 +47,8 @@ pub(crate) fn ask_open_app(browser: &Browser, url: &str, scheme: &str, user_gest
         open_in_app(url);
         return;
     }
-    let Some(installed) = installed() else {
-        tracing::info!(scheme, "app link dropped. no prompt host");
+    let Some(installed) = host_for(browser) else {
+        tracing::info!(scheme, "app link dropped. nothing can ask");
         return;
     };
     let page = browser
