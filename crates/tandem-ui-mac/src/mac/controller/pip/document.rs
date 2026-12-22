@@ -155,8 +155,14 @@ impl State {
 
     /// `tab`'s page was asked for its window and opened none.
     pub(super) fn pip_no_document(&mut self, tab: TabId) {
-        if !self.pip.model.no_document(tab) {
-            return;
+        match self.pip.model.no_document(tab) {
+            NoDocumentAnswer::Ignore => return,
+            NoDocumentAnswer::End(why) => {
+                tracing::info!(%tab, "no picture in picture window came");
+                self.pip_finish(tab, why);
+                return;
+            }
+            NoDocumentAnswer::WholePage => {}
         }
         tracing::info!(%tab, "no picture in picture window came, floating the page");
         let page = self.pip.document.take().and_then(|mut window| {

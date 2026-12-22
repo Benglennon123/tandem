@@ -198,6 +198,8 @@ pub struct TabState {
     pub split: bool,
     /// The tab's page is in HTML fullscreen.
     pub fullscreen: bool,
+    /// The tab plays sound you can hear.
+    pub sound: bool,
 }
 
 /// The answer to a page's request.
@@ -210,6 +212,17 @@ pub enum Answer {
     },
     /// Turn the page down.
     Refuse,
+}
+
+/// What happens when a page asked for its own window opens none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoDocumentAnswer {
+    /// It was not waiting for one.
+    Ignore,
+    /// Float the whole page: it is a call.
+    WholePage,
+    /// Nothing floats.
+    End(End),
 }
 
 /// The answer to a window a page opened itself.
@@ -359,24 +372,29 @@ impl PictureInPicture {
         DocumentAnswer::Show { replaces }
     }
 
-    /// The page was asked for its own window and opened none. Returns true if its
-    /// whole page floats instead.
-    pub fn no_document(&mut self, tab: TabId) -> bool {
+    /// The page was asked for its own window and opened none. A call floats its whole
+    /// page instead. A page that plays music floats nothing.
+    pub fn no_document(&mut self, tab: TabId) -> NoDocumentAnswer {
         self.late.remove(&tab);
         let Some(f) = self.floating.as_mut().filter(|f| f.tab == tab && f.waiting) else {
-            return false;
+            return NoDocumentAnswer::Ignore;
         };
+        f.waiting = false;
+        if !self.calls.contains(&tab) {
+            self.floating = None;
+            return NoDocumentAnswer::End(End::PageLeft);
+        }
         f.kind = Kind::Call;
         f.video = CALL_SIZE;
-        f.waiting = false;
-        true
+        NoDocumentAnswer::WholePage
     }
 
     /// You left `tab` for another. Returns the floating video it replaces, as
     /// `Some(old)`, when the tab starts floating, and `None` when it does not.
     /// `Some(None)` means it floats and nothing was floating before. A call
     /// floats ahead of any video: the window its page opens, which the chrome now
-    /// asks for, or its whole page if it has none.
+    /// asks for, or its whole page if it has none. With no video, a page that plays
+    /// sound and has a window of its own, such as a music player's, shows that.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
         self.leave(tab, state, Origin::Auto)
     }
@@ -410,8 +428,11 @@ impl PictureInPicture {
             };
             return Some(self.start(tab, kind, origin, CALL_SIZE));
         }
-        let video = *self.videos.get(&tab)?;
-        Some(self.start(tab, Kind::Video, origin, video))
+        if let Some(video) = self.videos.get(&tab).copied() {
+            return Some(self.start(tab, Kind::Video, origin, video));
+        }
+        (state.sound && self.enters.contains(&tab))
+            .then(|| self.start(tab, Kind::Document, origin, CALL_SIZE))
     }
 
     /// `tab` came on screen. Its floating video comes back to it. A window you
@@ -993,7 +1014,7 @@ mod tests {
     }
 
     #[test]
-    fn a_handler_alone_is_not_a_call() {
+    fn a_silent_page_with_a_handler_floats_nothing() {
         let mut pip = PictureInPicture::default();
         let tab = TabId::new();
         pip.report(tab, PipEvent::Enters(true));
@@ -1003,9 +1024,33 @@ mod tests {
     #[test]
     fn a_call_that_opens_no_window_floats_whole() {
         let (mut pip, tab) = left_a_call();
-        assert!(pip.no_document(tab));
+        assert_eq!(pip.no_document(tab), NoDocumentAnswer::WholePage);
         assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Call));
-        assert!(!pip.no_document(tab));
+        assert_eq!(pip.no_document(tab), NoDocumentAnswer::Ignore);
+    }
+
+    #[test]
+    fn leaving_music_shows_the_players_own_window() {
+        let playing = TabState {
+            sound: true,
+            ..TabState::default()
+        };
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        assert_eq!(pip.left(tab, playing), None, "no window of its own");
+        pip.report(tab, PipEvent::Enters(true));
+        assert_eq!(pip.left(tab, playing), Some(None));
+        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Document));
+        pip.document(tab, ASKED, TabState::default());
+        assert_eq!(pip.shown(tab), Some(End::Returned));
+
+        // One that opens nothing floats nothing, and a video floats by itself.
+        assert!(pip.left_app(tab, playing));
+        assert_eq!(pip.no_document(tab), NoDocumentAnswer::End(End::PageLeft));
+        assert!(pip.floating().is_none());
+        pip.report(tab, PipEvent::Video(Some(HD)));
+        assert_eq!(pip.left(tab, playing), Some(None));
+        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Video));
     }
 
     #[test]

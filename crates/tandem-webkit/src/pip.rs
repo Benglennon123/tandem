@@ -1,10 +1,13 @@
 //! Picture in picture in a WebKit page: what WebKit lacks, and the way out for reports.
 //!
 //! The app's own watcher script floats a video, the same one its Chromium pages run. This
-//! adds two things around it:
+//! adds three things around it:
 //! - `documentPictureInPicture`, which WebKit does not have. A page opens a small window
 //!   with it and fills it, as Spotify does for its miniplayer. Here it is a blank window
 //!   the page opens, which tandem shows in its floating window.
+//! - The media session's `enterpictureinpicture` action, which WebKit refuses. A page
+//!   sets a handler for it that opens its small window. The watcher keeps the handler, and
+//!   runs it as you leave a tab that plays music.
 //! - An answer for Spotify's check that a browser can show the miniplayer. It asks for
 //!   the API and then for Chrome 119 by name, so having the API is not enough. Only that
 //!   check, a function named `isSupported`, reads a user agent that says Chrome. The
@@ -44,7 +47,7 @@ pub fn page_script(event: &str, watcher: &str) -> String {
   const log = (detail) => {{ send(new Said('{event}', {{ detail }})); }};
   const next = () => log('{WINDOW_NEXT}');
   const usual = [{width}, {height}];
-{DOCUMENT}{SPOTIFY}
+{DOCUMENT}{ACTION}{SPOTIFY}
   {watcher}
 }})();"
     )
@@ -92,6 +95,16 @@ const DOCUMENT: &str = r"
     add('DocumentPictureInPictureEvent', DocumentPictureInPictureEvent);
     add('DocumentPictureInPicture', DocumentPictureInPicture);
     add('documentPictureInPicture', new DocumentPictureInPicture());
+  }
+";
+
+/// Takes the action WebKit does not know, instead of throwing. The watcher, which wraps
+/// this, keeps the handler.
+const ACTION: &str = r"
+  if (typeof MediaSession === 'function') {
+    const set = MediaSession.prototype.setActionHandler;
+    MediaSession.prototype.setActionHandler = new Proxy(set, { apply: (_, self, args) =>
+      args[0] === 'enterpictureinpicture' ? undefined : set.apply(self, args) });
   }
 ";
 

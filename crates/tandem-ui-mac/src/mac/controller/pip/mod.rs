@@ -26,8 +26,8 @@ use self::shell::Shell;
 use self::window::PipWindow;
 use super::*;
 use crate::model::pip::{
-    Answer, Button, End, Kind, PLACEHOLDER, PictureInPicture, PipEvent, TabState, call_frame,
-    window_frame,
+    Answer, Button, End, Kind, NoDocumentAnswer, PLACEHOLDER, PictureInPicture, PipEvent, TabState,
+    call_frame, window_frame,
 };
 use crate::tokens::pip::LETTERBOX;
 
@@ -391,6 +391,10 @@ impl State {
             shown: self.ui.mounted.as_ref().map(|m| m.0) == Some(tab),
             split: self.browser.split_of(tab).is_some() || self.is_split_mate(tab),
             fullscreen: self.fullscreen_tab() == Some(tab),
+            sound: self
+                .browser
+                .tab(tab)
+                .is_some_and(|t| t.audio.playing && !t.audio.muted),
         }
     }
 }

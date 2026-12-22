@@ -861,6 +861,9 @@ impl ContentSource for CefContent {
     }
 
     fn enter_pip(&mut self, tab: TabId) {
+        if webkit_tabs::with(tab, |page| page.run(&pip::enter_script())) {
+            return;
+        }
         self.with_page(tab, LiveBrowser::enter_picture_in_picture);
     }
 

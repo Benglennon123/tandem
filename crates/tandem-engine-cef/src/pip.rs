@@ -35,7 +35,8 @@
 //! script. The embedded page's `document_pip` hosts it.
 //!
 //! Blink adds `MediaSession` and `DocumentPictureInPicture` to a page right after the
-//! watcher runs, so the script wraps them when the document gets its first node. The
+//! watcher runs, so the script wraps them when the document gets its first node. In WebKit
+//! the script starts after that node, and wraps them at once. The
 //! parser runs no script of the page's before that. A page tandem shows in WebKit runs
 //! the same script, from [`watcher`], and the app reads it with [`read`]. Known gap: a video inside an iframe, such as an embedded
 //! player, keeps the Alloy behavior and rejects.
@@ -106,6 +107,7 @@ pub(crate) const WATCHER_PART: &str = r"
     let pending = null;
     let saved = null;
     let lastVideo = '';
+    let again = null;
     let lastPlaying = '';
     const send = (s) => log(pipTag + s);
     const size = (v) => Math.round(v.videoWidth || v.clientWidth || 16) + ':' +
@@ -190,6 +192,10 @@ pub(crate) const WATCHER_PART: &str = r"
     const pipReport = () => {
       if (current && !current.isConnected) { leave(false); send('exit'); }
       const v = current || candidate();
+      // A page may take a video away with no event, as a player does between a video
+      // and a song. So look again now and then while there is one.
+      if (v && !again) again = setInterval(pipReport, 1000);
+      if (!v && again) { clearInterval(again); again = null; }
       const s = v ? 'video:' + size(v) : 'video:none';
       if (s !== lastVideo) { lastVideo = s; send(s); }
       if (current) {
@@ -239,6 +245,13 @@ pub(crate) const WATCHER_PART: &str = r"
     const exitWas = Document.prototype.exitPictureInPicture;
     Document.prototype.exitPictureInPicture = exitWas ? native(exitWas, exit) : exit;
     let enter = null;
+    let lastEnters = false;
+    const tellEnters = () => {
+      const on = !!enter && !document.fullscreenElement;
+      if (on === lastEnters) return;
+      lastEnters = on;
+      send('enters:' + (on ? '1' : '0'));
+    };
     const ownWindow = () => {
       if (typeof MediaSession === 'function') {
         const setWas = MediaSession.prototype.setActionHandler;
@@ -246,8 +259,9 @@ pub(crate) const WATCHER_PART: &str = r"
           setWas.apply(this, args);
           if (args[0] !== 'enterpictureinpicture') return;
           enter = typeof args[1] === 'function' ? args[1] : null;
-          send('enters:' + (enter ? '1' : '0'));
+          tellEnters();
         });
+        document.addEventListener('fullscreenchange', tellEnters, true);
       }
       if (typeof DocumentPictureInPicture === 'function') {
         const openWas = DocumentPictureInPicture.prototype.requestWindow;
@@ -258,8 +272,11 @@ pub(crate) const WATCHER_PART: &str = r"
         });
       }
     };
-    const added = new MutationObserver(() => { added.disconnect(); ownWindow(); });
-    added.observe(document, { childList: true });
+    if (document.documentElement) ownWindow();
+    else {
+      const added = new MutationObserver(() => { added.disconnect(); ownWindow(); });
+      added.observe(document, { childList: true });
+    }
     Object.defineProperty(window, Symbol.for(key + 'pip'), { value: {
       enter() {
         const check = () => {
@@ -387,7 +404,8 @@ pub(crate) fn ask_script(x: i32, y: i32) -> String {
 
 /// Runs the page's own handler for entering picture in picture. It answers with a
 /// window, or with `nowindow` a second later.
-pub(crate) fn enter_script() -> String {
+#[must_use]
+pub fn enter_script() -> String {
     on_hooks("enter()")
 }
 

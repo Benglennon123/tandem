@@ -228,6 +228,7 @@ fn pip_page_gone(chrome: &BrowserChrome, tab: TabId) {
     for event in [
         PipEvent::Video(None),
         PipEvent::Exit,
+        PipEvent::Enters(false),
         PipEvent::DocumentClosed,
     ] {
         chrome.picture_in_picture(tab, event);
