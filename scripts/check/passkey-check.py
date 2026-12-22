@@ -162,6 +162,9 @@ const tab = tandem.openTab();
 tandem.navigate(tab, {f"{site}/agent"!r});
 return tandem.evaluate(tab, {js!r});""")
             check(f"{kind} in an agent's own tab is refused at once", "NotAllowedError" in text, text[:200])
+        with open(log) as f:
+            broken = [line.strip() for line in f if "Check failed" in line]
+        check("Chromium logged no failed check", not broken, broken[0][:200] if broken else "")
         check("the app quit", agent_check.stop(pid))
         pid = None
     finally:
