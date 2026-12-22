@@ -1,0 +1,277 @@
+Restarts the GPU process when its compositor thread hangs.
+
+Chromium's GpuWatchdog watches only the GPU process's main thread. When
+VizCompositorThread hangs and the main thread does not, the process lives on
+and every page in every window stays black or frozen until the app quits.
+
+This posts an empty task to the compositor thread every 12.5 s, from
+GpuWatchdog's own thread. When one has waited 25 s while the GPU main thread
+kept running, it crashes the process and Chromium starts a new one. It does
+not count while the Mac sleeps, for a minute after it wakes, or when its own
+checks ran late.
+
+--disable-features=VizCompositorHangWatchdog turns it off.
+scripts/check/gpu-hang-check.py hangs the thread for real and checks this.
+
+From Ardia, https://github.com/ardia-browser/ardia at 563b86e207, copyright
+2026 Mantra Patel, Apache License 2.0.
+engine/patches/chromium-viz-compositor-hang-watchdog.patch. tandem added the
+feature that turns it off.
+
+diff --git a/components/viz/service/main/viz_compositor_thread_runner_impl.cc b/components/viz/service/main/viz_compositor_thread_runner_impl.cc
+index 5a36ed6..8767623 100644
+--- a/components/viz/service/main/viz_compositor_thread_runner_impl.cc
++++ b/components/viz/service/main/viz_compositor_thread_runner_impl.cc
+@@ -4,21 +4,31 @@
+ 
+ #include "components/viz/service/main/viz_compositor_thread_runner_impl.h"
+ 
++#include <atomic>
+ #include <utility>
+ 
+ #include "base/allocator/partition_alloc_support.h"
+ #include "base/command_line.h"
++#include "base/debug/debugger.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/immediate_crash.h"
++#include "base/logging.h"
++#include "base/memory/ref_counted.h"
+ #include "base/message_loop/message_pump_type.h"
+ #include "base/message_loop/message_pump_wakeup_counter.h"
++#include "base/power_monitor/power_monitor.h"
++#include "base/power_monitor/power_observer.h"
+ #include "base/synchronization/lock_metrics_recorder.h"
+ #include "base/synchronization/waitable_event.h"
+ #include "base/task/bind_post_task.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/threading/hang_watcher.h"
++#include "base/threading/platform_thread.h"
+ #include "base/threading/platform_thread_metrics.h"
+ #include "base/threading/thread.h"
++#include "base/time/time.h"
++#include "base/timer/timer.h"
+ #include "base/trace_event/memory_dump_manager.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+@@ -33,6 +43,7 @@
+ #include "gpu/command_buffer/service/scheduler_sequence.h"
+ #include "gpu/config/gpu_finch_features.h"
+ #include "gpu/config/gpu_switches.h"
++#include "gpu/ipc/common/gpu_watchdog_timeout.h"
+ #include "mojo/public/cpp/bindings/interface_endpoint_client.h"
+ #include "ui/gfx/switches.h"
+ 
+@@ -145,8 +156,134 @@ std::unique_ptr<VizCompositorThreadType> CreateAndStartCompositorThread() {
+   return thread;
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ }
++
++// tandem: Chromium's GpuWatchdog watches only the GPU main thread. When this
++// thread hangs instead, every page stays black until the app quits.
++// CompositorHangWatchdog crashes the GPU process then, so a new one starts.
++BASE_FEATURE(kVizCompositorHangWatchdog, base::FEATURE_ENABLED_BY_DEFAULT);
++
++constexpr base::TimeDelta kHangCheckInterval = gpu::kGpuWatchdogTimeout / 2;
++constexpr int kStuckChecksBeforeCrash = 2;
++constexpr base::TimeDelta kQuietAfterResume = base::Minutes(1);
++
++using WaitingFlag = base::RefCountedData<std::atomic_bool>;
++
++void PostBeat(base::SingleThreadTaskRunner& runner,
++              const scoped_refptr<WaitingFlag>& waiting) {
++  waiting->data.store(true);
++  runner.PostTask(FROM_HERE,
++                  base::BindOnce(
++                      [](scoped_refptr<WaitingFlag> flag) {
++                        flag->data.store(false);
++                      },
++                      waiting));
++}
++
+ }  // namespace
+ 
++class CompositorHangWatchdog
++    : public base::RefCountedThreadSafe<CompositorHangWatchdog>,
++      public base::PowerSuspendObserver {
++ public:
++  CompositorHangWatchdog(
++      scoped_refptr<base::SingleThreadTaskRunner> compositor,
++      scoped_refptr<base::SingleThreadTaskRunner> gpu_main,
++      scoped_refptr<base::SingleThreadTaskRunner> watchdog)
++      : compositor_(std::move(compositor)),
++        gpu_main_(std::move(gpu_main)),
++        watchdog_(std::move(watchdog)) {}
++
++  CompositorHangWatchdog(const CompositorHangWatchdog&) = delete;
++  CompositorHangWatchdog& operator=(const CompositorHangWatchdog&) = delete;
++
++  void Start() {
++    watchdog_->PostTask(FROM_HERE,
++                        base::BindOnce(&CompositorHangWatchdog::Begin,
++                                       base::WrapRefCounted(this)));
++  }
++
++  void Stop() {
++    watchdog_->PostTask(FROM_HERE,
++                        base::BindOnce(&CompositorHangWatchdog::End,
++                                       base::WrapRefCounted(this)));
++  }
++
++ private:
++  friend class base::RefCountedThreadSafe<CompositorHangWatchdog>;
++  ~CompositorHangWatchdog() override = default;
++
++  void Begin() {
++    suspended_ = base::PowerMonitor::GetInstance()
++                     ->AddPowerSuspendObserverAndReturnSuspendedState(this);
++    last_check_ = base::TimeTicks::Now();
++    timer_.Start(FROM_HERE, kHangCheckInterval,
++                 base::BindRepeating(&CompositorHangWatchdog::Check,
++                                     base::Unretained(this)));
++  }
++
++  void End() {
++    timer_.Stop();
++    base::PowerMonitor::GetInstance()->RemovePowerSuspendObserver(this);
++  }
++
++  void OnSuspend() override { suspended_ = true; }
++
++  void OnResume() override {
++    suspended_ = false;
++    quiet_until_ = base::TimeTicks::Now() + kQuietAfterResume;
++  }
++
++  void Check() {
++    const base::TimeTicks now = base::TimeTicks::Now();
++    const bool steady = !suspended_ && now >= quiet_until_ &&
++                        now - last_check_ < kHangCheckInterval * 2;
++    last_check_ = now;
++    if (!compositor_waiting_->data.load()) {
++      stuck_checks_ = 0;
++      PostBeat(*compositor_, compositor_waiting_);
++      return;
++    }
++    const bool gpu_main_ran = gpu_main_asked_ && !gpu_main_waiting_->data.load();
++    stuck_checks_ = steady ? stuck_checks_ + 1 : 0;
++    gpu_main_asked_ = false;
++    if (stuck_checks_ >= kStuckChecksBeforeCrash && gpu_main_ran) {
++      Crash();
++    }
++    if (!gpu_main_waiting_->data.load()) {
++      PostBeat(*gpu_main_, gpu_main_waiting_);
++      gpu_main_asked_ = true;
++    }
++  }
++
++  void Crash() {
++#if BUILDFLAG(IS_WIN)
++    if (base::debug::BeingDebugged()) {
++      return;
++    }
++#endif
++    base::PlatformThread::SetName("VizCompositorWatchdog");
++    LOG(ERROR) << "VizCompositorThread ran no task for at least "
++               << kHangCheckInterval * kStuckChecksBeforeCrash
++               << " while the GPU main thread kept running; crashing the GPU "
++                  "process so it restarts";
++    base::ImmediateCrash();
++  }
++
++  const scoped_refptr<base::SingleThreadTaskRunner> compositor_;
++  const scoped_refptr<base::SingleThreadTaskRunner> gpu_main_;
++  const scoped_refptr<base::SingleThreadTaskRunner> watchdog_;
++  const scoped_refptr<WaitingFlag> compositor_waiting_ =
++      base::MakeRefCounted<WaitingFlag>();
++  const scoped_refptr<WaitingFlag> gpu_main_waiting_ =
++      base::MakeRefCounted<WaitingFlag>();
++  base::RepeatingTimer timer_;
++  base::TimeTicks last_check_;
++  base::TimeTicks quiet_until_;
++  int stuck_checks_ = 0;
++  bool gpu_main_asked_ = false;
++  bool suspended_ = false;
++};
++
+ VizCompositorThreadRunnerImpl::VizCompositorThreadRunnerImpl()
+     : thread_(CreateAndStartCompositorThread()),
+       task_runner_(thread_->task_runner()) {
+@@ -154,6 +291,10 @@ VizCompositorThreadRunnerImpl::VizCompositorThreadRunnerImpl()
+ }
+ 
+ VizCompositorThreadRunnerImpl::~VizCompositorThreadRunnerImpl() {
++  if (hang_watchdog_) {
++    hang_watchdog_->Stop();
++    hang_watchdog_.reset();
++  }
+   task_runner_->PostTask(
+       FROM_HERE,
+       base::BindOnce(&VizCompositorThreadRunnerImpl::TearDownOnCompositorThread,
+@@ -306,6 +447,19 @@ void VizCompositorThreadRunnerImpl::
+   frame_sink_manager_->RequestBeginFrameForGpuService(toggle);
+ }
+ 
++void VizCompositorThreadRunnerImpl::CrashIfCompositorThreadHangs(
++    scoped_refptr<base::SingleThreadTaskRunner> gpu_main,
++    scoped_refptr<base::SingleThreadTaskRunner> watchdog) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(gpu_sequence_checker_);
++  if (hang_watchdog_ ||
++      !base::FeatureList::IsEnabled(kVizCompositorHangWatchdog)) {
++    return;
++  }
++  hang_watchdog_ = base::MakeRefCounted<CompositorHangWatchdog>(
++      task_runner_, std::move(gpu_main), std::move(watchdog));
++  hang_watchdog_->Start();
++}
++
+ void VizCompositorThreadRunnerImpl::TearDownOnCompositorThread() {
+   DCHECK(task_runner_->BelongsToCurrentThread());
+ 
+diff --git a/components/viz/service/main/viz_compositor_thread_runner_impl.h b/components/viz/service/main/viz_compositor_thread_runner_impl.h
+index fe72dab..2b2f4fa 100644
+--- a/components/viz/service/main/viz_compositor_thread_runner_impl.h
++++ b/components/viz/service/main/viz_compositor_thread_runner_impl.h
+@@ -26,6 +26,7 @@ class WaitableEvent;
+ }  // namespace base
+ 
+ namespace viz {
++class CompositorHangWatchdog;
+ class FrameSinkManagerImpl;
+ class GmbVideoFramePoolContextProvider;
+ class HintSessionFactory;
+@@ -61,6 +62,10 @@ class VizCompositorThreadRunnerImpl : public VizCompositorThreadRunner {
+                               GpuServiceImpl* gpu_service) override;
+   void RequestBeginFrameForGpuService(bool toggle) override;
+ 
++  void CrashIfCompositorThreadHangs(
++      scoped_refptr<base::SingleThreadTaskRunner> gpu_main,
++      scoped_refptr<base::SingleThreadTaskRunner> watchdog);
++
+  private:
+   void CreateHintSessionFactoryOnCompositorThread(
+       base::flat_set<base::PlatformThreadId> thread_ids,
+@@ -82,6 +87,7 @@ class VizCompositorThreadRunnerImpl : public VizCompositorThreadRunner {
+ 
+   std::unique_ptr<SharedImageInterfaceProvider>
+       shared_image_interface_provider_;
++  scoped_refptr<CompositorHangWatchdog> hang_watchdog_;
+ 
+   // Start variables to be accessed only on |task_runner_|.
+   std::unique_ptr<HintSessionFactory> hint_session_factory_;
+diff --git a/components/viz/service/main/viz_main_impl.cc b/components/viz/service/main/viz_main_impl.cc
+index 13224dc..0c80026 100644
+--- a/components/viz/service/main/viz_main_impl.cc
++++ b/components/viz/service/main/viz_main_impl.cc
+@@ -137,6 +137,11 @@ VizMainImpl::VizMainImpl(Delegate* delegate,
+       gpu_init_->gpu_extra_info(), std::move(init_params));
+   gpu_service_->SetRequestBeginFrameForGpuServiceCB(base::BindRepeating(
+       &VizMainImpl::RequestBeginFrameForGpuService, base::Unretained(this)));
++  if (viz_compositor_thread_runner_impl_ && gpu_service_->watchdog_thread()) {
++    viz_compositor_thread_runner_impl_->CrashIfCompositorThreadHangs(
++        gpu_thread_task_runner_,
++        gpu_service_->watchdog_thread()->task_runner());
++  }
+   VizDebugger::GetInstance();
+ }
+ 
