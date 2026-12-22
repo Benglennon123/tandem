@@ -40,6 +40,7 @@ pub(super) fn unloaded(tab: TabId, reason: UnloadReason) {
     let reason = match reason {
         UnloadReason::Idle => Reason::Idle,
         UnloadReason::Pressure => Reason::Pressure,
+        UnloadReason::Away => Reason::Away,
         UnloadReason::Profile => return,
     };
     with(|r| r.unloaded(tab, reason, Instant::now()));
@@ -111,9 +112,13 @@ pub(super) fn event() -> Option<Event> {
     }
     let (return_p50_ms, return_p90_ms) = Reloads::percentiles(t.return_ms);
     let (step_miss_p50_ms, _) = Reloads::percentiles(t.step_miss_ms);
-    let [unloads_idle, unloads_pressure] = t.unloads;
-    let [freed_mb_idle, freed_mb_pressure] = t.freed_mb;
-    let [returns_idle, returns_pressure] = t.returns;
+    // Unloading while the human is away is a kind of idle unloading.
+    let [idle, unloads_pressure, away] = t.unloads;
+    let unloads_idle = idle + away;
+    let [idle, freed_mb_pressure, away] = t.freed_mb;
+    let freed_mb_idle = idle + away;
+    let [idle, returns_pressure, away] = t.returns;
+    let returns_idle = idle + away;
     Some(Event::TabReloads(Reloads {
         unloads_idle,
         unloads_pressure,

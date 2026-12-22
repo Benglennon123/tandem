@@ -476,6 +476,14 @@ pub const BENCH_SOON_AFTER_SECS: Flag = flag(
     Unset::Means("120"),
     "apps/tandem-shell/src/chrome/bench_day.rs",
 );
+/// Day-time seconds away before the page in front unloads.
+pub const BENCH_AWAY_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_AWAY_AFTER_SECS",
+    Kind::Hook,
+    "Seconds away from tandem before the tab in front and the tab left last unload. 0 never unloads them.",
+    Unset::Means("1800, or never in a day script"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+);
 /// The least a tab must hold to unload under pressure.
 pub const BENCH_PRESSURE_MIN_MB: Flag = flag(
     "TANDEM_BENCH_PRESSURE_MIN_MB",
@@ -610,6 +618,7 @@ pub const ALL: &[Flag] = &[
     BENCH_UNLOAD_AFTER_SECS,
     BENCH_PRESSURE_AFTER_SECS,
     BENCH_SOON_AFTER_SECS,
+    BENCH_AWAY_AFTER_SECS,
     BENCH_PRESSURE_MIN_MB,
     BENCH_BEHIND,
     MEMORY_SAMPLE_SECS,

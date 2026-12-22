@@ -83,6 +83,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_BENCH_UNLOAD_AFTER_SECS` | Seconds off screen before a tab unloads, for one benchmark variant. 0 never unloads. | The setting | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_PRESSURE_AFTER_SECS` | Seconds off screen before a tab can unload under memory pressure. | 60 | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_SOON_AFTER_SECS` | Seconds off screen before a quiet tab unloads with `TANDEM_ONE_LIVE_PAGE`. | 120 | `apps/tandem-shell/src/chrome/bench_day.rs` |
+| `TANDEM_BENCH_AWAY_AFTER_SECS` | Seconds away from tandem before the tab in front and the tab left last unload. 0 never unloads them. | 1800, or never in a day script | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_PRESSURE_MIN_MB` | Megabytes a tab must hold to unload under memory pressure. | 32 | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_BEHIND` | `1` makes every window transparent and click-through, and orders the first behind other apps. | Windows show | `crates/tandem-ui-mac/src/model/windows.rs` |
 | `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged, in seconds. | 60 | `apps/tandem-shell/src/main.rs` |
