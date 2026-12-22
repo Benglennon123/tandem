@@ -37,3 +37,33 @@ Background runs of a release build on the CEF before these patches, one run each
 The longest stall sat in `mount_active_tab`, where the old page's view leaves the window and Chromium blocks on a message to another process.
 
 No hang kept on the maintainer's Mac since 15 December names this call, out of 77. So it is real but not a common cause of hangs there.
+
+### With the patch
+
+One build with `0023` to `0025`, the patch on and off through `--disable-features=AsyncRootFrameSinkTeardown`, runs alternating, 22 December 2026, load 1.5 to 4 after the first few runs. Ranges are across runs:
+
+| Compositor thread | Patch | Runs | Hangs over 100 ms | Tab switch p50 | Tab switch p95 | New tab p50 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Held 500 ms, freed 300 ms | Off | 3 | 39, up to 503 ms | 166 to 202 ms | 483 to 495 ms | 380 to 428 ms |
+| Held 500 ms, freed 300 ms | On | 3 | 0 | 17 to 21 ms | 23 to 24 ms | 39 to 42 ms |
+| Busy with a WebGL page | Off | 3 | 6, up to 223 ms | 22 to 23 ms | 112 to 246 ms | 38 to 40 ms |
+| Busy with a WebGL page | On | 3 | 0 | 16 to 17 ms | 23 to 29 ms | 31 to 41 ms |
+| Idle | Off | 2 | 0 | 18 to 23 ms | 25 to 26 ms | 36 to 38 ms |
+| Idle | On | 2 | 0 | 18 to 21 ms | 23 to 24 ms | 38 ms |
+
+Splitting and unsplitting a tab waited the same way, up to 506 ms with the thread held, and no longer does. With the GPU idle nothing changes. Each run has 9 to 12 tab switches, so p95 is the slowest one.
+
+These time tandem's own frame, not when the page's picture lands. A held compositor still delays that.
+
+## The hung compositor
+
+`just gpu-hang-check` suspends the GPU process's compositor thread in a background run. With the watchdog Chromium replaced the process after 27.8 s, and a page loaded in the new one. With `--off` the hung process was still there after 45 s. One run each, 22 December 2026.
+
+Chromium's own GPU watchdog did not act, since it watches only the GPU main thread.
+
+## Two crashes worth a later patch
+
+Found while reading the rest of the series and tried on the CEF before these patches. Not taken yet: no patch for them has been built here.
+
+- `share-picker-finishes-once`: a second answer to macOS's share picker ends the whole app. A test library gave the second answer. We have not seen macOS do it to tandem. Pages in tandem are offered `navigator.share`, and Chromium 160 still has it.
+- `mac-soft-navigation-time-origin`: a click stamped before the page began, on a page that then changes its address, crashes the page. We sent such a click through DevTools. Chromium 160 fixes it, so it can wait for that move.
