@@ -1,4 +1,5 @@
-//! Gives every tab in one window a Chromium browser.
+//! Gives every tab in one window a Chromium browser, or a WebKit page for the streaming
+//! sites of [`webkit_tabs`].
 //!
 //! [`CefContent`] implements [`ContentSource`] for one [`BrowserChrome`] window.
 //! All windows share [`Pages`] so a tab dragged to another window keeps its page.
@@ -29,6 +30,7 @@ use tandem_ui_mac::model::{
     WindowKind,
 };
 
+use super::webkit_tabs;
 use crate::control::ControlReporter;
 use crate::{nearby_sign_in, page_tools, passkeys, problems, protected_media};
 
@@ -43,6 +45,8 @@ pub(super) type Pages = Rc<RefCell<HashMap<TabId, EmbeddedBrowser>>>;
 /// context, so Chromium forgets its cookies and cache.
 pub(super) struct PrivateSession {
     context: PrivateContext,
+    /// WebKit's half, made when the first streaming site opens.
+    webkit: std::cell::OnceCell<tandem_webkit::Store>,
 }
 
 impl PrivateSession {
@@ -52,10 +56,20 @@ impl PrivateSession {
             return Some(live);
         }
         let context = PrivateContext::new()?;
-        let session = Rc::new(Self { context });
+        let session = Rc::new(Self {
+            context,
+            webkit: std::cell::OnceCell::new(),
+        });
         tracing::info!("private browsing started");
         *slot.borrow_mut() = Rc::downgrade(&session);
         Some(session)
+    }
+
+    /// WebKit's store for this session, in memory.
+    pub(super) fn webkit(&self, mtm: MainThreadMarker) -> tandem_webkit::Store {
+        self.webkit
+            .get_or_init(|| tandem_webkit::Store::in_memory(mtm))
+            .clone()
     }
 }
 
@@ -89,6 +103,7 @@ impl CefContent {
     /// Closes a tab's browser and lets go of everything that served it.
     fn drop_page(&self, tab: TabId) {
         super::set_aside::forget(tab);
+        webkit_tabs::close(tab);
         self.detach_page(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);
@@ -117,17 +132,22 @@ impl CefContent {
     /// Lets go of everything that served a tab's page, but not its browser.
     fn detach_page(&self, tab: TabId) {
         lock(&self.shown).remove(&tab);
-        crate::veils::detach(tab);
-        crate::picture_book::detach(tab);
-        crate::ghost_history::detach(tab);
-        page_tools::detach(tab);
-        problems::detach(tab);
-        protected_media::detach(tab);
-        crate::passwords::detach(tab);
-        nearby_sign_in::detach(tab);
-        crate::tailor_review::detach(tab);
-        passkeys::untrack(tab);
+        detach_services(tab);
     }
+}
+
+/// Lets go of everything that served a tab's page.
+fn detach_services(tab: TabId) {
+    crate::veils::detach(tab);
+    crate::picture_book::detach(tab);
+    crate::ghost_history::detach(tab);
+    page_tools::detach(tab);
+    problems::detach(tab);
+    protected_media::detach(tab);
+    crate::passwords::detach(tab);
+    nearby_sign_in::detach(tab);
+    crate::tailor_review::detach(tab);
+    passkeys::untrack(tab);
 }
 
 /// Locks a set that only the main thread touches, so poisoning cannot matter.
@@ -239,6 +259,10 @@ fn events_for(tab: TabId) -> PageEvents {
                     post_to_ui(move || crate::tailor_menu::show(tab));
                 }
                 PageEvent::LoadStarted { url } => {
+                    if webkit_tabs::moves_there(chrome, tab, &url) {
+                        post_to_ui(move || problems::start_over(tab, &url));
+                        return;
+                    }
                     super::reloads::committed(tab);
                     // A page loading ahead starts blank: only its real page counts.
                     if !url.is_empty() && url != "about:blank" {
@@ -322,7 +346,9 @@ fn update_of(report: DownloadReport) -> DownloadUpdate {
     }
 }
 
-/// What it takes to give one tab a browser, kept so a hung tab can start over.
+/// What it takes to give one tab a page, kept so a hung tab can start over, or move to
+/// the other engine.
+#[derive(Clone)]
 struct PageStart {
     pages: Pages,
     view: Retained<NSView>,
@@ -335,8 +361,18 @@ struct PageStart {
 }
 
 impl PageStart {
-    /// Makes the tab's browser, loading `url`. Returns false if CEF refused.
-    fn start(&self, url: &str) -> bool {
+    /// Makes the tab's page, loading `url`, in WebKit or Chromium. Returns false if
+    /// the engine refused.
+    fn start(&self, url: &str, webkit: bool) -> bool {
+        if webkit {
+            return webkit_tabs::start(
+                self.tab,
+                &self.view,
+                url,
+                self.private.as_deref(),
+                self.profile,
+            );
+        }
         let context = self.private.as_ref().map(|p| &p.context);
         // Light in every appearance: a page with no background of its own is light.
         let background = tandem_ui_mac::model::page::CANVAS_ARGB;
@@ -392,7 +428,11 @@ impl PageStart {
         // Pinned tabs and Essentials are start points. Asked at each click, so a tab
         // pinned or unpinned later answers for what it is then.
         page.keep_start_page(Arc::new(move |url: &str| {
-            super::with_tab(id, |chrome| chrome.opens_link_in_new_tab(id, url)).unwrap_or(false)
+            super::with_tab(id, |chrome| {
+                // A streaming site opens beside this page, which keeps its history.
+                chrome.opens_link_in_new_tab(id, url) || webkit_tabs::moves_there(chrome, id, url)
+            })
+            .unwrap_or(false)
         }));
         // Private windows keep no picture of their pages.
         if self.private.is_none() {
@@ -412,18 +452,60 @@ impl PageStart {
         self.pages.borrow_mut().insert(id, page);
     }
 
-    /// Replaces the tab's browser with a new one loading `url`. The old browser
-    /// closes, and with it the renderer it was stuck on. History starts over.
+    /// Attaches what serves the tab's page beside its engine.
+    fn serve(&self, webkit: bool) {
+        if !webkit {
+            page_tools::attach(self.tab, &self.view, self.view.mtm());
+        }
+        let again = self.clone();
+        problems::attach(
+            self.tab,
+            &self.view,
+            Rc::new(move |url: &str| again.restart(url)),
+        );
+    }
+
+    /// Replaces the tab's page with a new one loading `url`, in the engine that suits
+    /// it. The old page closes, and with it the process it was stuck on. History
+    /// starts over.
     fn restart(&self, url: &str) {
+        let (webkit, muted) = super::with_tab(self.tab, |chrome| {
+            let muted = chrome
+                .browser()
+                .and_then(|b| b.tab(self.tab).map(|tab| tab.audio.muted));
+            (
+                webkit_tabs::moves_there(chrome, self.tab, url),
+                muted.unwrap_or(false),
+            )
+        })
+        .unwrap_or_default();
+        let was_webkit = webkit_tabs::close(self.tab);
         let old = self.pages.borrow_mut().remove(&self.tab);
         if let Some(old) = old {
             old.discard();
         }
-        if !self.start(url) {
+        let moved = webkit || was_webkit;
+        if moved {
+            detach_services(self.tab);
+        }
+        if !self.start(url, webkit) {
             return;
         }
-        // The human just clicked in this tab, so it is on screen.
-        if let Some(page) = self.pages.borrow().get(&self.tab) {
+        // Before the page shows, so a muted tab stays silent.
+        if webkit {
+            webkit_tabs::with(self.tab, |page| page.set_muted(muted));
+        } else if let Some(page) = self.pages.borrow().get(&self.tab) {
+            page.with_live(move |live| live.set_audio_muted(muted));
+        }
+        if moved {
+            self.serve(webkit);
+        }
+        if !lock(&self.shown).contains(&self.tab) {
+            return;
+        }
+        if webkit {
+            webkit_tabs::shown(self.tab);
+        } else if let Some(page) = self.pages.borrow().get(&self.tab) {
             page.with_live(|live| {
                 live.set_hidden(false);
                 live.focus();
@@ -458,15 +540,20 @@ impl ContentSource for CefContent {
         };
         if let Some(kept) = super::set_aside::take(tab.id) {
             // Before the page resumes: its tools arrive during the resume.
-            page_tools::attach(tab.id, &view, mtm);
+            start.serve(false);
             start.resume(kept, url_of(tab));
             let shown = lock(&self.shown).contains(&tab.id);
             crate::picture_book::shown(tab.id, shown);
             crate::ghost_history::shown(tab.id, shown);
             // Chromium puts the page back where it was itself.
             drop(crate::places::take(tab.id));
-            problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
-        } else if start.start(url_of(tab)) {
+        } else if webkit_tabs::takes(tab) {
+            if start.start(url_of(tab), true) {
+                // Unlike a Chromium tab, it comes back from an unload as a new page.
+                self.set_muted(tab.id, tab.audio.muted);
+                start.serve(true);
+            }
+        } else if start.start(url_of(tab), false) {
             let shown = lock(&self.shown).contains(&tab.id);
             crate::picture_book::shown(tab.id, shown);
             crate::ghost_history::shown(tab.id, shown);
@@ -474,8 +561,7 @@ impl ContentSource for CefContent {
             if let Some(place) = crate::places::take(tab.id) {
                 self.with_page(tab.id, move |page| page.return_to(place));
             }
-            page_tools::attach(tab.id, &view, mtm);
-            problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
+            start.serve(false);
         }
         view
     }
@@ -541,6 +627,10 @@ impl ContentSource for CefContent {
         profile: Option<SessionId>,
         mtm: MainThreadMarker,
     ) -> Retained<NSView> {
+        // A WebKit page loads when it is first shown, so it never plays ahead.
+        if webkit_tabs::takes(tab) {
+            return self.view_for_tab(tab, profile, mtm);
+        }
         // A tab that kept its browser loads its own entry again, history and all.
         if super::set_aside::holds(tab.id) {
             if !self.kind.is_private() {
@@ -580,12 +670,23 @@ impl ContentSource for CefContent {
 
     fn navigate(&mut self, tab: &Tab) {
         let url = url_of(tab).to_owned();
+        let (id, webkit) = (tab.id, webkit_tabs::takes(tab));
+        if webkit != webkit_tabs::holds(id) {
+            // The other engine's page. Posted: choosing it asks the chrome about the tab.
+            post_to_ui(move || problems::start_over(id, &url));
+            return;
+        }
+        if webkit {
+            webkit_tabs::load(id, &url);
+            return;
+        }
         // Covered now, in the frame of the input, not when the page event comes.
         crate::veils::navigating(tab.id, &url);
         self.with_page(tab.id, move |page| page.load(&url));
     }
 
     fn tab_closed(&mut self, tab: TabId) {
+        webkit_tabs::forget(tab);
         crate::places::forget(tab);
         crate::last_frames::forget(tab);
         crate::picture_book::forget_tab(tab);
@@ -607,6 +708,9 @@ impl ContentSource for CefContent {
         }
         // Private windows close their browsers, so nothing outlives the session.
         let keep = reason != UnloadReason::Profile && !self.kind.is_private();
+        if keep {
+            webkit_tabs::save(tab);
+        }
         if keep && self.set_page_aside(tab) {
             return;
         }
@@ -620,6 +724,9 @@ impl ContentSource for CefContent {
             super::served::shown(tab);
         }
         lock(&self.shown).insert(tab);
+        if webkit_tabs::shown(tab) {
+            return;
+        }
         crate::picture_book::shown(tab, true);
         crate::ghost_history::shown(tab, true);
         // TANDEM_LIVE_TAB_FRAME: cover a loaded tab with its last frame until it
@@ -684,14 +791,16 @@ impl ContentSource for CefContent {
     }
 
     fn ask_page_color(&mut self, tab: TabId, point: PagePoint) {
-        self.with_page(tab, move |page| {
-            let point = EdgePoint {
-                x: point.x,
-                y: point.y,
-                height: point.height,
-            };
-            page.ask_edge_color(point, tandem_ui_mac::model::page::CANVAS_ARGB);
-        });
+        let point = EdgePoint {
+            x: point.x,
+            y: point.y,
+            height: point.height,
+        };
+        let canvas = tandem_ui_mac::model::page::CANVAS_ARGB;
+        if webkit_tabs::ask_page_color(tab, point, canvas) {
+            return;
+        }
+        self.with_page(tab, move |page| page.ask_edge_color(point, canvas));
     }
 
     fn page_input(&mut self, tab: TabId) {
@@ -710,6 +819,9 @@ impl ContentSource for CefContent {
             forward,
             find_next,
         } = request.clone();
+        if webkit_tabs::with(tab, |page| page.find(&query, forward)) {
+            return;
+        }
         self.with_page(tab, move |page| page.find(&query, forward, find_next));
     }
 
@@ -718,10 +830,12 @@ impl ContentSource for CefContent {
     }
 
     fn set_muted(&mut self, tab: TabId, muted: bool) {
+        webkit_tabs::with(tab, |page| page.set_muted(muted));
         self.with_page(tab, move |page| page.set_audio_muted(muted));
     }
 
     fn exit_fullscreen(&mut self, tab: TabId) {
+        webkit_tabs::with(tab, tandem_webkit::WebPage::exit_fullscreen);
         self.with_page(tab, LiveBrowser::exit_fullscreen);
     }
 
@@ -754,6 +868,9 @@ impl ContentSource for CefContent {
     }
 
     fn page_command(&mut self, tab: TabId, command: Command) {
+        if webkit_tabs::command(tab, command) {
+            return;
+        }
         if !self.pages.borrow().contains_key(&tab) {
             return;
         }
@@ -810,6 +927,10 @@ impl ContentSource for CefContent {
     }
 
     fn site_blocking(&self, tab: &Tab) -> Option<bool> {
+        // Nothing is blocked in WebKit, so there is nothing to turn on or off.
+        if webkit_tabs::takes(tab) || webkit_tabs::holds(tab.id) {
+            return None;
+        }
         crate::blocking::site_blocking(&tab.url, self.private.is_some())
     }
 
