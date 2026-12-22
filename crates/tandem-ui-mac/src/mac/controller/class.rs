@@ -101,8 +101,16 @@ define_class!(
 
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _notification: &NSNotification) {
-            self.with_state(|s| s.request(super::super::windows::WindowRequest::Focused));
+            self.with_state(|s| {
+                s.back_in_sight();
+                s.request(super::super::windows::WindowRequest::Focused);
+            });
             self.flush_requests();
+        }
+
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn window_did_change_occlusion_state(&self, _notification: &NSNotification) {
+            self.with_state(State::sight_changed);
         }
 
         #[unsafe(method(windowWillClose:))]

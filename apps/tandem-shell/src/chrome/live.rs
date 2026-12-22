@@ -47,9 +47,10 @@ pub(super) fn check(windows: &BrowserWindows) {
 }
 
 /// Logs memory around an unload, so the human can see what idle tabs cost.
-/// `unloaded` counts tabs that unloaded idle, then under pressure.
-pub(super) fn after_unload(unloaded: [usize; 2]) {
-    if unloaded == [0, 0] {
+/// `squeezed` counts the tabs that unloaded under pressure.
+pub(super) fn after_unload(unloaded: tandem_ui_mac::model::Unloaded, squeezed: usize) {
+    let unloaded = [unloaded.idle, squeezed, unloaded.away];
+    if unloaded.iter().all(|n| *n == 0) {
         return;
     }
     if let Err(error) = tandem_memory::log_unload(unloaded, tandem_memory::UNLOAD_SETTLE) {
