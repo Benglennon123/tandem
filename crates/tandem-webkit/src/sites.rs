@@ -2,24 +2,13 @@
 
 use url::Url;
 
-/// Hosts whose players need protected media.
+/// Hosts whose players need protected media. A service joins once a human has signed in
+/// and played something on it here.
 ///
 /// Only the hosts that play, never a service's sign-in host. Other sites sign people
 /// in through `accounts.spotify.com`, and moving that page to another engine would
 /// break their sign-in halfway.
-const PLAYERS: [&str; 11] = [
-    "open.spotify.com",
-    "netflix.com",
-    "www.netflix.com",
-    "disneyplus.com",
-    "www.disneyplus.com",
-    "primevideo.com",
-    "www.primevideo.com",
-    "play.hbomax.com",
-    "play.max.com",
-    "music.apple.com",
-    "tv.apple.com",
-];
+const PLAYERS: [&str; 1] = ["open.spotify.com"];
 
 /// Hosts that sign people in to other sites.
 const SIGN_IN: [&str; 7] = [
@@ -50,22 +39,14 @@ pub(crate) fn is_of_service(url: &Url) -> bool {
     let Some(site) = site(url) else {
         return false;
     };
-    // Apple's services share apple.com with everything else Apple does.
-    if site == "apple.com" {
-        return is_player(url);
-    }
     PLAYERS
         .iter()
         .any(|host| *host == site || host.ends_with(&format!(".{site}")))
 }
 
-/// True for a page that signs people in to other sites. Prime Video signs in on
-/// Amazon's own sites, under `/ap/`.
+/// True for a page that signs people in to other sites.
 pub(crate) fn signs_in(url: &Url) -> bool {
-    let Some(host) = url.host_str() else {
-        return false;
-    };
-    SIGN_IN.contains(&host) || (host.starts_with("www.amazon.") && url.path().starts_with("/ap/"))
+    url.host_str().is_some_and(|host| SIGN_IN.contains(&host))
 }
 
 /// True when both pages belong to one site, such as `open.` and `www.spotify.com`.
@@ -86,9 +67,7 @@ mod tests {
         for url in [
             "https://open.spotify.com/",
             "https://open.spotify.com/track/1?si=2",
-            "https://netflix.com/browse",
-            "https://WWW.NETFLIX.COM/watch/1",
-            "https://music.apple.com/gb/new",
+            "https://OPEN.SPOTIFY.COM/album/1",
         ] {
             assert!(is_streaming(url), "{url}");
         }
@@ -104,9 +83,9 @@ mod tests {
             "https://accounts.spotify.com/authorize?client_id=1",
             "https://www.spotify.com/account",
             "https://open.spotify.com.evil.test/",
-            "https://notnetflix.com/",
-            "https://help.netflix.com/",
-            "https://www.apple.com/",
+            "https://notopen.spotify.com/",
+            "https://www.netflix.com/browse",
+            "https://tv.apple.com/",
             "https://example.com/?u=https://open.spotify.com/",
             "https://user@example.com/open.spotify.com",
         ] {
@@ -118,9 +97,8 @@ mod tests {
     fn a_service_includes_its_sign_in_pages() {
         let of = |u: &str| is_of_service(&Url::parse(u).unwrap());
         assert!(of("https://accounts.spotify.com/login"));
-        assert!(of("https://help.netflix.com/"));
-        assert!(of("https://tv.apple.com/"));
-        assert!(!of("https://www.apple.com/"));
+        assert!(of("https://www.spotify.com/account"));
+        assert!(!of("https://notspotify.com/"));
         assert!(!of("https://com/"));
         assert!(!of("https://example.com/"));
     }

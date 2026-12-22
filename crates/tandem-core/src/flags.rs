@@ -254,7 +254,7 @@ pub const LIVE_TAB_FRAME: Flag = flag(
 pub const STREAMING_IN_WEBKIT: Flag = flag(
     "TANDEM_STREAMING_IN_WEBKIT",
     Kind::Product,
-    "A short list of streaming sites, such as Spotify and Netflix, opens in WebKit, which plays protected media through FairPlay. Needs macOS 14. Agents can't drive those tabs, and nothing is blocked in them.",
+    "Spotify's web player opens in WebKit, which plays protected media through FairPlay. Needs macOS 14. Agents can't drive those tabs, and nothing is blocked in them.",
     Unset::Off,
     "apps/tandem-shell/src/chrome/webkit_tabs.rs",
 );

@@ -109,10 +109,6 @@ mod tests {
     #[test]
     fn a_link_off_the_service_opens_a_tab() {
         assert_eq!(click(PLAYER, "https://example.com/"), Move::NewTab);
-        assert_eq!(
-            click("https://www.netflix.com/browse", "https://example.com/"),
-            Move::NewTab
-        );
     }
 
     #[test]
@@ -127,13 +123,6 @@ mod tests {
             Move::Stay
         );
         assert_eq!(click(login, "https://appleid.apple.com/auth"), Move::Stay);
-        assert_eq!(
-            click(
-                "https://www.primevideo.com/",
-                "https://www.amazon.co.uk/ap/signin"
-            ),
-            Move::Stay
-        );
     }
 
     #[test]

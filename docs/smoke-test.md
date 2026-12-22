@@ -181,14 +181,13 @@ These need tandem set as the default browser.
 
 ## Streaming in WebKit
 
-Only with the flag: `open --env TANDEM_STREAMING_IN_WEBKIT=1 tandem-shell.app`. Needs macOS 14 and your own accounts.
+Only with the flag: `open --env TANDEM_STREAMING_IN_WEBKIT=1 tandem-shell.app`. Needs macOS 14 and your own Spotify account.
 
 1. **Spotify.** Open `https://open.spotify.com` and sign in, with Google or Apple if you use one. Correct: any sign-in window closes itself and you are signed in. Play a full song. Correct: sound to the end, then the next song starts. The tab shows its speaker. Mute and unmute it from the sidebar. Switch tabs: the music goes on.
-2. **Netflix.** Open `https://www.netflix.com`, sign in and play a title for five minutes. Correct: picture and sound stay together. Go full screen and back with Esc: the video goes on, and the sidebar and traffic lights are back.
-3. **Moving about.** Back, forward and reload work. Click a link off the service: it opens a new tab. Type `https://example.com` in the Spotify tab: it loads there. Type the Spotify address again: you are still signed in.
-4. **Coming back.** Unload the tab from its row's menu and open it: the same page returns. Quit and relaunch: still signed in.
-5. **Kept apart.** In another space, and in a private window, the site asks you to sign in. Close the private windows and open a new one: signed out again.
-6. **Agents.** Ask an agent to list your tabs: the streaming tab is not among them.
+2. **Moving about.** Back, forward and reload work. Click a link off the service: it opens a new tab. Type `https://example.com` in the Spotify tab: it loads there. Type the Spotify address again: you are still signed in.
+3. **Coming back.** Unload the tab from its row's menu and open it: the same page returns. Quit and relaunch: still signed in.
+4. **Kept apart.** In another space, and in a private window, the site asks you to sign in. Close the private windows and open a new one: signed out again.
+5. **Agents.** Ask an agent to list your tabs: the streaming tab is not among them.
 
 ## After
 
