@@ -188,6 +188,15 @@ fn respond(root: &Path, mut stream: TcpStream) -> std::io::Result<()> {
             b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         );
     }
+    if let Some(picture) = crate::pictures::requested(path) {
+        // Storable, as pictures on real pages are.
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: image/bmp\r\nContent-Length: {}\r\nCache-Control: max-age=3600\r\nConnection: close\r\n\r\n",
+            picture.len()
+        );
+        stream.write_all(head.as_bytes())?;
+        return stream.write_all(&picture);
+    }
     match resolve(root, path).and_then(|file| Some((std::fs::read(&file).ok()?, file))) {
         Some((body, file)) => {
             let cache = if CACHEABLE.load(std::sync::atomic::Ordering::Relaxed) {

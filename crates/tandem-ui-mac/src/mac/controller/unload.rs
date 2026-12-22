@@ -9,8 +9,8 @@
 //! whose pages hold the most memory first. With `TANDEM_ONE_LIVE_PAGE`, quiet
 //! hidden tabs unload soon, see [`crate::model::IdleTabs::due_soon`].
 //!
-//! With `TANDEM_AWAY_UNLOAD_MINUTES`, the tabs on screen unload once nobody has
-//! seen the window for that long. Such a tab stays active and its old view stays
+//! The tabs on screen unload once nobody has seen the window for
+//! [`crate::model::unload::AWAY_AFTER`]. Such a tab stays active and its old view stays
 //! mounted, showing its last frame, but it holds no page. [`State::back_in_sight`]
 //! mounts it anew when the window can be seen again.
 
@@ -25,7 +25,7 @@ use super::*;
 impl State {
     /// Sets when idle tabs unload, and unloads any already due.
     pub(crate) fn set_unload_policy(&mut self, policy: UnloadPolicy) {
-        tracing::info!(after = ?policy.after, "idle tab unloading");
+        tracing::info!(after = ?policy.after, away = ?policy.away, "idle tab unloading");
         self.idle.set_policy(policy);
         self.unload_off_screen();
     }

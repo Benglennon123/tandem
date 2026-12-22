@@ -19,8 +19,8 @@
 //! usual time when it is pinned or an Essential, or when the window says it must
 //! stay live: a call, unsent input, or no picture to show on return.
 //!
-//! With `TANDEM_AWAY_UNLOAD_MINUTES`, the page in front unloads too, once the human
-//! has been away for that long. Every other rule spares it, and the tab left last
+//! The page in front unloads too, once the human has been away for
+//! [`AWAY_AFTER`]. Every other rule spares it, and the tab left last
 //! waits for its own time. [`IdleTabs::look`] hears whether tandem is the active
 //! app and whether the window can be seen. Hidden tabs wait for the app to be
 //! inactive, see [`IdleTabs::due_away`]. The tabs on screen also wait for the
@@ -51,6 +51,10 @@ pub const PRESSURE_MIN_BYTES: u64 = 32 << 20;
 /// enough for a quick look at another tab and back, short enough that a tab left
 /// for a while holds no renderer.
 pub const SOON_AFTER: Duration = Duration::from_secs(120);
+
+/// How long the human is away from tandem before the page in front unloads. In real
+/// use most time away is in stretches of many hours, so a shorter wait saves little.
+pub const AWAY_AFTER: Duration = Duration::from_secs(30 * 60);
 
 /// When tabs unload. `None` keeps every tab loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

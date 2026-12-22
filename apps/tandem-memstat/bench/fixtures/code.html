@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; color: #1f2328; }
+  header { padding: 12px 24px; background: #f6f8fa; border-bottom: 1px solid #d1d9e0; }
+  .page { display: flex; }
+  nav { width: 280px; border-right: 1px solid #d1d9e0; padding: 8px; }
+  nav div { padding: 3px 8px; white-space: nowrap; overflow: hidden; }
+  main { flex: 1; min-width: 0; padding: 16px 24px; }
+  .file { border: 1px solid #d1d9e0; border-radius: 6px; margin-bottom: 16px; }
+  .file h3 { font-size: 13px; margin: 0; padding: 8px 12px; background: #f6f8fa; }
+  table { border-collapse: collapse; font: 12px ui-monospace, monospace; width: 100%; }
+  td { padding: 1px 10px; white-space: pre; }
+  td.n { color: #59636e; text-align: right; width: 40px; user-select: none; }
+  tr.add { background: #dafbe1; }
+  tr.del { background: #ffebe9; }
+  .k { color: #cf222e; } .s { color: #0a3069; } .f { color: #8250df; } .c { color: #59636e; }
+  .comment { display: flex; gap: 12px; margin: 16px 0; }
+  .comment img { border-radius: 50%; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<header><b>tandem-fixtures / bench</b> &nbsp; Code &nbsp; Issues &nbsp; Pull requests</header>
+<div class="page"><nav id="tree"></nav><main id="main"></main></div>
+<script>
+  // Like a pull request on a code host: a file tree, highlighted diffs with a span
+  // per token, comments with small avatars, and the page's own data kept as script
+  // objects. Quiet once loaded, as such a page is when it is left open.
+  const rand = seeded(9);
+  const main = document.getElementById('main');
+  const files = Array.from({ length: 900 }, (_, i) => `src/${words(rand, 1)}/${words(rand, 1)}_${i}.rs`);
+  document.getElementById('tree').innerHTML = files.map((f) => `<div>${f}</div>`).join('');
+
+  const KINDS = ['k', 's', 'f', 'c', ''];
+  function line() {
+    const tokens = [];
+    for (let i = 0; i < 3 + Math.floor(rand() * 7); i++) {
+      tokens.push({ kind: KINDS[Math.floor(rand() * KINDS.length)], text: words(rand, 1) });
+    }
+    const change = rand();
+    return { tokens, change: change < 0.15 ? 'add' : change < 0.25 ? 'del' : '' };
+  }
+
+  // The data behind the page, which a real one keeps for as long as it is open.
+  const model = files.map((name) => ({ name, lines: Array.from({ length: 90 }, line) }));
+  window.model = model;
+
+  function comment() {
+    const box = document.createElement('div');
+    box.className = 'comment';
+    box.appendChild(pictureImage(rand, 40, 40));
+    const text = document.createElement('p');
+    text.textContent = paragraph(rand, 3);
+    box.appendChild(text);
+    return box;
+  }
+
+  for (const file of model.slice(0, 30)) {
+    const box = document.createElement('div');
+    box.className = 'file';
+    box.innerHTML = `<h3>${file.name}</h3><table>${file.lines.map((l, n) =>
+      `<tr class="${l.change}"><td class="n">${n + 1}</td><td>${l.tokens.map((t) =>
+        `<span class="${t.kind}">${t.text}</span>`).join(' ')}</td></tr>`).join('')}</table>`;
+    main.appendChild(box);
+    main.appendChild(comment());
+  }
+</script>
+</body>
+</html>

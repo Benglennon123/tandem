@@ -56,7 +56,7 @@ Ranked by what each could give back in everyday use. Estimates, from the gaps ab
 
 ### 1. Browser process, 70 to 110 MB
 
-149 MB quiet against 77 MB in the bench once front relief runs. Relief has been on since 0.2.5, yet everyday readings stay at 150 to 195 MB. Either relief does not fire in real use, or the everyday profile holds what fixtures do not: history, passwords, extensions, icons and the session.
+149 MB quiet against 77 MB in the bench once front relief runs. Relief has been on since 0.2.5, yet everyday readings stay at 150 to 195 MB. Relief does fire in real use. It frees only blobs, which the fixtures make and real pages mostly do not. See [what a relief frees](../performance.md#what-a-relief-frees-december-21-2026).
 
 Each relief, front or background, now leaves a note in the memory history with the browser's and the total size just before and 5 s after. `just mem-history` prints their medians under "cache reliefs".
 
@@ -68,7 +68,7 @@ What we found on December 15 2026, 1 run per variant, the shipped 0.2.5 app in t
 | Lived-in, without the session | 96 MB | 90 MB |
 | Only the everyday Chromium folder | 95 MB | 88 MB |
 
-- Relief frees about 5 MB of the browser process. In the everyday history the browser almost never drops between minutes: one drop of 20 MB or more in about 5,200 minutes, December 12 to 15. Whether or not relief fires there, it cannot close a 70 MB gap.
+- Relief freed about 5 MB of the browser process here. In the everyday history the browser almost never drops between minutes: one drop of 20 MB or more in about 5,200 minutes, December 12 to 15. Whether or not relief fires there, it cannot close a 70 MB gap.
 - The lived-in profile adds about 35 MB, all of it in PartitionAlloc (`vmmap` region "App-Specific Tag 14"). Chromium's malloc shim sends Rust allocations there too, so `vmmap` cannot tell them apart. The bisect can: the everyday Chromium folder on its own adds 33 MB, and tandem's own files (history, icons, site rules, extensions) about 2 MB.
 - That folder holds 235 MB of service worker data, 41 MB of shared dictionaries, 41 MB of blob storage, 35 MB of IndexedDB, a 106 KB `Preferences` and Chromium's own `History`, next to tandem's. Which of them the browser process keeps in memory is not yet known.
 - The rest of the everyday gap, about 55 MB over the lived-in run's 90 MB, is the session and the pages people use.
@@ -121,7 +121,50 @@ A walk through 30 real sites in one tab, 15 s each, reproduces that growth. Foot
 - tandem's Rust heap grew by about 1 MB over the walk. It peaked once at 22 MB, a transient of about 15 MB at the same point in both runs. A transient that size can leave the free but committed pages above.
 - The dump names nothing else in the browser process: sqlite holds under 1 MB. The CEF build has no heap profiler (`--memlog`), so the rest cannot be attributed without one.
 
-Next: backport `CRLSetCompactSerials` as a CEF patch on the next CEF build night and measure it. Build CEF once with the heap profiler to attribute the 25 MB of live objects a walk adds. Find the 15 MB Rust transient, by logging the largest single allocation from a counting allocator.
+#### The compact CRLSet and the site walk, named, December 21 2026
+
+CEF patch 0021 backports `CRLSetCompactSerials`, turned on. One release bundle, fresh profile, the everyday CRLSet component copied in, component downloads blocked, one data: page, 150 s in, alternating:
+
+| CRLSet storage | Browser process, 3 runs | Mean |
+| --- | --- | --- |
+| Old form, `--disable-features=CRLSetCompactSerials` | 90, 89, 90 MB | 90 MB |
+| Compact form | 73, 73, 76 MB | 74 MB |
+
+- About 16 MB back, 18% of the quiet browser process.
+- Revocation is unchanged. Chromium's CRLSet tests pass in both forms. A one-off test read the real component by itself, 457 issuers and 477,467 serials, and asked the compact form about each: every one is revoked. The same serial with one bit changed got the right answer every time. 1 in 200 were also asked of the old form, with the same answers.
+
+CEF 158 does have a heap profiler, so no diagnostic build was needed. `--memlog` is gone from Chromium, but `--enable-features=HeapProfilerReporting:stable-probability/1.0/nonstable-probability/1.0/browser-sampling-rate-bytes/32768` starts the sampling one, and `Memory.getBrowserSamplingProfile` on any tab's DevTools returns its stacks. The unstripped framework in `symbols/` names them.
+
+The walk through 30 real sites in one tab, 15 s each, three laps, compact CRLSet loaded from the start, one run:
+
+| When | Browser | Live heap, sampled | PartitionAlloc, dirty |
+| --- | --- | --- | --- |
+| Start | 80 MB | 42 MB | 60 MB |
+| Lap 1 | 107 MB | 54 MB | 85 MB |
+| Lap 2 | 111 MB | 54 MB | |
+| Lap 3 | 112 MB | 54 MB | 87 MB |
+
+- The growth is warm-up, not a leak per page. Live heap adds 12 MB on the first lap and nothing on the next 60 pages.
+- No owner is large. Of the first lap's 12 MB: Safety Tips, crowd deny and file type lists read from disk about 1.4 MB, ad blocking's compiled filters 1.3, storage and service workers 1.3, network state 1.2, IPC pipes 1.1, text to speech voices 0.9, histograms 0.7, autofill's patterns 0.5, graphics 0.5, certificates 0.5. Sampled every 32 KB on average, so a figure under 0.5 MB is rough.
+- Most of the rest is allocator overhead. The process grew 32 MB for 12 MB of live heap, and PartitionAlloc held 87 MB dirty for 54 MB live. Freed pages still committed and size class slack are the likely parts. They were not split.
+- The earlier walk's fresh profile started before the CRLSet had downloaded, so part of its 25 MB of new live objects was probably the CRLSet itself.
+
+The same 30 sites in new tabs, five open at a time and then closed, four laps, one run on December 22 2026. Each figure is with one tab left, 60 s after the last close:
+
+| When | Browser | Live heap, sampled |
+| --- | --- | --- |
+| Start | 84 MB | 45.9 MB |
+| Lap 1 | 113 MB | 53.8 MB |
+| Lap 2 | 112 MB | 54.4 MB |
+| Lap 3 | 113 MB | 54.9 MB |
+| Lap 4 | 113 MB | 55.9 MB |
+
+- Closed tabs give their memory back. With five tabs open the browser read 116 to 120 MB, and 3 to 7 MB of that went on closing them.
+- Live heap still rose 2.1 MB over the last 90 tabs, while the footprint stayed level. The two parts big enough to name are LevelDB's block cache, 0.7 MB, and ad blocking filters compiled on first use, 0.4 MB. The rest is in pieces of 0.2 MB or less, too small for this sampling to name.
+- On the first lap the clear owners are script code cache entries on their way to disk, about 1.1 MB, and ad blocking filters, about 1.0 MB.
+- What makes the everyday browser process grow over days is still unknown. Both walks lasted under half an hour, on fresh profiles, with the same 30 sites and no sign-ins. If the slow rise is real and steady, it is about 2 MB per 90 tabs. One run can't tell that from caches still filling.
+
+The Rust transient: the favicon finder is the likely cause. `IconLinkVisitor` (`embed/favicon_fetch.rs`) takes the whole HTML of a page that reported no icon yet as one string, and `favicon::candidates` lowercases a second copy to look for `<link>`. A counting allocator that logs every allocation over 1 MB saw only two sources in a walk: this one, up to 2 x 1.5 MB on the largest page, and 1 MB buffers in the memory report. The 15 MB peak did not come back in this run. It would take a page of about 7 MB of HTML. Searching without the second copy would halve it.
 
 ### 2. The extra renderer, about 40 MB on average
 
@@ -177,7 +220,7 @@ Next: follow the GPU process after a video tab unloads, and see whether a relief
 
 This is the part people choose. Everyday renderer medians: 147 MB for a code host, 268 MB for search, about 420 MB for a chat app and 465 MB for a video site. Relief barely moves a renderer, and only unloading frees its script heap and DOM. Any win here is per site, from blocking, video release and decode limits.
 
-While the human is away, the page in front need not stay loaded. `TANDEM_AWAY_UNLOAD_MINUTES` unloads it, off by default. A replay of real use puts the saving near 126 MB off the mean total at 30 minutes, at most. See [unloading the page in front while away](../performance.md#unloading-the-page-in-front-while-away-december-22-2026).
+While the human is away, the page in front need not stay loaded. It unloads after 30 minutes away. A replay of real use puts the saving near 126 MB off the mean total at 30 minutes, at most. See [unloading the page in front while away](../performance.md#unloading-the-page-in-front-while-away-december-22-2026).
 
 ## Working target
 

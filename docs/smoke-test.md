@@ -122,7 +122,7 @@ Run the parts on this Mac with `scripts/release/release-check.py`, `scripts/chec
 
 16e2. **Links prerendered on hover.** On `https://en.wikipedia.org/wiki/Web_browser`, rest the pointer on an article link for a moment, then click it. Correct: the article shows at once, and the address bar, title, icon, lock and back button are the article's. Rest on another link and move away without clicking. Correct: the address bar and title never show the link's page. Press on a link, drag off and let go: the tab stays. On `https://developer.mozilla.org/en-US/docs/Web`, rest on a link and click: it shows at once. In the pinned Wikipedia tab from 16d, rest on an article link and click: it still opens as a new tab.
 16e3. **Sidebar rows loaded on hover.** Pin a site, open another tab, then pick Unload tab from the pinned row's menu. Rest the pointer on that row for a moment, then click it. Correct: the live page shows at once, not its last frame first. Unload it again, rest on it and move away without clicking: nothing changes on screen. Do the same with an Essential. Open the Closed panel, rest on a row, then click it: the tab comes back.
-16e4. **Unload while away.** Off by default. Launch with `open --env TANDEM_AWAY_UNLOAD_MINUTES=1 tandem-shell.app`. Open an article, follow a link, scroll down, then cover the whole window with another app for four minutes. Uncover it. Correct: the page is there at once at the same place, with no white flash, and takes clicks and keys a moment later. Back and Forward work. Repeat with the window partly visible beside the other app: the page never changes. Repeat with a half-written form, with music playing and with DevTools open: each page is as you left it.
+16e4. **Unload while away.** It takes 30 minutes in real use. To see it sooner, launch with `open --env TANDEM_BENCH_AWAY_AFTER_SECS=60 tandem-shell.app`. Open an article, follow a link, scroll down, then cover the whole window with another app for four minutes. Uncover it. Correct: the page is there at once at the same place, with no white flash, and takes clicks and keys a moment later. Back and Forward work. Repeat with the window partly visible beside the other app: the page never changes. Repeat with a half-written form, with music playing and with DevTools open: each page is as you left it.
 
 16c. **Custom shortcuts.** Open Settings > Shortcuts. Correct: every action is listed under File, Edit, View, Developer, History, Tab, Spaces and Window, with its key. Click the key of Duplicate tab and press Cmd+D. Correct: a line asks "⌘D is used by Pin or unpin tab. Use it here instead?" Choose Replace: Duplicate tab shows ⌘D with Reset beside it, and Pin or unpin tab shows None. Open the Tab menu: Duplicate tab shows ⌘D, and Pin or unpin tab is there with no key. Press Cmd+D on a page: the tab duplicates. Click a key again and press Cmd+Space: a line in red says macOS uses it for Spotlight, and it keeps listening. Press Escape: nothing changes and settings stay open. Quit and relaunch: the change is kept. Press Reset all: every key is back and the menu shows them.
 
@@ -179,6 +179,16 @@ These need tandem set as the default browser.
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
 22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone. A tab an agent took from you is back as yours. Sign-ins from the first items still hold. Before you quit, also sign in to a site in a second space. Correct: after the relaunch that space is still signed in, and the first space is not signed in to that account.
+
+## Streaming in WebKit
+
+Needs macOS 14 and your own Spotify account.
+
+1. **Spotify.** Open `https://open.spotify.com` and sign in, with Google or Apple if you use one. Correct: any sign-in window closes itself and you are signed in. Play a full song. Correct: sound to the end, then the next song starts. The tab shows its speaker. Mute and unmute it from the sidebar. Switch tabs: the music goes on.
+2. **Moving about.** Back, forward and reload work. Click a link off the service: it opens a new tab. Type `https://example.com` in the Spotify tab: it loads there. Type the Spotify address again: you are still signed in.
+3. **Coming back.** Unload the tab from its row's menu and open it: the same page returns. Quit and relaunch: still signed in.
+4. **Kept apart.** In another space, and in a private window, the site asks you to sign in. Close the private windows and open a new one: signed out again.
+5. **Agents.** Ask an agent to list your tabs: the streaming tab is not among them.
 
 ## After
 

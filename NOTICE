@@ -11,6 +11,9 @@ The tandem app bundles third-party software under its own licenses:
 - FFmpeg. tandem uses libraries from the FFmpeg project under the GNU Lesser
   General Public License 2.1 or later, built into the Chromium Embedded
   Framework. The license is in the app as lgpl-2.1.txt.
+- Changes to Chromium from Ardia, copyright 2026 Mantra Patel, under the Apache
+  License 2.0, modified. https://github.com/ardia-browser/ardia. They are in
+  scripts/release/cef-patches/, 0023 to 0025, and each says what it changes.
 - V8, through the v8 crate, for agents' code.
 - Rust crates, under permissive licenses, and adblock-rust, unchanged, under
   the Mozilla Public License 2.0. Its source is at

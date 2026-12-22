@@ -1,6 +1,6 @@
 # Architecture
 
-tandem is one browser shared by a human and their agents. Every tab runs in Chromium through CEF, patched where CEF falls short. A native AppKit window sits around the pages. One broker owns every agent's tab and checks every action. Agents reach it over MCP on a local socket, never the network.
+tandem is one browser shared by a human and their agents. Every tab runs in Chromium through CEF, patched where CEF falls short. One exception, behind a flag: streaming sites in WebKit. A native AppKit window sits around the pages. One broker owns every agent's tab and checks every action. Agents reach it over MCP on a local socket, never the network.
 
 This page is the map. Each part links to an explainer with the detail.
 
@@ -64,7 +64,7 @@ The app's main thread runs AppKit and Chromium's browser process together. The b
 | Layer | Crates |
 | --- | --- |
 | Agent path | `tandem-mcp` the tools, `tandem-codemode` the V8 sandbox, `tandem-v8` the one V8 platform, `tandem-broker` tab state and policy, `tandem-recipes` replayed scripts, `tandem-connect` agent apps' configs |
-| Engine | `tandem-engine` the traits, `tandem-engine-cef` Chromium through CEF, `tandem-adblock` ad and tracker rules |
+| Engine | `tandem-engine` the traits, `tandem-engine-cef` Chromium through CEF, `tandem-adblock` ad and tracker rules, `tandem-webkit` pages for streaming sites, which no agent drives |
 | Chrome | `tandem-ui-mac`, with `model` as plain data and `mac` as AppKit, `tandem-passkeys`, `tandem-access` macOS permissions |
 | Profile | `tandem-session` site permissions, `tandem-settings`, `tandem-history`, `tandem-site-rules`, `tandem-tailors`, `tandem-extensions`, `tandem-favicons`, `tandem-picture-book`, `tandem-import`, `tandem-durable` crash-safe writes, `tandem-account` |
 | Measuring | `tandem-telemetry`, `tandem-memory`, `tandem-energy`, `tandem-responsiveness` |
@@ -78,6 +78,12 @@ What each crate owns is in [`AGENTS.md`](../AGENTS.md#layout).
 - The broker depends on the engine traits, never on a concrete engine.
 - Only apps wire the concrete engine into the broker. Broker and MCP tests use a recording engine of their own that loads nothing, so they test the rules, not pages.
 - `tandem-mcp` depends on the broker. It holds no tab state of its own.
+
+### The second engine
+
+Chromium cannot play protected media in tandem, and WebKit can. So a short list of streaming sites, only Spotify for now, opens in WebKit on macOS 14 and later, unless `TANDEM_STREAMING_IN_WEBKIT` is off. The human and agents share one engine everywhere else, and that stays the rule.
+
+`tandem-webkit` does not implement the engine traits, because those are for agents. The app picks the engine per tab, in `apps/tandem-shell/src/chrome/webkit_tabs.rs`. Every feature a tab has must be built again there or left out, so keep the list of sites short. See "DRM" in [media](media.md).
 
 ## The parts
 

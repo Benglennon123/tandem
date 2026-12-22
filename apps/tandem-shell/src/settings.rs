@@ -36,9 +36,12 @@ fn apply_tabs(tabs: tandem_settings::TabSettings) {
     if tandem_core::flags::ONE_LIVE_PAGE.is_on() {
         policy.soon = Some(tandem_ui_mac::model::unload::SOON_AFTER);
     }
-    policy.away = away_after(tandem_core::flags::AWAY_UNLOAD_MINUTES.value().as_deref());
+    // Someone who picks a longer time wants pages kept, so it holds here too.
+    policy.away = policy
+        .after
+        .max(Some(tandem_ui_mac::model::unload::AWAY_AFTER));
     // A front page unloaded while away needs its frame for as long as its wait asks.
-    crate::last_frames::set_unload_after(tabs.unload_after().max(policy.away));
+    crate::last_frames::set_unload_after(policy.away);
     let policy = crate::chrome::bench_day::policy(policy);
     let archive = tabs.auto_archive.after();
     let keep_closed = tabs.keep_closed.after();
@@ -49,15 +52,6 @@ fn apply_tabs(tabs: tandem_settings::TabSettings) {
         chrome.set_keep_closed(keep_closed);
         chrome.set_auto_pip(auto_pip);
     });
-}
-
-/// Reads `TANDEM_AWAY_UNLOAD_MINUTES`: minutes away before the front page unloads.
-/// Unset, 0 or anything unreadable means never.
-fn away_after(value: Option<&str>) -> Option<std::time::Duration> {
-    let minutes: f64 = value?.trim().parse().ok()?;
-    std::time::Duration::try_from_secs_f64(minutes * 60.0)
-        .ok()
-        .filter(|after| !after.is_zero())
 }
 
 /// Applies the theme to the app and the accent and agent activity to every window.

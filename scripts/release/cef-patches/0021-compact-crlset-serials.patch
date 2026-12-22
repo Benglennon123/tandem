@@ -1,0 +1,617 @@
+Stores the certificate revocation list compactly.
+
+A backport of Chromium 83b96e7ff3417ef4a8c8bb6df69f3b279621f79c, "Store
+CRLSet serials compactly behind a feature flag", which CEF 158 predates. The
+code and its tests are upstream's, unchanged. Only the default differs: the
+feature CRLSetCompactSerials is off upstream and on here.
+
+The CRLSet component lists about 477,000 revoked serials. CEF 158 parses each
+one into its own heap block behind a 24 byte vector, about 25 MB of the
+browser process. The compact form keeps sorted 21 byte entries for serials of
+up to 20 bytes, looked up by binary search, and longer ones in full beside
+them. The answers are the same, and the tests run every lookup both ways.
+--disable-features=CRLSetCompactSerials goes back to the old form.
+
+Drop this patch when CEF moves to a Chromium that has the change, and turn the
+feature on from tandem if it is still off by default there.
+
+diff --git a/net/base/features.cc b/net/base/features.cc
+index 7ea61dc9a5..420da0aa7d 100644
+--- a/net/base/features.cc
++++ b/net/base/features.cc
+@@ -1144,5 +1144,8 @@ BASE_FEATURE(kCookieMonsterPerKeyDelete, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kHttpChunkedDecoderInRust, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++// Upstream ships this disabled. tandem turns it on.
++BASE_FEATURE(kCRLSetCompactSerials, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ }  // namespace net::features
+ 
+diff --git a/net/base/features.h b/net/base/features.h
+index a8e12f3ada..22f961f938 100644
+--- a/net/base/features.h
++++ b/net/base/features.h
+@@ -1113,6 +1113,10 @@ NET_EXPORT BASE_DECLARE_FEATURE(kCookieMonsterPerKeyDelete);
+ // Enables the Rust implementation of the HTTP chunked decoder, called via FFI.
+ NET_EXPORT BASE_DECLARE_FEATURE(kHttpChunkedDecoderInRust);
+ 
++// When enabled, CRLSet stores blocked serials in a compact representation
++// instead of std::vector<std::vector<uint8_t>> per issuer.
++NET_EXPORT BASE_DECLARE_FEATURE(kCRLSetCompactSerials);
++
+ }  // namespace net::features
+ 
+ #endif  // NET_BASE_FEATURES_H_
+diff --git a/net/cert/crl_set.cc b/net/cert/crl_set.cc
+index 967aa7d408..7419f26113 100644
+--- a/net/cert/crl_set.cc
++++ b/net/cert/crl_set.cc
+@@ -8,8 +8,11 @@
+ #include <string_view>
+ 
+ #include "base/base64.h"
++#include "base/check.h"
++#include "base/check_op.h"
+ #include "base/containers/span.h"
+ #include "base/containers/to_vector.h"
++#include "base/feature_list.h"
+ #include "base/json/json_reader.h"
+ #include "base/strings/string_view_util.h"
+ #include "base/time/time.h"
+@@ -17,6 +20,7 @@
+ #include "base/values.h"
+ #include "crypto/hash.h"
+ #include "crypto/openssl_util.h"
++#include "net/base/features.h"
+ #include "net/base/trace_constants.h"
+ #include "third_party/boringssl/src/include/openssl/bytestring.h"
+ #include "third_party/boringssl/src/include/openssl/mem.h"
+@@ -88,41 +92,64 @@ std::optional<base::Value> ReadHeader(std::string_view* data) {
+ // currently implement.
+ static const int kCurrentFileVersion = 0;
+ 
++// ReadCRL reads one (parent SPKI hash, serials) record from |data|. |reserve|
++// is told the inline and overflow serial counts up front (after verifying that
++// all records fit in |data|) and |add_serial| is called once per serial, in
++// file order.
++template <typename ReserveFn, typename AddSerialFn>
+ bool ReadCRL(std::string_view* data,
+-             std::string* out_parent_spki_hash,
+-             std::vector<std::vector<uint8_t>>* out_serials) {
+-  if (data->size() < crypto::hash::kSha256Size) {
++             size_t max_inline_serial_length,
++             SHA256HashValue* out_parent_spki_hash,
++             ReserveFn reserve,
++             AddSerialFn add_serial) {
++  if (data->size() < sizeof(SHA256HashValue)) {
+     return false;
+   }
+-  *out_parent_spki_hash =
+-      std::string(data->substr(0, crypto::hash::kSha256Size));
+-  data->remove_prefix(crypto::hash::kSha256Size);
++  base::span(*out_parent_spki_hash)
++      .copy_from(base::as_byte_span(*data).first<sizeof(SHA256HashValue)>());
++  data->remove_prefix(sizeof(SHA256HashValue));
+ 
+   uint32_t num_serials;
+-  if (data->size() < sizeof(num_serials))
++  if (data->size() < sizeof(num_serials)) {
+     return false;
++  }
+   // Assumes little endian.
+   base::byte_span_from_ref(num_serials)
+-      .copy_from(base::as_byte_span(*data).first(sizeof(num_serials)));
++      .copy_from(base::as_byte_span(*data).first<sizeof(num_serials)>());
+   data->remove_prefix(sizeof(num_serials));
+ 
+-  if (num_serials > 32 * 1024 * 1024)  // Sanity check.
++  if (num_serials > 32 * 1024 * 1024) {  // Sanity check.
+     return false;
++  }
+ 
+-  out_serials->reserve(num_serials);
+-
++  // Verify that all |num_serials| records are present in |data| before
++  // reserving space for them.
++  std::string_view cursor = *data;
++  size_t inline_serials = 0;
++  size_t overflow_serials = 0;
+   for (uint32_t i = 0; i < num_serials; ++i) {
+-    if (data->size() < sizeof(uint8_t))
++    if (cursor.empty()) {
+       return false;
+-
+-    uint8_t serial_length = (*data)[0];
+-    data->remove_prefix(sizeof(uint8_t));
+-
+-    if (data->size() < serial_length)
++    }
++    uint8_t serial_length = static_cast<uint8_t>(cursor[0]);
++    cursor.remove_prefix(sizeof(uint8_t));
++    if (cursor.size() < serial_length) {
+       return false;
++    }
++    cursor.remove_prefix(serial_length);
++    if (serial_length > max_inline_serial_length) {
++      ++overflow_serials;
++    } else {
++      ++inline_serials;
++    }
++  }
+ 
+-    out_serials->push_back(
+-        base::ToVector(base::as_byte_span(data->substr(0, serial_length))));
++  reserve(inline_serials, overflow_serials);
++
++  for (uint32_t i = 0; i < num_serials; ++i) {
++    uint8_t serial_length = static_cast<uint8_t>((*data)[0]);
++    data->remove_prefix(sizeof(uint8_t));
++    add_serial(base::as_byte_span(data->substr(0, serial_length)));
+     data->remove_prefix(serial_length);
+   }
+ 
+@@ -249,16 +276,53 @@ bool CRLSet::Parse(std::string_view data, scoped_refptr<CRLSet>* out_crl_set) {
+   auto crl_set = base::WrapRefCounted(new CRLSet());
+   crl_set->sequence_ = static_cast<uint32_t>(*sequence);
+   crl_set->not_after_ = static_cast<uint64_t>(not_after);
+-  crl_set->crls_.reserve(64);  // Value observed experimentally.
++  if (!data.empty()) {
++    crl_set->use_compact_serials_ =
++        base::FeatureList::IsEnabled(features::kCRLSetCompactSerials);
++    if (crl_set->use_compact_serials_) {
++      crl_set->compact_crls_.reserve(64);  // Value observed experimentally.
++    } else {
++      crl_set->crls_.reserve(64);  // Value observed experimentally.
++    }
++  }
+ 
+   while (!data.empty()) {
+-    std::string spki_hash;
+-    std::vector<std::vector<uint8_t>> blocked_serials;
+-
+-    if (!ReadCRL(&data, &spki_hash, &blocked_serials)) {
+-      return false;
++    SHA256HashValue spki_hash;
++    if (crl_set->use_compact_serials_) {
++      std::vector<CompactSerials::Entry> entries;
++      std::vector<std::vector<uint8_t>> overflow;
++      if (!ReadCRL(
++              &data, kMaxInlineSerialLength, &spki_hash,
++              [&](size_t inline_count, size_t overflow_count) {
++                entries.reserve(inline_count);
++                overflow.reserve(overflow_count);
++              },
++              [&](base::span<const uint8_t> serial) {
++                if (serial.size() > kMaxInlineSerialLength) {
++                  overflow.push_back(base::ToVector(serial));
++                } else {
++                  entries.push_back(CompactSerials::MakeEntry(serial));
++                }
++              })) {
++        return false;
++      }
++      crl_set->compact_crls_[spki_hash] =
++          CompactSerials(std::move(entries), std::move(overflow));
++    } else {
++      std::vector<std::vector<uint8_t>> blocked_serials;
++      if (!ReadCRL(
++              &data, kMaxInlineSerialLength, &spki_hash,
++              [&](size_t inline_count, size_t overflow_count) {
++                blocked_serials.reserve(inline_count + overflow_count);
++              },
++              [&](base::span<const uint8_t> serial) {
++                blocked_serials.push_back(base::ToVector(serial));
++              })) {
++        return false;
++      }
++      crl_set->crls_[std::string(base::as_string_view(spki_hash))] =
++          std::move(blocked_serials);
+     }
+-    crl_set->crls_[std::move(spki_hash)] = std::move(blocked_serials);
+   }
+ 
+   std::vector<std::string> blocked_interception_spkis;
+@@ -344,6 +408,19 @@ CRLSet::Result CRLSet::CheckSerial(base::span<const uint8_t> serial_number,
+     serial = serial.subspan(1u);
+   }
+ 
++  if (use_compact_serials_) {
++    if (issuer_spki_hash.size() != sizeof(SHA256HashValue)) {
++      return UNKNOWN;
++    }
++    SHA256HashValue spki_hash;
++    base::span(spki_hash).copy_from(base::as_byte_span(issuer_spki_hash));
++    auto it = compact_crls_.find(spki_hash);
++    if (it == compact_crls_.end()) {
++      return UNKNOWN;
++    }
++    return it->second.Contains(serial) ? REVOKED : GOOD;
++  }
++
+   auto it = crls_.find(std::string(issuer_spki_hash));
+   if (it == crls_.end())
+     return UNKNOWN;
+@@ -375,9 +452,61 @@ uint32_t CRLSet::sequence() const {
+ }
+ 
+ const CRLSet::CRLList& CRLSet::CrlsForTesting() const {
++  CHECK(!use_compact_serials_);
+   return crls_;
+ }
+ 
++size_t CRLSet::NumSerialsForTesting(std::string_view issuer_spki_hash) const {
++  if (use_compact_serials_) {
++    if (issuer_spki_hash.size() != sizeof(SHA256HashValue)) {
++      return 0;
++    }
++    SHA256HashValue spki_hash;
++    base::span(spki_hash).copy_from(base::as_byte_span(issuer_spki_hash));
++    auto it = compact_crls_.find(spki_hash);
++    return it == compact_crls_.end() ? 0 : it->second.size();
++  }
++  auto it = crls_.find(std::string(issuer_spki_hash));
++  return it == crls_.end() ? 0 : it->second.size();
++}
++
++CRLSet::CompactSerials::CompactSerials() = default;
++CRLSet::CompactSerials::CompactSerials(
++    std::vector<Entry> entries_vec,
++    std::vector<std::vector<uint8_t>> overflow)
++    : overflow(std::move(overflow)) {
++  // Sort and deduplicate with std::ranges::sort (O(N log N) introsort) before
++  // moving into base::flat_set with base::sorted_unique, avoiding flat_tree's
++  // O(N log^2 N) in-place rotate-merge sort.
++  std::ranges::sort(entries_vec);
++  auto repeated = std::ranges::unique(entries_vec);
++  entries_vec.erase(repeated.begin(), repeated.end());
++  entries = base::flat_set<Entry>(base::sorted_unique, std::move(entries_vec));
++}
++CRLSet::CompactSerials::CompactSerials(CompactSerials&&) = default;
++CRLSet::CompactSerials& CRLSet::CompactSerials::operator=(CompactSerials&&) =
++    default;
++CRLSet::CompactSerials::~CompactSerials() = default;
++
++// static
++CRLSet::CompactSerials::Entry CRLSet::CompactSerials::MakeEntry(
++    base::span<const uint8_t> serial) {
++  DCHECK_LE(serial.size(), kMaxInlineSerialLength);
++  Entry entry = {};
++  entry[0] = static_cast<uint8_t>(serial.size());
++  base::span(entry).subspan(1u, serial.size()).copy_from(serial);
++  return entry;
++}
++
++bool CRLSet::CompactSerials::Contains(base::span<const uint8_t> serial) const {
++  if (serial.size() > kMaxInlineSerialLength) {
++    return std::ranges::any_of(overflow, [&](const std::vector<uint8_t>& s) {
++      return base::span(s) == serial;
++    });
++  }
++  return entries.contains(MakeEntry(serial));
++}
++
+ // static
+ scoped_refptr<CRLSet> CRLSet::BuiltinCRLSet() {
+   constexpr char kCRLSet[] =
+@@ -434,9 +563,10 @@ scoped_refptr<CRLSet> CRLSet::ForTesting(
+   crl_set->sequence_ = 0;
+   if (is_expired)
+     crl_set->not_after_ = 1;
++  crl_set->use_compact_serials_ =
++      base::FeatureList::IsEnabled(features::kCRLSetCompactSerials);
+ 
+   if (issuer_spki) {
+-    std::string spki(base::as_string_view(*issuer_spki));
+     std::vector<std::vector<uint8_t>> serials;
+     if (!serial_number.empty()) {
+       serials.push_back(base::ToVector(serial_number));
+@@ -455,7 +585,23 @@ scoped_refptr<CRLSet> CRLSet::ForTesting(
+       }
+     }
+ 
+-    crl_set->crls_.emplace(std::move(spki), std::move(serials));
++    if (crl_set->use_compact_serials_) {
++      std::vector<CompactSerials::Entry> entries;
++      std::vector<std::vector<uint8_t>> overflow;
++      for (const auto& s : serials) {
++        if (s.size() > kMaxInlineSerialLength) {
++          overflow.push_back(s);
++        } else {
++          entries.push_back(CompactSerials::MakeEntry(s));
++        }
++      }
++      crl_set->compact_crls_.emplace(
++          *issuer_spki,
++          CompactSerials(std::move(entries), std::move(overflow)));
++    } else {
++      crl_set->crls_.emplace(std::string(base::as_string_view(*issuer_spki)),
++                             std::move(serials));
++    }
+   }
+ 
+   if (!subject_hash.empty())
+diff --git a/net/cert/crl_set.h b/net/cert/crl_set.h
+index 5787035d9a..46da2517f3 100644
+--- a/net/cert/crl_set.h
++++ b/net/cert/crl_set.h
+@@ -8,16 +8,19 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++#include <array>
+ #include <string>
+ #include <string_view>
+ #include <unordered_map>
+ #include <utility>
+ #include <vector>
+ 
++#include "base/containers/flat_set.h"
+ #include "base/containers/span.h"
+ #include "base/memory/ref_counted.h"
+ #include "net/base/hash_value.h"
+ #include "net/base/net_export.h"
++#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+ 
+ namespace net {
+ 
+@@ -75,9 +78,14 @@ class NET_EXPORT CRLSet : public base::RefCountedThreadSafe<CRLSet> {
+       std::unordered_map<std::string, std::vector<std::vector<uint8_t>>>;
+ 
+   // crls returns the internal state of this CRLSet. It should only be used in
+-  // testing.
++  // testing, and is only valid when features::kCRLSetCompactSerials is
++  // disabled.
+   const CRLList& CrlsForTesting() const;
+ 
++  // Returns the number of revoked serial numbers recorded for
++  // |issuer_spki_hash| regardless of the storage representation. For tests.
++  size_t NumSerialsForTesting(std::string_view issuer_spki_hash) const;
++
+   // BuiltinCRLSet() returns the default CRLSet, to be used when no CRLSet is
+   // available from the network.  The default CRLSet includes a statically-
+   // configured block list.
+@@ -114,9 +122,40 @@ class NET_EXPORT CRLSet : public base::RefCountedThreadSafe<CRLSet> {
+   // not_after_ contains the time, in UNIX epoch seconds, after which the
+   // CRLSet should be considered stale, or 0 if no such time was given.
+   uint64_t not_after_ = 0;
++  // Revoked serial numbers of one issuer, stored compactly: serials of up to
++  // kMaxInlineSerialLength bytes are kept as sorted, fixed-width entries of
++  // [length byte][serial bytes, zero padded] and looked up by binary search;
++  // longer serials (rare) live in |overflow|. Used instead of |crls_| when
++  // features::kCRLSetCompactSerials is enabled.
++  static constexpr size_t kMaxInlineSerialLength = 20;
++  struct CompactSerials {
++    using Entry = std::array<uint8_t, kMaxInlineSerialLength + 1>;
++
++    CompactSerials();
++    CompactSerials(std::vector<Entry> entries,
++                   std::vector<std::vector<uint8_t>> overflow);
++    CompactSerials(CompactSerials&&);
++    CompactSerials& operator=(CompactSerials&&);
++    ~CompactSerials();
++
++    static Entry MakeEntry(base::span<const uint8_t> serial);
++    bool Contains(base::span<const uint8_t> serial) const;
++    size_t size() const { return entries.size() + overflow.size(); }
++
++    base::flat_set<Entry> entries;
++    std::vector<std::vector<uint8_t>> overflow;
++  };
++  using CompactCRLList = absl::flat_hash_map<SHA256HashValue, CompactSerials>;
++
++  // Whether this set stores serials in |compact_crls_| (true) or |crls_|
++  // (false). Decided once, at parse time, from kCRLSetCompactSerials.
++  bool use_compact_serials_ = false;
+   // crls_ is a map from the SHA-256 hash of an X.501 subject name to a list
+   // of revoked serial numbers.
+   CRLList crls_;
++  // compact_crls_ holds the same information as |crls_| when
++  // |use_compact_serials_| is true.
++  CompactCRLList compact_crls_;
+   // blocked_spkis_ contains the SHA256 hashes of SPKIs which are to be blocked
+   // no matter where in a certificate chain they might appear.
+   std::vector<std::string> blocked_spkis_;
+diff --git a/net/cert/crl_set_unittest.cc b/net/cert/crl_set_unittest.cc
+index c20f62eeee..af74a82c23 100644
+--- a/net/cert/crl_set_unittest.cc
++++ b/net/cert/crl_set_unittest.cc
+@@ -12,7 +12,9 @@
+ #include "base/files/file_util.h"
+ #include "base/path_service.h"
+ #include "base/strings/string_view_util.h"
++#include "base/test/scoped_feature_list.h"
+ #include "crypto/hash.h"
++#include "net/base/features.h"
+ #include "net/cert/asn1_util.h"
+ #include "net/cert/x509_certificate.h"
+ #include "net/cert/x509_util.h"
+@@ -86,6 +88,9 @@ static const uint8_t kGIASPKISHA256[32] = {
+ };
+ 
+ TEST(CRLSetTest, Parse) {
++  base::test::ScopedFeatureList feature_list;
++  feature_list.InitAndDisableFeature(features::kCRLSetCompactSerials);
++
+   std::string_view s(reinterpret_cast<const char*>(kGIACRLSet),
+                      sizeof(kGIACRLSet));
+   scoped_refptr<CRLSet> set;
+@@ -214,6 +219,148 @@ TEST(CRLSetTest, BlockedSubjects) {
+             set->CheckSubject(subject, base::as_string_view(spki_sha256)));
+ }
+ 
++// Builds a minimal CRLSet file: an empty header plus one issuer record with
++// the given serials (already stripped of any leading 0x00).
++std::string BuildCRLSetWithSerials(
++    base::span<const uint8_t> issuer_spki_hash,
++    const std::vector<std::vector<uint8_t>>& serials) {
++  static constexpr std::string_view kHeader =
++      "{\"Version\":0,\"ContentType\":\"CRLSet\",\"Sequence\":1}";
++  std::string out;
++  const uint16_t header_len = static_cast<uint16_t>(kHeader.size());
++  out.append(base::as_string_view(base::byte_span_from_ref(header_len)));
++  out.append(kHeader);
++  out.append(base::as_string_view(issuer_spki_hash));
++  const uint32_t num_serials = static_cast<uint32_t>(serials.size());
++  out.append(base::as_string_view(base::byte_span_from_ref(num_serials)));
++  for (const auto& serial : serials) {
++    out.push_back(static_cast<char>(serial.size()));
++    out.append(base::as_string_view(base::span(serial)));
++  }
++  return out;
++}
++
++// Runs the CRLSetTest.Parse lookups and a hand-built set covering serial
++// lengths around the compact storage's inline limit, with the compact
++// representation both disabled and enabled, and expects identical answers.
++class CRLSetSerialStorageTest : public testing::TestWithParam<bool> {
++ public:
++  CRLSetSerialStorageTest() {
++    feature_list_.InitWithFeatureState(features::kCRLSetCompactSerials,
++                                       GetParam());
++  }
++
++ private:
++  base::test::ScopedFeatureList feature_list_;
++};
++
++TEST_P(CRLSetSerialStorageTest, ParseAndCheckSerial) {
++  scoped_refptr<CRLSet> set;
++  ASSERT_TRUE(CRLSet::Parse(base::as_string_view(kGIACRLSet), &set));
++  ASSERT_TRUE(set);
++
++  const std::string gia_spki_hash(base::as_string_view(kGIASPKISHA256));
++  EXPECT_EQ(13u, set->NumSerialsForTesting(gia_spki_hash));
++  // First, last and a middle entry of the set are revoked; a leading 0x00
++  // (DER positive sign) is stripped before lookup.
++  EXPECT_EQ(CRLSet::REVOKED, set->CheckSerial({0x10, 0x0D, 0x7F, 0x30, 0x00,
++                                               0x03, 0x00, 0x00, 0x23, 0xB0},
++                                              gia_spki_hash));
++  EXPECT_EQ(CRLSet::REVOKED, set->CheckSerial({0x64, 0x63, 0x49, 0xD2, 0x00,
++                                               0x03, 0x00, 0x00, 0x1D, 0x77},
++                                              gia_spki_hash));
++  EXPECT_EQ(CRLSet::REVOKED, set->CheckSerial({0x16, 0x7D, 0x75, 0x9D, 0x00,
++                                               0x03, 0x00, 0x00, 0x14, 0x55},
++                                              gia_spki_hash));
++  EXPECT_EQ(CRLSet::REVOKED,
++            set->CheckSerial({0x00, 0x16, 0x7D, 0x75, 0x9D, 0x00, 0x03, 0x00,
++                              0x00, 0x14, 0x55},
++                             gia_spki_hash));
++  EXPECT_EQ(CRLSet::GOOD, set->CheckSerial({0x47, 0x54, 0x3E, 0x79, 0x00, 0x03,
++                                            0x00, 0x00, 0x14, 0xF5},
++                                           gia_spki_hash));
++  // A prefix or an extension of a revoked serial is a different serial.
++  EXPECT_EQ(CRLSet::GOOD, set->CheckSerial({0x16, 0x7D, 0x75, 0x9D, 0x00, 0x03,
++                                            0x00, 0x00, 0x14},
++                                           gia_spki_hash));
++  EXPECT_EQ(CRLSet::GOOD, set->CheckSerial({0x16, 0x7D, 0x75, 0x9D, 0x00, 0x03,
++                                            0x00, 0x00, 0x14, 0x55, 0x00},
++                                           gia_spki_hash));
++  // Unknown issuer (including malformed SPKI hash length).
++  EXPECT_EQ(CRLSet::UNKNOWN,
++            set->CheckSerial({0x16, 0x7D}, std::string(32, 'x')));
++  EXPECT_EQ(CRLSet::UNKNOWN, set->CheckSerial({0x16, 0x7D}, "bad_len"));
++  EXPECT_EQ(0u, set->NumSerialsForTesting("bad_len"));
++}
++
++TEST_P(CRLSetSerialStorageTest, TruncatedSerialListRejected) {
++  std::string data =
++      BuildCRLSetWithSerials(kGIASPKISHA256, {{0x01, 0x02}, {0x03, 0x04}});
++  // Truncate the last byte so the second serial record is incomplete.
++  data.pop_back();
++  scoped_refptr<CRLSet> set;
++  EXPECT_FALSE(CRLSet::Parse(data, &set));
++}
++
++TEST_P(CRLSetSerialStorageTest, SerialLengthsAroundInlineLimit) {
++  const std::array<uint8_t, 32> issuer = {1, 2, 3};
++  const std::vector<uint8_t> one = {0x01};
++  const std::vector<uint8_t> twenty(20, 0x7A);
++  const std::vector<uint8_t> twenty_one(21, 0x7B);
++  const std::vector<uint8_t> forty(40, 0x7C);
++  // A serial equal to the zero padding of a shorter one must not collide.
++  const std::vector<uint8_t> short_with_zeros = {0x7A, 0x00, 0x00};
++  std::vector<uint8_t> twenty_zero_tail(20, 0x00);
++  twenty_zero_tail[0] = 0x7A;
++
++  const std::string data = BuildCRLSetWithSerials(
++      issuer, {forty, twenty_one, twenty, one, short_with_zeros});
++  scoped_refptr<CRLSet> set;
++  ASSERT_TRUE(CRLSet::Parse(data, &set));
++  ASSERT_TRUE(set);
++  const std::string issuer_hash(base::as_string_view(issuer));
++  EXPECT_EQ(5u, set->NumSerialsForTesting(issuer_hash));
++
++  for (const auto* revoked :
++       {&one, &twenty, &twenty_one, &forty, &short_with_zeros}) {
++    EXPECT_EQ(CRLSet::REVOKED, set->CheckSerial(*revoked, issuer_hash))
++        << "length " << revoked->size();
++  }
++  EXPECT_EQ(CRLSet::GOOD, set->CheckSerial(twenty_zero_tail, issuer_hash));
++  EXPECT_EQ(CRLSet::GOOD, set->CheckSerial({0x7A}, issuer_hash));
++  EXPECT_EQ(CRLSet::GOOD, set->CheckSerial({0x7A, 0x00}, issuer_hash));
++  EXPECT_EQ(CRLSet::GOOD,
++            set->CheckSerial(std::vector<uint8_t>(19, 0x7A), issuer_hash));
++  EXPECT_EQ(CRLSet::GOOD,
++            set->CheckSerial(std::vector<uint8_t>(22, 0x7B), issuer_hash));
++  EXPECT_EQ(CRLSet::GOOD,
++            set->CheckSerial(std::vector<uint8_t>(41, 0x7C), issuer_hash));
++}
++
++TEST_P(CRLSetSerialStorageTest, ForTestingHonoursStorage) {
++  SHA256HashValue issuer = {{9, 9, 9}};
++  scoped_refptr<CRLSet> set = CRLSet::ForTesting(
++      false, &issuer, {0x00, 0x80, 0x01, 0x02}, std::string(), {});
++  ASSERT_TRUE(set);
++  const std::string issuer_hash(base::as_string_view(issuer));
++  EXPECT_EQ(1u, set->NumSerialsForTesting(issuer_hash));
++  // ForTesting() strips the DER sign byte; CheckSerial() does the same, so the
++  // DER form matches. A serial whose first byte has the high bit set is
++  // negative and is rejected as UNKNOWN before any lookup.
++  EXPECT_EQ(CRLSet::REVOKED,
++            set->CheckSerial({0x00, 0x80, 0x01, 0x02}, issuer_hash));
++  EXPECT_EQ(CRLSet::UNKNOWN, set->CheckSerial({0x80, 0x01, 0x02}, issuer_hash));
++  EXPECT_EQ(CRLSet::GOOD,
++            set->CheckSerial({0x00, 0x80, 0x01, 0x03}, issuer_hash));
++}
++
++INSTANTIATE_TEST_SUITE_P(All,
++                         CRLSetSerialStorageTest,
++                         testing::Bool(),
++                         [](const testing::TestParamInfo<bool>& info) {
++                           return info.param ? "Compact" : "Legacy";
++                         });
++
+ TEST(CRLSetTest, Expired) {
+   // This CRLSet has an expiry value set to one second past midnight, 1st Jan,
+   // 1970.
+@@ -242,10 +389,14 @@ std::vector<std::string> GetCRLSetRawSeeds() {
+   return seeds;
+ }
+ 
+-void ParseDoesNotCrash(std::string_view spki_hash,
++void ParseDoesNotCrash(bool use_compact_serials,
++                       std::string_view spki_hash,
+                        std::string_view issuer_hash,
+                        const std::vector<uint8_t>& serial,
+                        std::string_view crlset_data) {
++  base::test::ScopedFeatureList feature_list;
++  feature_list.InitWithFeatureState(features::kCRLSetCompactSerials,
++                                    use_compact_serials);
+   scoped_refptr<CRLSet> out_crl_set;
+   CRLSet::Parse(crlset_data, &out_crl_set);
+ 
+@@ -258,11 +409,12 @@ void ParseDoesNotCrash(std::string_view spki_hash,
+ 
+ FUZZ_TEST(CRLSetTest, ParseDoesNotCrash)
+     .WithDomains(
++        fuzztest::Arbitrary<bool>(),
+         fuzztest::Arbitrary<std::string>().WithSize(32),
+         fuzztest::Arbitrary<std::string>().WithSize(32),
+         fuzztest::VectorOf(fuzztest::Arbitrary<uint8_t>())
+             .WithMinSize(4)
+-            .WithMaxSize(19),
++            .WithMaxSize(40),
+         fuzztest::Arbitrary<std::string>().WithSeeds(GetCRLSetRawSeeds));
+ 
+ }  // namespace net

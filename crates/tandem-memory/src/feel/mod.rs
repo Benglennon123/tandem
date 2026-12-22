@@ -37,7 +37,7 @@ pub enum Reason {
     Idle,
     /// Among the largest hidden tabs while macOS reported memory pressure.
     Pressure,
-    /// The human was away from tandem past `TANDEM_AWAY_UNLOAD_MINUTES`.
+    /// The human was away from tandem long enough for the page in front to unload.
     Away,
 }
 

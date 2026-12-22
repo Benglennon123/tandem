@@ -250,6 +250,14 @@ pub const LIVE_TAB_FRAME: Flag = flag(
     Unset::Off,
     "apps/tandem-shell/src/chrome/content.rs",
 );
+/// Streaming sites open in WebKit, which plays protected media.
+pub const STREAMING_IN_WEBKIT: Flag = flag(
+    "TANDEM_STREAMING_IN_WEBKIT",
+    Kind::Product,
+    "Spotify's web player opens in WebKit, which plays protected media through FairPlay. Needs macOS 14. Set it to 0 to keep it in Chromium, where it does not play. Agents can't drive those tabs, and nothing is blocked in them.",
+    Unset::On,
+    "apps/tandem-shell/src/chrome/webkit_tabs.rs",
+);
 /// A site's tabs share a renderer, a few at a time, with CEF patch 0011.
 pub const SHARE_RENDERERS: Flag = flag(
     "TANDEM_SHARE_RENDERERS",
@@ -412,14 +420,6 @@ pub const FRONT_RELIEF_SECS: Flag = flag(
     Unset::Means("10"),
     "apps/tandem-shell/src/chrome/relief/front.rs",
 );
-/// Unloads the front page once the human has been away for a while.
-pub const AWAY_UNLOAD_MINUTES: Flag = flag(
-    "TANDEM_AWAY_UNLOAD_MINUTES",
-    Kind::Product,
-    "Minutes away from tandem before the tab in front and the tab left last unload. The one in front also waits until its window has been out of sight that long. 30 is a good start.",
-    Unset::Means("Never"),
-    "apps/tandem-shell/src/settings.rs",
-);
 /// The energy benchmark puts the window off screen.
 pub const BENCH_OFF_SCREEN: Flag = flag(
     "TANDEM_BENCH_OFF_SCREEN",
@@ -474,6 +474,14 @@ pub const BENCH_SOON_AFTER_SECS: Flag = flag(
     Kind::Hook,
     "Seconds off screen before a quiet tab unloads with `TANDEM_ONE_LIVE_PAGE`.",
     Unset::Means("120"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+);
+/// Day-time seconds away before the page in front unloads.
+pub const BENCH_AWAY_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_AWAY_AFTER_SECS",
+    Kind::Hook,
+    "Seconds away from tandem before the tab in front and the tab left last unload. 0 never unloads them.",
+    Unset::Means("1800, or never in a day script"),
     "apps/tandem-shell/src/chrome/bench_day.rs",
 );
 /// The least a tab must hold to unload under pressure.
@@ -582,6 +590,7 @@ pub const ALL: &[Flag] = &[
     PRERENDER_EARLY_PAINT,
     GHOST_HISTORY,
     LIVE_TAB_FRAME,
+    STREAMING_IN_WEBKIT,
     SHARE_RENDERERS,
     RELEASE_VIDEO_CAPTURE,
     RELEASE_VIDEO_AFTER_ENUMERATION,
@@ -602,7 +611,6 @@ pub const ALL: &[Flag] = &[
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
     FRONT_RELIEF_SECS,
-    AWAY_UNLOAD_MINUTES,
     BENCH_OFF_SCREEN,
     BENCH_MINIMIZE_SECS,
     BENCH_DAY,
@@ -610,6 +618,7 @@ pub const ALL: &[Flag] = &[
     BENCH_UNLOAD_AFTER_SECS,
     BENCH_PRESSURE_AFTER_SECS,
     BENCH_SOON_AFTER_SECS,
+    BENCH_AWAY_AFTER_SECS,
     BENCH_PRESSURE_MIN_MB,
     BENCH_BEHIND,
     MEMORY_SAMPLE_SECS,

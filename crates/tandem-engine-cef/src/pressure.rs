@@ -1,17 +1,20 @@
 //! Asks Chromium to give back memory it keeps for speed, as macOS does when memory
 //! runs low.
 //!
-//! Chromium keeps decoded images, font and script caches, and freed pages around
-//! after a page stops using them, until macOS says memory is getting tight. A
-//! moderate memory pressure notification tells every process to drop them. The
-//! decoded images of renderers sit in shared memory that the browser process
-//! allocates, so they count toward the browser process's footprint, which is why
-//! that process drops most. On the quick loop's fixture pages this freed about
-//! 170 MB of 1540 MB, in November 2026: browser 92 MB, renderers 70 MB, GPU 25 MB.
-//! See docs/performance.md.
+//! On macOS a moderate memory pressure notification does one thing that shows: the
+//! browser process writes the blobs it holds in memory to disk, once they come to
+//! 5 MB or more. Blobs are bytes a page made itself, such as a picture from
+//! `canvas.toBlob`. The benchmark fixtures draw their pictures that way, so there
+//! it frees 75 to 90 MB. Few real pages do, and in the memory history of December
+//! 16 to 21 2026 none of 1,697 reliefs freed 5 MB of the browser process. See
+//! "What a relief frees" in docs/performance.md.
 //!
-//! The notification goes through one page's DevTools, but Chromium sends it to
-//! every process, so one page is enough. A level of `critical` freed less.
+//! Chromium 158 does not forward pressure to renderers on macOS. Decoded images
+//! stay too: their manager only trims to half its 512 MB limit. A level of
+//! `critical` leaves blobs alone, so it frees less.
+//!
+//! The notification goes through one page's DevTools and runs in the browser
+//! process, so one page is enough.
 //!
 //! A protocol message opens a DevTools session on that page for its life, and
 //! with CEF patch 0011 a page with one never shares its renderer. So when a

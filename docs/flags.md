@@ -44,6 +44,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. `0` turns it off. | On | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` |
 | `TANDEM_GHOST_HISTORY` | Back and forward to a page the back/forward cache let go show its picture at once, from the picture book or as it was left scrolled, until it paints. Needs `TANDEM_PICTURE_BOOK` for pages left at their top. | On | `apps/tandem-shell/src/ghost_history.rs` |
 | `TANDEM_LIVE_TAB_FRAME` | A loaded tab brought to the front shows the picture taken as it hid until its page draws a new frame, for when Chromium dropped the tab's frame on the GPU (CEF patch 0017's `--tandem-saved-frames`). | Off | `apps/tandem-shell/src/chrome/content.rs` |
+| `TANDEM_STREAMING_IN_WEBKIT` | Spotify's web player opens in WebKit, which plays protected media through FairPlay. Needs macOS 14. Set it to 0 to keep it in Chromium, where it does not play. Agents can't drive those tabs, and nothing is blocked in them. | On | `apps/tandem-shell/src/chrome/webkit_tabs.rs` |
 | `TANDEM_SHARE_RENDERERS` | Up to 3 tabs of one site share a renderer process while it stays under 2 GB, so a crash or End reaches at most 3 tabs. Agents' tabs never share. Needs CEF patch 0011. | Off | `crates/tandem-engine-cef/src/share_renderers/mod.rs` |
 | `TANDEM_RELEASE_VIDEO_CAPTURE` | Lets the video capture process, about 12 MB, exit 15 s after the last page stops listening for `devicechange` and nothing captures. It starts again on the next enumeration. Set it to 0 to keep the process until quit. | On | `crates/tandem-engine-cef/src/video_capture_release.rs` |
 | `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` | With `TANDEM_RELEASE_VIDEO_CAPTURE` on, an `enumerateDevices()` also starts its timer, so the video capture process, about 12 MB, exits about 15 s after a page that only listed devices, as Google pages do. Needs CEF patch 0018. Set it to 0 to start the timer only when a `devicechange` listener goes. | On | `crates/tandem-engine-cef/src/video_capture_release.rs` |
@@ -51,7 +52,6 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` |
 | `TANDEM_FRONT_RELIEF_SECS` | Frees Chromium's caches while tandem is in front, once there has been no input and no page load or tab switch for this many seconds. 0 turns it off. | 10 | `apps/tandem-shell/src/chrome/relief/front.rs` |
-| `TANDEM_AWAY_UNLOAD_MINUTES` | Minutes away from tandem before the tab in front and the tab left last unload. The one in front also waits until its window has been out of sight that long. 30 is a good start. | Never | `apps/tandem-shell/src/settings.rs` |
 
 ### Test switches
 
@@ -83,6 +83,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_BENCH_UNLOAD_AFTER_SECS` | Seconds off screen before a tab unloads, for one benchmark variant. 0 never unloads. | The setting | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_PRESSURE_AFTER_SECS` | Seconds off screen before a tab can unload under memory pressure. | 60 | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_SOON_AFTER_SECS` | Seconds off screen before a quiet tab unloads with `TANDEM_ONE_LIVE_PAGE`. | 120 | `apps/tandem-shell/src/chrome/bench_day.rs` |
+| `TANDEM_BENCH_AWAY_AFTER_SECS` | Seconds away from tandem before the tab in front and the tab left last unload. 0 never unloads them. | 1800, or never in a day script | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_PRESSURE_MIN_MB` | Megabytes a tab must hold to unload under memory pressure. | 32 | `apps/tandem-shell/src/chrome/bench_day.rs` |
 | `TANDEM_BENCH_BEHIND` | `1` makes every window transparent and click-through, and orders the first behind other apps. | Windows show | `crates/tandem-ui-mac/src/model/windows.rs` |
 | `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged, in seconds. | 60 | `apps/tandem-shell/src/main.rs` |
