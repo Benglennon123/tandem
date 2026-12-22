@@ -5,9 +5,10 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
-use objc2_foundation::{NSProcessInfo, NSString, NSURL, NSURLRequest};
+use objc2_foundation::{NSError, NSProcessInfo, NSString, NSURL, NSURLRequest, ns_string};
 use objc2_web_kit::{
-    WKAudiovisualMediaTypes, WKFindConfiguration, WKFindResult, WKWebView, WKWebViewConfiguration,
+    WKAudiovisualMediaTypes, WKContentWorld, WKFindConfiguration, WKFindResult, WKWebView,
+    WKWebViewConfiguration,
 };
 
 use super::delegate::{Delegate, Role, address};
@@ -171,6 +172,12 @@ impl WebPage {
         }
     }
 
+    /// Runs tandem's own script beside the page's, out of its sight, and hands over the
+    /// text it ends in. Nothing is handed over if it fails or ends in something else.
+    pub fn read(&self, script: &str, done: impl Fn(String) + 'static) {
+        read(&self.web, script, done);
+    }
+
     /// Leaves full screen.
     pub fn exit_fullscreen(&self) {
         // SAFETY: on the main thread.
@@ -185,6 +192,28 @@ impl WebPage {
         if let Some(window) = self.web.window() {
             window.makeFirstResponder(Some(&self.web));
         }
+    }
+}
+
+/// See [`WebPage::read`].
+pub(super) fn read(web: &WKWebView, script: &str, done: impl Fn(String) + 'static) {
+    let answered = RcBlock::new(move |answer: *mut AnyObject, _error: *mut NSError| {
+        // SAFETY: WebKit passes null or a live object.
+        let text = unsafe { answer.as_ref() }.and_then(|a| a.downcast_ref::<NSString>());
+        if let Some(text) = text {
+            done(text.to_string());
+        }
+    });
+    // SAFETY: on the main thread, in a world of tandem's own.
+    unsafe {
+        let world =
+            WKContentWorld::worldWithName(ns_string!("tandem"), MainThreadMarker::from(web));
+        web.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
+            &NSString::from_str(script),
+            None,
+            &world,
+            Some(&answered),
+        );
     }
 }
 

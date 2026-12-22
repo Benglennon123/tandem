@@ -18,6 +18,7 @@ use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::NSView;
 use tandem_core::flags::STREAMING_IN_WEBKIT;
 use tandem_core::{SessionId, TabId};
+use tandem_engine_cef::edge::{self, EdgePoint};
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_ui_mac::mac::BrowserChrome;
 use tandem_ui_mac::model::{Command, NavState, Tab, zoom};
@@ -188,6 +189,20 @@ pub(super) fn command(tab: TabId, command: Command) -> bool {
     })
 }
 
+/// Reads the color the tab's page shows at `point`, for its row. False if it has no
+/// WebKit page.
+pub(super) fn ask_page_color(tab: TabId, point: EdgePoint, canvas: u32) -> bool {
+    with(tab, |page| {
+        page.read(&edge::read_script(point, canvas), move |answer| {
+            if let Some(color) = edge::parse(&answer) {
+                post_to_ui(move || {
+                    super::with_tab(tab, |chrome| chrome.set_tab_page_color(tab, color));
+                });
+            }
+        });
+    })
+}
+
 /// Deletes the WebKit data of spaces deleted since the last launch. It runs with the flag
 /// off too, so sign-ins never outlive their space. Call before any page loads.
 pub(super) fn delete_dropped(profile: &Path, dropped: &[SessionId], mtm: MainThreadMarker) {
@@ -235,10 +250,14 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
                     can_go_forward,
                 },
             );
+            if !loading {
+                chrome.tab_painted(tab);
+            }
         }
         WebEvent::Committed => {
             crate::launch::page_committed(tab);
             problems::load_started(tab);
+            chrome.tab_painted(tab);
         }
         WebEvent::Audio(playing) => chrome.set_tab_audio(tab, playing),
         WebEvent::OpenTab(url) => {

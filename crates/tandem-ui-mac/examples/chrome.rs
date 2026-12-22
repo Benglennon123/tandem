@@ -22,6 +22,7 @@
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance. `--compact` folds the sidebar away in any demo, and `--peek` folds it and shows it peeking.
+//! `--page <rrggbb>` gives the page that color, seen through its tab.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
@@ -52,6 +53,9 @@ mod key_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/page_color.rs"]
+mod page_color;
 #[cfg(target_os = "macos")]
 #[path = "support/panel_demo.rs"]
 mod panel_demo;
@@ -352,6 +356,14 @@ fn main() -> anyhow::Result<()> {
         }
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
+    }
+    if let Some(color) = args
+        .iter()
+        .position(|a| a == "--page")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+    {
+        page_color::show(&chrome, &browsers, color);
     }
     if let Some(window) = chrome.window() {
         tracing::info!(window = window.windowNumber(), "chrome window open");

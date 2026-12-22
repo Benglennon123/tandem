@@ -366,6 +366,7 @@ mod tests {
             }),
             favicon: None,
             audio: Default::default(),
+            page_color: None,
             pinned_url: None,
         }
     }

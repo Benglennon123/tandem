@@ -3,16 +3,14 @@
 
 use block2::RcBlock;
 use objc2::AnyThread as _;
-use objc2::MainThreadMarker;
-use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep};
 use objc2_foundation::{
     NSData, NSDictionary, NSError, NSString, NSURL, NSURLResponse, NSURLSession,
-    NSURLSessionConfiguration, ns_string,
+    NSURLSessionConfiguration,
 };
-use objc2_web_kit::{WKContentWorld, WKWebView};
+use objc2_web_kit::WKWebView;
 
-use super::{WebEvent, WebEvents};
+use super::{WebEvent, WebEvents, page};
 
 /// Largest icon file read, in bytes.
 const LARGEST: usize = 512 * 1024;
@@ -28,30 +26,15 @@ const FIND: &str = r#"(() => {
 
 /// Looks for the page's icon and reports it as [`WebEvent::Favicon`].
 pub(super) fn find(web: &WKWebView, events: WebEvents) {
-    let mtm = MainThreadMarker::from(web);
-    let found = RcBlock::new(move |href: *mut AnyObject, _error: *mut NSError| {
-        // SAFETY: WebKit passes null or a live object.
-        let href = unsafe { href.as_ref() }.and_then(|href| href.downcast_ref::<NSString>());
-        if let Some(href) = href
-            && href.to_string().starts_with("https://")
-        {
-            fetch(href, events.clone());
+    page::read(web, FIND, move |href| {
+        if href.starts_with("https://") {
+            fetch(&href, events.clone());
         }
     });
-    // SAFETY: runs in tandem's own world, so the page cannot see or change it.
-    unsafe {
-        let world = WKContentWorld::worldWithName(ns_string!("tandem"), mtm);
-        web.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
-            &NSString::from_str(FIND),
-            None,
-            &world,
-            Some(&found),
-        );
-    }
 }
 
-fn fetch(href: &NSString, events: WebEvents) {
-    let Some(url) = NSURL::URLWithString(href) else {
+fn fetch(href: &str, events: WebEvents) {
+    let Some(url) = NSURL::URLWithString(&NSString::from_str(href)) else {
         return;
     };
     let done = RcBlock::new(
