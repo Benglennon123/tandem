@@ -31,6 +31,9 @@ pub struct QuickLink {
     pub space: SpaceId,
     /// The profile its page loads in: that space's. `None` is Default.
     pub profile: Option<SessionId>,
+    /// The link that opened it, wherever its page went since. A link rule made here
+    /// covers this one.
+    pub asked: String,
 }
 
 impl QuickLink {
@@ -62,13 +65,15 @@ impl QuickLinks {
         space: SpaceId,
         profile: Option<SessionId>,
     ) -> TabId {
-        let mut tab = Tab::new(url, "");
+        let asked = url.into();
+        let mut tab = Tab::new(asked.clone(), "");
         tab.nav.loading = true;
         let id = tab.id;
         self.open.push(QuickLink {
             tab,
             space,
             profile,
+            asked,
         });
         tracing::debug!(tab = %id, open = self.open.len(), "quick window opened");
         id
@@ -108,6 +113,20 @@ impl QuickLinks {
         let gone = self.take_out(tab)?.tab.id;
         tracing::debug!(tab = %gone, "quick window closed");
         Some(gone)
+    }
+
+    /// Points the quick window for `tab` at another space, which loads in `profile`.
+    /// Its page can't change profile, so in another one the link that opened it loads
+    /// again, not wherever the wrong sign-ins sent it. False if it is not open.
+    pub fn send_to(&mut self, tab: TabId, space: SpaceId, profile: Option<SessionId>) -> bool {
+        let Some(link) = self.open.iter_mut().find(|q| q.tab.id == tab) else {
+            return false;
+        };
+        link.space = space;
+        if link.profile != profile {
+            link.tab.url.clone_from(&link.asked);
+        }
+        true
     }
 
     /// Closes the quick window for `tab` to move it into its space. The caller
@@ -184,16 +203,28 @@ pub struct QuickLayout {
     pub title: Rect,
     /// The "Open in" button.
     pub open: Rect,
+    /// The button that makes a link rule, at the bar's right end.
+    pub rule: Rect,
     /// The page sheet, inset from the window's edges like the main window's.
     pub sheet: Rect,
 }
 
 /// Lays out a quick window `width` by `height`. `host_width` and `open_width`
-/// are the widths the host and the button's words need.
+/// are the widths the host and the button's words need. `rules` makes room for the
+/// button that makes a link rule.
 #[must_use]
-pub fn layout(width: f64, height: f64, host_width: f64, open_width: f64) -> QuickLayout {
+pub fn layout(
+    width: f64,
+    height: f64,
+    host_width: f64,
+    open_width: f64,
+    rules: bool,
+) -> QuickLayout {
     let bar = Rect::new(0.0, 0.0, width, quick::BAR);
-    let open_x = (width - space::S12 - open_width).max(quick::LIGHTS);
+    let rule_width = if rules { quick::RULE } else { 0.0 };
+    let rule_x = width - space::S12 - rule_width;
+    let rule = Rect::new(rule_x, 0.0, rule_width, quick::BAR);
+    let open_x = (rule_x - open_width).max(quick::LIGHTS);
     let open = Rect::new(open_x, 0.0, open_width, quick::BAR);
     let room = (open_x - space::S12 - quick::LIGHTS).max(0.0);
     let host_w = host_width.min(room);
@@ -216,6 +247,7 @@ pub fn layout(width: f64, height: f64, host_width: f64, open_width: f64) -> Quic
         host,
         title,
         open,
+        rule,
         sheet,
     }
 }
@@ -332,7 +364,7 @@ mod tests {
 
     #[test]
     fn the_bar_keeps_the_lights_clear_and_the_button_right() {
-        let l = layout(960.0, 720.0, 120.0, 110.0);
+        let l = layout(960.0, 720.0, 120.0, 110.0, false);
         assert!((l.bar.height - quick::BAR).abs() < f64::EPSILON);
         assert!((l.host.x - quick::LIGHTS).abs() < f64::EPSILON);
         assert!((l.host.width - 120.0).abs() < f64::EPSILON);
@@ -345,11 +377,42 @@ mod tests {
     }
 
     #[test]
+    fn the_rule_button_ends_the_bar_after_open_in() {
+        let l = layout(960.0, 720.0, 120.0, 110.0, true);
+        assert!((l.rule.width - quick::RULE).abs() < f64::EPSILON);
+        assert!((l.rule.x + l.rule.width - (960.0 - space::S12)).abs() < f64::EPSILON);
+        assert!((l.open.x + l.open.width - l.rule.x).abs() < f64::EPSILON);
+        assert!(l.title.x + l.title.width <= l.open.x);
+    }
+
+    #[test]
+    fn another_profile_loads_the_link_again() {
+        let mut b = Browser::new("Personal");
+        let home = b.active_space().id();
+        let work = b.new_space("Work");
+        let signed_in = b.active_space().profile();
+        let mut links = QuickLinks::default();
+        let tab = links.open("https://a.test/doc", home, None);
+        links.report(tab, PageReport::Url("https://a.test/login"));
+        assert!(links.send_to(tab, home, None));
+        assert_eq!(
+            links.get(tab).expect("open").tab.url,
+            "https://a.test/login"
+        );
+        assert!(links.send_to(tab, work, signed_in));
+        let q = links.get(tab).expect("open");
+        assert_eq!(q.tab.url, "https://a.test/doc");
+        assert_eq!(q.space, work);
+        assert_eq!(q.profile, None, "its page was made in Default");
+        assert!(!links.send_to(TabId::new(), work, signed_in));
+    }
+
+    #[test]
     fn a_long_host_gives_way_to_the_button() {
-        let l = layout(480.0, 360.0, 900.0, 110.0);
+        let l = layout(480.0, 360.0, 900.0, 110.0, true);
         assert!(l.host.x + l.host.width <= l.open.x);
         assert!(l.title.width >= 0.0);
-        let narrow = layout(50.0, 50.0, 10.0, 110.0);
+        let narrow = layout(50.0, 50.0, 10.0, 110.0, true);
         assert!(narrow.sheet.width >= 0.0 && narrow.sheet.height >= 0.0);
         assert!(narrow.title.width >= 0.0);
     }

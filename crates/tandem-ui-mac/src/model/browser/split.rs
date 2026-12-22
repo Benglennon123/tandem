@@ -28,7 +28,7 @@ impl Browser {
     }
 
     /// True when two tabs may share the sheet: different tabs, not both an agent's.
-    fn can_pair(&self, a: TabId, b: TabId) -> bool {
+    pub(super) fn can_pair(&self, a: TabId, b: TabId) -> bool {
         let agent = |t: TabId| self.tab(t).is_some_and(|t| t.agent.is_some());
         a != b && !(agent(a) && agent(b))
     }

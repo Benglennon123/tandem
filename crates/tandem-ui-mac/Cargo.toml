@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 tandem-core.workspace = true
 tandem-access.workspace = true
+tandem-connect.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 flate2.workspace = true
@@ -43,12 +44,12 @@ objc2-foundation = { workspace = true, features = [
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
     "NSAccessibility", "NSAccessibilityConstants", "NSAttributedString", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
-    "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
+    "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont", "NSHapticFeedback",
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPasteboard",
     "NSOpenPanel", "NSPanel", "NSParagraphStyle", "NSPopUpButton", "NSResponder", "NSRunningApplication",
     "NSSavePanel", "NSScreen", "NSScrollView", "NSSearchField", "NSSwitch", "NSSegmentedControl", "NSClipView", "NSSecureTextField", "NSText", "NSTextField",
-    "NSTextFieldCell", "NSTextView", "NSToolbar", "NSTrackingArea", "NSView", "NSVisualEffectView",
+    "NSTextFieldCell", "NSTextView", "NSToolbar", "NSTrackingArea", "NSView", "NSVisualEffectView", "NSGlassEffectView",
     "NSWindow", "NSWorkspace",
 ] }
 objc2-quartz-core = { workspace = true, features = [

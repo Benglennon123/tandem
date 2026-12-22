@@ -19,15 +19,17 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSApplication, NSWindow};
 use objc2_foundation::NSPoint;
-use tandem_core::TabId;
+use tandem_core::{SpaceKey, TabId};
+use tandem_settings::LinkSite;
 
 use self::target::WindowTarget;
 use super::timing::Timed;
 use super::{BrowserChrome, ContentSource, menu};
+use crate::model::link_rules::{LinkSpace, every_space};
 use crate::model::{Browser, Command, WindowId, WindowKind, WindowList};
 
 /// What a window asks of the coordinator.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum WindowRequest {
     /// Open a new window of this kind.
     Open(WindowKind),
@@ -37,6 +39,13 @@ pub(crate) enum WindowRequest {
     Closed,
     /// The window changed the web panels. The others and the settings follow.
     PanelsChanged,
+    /// Links from other apps to a site open in a space from now on.
+    LinkRule {
+        /// The links the rule covers.
+        site: LinkSite,
+        /// The space they open in.
+        space: SpaceKey,
+    },
     /// A tab was dropped outside its window, at a point in screen coordinates.
     MoveTab {
         /// The dragged tab.
@@ -59,6 +68,9 @@ type OnOpen = Rc<dyn Fn(&BrowserChrome)>;
 /// Keeps the web panels a window changed, such as in the settings file.
 type OnPanels = Rc<dyn Fn(tandem_settings::PanelSettings)>;
 
+/// Keeps a link rule a window made, such as in the settings file.
+type OnLinkRule = Rc<dyn Fn(LinkSite, SpaceKey)>;
+
 /// Name of the one space a private window has.
 const PRIVATE_SPACE: &str = "Private";
 
@@ -71,6 +83,8 @@ struct Inner {
     on_open: Vec<OnOpen>,
     /// Keeps the web panels after a window changed them.
     on_panels: Option<OnPanels>,
+    /// Keeps a link rule a window made.
+    on_link_rule: Option<OnLinkRule>,
     /// Closed windows, kept until the next window opens. A window must not be
     /// released while AppKit is still inside its `close`.
     closing: Vec<Rc<BrowserChrome>>,
@@ -102,6 +116,7 @@ impl BrowserWindows {
                 first_space: first_space.to_owned(),
                 on_open: Vec::new(),
                 on_panels: None,
+                on_link_rule: None,
                 closing: Vec::new(),
             }),
             target: RefCell::new(None),
@@ -190,6 +205,53 @@ impl BrowserWindows {
     /// can keep them. The other windows already have them.
     pub fn on_panels_changed(&self, f: impl Fn(tandem_settings::PanelSettings) + 'static) {
         self.shared.inner.borrow_mut().on_panels = Some(Rc::new(f));
+    }
+
+    /// Runs `f` with each link rule a window makes, so the app can keep it.
+    pub fn on_link_rule(&self, f: impl Fn(LinkSite, SpaceKey) + 'static) {
+        self.shared.inner.borrow_mut().on_link_rule = Some(Rc::new(f));
+    }
+
+    /// The spaces a link rule can name: those of every normal window, the one used
+    /// last first.
+    #[must_use]
+    pub fn link_spaces(&self) -> Vec<LinkSpace> {
+        every_space(self.normal().iter().map(|c| c.link_spaces()).collect())
+    }
+
+    /// The normal window that has the space `key` names. Never a private one.
+    #[must_use]
+    pub fn with_space(&self, key: SpaceKey) -> Option<Rc<BrowserChrome>> {
+        self.normal()
+            .into_iter()
+            .find(|c| c.link_spaces().iter().any(|s| s.key == key))
+    }
+
+    /// Every normal window, the one used last first.
+    fn normal(&self) -> Vec<Rc<BrowserChrome>> {
+        let all = self.by_use();
+        all.into_iter().filter(|c| !c.kind().is_private()).collect()
+    }
+
+    /// Every window, the one used last first.
+    fn by_use(&self) -> Vec<Rc<BrowserChrome>> {
+        let inner = self.shared.inner.borrow();
+        let ids = inner.list.ids();
+        ids.filter_map(|id| inner.chromes.get(&id).cloned())
+            .collect()
+    }
+
+    /// tandem came in front, or another app did. Leaving floats the video or call
+    /// on screen in one window, the one used last that has any. Coming back brings
+    /// it home.
+    pub fn app_in_front(&self, front: bool) {
+        let all = self.by_use();
+        if front {
+            all.iter().for_each(|c| c.app_returned());
+        } else {
+            let floats = all.iter().any(|c| c.app_left());
+            tracing::debug!(floats, "left for another app");
+        }
     }
 
     /// Runs `f` on every open window.
@@ -361,6 +423,12 @@ fn handle(shared: &Rc<Shared>, id: WindowId, request: WindowRequest) {
         WindowRequest::Closed => close_window(shared, id),
         WindowRequest::MoveTab { tab, at } => move_tab(shared, id, tab, at),
         WindowRequest::PanelsChanged => panels_changed(shared, id),
+        WindowRequest::LinkRule { site, space } => {
+            let keep = shared.inner.borrow().on_link_rule.clone();
+            if let Some(keep) = keep {
+                keep(site, space);
+            }
+        }
     }
 }
 

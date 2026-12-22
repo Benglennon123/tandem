@@ -2,8 +2,8 @@
 //! layout, and which Essentials to suggest.
 //!
 //! The welcome fills the main window on first launch and walks through import,
-//! Essentials, search, permissions and the default browser, one step at a time. It
-//! shows once. The permissions step asks macOS for everything sites may need up
+//! Essentials, search, permissions, the default browser and connecting an agent, one
+//! step at a time. It shows once. The permissions step asks macOS for everything sites may need up
 //! front, so its prompts do not land in the middle of a call or a sign-in.
 //! Essentials are suggested from history, which holds what the import brought in,
 //! so the suggestions are the human's own sites.
@@ -45,17 +45,20 @@ pub enum WelcomeStep {
     Permissions,
     /// Make tandem the default browser.
     DefaultBrowser,
+    /// Connect an agent app. Last, since its first task is done in the agent.
+    Agents,
 }
 
 impl WelcomeStep {
     /// Every step, in order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Hello,
         Self::Import,
         Self::Essentials,
         Self::Search,
         Self::Permissions,
         Self::DefaultBrowser,
+        Self::Agents,
     ];
 
     fn index(self) -> usize {
@@ -84,6 +87,7 @@ impl WelcomeStep {
             Self::Search => "search",
             Self::Permissions => "permissions",
             Self::DefaultBrowser => "default_browser",
+            Self::Agents => "agents",
         }
     }
 
@@ -103,6 +107,7 @@ impl WelcomeStep {
             Self::Search => "Choose how you search",
             Self::Permissions => "Allow what sites may ask for",
             Self::DefaultBrowser => "Make tandem yours",
+            Self::Agents => "Connect your agent",
         }
     }
 
@@ -124,6 +129,9 @@ impl WelcomeStep {
                 "Answer each one now, not in the middle of a call or a sign-in. Sites still need your yes."
             }
             Self::DefaultBrowser => "Open links from other apps here, in a new tab.",
+            Self::Agents => {
+                "Optional. It works in its own tabs, beside yours. You can do this later on the agents page."
+            }
         }
     }
 
@@ -132,7 +140,7 @@ impl WelcomeStep {
     pub fn next_label(self) -> &'static str {
         match self {
             Self::Hello => "Get started",
-            Self::DefaultBrowser => "Start browsing",
+            Self::Agents => "Start browsing",
             _ => "Continue",
         }
     }
@@ -150,7 +158,7 @@ impl WelcomeStep {
     /// step. The progress bar fills to this share of its track.
     #[must_use]
     pub fn fraction(self) -> f64 {
-        // Six steps at most, so the casts are exact.
+        // Seven steps at most, so the casts are exact.
         #[allow(clippy::cast_precision_loss)]
         let share = self.index() as f64 / (Self::ALL.len() - 1) as f64;
         share
@@ -282,16 +290,17 @@ mod tests {
         assert_eq!(WelcomeStep::Hello.back(), None);
         assert_eq!(WelcomeStep::Hello.next(), Some(WelcomeStep::Import));
         assert_eq!(WelcomeStep::Search.back(), Some(WelcomeStep::Essentials));
-        assert_eq!(WelcomeStep::DefaultBrowser.next(), None);
+        assert_eq!(WelcomeStep::Agents.next(), None);
         assert_eq!(WelcomeStep::Hello.progress(), "");
-        assert_eq!(WelcomeStep::Import.progress(), "1 of 5");
+        assert_eq!(WelcomeStep::Import.progress(), "1 of 6");
         assert_eq!(WelcomeStep::Search.next(), Some(WelcomeStep::Permissions));
         assert_eq!(
             WelcomeStep::DefaultBrowser.back(),
             Some(WelcomeStep::Permissions)
         );
-        assert_eq!(WelcomeStep::DefaultBrowser.progress(), "5 of 5");
-        assert_eq!(WelcomeStep::DefaultBrowser.next_label(), "Start browsing");
+        assert_eq!(WelcomeStep::DefaultBrowser.next_label(), "Continue");
+        assert_eq!(WelcomeStep::Agents.progress(), "6 of 6");
+        assert_eq!(WelcomeStep::Agents.next_label(), "Start browsing");
     }
 
     #[test]
@@ -305,6 +314,7 @@ mod tests {
                 WelcomeStep::Search,
                 WelcomeStep::Permissions,
                 WelcomeStep::DefaultBrowser,
+                WelcomeStep::Agents,
             ]
         );
     }
@@ -312,8 +322,8 @@ mod tests {
     #[test]
     fn progress_fills_from_nothing_to_full() {
         assert!(WelcomeStep::Hello.fraction().abs() < f64::EPSILON);
-        assert!((WelcomeStep::Essentials.fraction() - 0.4).abs() < f64::EPSILON);
-        assert!((WelcomeStep::DefaultBrowser.fraction() - 1.0).abs() < f64::EPSILON);
+        assert!((WelcomeStep::Search.fraction() - 0.5).abs() < f64::EPSILON);
+        assert!((WelcomeStep::Agents.fraction() - 1.0).abs() < f64::EPSILON);
         let fractions: Vec<f64> = WelcomeStep::ALL.iter().map(|s| s.fraction()).collect();
         assert!(fractions.windows(2).all(|w| w[0] < w[1]));
     }
@@ -363,7 +373,7 @@ mod tests {
             steps.push(t.to);
         }
         assert_eq!(steps, WelcomeStep::ALL);
-        assert_eq!(flow.step(), WelcomeStep::DefaultBrowser);
+        assert_eq!(flow.step(), WelcomeStep::Agents);
         assert_eq!(flow.forward(), None);
     }
 

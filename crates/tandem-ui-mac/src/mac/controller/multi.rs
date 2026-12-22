@@ -6,8 +6,8 @@
 //! `mac::windows` acts on them and calls back in through the methods here.
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSEvent, NSView};
-use objc2_foundation::NSString;
+use objc2_app_kit::NSView;
+use objc2_foundation::{NSPoint, NSString};
 use tandem_core::TabId;
 
 use super::super::windows::{Hook, WindowRequest};
@@ -53,10 +53,11 @@ impl State {
         self.requests.push(request);
     }
 
-    /// A dragged tab was let go. Outside this window, it moves to another one,
-    /// and this returns true.
-    pub(super) fn drag_released(&mut self, tab: TabId) -> bool {
-        let at = NSEvent::mouseLocation();
+    /// A dragged tab was let go at `x`, `y` in this window. Outside it, the tab
+    /// moves to another one, and this returns true.
+    pub(super) fn drag_released(&mut self, tab: TabId, x: f64, y: f64) -> bool {
+        let at = self.ui.root.convertPoint_toView(NSPoint::new(x, y), None);
+        let at = self.ui.window.convertPointToScreen(at);
         let frame = self.ui.window.frame();
         let inside = at.x >= frame.origin.x
             && at.x <= frame.origin.x + frame.size.width

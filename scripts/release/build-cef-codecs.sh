@@ -20,13 +20,20 @@
 #            Skipped when CEF is already at the pinned commit, since gclient sync
 #            resets the tree and the next build recompiles what it touched.
 #            CEF_CODECS_FORCE_SYNC=1 runs it anyway.
-#   gen      our patches checked, then gn gen of out/Release_GN_arm64 with GN_DEFINES
-#   build    autoninja of cefclient, which builds the framework and helpers
+#   gen      our patches checked, then gn gen of out/Release_GN_arm64 with GN_DEFINES.
+#            gn gen is skipped when the CEF commit and GN_DEFINES have not changed,
+#            since siso reruns gn itself when a BUILD.gn does.
+#            CEF_CODECS_FORCE_GEN=1 runs it anyway.
+#   build    autoninja of the framework, or of cefclient when an archive is needed
 #   distrib  the minimal distribution archive, and its SHA-256
-#   install  the archive laid out as <install dir>/<cef version>/cef_macos_aarch64
-# With --dev, gen also writes out/Dev_GN_arm64, build makes only the framework,
-# distrib does nothing, and install copies the framework next to the headers of the
-# release install.
+#   install  the result laid out as <install dir>/<cef version>/cef_macos_aarch64
+# The archive is needed once per CEF version, for its headers and wrapper sources. When
+# ~/.local/share/cef-codecs already holds that version, distrib does nothing and install
+# puts the new framework next to those headers. CEF_CODECS_ARCHIVE=1, --from distrib or
+# --only distrib makes the archive anyway. With --dev, gen also writes out/Dev_GN_arm64.
+#
+# One build runs at a time. A second waits for the lock.
+# `just build-cef-codecs` runs this through cef-build-job.sh, so it outlives the shell.
 #
 # The install dir is ~/.local/share/cef-codecs, or CEF_CODECS_INSTALL. It is the
 # justfile's default CEF_PATH, so every dev build uses it. It holds only the 340 MB
@@ -54,6 +61,7 @@ jobs="${CEF_BUILD_JOBS:-8}"
 from=sync
 only=""
 dev=0
+args=("$@")
 work="${CEF_BUILD_DIR:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -74,6 +82,14 @@ fi
 if [[ ! " ${phases[*]} " == *" $from "* ]]; then
   echo "unknown phase: $from (one of ${phases[*]})" >&2
   exit 2
+fi
+
+# Two builds in one tree would patch and compile over each other.
+if [[ "${CEF_BUILD_LOCKED:-0}" != 1 ]]; then
+  lock="$HOME/Library/Caches/tandem-cef-build.lock"
+  mkdir -p "$(dirname "$lock")"
+  echo "taking the CEF build lock, $lock"
+  CEF_BUILD_LOCKED=1 exec lockf -k "$lock" "${BASH:-/bin/bash}" "$0" ${args[@]+"${args[@]}"}
 fi
 
 # Release build, arm64 only. Official for the optimizations Chrome ships with (LTO,
@@ -103,9 +119,40 @@ install_default="$HOME/.local/share/cef-codecs"
 dev_gn_defines="is_official_build=false dcheck_always_on=false"
 if [[ "$dev" == 1 ]]; then
   out_config=Dev_GN_arm64
-  target=cef_framework
   install_default="$HOME/.local/share/cef-codecs-dev"
 fi
+# The install whose headers, wrapper sources and CMake files a new framework goes with.
+release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_version/cef_macos_aarch64"
+
+# Attaches the image through launchd. The process that serves an attached image ends with
+# the agent session that started it, which took the image away mid-build. launchd's own
+# job has no session to end with.
+attach_image() {
+  local label="tandem.cef-image.attach" plist domain i
+  domain="gui/$(id -u)"
+  plist="$(mktemp -d)/attach.plist"
+  python3 - "$label" "$apfs_image" "$plist" <<'PY'
+import plistlib, sys
+
+label, image, path = sys.argv[1:]
+job = {
+    "Label": label,
+    "RunAtLoad": True,
+    "ProcessType": "Interactive",
+    "AbandonProcessGroup": True,
+    "ProgramArguments": ["/usr/bin/hdiutil", "attach", "-nobrowse", image],
+}
+with open(path, "wb") as f:
+    plistlib.dump(job, f)
+PY
+  launchctl bootout "$domain/$label" 2>/dev/null || true
+  launchctl bootstrap "$domain" "$plist" || return 1
+  for (( i = 0; i < 60; i++ )); do
+    [[ -d "$apfs_work" ]] && mount | grep -F " on $apfs_work (" >/dev/null && return 0
+    sleep 1
+  done
+  return 1
+}
 
 # The work dir. An APFS image keeps sub-second file times, so siso rebuilds only what
 # changed. On HFS+ every run is a full build. See docs/cef-codecs.md, Build speed.
@@ -113,7 +160,7 @@ if [[ -z "$work" ]]; then
   if [[ -d "$apfs_work/chromium_git" ]] || mount | grep -qF " on $apfs_work ("; then
     work="$apfs_work"
   elif [[ -d "$apfs_image" ]]; then
-    hdiutil attach -nobrowse "$apfs_image" >/dev/null || { echo "could not attach $apfs_image" >&2; exit 1; }
+    attach_image || { echo "could not attach $apfs_image" >&2; exit 1; }
     work="$apfs_work"
   else
     work="$hfs_work"
@@ -128,6 +175,20 @@ artifacts="$work/distrib"
 install_root="${CEF_CODECS_INSTALL:-$install_default}"
 tools="$work/tools"
 patches="${CEF_CODECS_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cef-patches}"
+
+# Whether this run makes the distribution archive. A patch to CEF's public headers or
+# wrapper would make the installed ones stale.
+archive_needed=0
+if [[ "$dev" == 0 ]]; then
+  if [[ "${CEF_CODECS_ARCHIVE:-0}" == 1 ]] || [[ "$from" == distrib ]] \
+    || [[ ! -f "$release_tree/archive.json" ]] \
+    || grep -qE '^\+\+\+ b/cef/(include|libcef_dll)/' "$patches"/*.patch; then
+    archive_needed=1
+  fi
+fi
+if [[ "$archive_needed" == 0 ]]; then
+  target=cef_framework
+fi
 
 log() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -230,7 +291,7 @@ phase_sync() {
   fi
   # automate-git moves CEF to the new commit before gclient sync, so a sync that dies
   # partway must not leave the old stamp to skip the next run.
-  rm -f "$work/.done-sync"
+  rm -f "$work/.done-sync" "$work/gen-inputs.txt"
   fetch_automate
   # --no-build and --no-distrib: this phase only syncs and patches. The later phases
   # run gn, ninja and make_distrib themselves, so we control parallelism and resume.
@@ -328,9 +389,20 @@ phase_gen() {
   apply_patches
   bootstrap_depot_tools
   # gclient_hook.py translates CEF's API, applies CEF's patches (skipping ones already
-  # applied) and runs gn gen for each config in GN_OUT_CONFIGS.
-  (cd "$src/cef" && python3 tools/gclient_hook.py) 2>&1 | tee "$logs/gen.log"
-  [[ -f "$src/out/$release_config/args.gn" ]] || die "gn gen wrote no $release_config/args.gn"
+  # applied) and runs gn gen for each config in GN_OUT_CONFIGS. It took 7 minutes with a
+  # cold disk cache, and a new build.ninja reruns steps that depend on it. siso never
+  # translates the API or applies CEF's patches, so a patch of ours to either runs it.
+  local inputs="$cef_commit $GN_DEFINES"
+  if [[ "${CEF_CODECS_FORCE_GEN:-0}" != 1 ]] && [[ -f "$src/out/$release_config/build.ninja" ]] \
+    && ! grep -qE '^\+\+\+ b/cef/(include|patch)/' "$patches"/*.patch \
+    && [[ "$(cat "$work/gen-inputs.txt" 2>/dev/null)" == "$inputs" ]]; then
+    log "CEF commit and GN_DEFINES unchanged, skipping gn gen (CEF_CODECS_FORCE_GEN=1 runs it)"
+  else
+    rm -f "$work/gen-inputs.txt"
+    (cd "$src/cef" && python3 tools/gclient_hook.py) 2>&1 | tee "$logs/gen.log"
+    [[ -f "$src/out/$release_config/args.gn" ]] || die "gn gen wrote no $release_config/args.gn"
+    printf '%s\n' "$inputs" > "$work/gen-inputs.txt"
+  fi
   if [[ "$dev" == 1 ]]; then
     gen_dev
   fi
@@ -368,12 +440,16 @@ framework_dir() {
 }
 
 phase_distrib() {
-  if [[ "$dev" == 1 ]]; then
-    log "the development build has no distribution archive"
+  if [[ "$archive_needed" == 0 ]]; then
+    log "no archive needed, the headers of CEF $cef_version are at $release_tree"
     return 0
   fi
   [[ -d "$(framework_dir)" ]] || die "no built framework. Run the build phase first."
-  [[ -d "$src/out/$out_config/cefclient.app" ]] || die "no cefclient.app. Run the build phase first."
+  # make_distrib.py takes the framework out of cefclient.app, which a build of only the
+  # framework leaves behind.
+  local name="Chromium Embedded Framework"
+  cmp -s "$(framework_dir)/$name" "$src/out/$out_config/cefclient.app/Contents/Frameworks/$name.framework/$name" \
+    || die "cefclient.app is missing or older than the framework. Run --from build with CEF_CODECS_ARCHIVE=1."
   rm -rf "$artifacts"
   mkdir -p "$artifacts"
   (cd "$src/cef/tools" && python3 make_distrib.py \
@@ -398,8 +474,8 @@ phase_distrib() {
 # Lays the archive out the way cef-dll-sys finds it:
 # $CEF_PATH/<cef version>/cef_macos_aarch64, with an archive.json naming the archive.
 phase_install() {
-  if [[ "$dev" == 1 ]]; then
-    install_dev
+  if [[ "$archive_needed" == 0 ]]; then
+    install_framework
     return 0
   fi
   local archive
@@ -481,24 +557,37 @@ keep_symbols() {
   log "kept symbols in $keep"
 }
 
-# The development install: the release install's headers, wrapper sources and CMake
-# files, which our patches never change, with the development framework. rsync copies
-# only the files that changed, so an unchanged one keeps its time.
-install_dev() {
-  local release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_version/cef_macos_aarch64"
-  local built="$(framework_dir)/Versions/A"
-  local dest="$install_root/$cef_version/cef_macos_aarch64"
+# Installs the framework straight from the out dir, next to the headers, wrapper sources
+# and CMake files of the release install, which our patches never change. It is the same
+# framework the archive would hold. The new tree is swapped in whole, and unchanged
+# files keep their times, so cargo rebuilds only for what changed.
+install_framework() {
+  local built
+  built="$(framework_dir)/Versions/A"
+  local versioned="$install_root/$cef_version"
+  local dest="$versioned/cef_macos_aarch64"
+  local staging="$versioned/.staging"
   [[ -f "$release_tree/archive.json" ]] \
     || die "no release install at $release_tree for the headers. Build the release once first."
   [[ -f "$built/Chromium Embedded Framework" ]] || die "no built framework. Run the build phase first."
-  mkdir -p "$dest/Chromium Embedded Framework.framework"
-  rsync -a --delete --exclude "/Chromium Embedded Framework.framework" \
-    --exclude /tandem-codecs.txt "$release_tree/" "$dest/"
-  rsync -a --delete "$built/" "$dest/Chromium Embedded Framework.framework/"
-  stamp_patches "$dest/Chromium Embedded Framework.framework"
-  # The release scripts refuse a framework whose marker says development build.
-  printf 'CEF %s development build, not for release, built with %s\n' "$cef_version" \
-    "$(grep -v '^#' "$src/out/$out_config/args.gn" | tr '\n' ' ')" > "$dest/tandem-codecs.txt"
+  rm -rf "$staging"
+  mkdir -p "$staging/Chromium Embedded Framework.framework"
+  rsync -a --exclude "/Chromium Embedded Framework.framework" --exclude /tandem-codecs.txt \
+    "$release_tree/" "$staging/"
+  rsync -a "$built/" "$staging/Chromium Embedded Framework.framework/"
+  stamp_patches "$staging/Chromium Embedded Framework.framework"
+  if [[ "$dev" == 1 ]]; then
+    # The release scripts refuse a framework whose marker says development build.
+    printf 'CEF %s development build, not for release, built with %s\n' "$cef_version" \
+      "$(grep -v '^#' "$src/out/$out_config/args.gn" | tr '\n' ' ')" > "$staging/tandem-codecs.txt"
+  else
+    printf 'CEF %s built with %s\n' "$cef_version" "$gn_defines" > "$staging/tandem-codecs.txt"
+  fi
+  rm -rf "$dest"
+  mv "$staging" "$dest"
+  if [[ "$dev" == 0 ]]; then
+    keep_symbols "$dest/Chromium Embedded Framework.framework/Chromium Embedded Framework"
+  fi
   log "installed $dest"
   log "build tandem against it with CEF_PATH=$install_root just bundle-shell"
 }

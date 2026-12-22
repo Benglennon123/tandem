@@ -15,6 +15,7 @@ mod access;
 mod account;
 mod app_delegate;
 mod choice_menu;
+mod connect;
 mod content;
 mod controller;
 mod cover_watch;
@@ -22,6 +23,7 @@ mod cursor;
 mod devtools_dock;
 mod feedback;
 mod frame_watch;
+mod haptic;
 mod history_swipe;
 mod input_field;
 mod key_alert;
@@ -30,6 +32,7 @@ mod main_queue;
 mod menu;
 mod on_screen;
 mod page_veil;
+mod path;
 mod picture;
 #[cfg(test)]
 mod pointer_guard;
@@ -283,6 +286,18 @@ impl BrowserChrome {
             .with_state(|s| s.set_tab_audio(tab, playing));
     }
 
+    /// Sets the color a tab's page shows beside its row, `0xRRGGBB`, after
+    /// [`ContentSource::ask_page_color`].
+    pub fn set_tab_page_color(&self, tab: TabId, color: u32) {
+        self.controller
+            .with_state(|s| s.set_tab_page_color(tab, crate::tokens::Rgb::hex(color)));
+    }
+
+    /// A tab's page painted a new document for the first time.
+    pub fn tab_painted(&self, tab: TabId) {
+        self.controller.with_state(|s| s.tab_painted(tab));
+    }
+
     /// A tab's page entered or left HTML fullscreen, such as a video player's
     /// fullscreen button. The page then covers the window, in native fullscreen.
     pub fn set_tab_fullscreen(&self, tab: TabId, fullscreen: bool) {
@@ -311,8 +326,22 @@ impl BrowserChrome {
             .unwrap_or(false)
     }
 
+    /// Another app came in front. Floats the video or call on screen here, if
+    /// automatic picture in picture is on. Returns true if something floats.
+    #[must_use]
+    pub fn app_left(&self) -> bool {
+        self.controller
+            .with_state(|s| s.pip_app_left())
+            .unwrap_or(false)
+    }
+
+    /// tandem is in front again. What [`Self::app_left`] floated comes home.
+    pub fn app_returned(&self) {
+        self.controller.with_state(|s| s.pip_app_returned());
+    }
+
     /// Turns automatic picture in picture on or off: a video playing with sound
-    /// floats when you leave its tab.
+    /// floats when you leave its tab or tandem.
     pub fn set_auto_pip(&self, on: bool) {
         self.controller.with_state(|s| s.set_auto_pip(on));
     }
@@ -462,6 +491,22 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.open_tab(url))
     }
 
+    /// Opens a link from another app as a tab in the space `key` names, and shows that
+    /// space. `None` when this window does not have it.
+    pub fn open_in_space(&self, key: tandem_core::SpaceKey, url: &str) -> Option<TabId> {
+        self.controller
+            .with_state(|s| s.open_in_space(key, url))
+            .flatten()
+    }
+
+    /// The window's spaces, for a link rule to name.
+    #[must_use]
+    pub fn link_spaces(&self) -> Vec<crate::model::link_rules::LinkSpace> {
+        self.controller
+            .with_state(|s| s.link_spaces())
+            .unwrap_or_default()
+    }
+
     /// Opens a link from another app in a quick window of its own, which can move
     /// into the active space as a tab. `front` shows it now, in front of other
     /// apps. Returns its window.
@@ -500,6 +545,17 @@ impl BrowserChrome {
     /// Shows or hides the sidebar peek in compact mode, as the pointer at the left edge does.
     pub fn set_sidebar_peek(&self, peek: bool) {
         self.controller.with_state(|s| s.set_peek(peek));
+    }
+
+    /// Presses `tab`'s row and drags it to `x`, `y` in the window, from its top
+    /// left, as the pointer does, and holds it there.
+    pub fn hold_tab_at(&self, tab: TabId, x: f64, y: f64) {
+        self.controller.hold_tab_at(tab, x, y);
+    }
+
+    /// Rests the pointer on `tab`'s row, so its card comes.
+    pub fn rest_on_tab(&self, tab: TabId) {
+        self.controller.rest_on_tab(tab);
     }
 
     /// Types into the open command bar, replacing its input.

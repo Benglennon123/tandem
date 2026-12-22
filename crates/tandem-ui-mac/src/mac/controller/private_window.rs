@@ -33,7 +33,7 @@ impl State {
             .window
             .setBackgroundColor(Some(&color(Color::PrivatePaper)));
         self.ui.backdrop.set_fill(Fill::PrivatePaper);
-        self.ui.sidebar_bg.set_fill(Fill::PrivatePaper);
+        self.ui.glass.paper.set_fill(Fill::PrivatePaper);
         self.ui.downloads_card.set_fill(Fill::PrivatePaper);
         self.closed_on_private_paper();
         self.ui.corners.set_outline(Some(Outline {

@@ -8,12 +8,13 @@
 //! the same tiles show in every space. A [`Space`] holds the other three, and
 //! the folders inside its Pinned section and tab list, see [`super::folder`].
 
-use tandem_core::{SessionId, TabId};
+use tandem_core::{SessionId, SpaceKey, TabId};
 
 use super::folder::{Folder, FolderId, SectionEntry, tidy};
 use super::split::SplitPair;
 
-/// Identifier of a space. Local to the chrome, unlike [`TabId`].
+/// Identifier of a space. Local to its window and this launch. What must last, such
+/// as a link rule, uses its [`SpaceKey`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SpaceId(pub(super) u64);
 
@@ -93,6 +94,8 @@ impl Section {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Space {
     pub(super) id: SpaceId,
+    /// Names the space for good. Saved with the session.
+    pub(super) key: SpaceKey,
     pub(super) name: String,
     pub(super) groups: [Vec<TabId>; SECTIONS],
     pub(super) collapsed: [bool; SECTIONS],
@@ -113,6 +116,7 @@ impl Space {
     pub(super) fn new(id: SpaceId, name: String) -> Self {
         Self {
             id,
+            key: SpaceKey::new(),
             name,
             groups: Default::default(),
             collapsed: [false; SECTIONS],
@@ -134,6 +138,12 @@ impl Space {
     #[must_use]
     pub fn id(&self) -> SpaceId {
         self.id
+    }
+
+    /// The space's key, the same after a rename and across launches.
+    #[must_use]
+    pub fn key(&self) -> SpaceKey {
+        self.key
     }
 
     /// Display name.

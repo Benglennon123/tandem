@@ -559,11 +559,29 @@ pub(crate) fn open_urls(urls: &[String]) {
     chrome.show();
 }
 
+/// tandem came in front, or another app did, so a video or call can float.
+pub(crate) fn app_in_front(front: bool) {
+    if let Some(windows) = windows() {
+        windows.app_in_front(front);
+    }
+}
+
 /// Opens links from other apps, such as one clicked in Slack or Mail, as the
-/// settings say: each in a quick window over the normal window used last, or as
-/// tabs. With no normal window open, they open as tabs in a new one.
-pub(crate) fn open_links_from_apps(urls: &[String], how: tandem_settings::OtherAppLinks) {
+/// settings say. A link a rule covers opens as a tab in the rule's space, in whichever
+/// normal window has it. Any other opens in a quick window over the normal window used
+/// last, or as a tab. With no normal window open, those open as tabs in a new one.
+pub(crate) fn open_links_from_apps(urls: &[String], links: &tandem_settings::LinkSettings) {
     let Some(windows) = windows() else { return };
+    let urls: Vec<String> = urls
+        .iter()
+        .filter(|url| !open_by_rule(&windows, url, &links.rules))
+        .cloned()
+        .collect();
+    if urls.is_empty() {
+        return;
+    }
+    let urls = urls.as_slice();
+    let how = links.from_other_apps;
     let home = windows.most_recent_normal();
     match (how, home) {
         (tandem_settings::OtherAppLinks::QuickWindow, Some(home)) => {
@@ -576,6 +594,35 @@ pub(crate) fn open_links_from_apps(urls: &[String], how: tandem_settings::OtherA
             }
         }
         _ => open_urls(urls),
+    }
+}
+
+/// Opens `url` in the space its link rule names, if one covers it and its space is in
+/// an open window. False leaves the link to the caller.
+fn open_by_rule(windows: &BrowserWindows, url: &str, rules: &tandem_settings::LinkRules) -> bool {
+    let Some(space) = rules.space_for(url, |key| windows.with_space(key).is_some()) else {
+        return false;
+    };
+    let Some(chrome) = windows.with_space(space) else {
+        return false;
+    };
+    let Some(tab) = chrome.open_in_space(space, url) else {
+        return false;
+    };
+    chrome.show();
+    tracing::info!(%tab, "link from another app opened by a rule");
+    true
+}
+
+/// The spaces a link rule can name.
+pub(crate) fn link_spaces() -> Vec<tandem_ui_mac::model::link_rules::LinkSpace> {
+    windows().map(|w| w.link_spaces()).unwrap_or_default()
+}
+
+/// Keeps each link rule a window makes.
+pub(crate) fn on_link_rule(f: impl Fn(tandem_settings::LinkSite, tandem_core::SpaceKey) + 'static) {
+    if let Some(windows) = windows() {
+        windows.on_link_rule(f);
     }
 }
 

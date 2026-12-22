@@ -12,8 +12,10 @@
 //! window shows only the video. A page that moves its player, as YouTube does when
 //! it lays out for the window's size, takes the video out of the top layer, and its
 //! player writes its own size and offset over the video's styles. So while it floats,
-//! the script puts the video back on top and its styles back too. The page keeps playing as it was: same element, same
-//! sound, same controls in the page once it comes back.
+//! the script puts the video back on top and its styles back too. It keeps what the
+//! page wrote meanwhile and puts that back at the end, as a page lays its player out
+//! for its home size once, while the video is still lifted. The page keeps playing as
+//! it was: same element, same sound, same controls in the page once it comes back.
 //!
 //! The script reports, as marked console messages that [`parse`] reads:
 //! - `request:W:H` when the page asks for picture in picture,
@@ -135,26 +137,26 @@ pub(crate) const WATCHER_PART: &str = r"
       v.dispatchEvent(e);
     };
     const lift = (v, bg) => {
-      const style = {};
-      for (const k of [...Object.keys(LIFT), 'background']) {
-        style[k] = [v.style.getPropertyValue(k), v.style.getPropertyPriority(k)];
-      }
-      saved = { style, popover: v.getAttribute('popover'), bg, keep: 0, watch: null };
+      const probe = document.createElement('div').style;
+      for (const [k, val] of Object.entries({ ...LIFT, background: bg })) probe.setProperty(k, val);
+      const pins = [...probe].map((k) => [k, probe.getPropertyValue(k)]);
+      saved = { pins, style: {}, popover: v.getAttribute('popover'), keep: 0, watch: null };
       if (saved.popover === null) v.setAttribute('popover', 'manual');
       raise(v);
       saved.keep = setInterval(() => { if (current === v) raise(v); }, 200);
       saved.watch = new MutationObserver(() => { if (current === v) raise(v); });
       saved.watch.observe(v, { attributes: true, attributeFilter: ['style', 'popover'] });
     };
-    const pin = (v, k, val) => {
-      if (v.style.getPropertyValue(k) !== val || v.style.getPropertyPriority(k) !== 'important') {
-        v.style.setProperty(k, val, 'important');
-      }
+    const keepOwn = (v, k) => {
+      saved.style[k] = [v.style.getPropertyValue(k), v.style.getPropertyPriority(k)];
     };
+    const pinned = (v, k, val) =>
+      v.style.getPropertyValue(k) === val && v.style.getPropertyPriority(k) === 'important';
     const raise = (v) => {
       if (!saved) return;
-      for (const [k, val] of Object.entries(LIFT)) pin(v, k, val);
-      pin(v, 'background', saved.bg);
+      const moved = saved.pins.filter(([k, val]) => !pinned(v, k, val));
+      for (const [k] of moved) keepOwn(v, k);
+      for (const [k, val] of moved) v.style.setProperty(k, val, 'important');
       if (v.getAttribute('popover') === null) v.setAttribute('popover', 'manual');
       try { if (v.isConnected && !v.matches(':popover-open')) v.showPopover(); } catch (e) {}
     };
@@ -162,6 +164,7 @@ pub(crate) const WATCHER_PART: &str = r"
       if (saved) { clearInterval(saved.keep); saved.watch.disconnect(); }
       try { if (v.matches(':popover-open')) v.hidePopover(); } catch (e) {}
       if (!saved) return;
+      for (const [k, val] of saved.pins) if (!pinned(v, k, val)) keepOwn(v, k);
       for (const [k, [val, prio]] of Object.entries(saved.style)) {
         if (val) v.style.setProperty(k, val, prio); else v.style.removeProperty(k);
       }
@@ -495,6 +498,19 @@ mod tests {
         assert!(WATCHER_PART.contains("clearInterval(saved.keep)"));
         assert!(WATCHER_PART.contains("attributeFilter: ['style', 'popover']"));
         assert!(WATCHER_PART.contains("saved.watch.disconnect()"));
+    }
+
+    #[test]
+    fn the_page_gets_its_latest_styles_back() {
+        let part = |from: &str, to: &str| {
+            let rest = WATCHER_PART.split_once(from).map(|(_, r)| r);
+            rest.and_then(|r| r.split_once(to)).map(|(p, _)| p)
+        };
+        // What the page wrote is kept before the pins cover it, and before the end.
+        let raise = part("const raise =", "const drop =").unwrap();
+        assert!(raise.find("keepOwn(v, k)").unwrap() < raise.find("setProperty").unwrap());
+        let drop = part("const drop =", "const leave =").unwrap();
+        assert!(drop.find("keepOwn(v, k)").unwrap() < drop.find("setProperty").unwrap());
     }
 
     #[test]

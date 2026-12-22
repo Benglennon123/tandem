@@ -9,7 +9,7 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
 //! playing, `site-you`, `site-asks`, `site-card` and `site-working`, the website's hero, `site-hero`, its everyday window, `quick`, a link from another app in a quick
-//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `updates`, the About pane with the update and licenses rows, `site-rules`, the agents page's rules, `connect`, its Connect an agent, `welcome-agents`, the same step of the welcome, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `sign-in` and
@@ -22,18 +22,24 @@
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance. `--compact` folds the sidebar away in any demo, and `--peek` folds it and shows it peeking.
+//! `--page <rrggbb>` gives the page that color, seen through its tab.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
 //! signed in, for its button on the tool shelf. `--needs-you` puts the needs-you
 //! dot on the agents button. `--update-ready` shows tandem 0.2.0 ready to install:
-//! its button on the tool shelf and its toast. `--snapshot <path>` draws the window to a PNG and quits, and with
+//! its button on the tool shelf and its toast. `hold-left` and `hold-right` hold a
+//! tab over that side of the page, before it is let go. `tab-card` rests the pointer
+//! on a tab. `--snapshot <path>` draws the window to a PNG and quits, and with
 //! `--accessibility` also logs what VoiceOver finds in it. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
 #[path = "support/agents_demo.rs"]
 mod agents_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/connect_demo.rs"]
+mod connect_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/downloads_demo.rs"]
 mod downloads_demo;
@@ -49,6 +55,9 @@ mod key_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/page_color.rs"]
+mod page_color;
 #[cfg(target_os = "macos")]
 #[path = "support/panel_demo.rs"]
 mod panel_demo;
@@ -294,6 +303,8 @@ fn main() -> anyhow::Result<()> {
         chrome.set_sidebar_peek(peek);
     }
     match demo.as_deref() {
+        Some(which @ ("hold-left" | "hold-right")) => hold_tab(&chrome, which == "hold-left"),
+        Some("tab-card") => rest_on_tab(&chrome),
         Some("compact") => chrome.perform(Command::ToggleCompact),
         Some("peek") => {
             chrome.perform(Command::ToggleCompact);
@@ -321,8 +332,8 @@ fn main() -> anyhow::Result<()> {
         Some(
             "agent" | "trail" | "site-hero" | "site-you" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
-            | "site-rules" | "agents" | "approval" | "approval-answered" | "many-tabs"
-            | "many-tabs-end" | "save-password",
+            | "site-rules" | "connect" | "welcome-agents" | "agents" | "approval"
+            | "approval-answered" | "many-tabs" | "many-tabs-end" | "save-password",
         ) => {}
         Some(which) if which.starts_with("passwords") => {}
         Some(which @ ("panel" | "panel-float")) => {
@@ -350,6 +361,14 @@ fn main() -> anyhow::Result<()> {
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
     }
+    if let Some(color) = args
+        .iter()
+        .position(|a| a == "--page")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+    {
+        page_color::show(&chrome, &browsers, color);
+    }
     if let Some(window) = chrome.window() {
         tracing::info!(window = window.windowNumber(), "chrome window open");
     }
@@ -370,6 +389,8 @@ fn main() -> anyhow::Result<()> {
             Some(passwords_demo::show(mtm, &chrome, which)?)
         }
         Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
+        Some("link-rules") => Some(settings_demo::link_rules(mtm, &chrome)?),
+        Some("welcome-agents") => Some(settings_demo::welcome_agents(mtm, &chrome)?),
         Some(which) if which.starts_with("settings-") => Some(settings_demo::pane(
             mtm,
             &chrome,
@@ -380,6 +401,10 @@ fn main() -> anyhow::Result<()> {
 
     let agents = match demo.as_deref() {
         Some("agents") => Some((agents_demo::show(mtm, &chrome)?, None)),
+        Some("connect") => {
+            let (page, dir) = agents_demo::connect(mtm, &chrome)?;
+            Some((page, Some(dir)))
+        }
         Some("site-rules") => {
             let (page, profile) = agents_demo::site_rules(mtm, &chrome)?;
             Some((page, Some(profile)))
@@ -437,6 +462,35 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
+
+    // Holds the first tab that is not showing over one side of the page.
+    fn hold_tab(chrome: &BrowserChrome, left: bool) {
+        let (Some(browser), Some(window)) = (chrome.browser(), chrome.window()) else {
+            return;
+        };
+        let active = browser.active_tab().map(|t| t.id);
+        let tabs = browser.active_space().section(Section::Tabs);
+        let size = window.frame().size;
+        let x = size.width * if left { 0.36 } else { 0.86 };
+        if let Some(tab) = tabs.iter().find(|t| Some(**t) != active) {
+            chrome.hold_tab_at(*tab, x, size.height * 0.4);
+            // The slide starts once the first frame is out.
+            settle::settle(std::time::Duration::from_secs(1));
+        }
+    }
+
+    // Rests the pointer on the first tab that is not showing, until its card comes.
+    fn rest_on_tab(chrome: &BrowserChrome) {
+        let Some(browser) = chrome.browser() else {
+            return;
+        };
+        let active = browser.active_tab().map(|t| t.id);
+        let tabs = browser.active_space().section(Section::Tabs);
+        if let Some(tab) = tabs.iter().find(|t| Some(**t) != active) {
+            chrome.rest_on_tab(*tab);
+            settle::settle(std::time::Duration::from_millis(1200));
+        }
+    }
 
     // Draws the window's content into a PNG. AppKit marks these calls unsafe.
     #[allow(unsafe_code)]

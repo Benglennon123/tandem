@@ -19,6 +19,7 @@
 //! - `profiles`: which profile each space and tab loads in.
 //! - `recent`: most recently used order for Ctrl+Tab.
 //! - `split`: two tabs side by side, see [`super::split`].
+//! - `split_drop`: splitting with a tab dragged onto the page, and going back.
 //! - `page`: what pages report back: URL, title, favicon, sound.
 
 mod arrange;
@@ -36,6 +37,7 @@ mod profiles;
 mod recent;
 mod replay;
 mod split;
+mod split_drop;
 mod taken;
 mod task;
 mod usage;
@@ -43,7 +45,7 @@ mod usage;
 use std::collections::HashMap;
 
 use tandem_core::trail::Step;
-use tandem_core::{Answer, Control, TabId};
+use tandem_core::{Answer, Control, SpaceKey, TabId};
 
 use super::trail::Entry;
 use crate::UiMacError;
@@ -53,6 +55,7 @@ pub use self::closed_records::ClosedRecord;
 pub use self::closing::CloseOutcome;
 pub use self::essentials::MAX_ESSENTIALS;
 pub use self::imported::ImportedCounts;
+pub use self::split_drop::Shown;
 pub use self::usage::UsageCounts;
 pub use super::folder::{Folder, FolderId, SectionEntry};
 pub use super::space::{Section, Space, SpaceId};
@@ -129,6 +132,19 @@ impl Browser {
     #[must_use]
     pub fn space(&self, id: SpaceId) -> Option<&Space> {
         self.spaces.iter().find(|s| s.id == id)
+    }
+
+    /// Index in [`Browser::spaces`] of the space with this key, if this window has it.
+    #[must_use]
+    pub fn space_with_key(&self, key: SpaceKey) -> Option<usize> {
+        self.spaces.iter().position(|s| s.key == key)
+    }
+
+    /// Gives a restored space the key it was saved with.
+    pub(crate) fn restore_space_key(&mut self, space: SpaceId, key: SpaceKey) {
+        if let Some(space) = self.spaces.iter_mut().find(|s| s.id == space) {
+            space.key = key;
+        }
     }
 
     /// Index of a space by ID.
