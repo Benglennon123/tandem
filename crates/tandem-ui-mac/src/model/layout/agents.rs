@@ -4,8 +4,9 @@
 use tandem_core::TabId;
 
 use super::page::Gap;
+use super::split_group::place_rows;
 use super::{ROW_GAP, Rect, SIDEBAR_PAD, SidebarItem};
-use crate::model::browser::Section;
+use crate::model::browser::{Section, Space};
 use crate::tokens::space;
 
 /// Height of an agent tab's row: its title, then the agent's line in mono.
@@ -16,8 +17,9 @@ pub const AGENT_RULE_BAND: f64 = space::S8;
 
 /// Lays out the agent tabs from `top` down. Pushes their rows and drop gaps,
 /// and returns the frame of the whole run, hairline band included. Its `max_y`
-/// is where the next thing goes.
+/// is where the next thing goes. A tab grouped with yours shows no row here.
 pub(super) fn lay_out(
+    page: &Space,
     tabs: &[TabId],
     top: f64,
     inner: f64,
@@ -28,13 +30,14 @@ pub(super) fn lay_out(
     // Just under the hairline, a dragged tab lands first.
     gaps.push(Gap::plain(Section::Agents, 0, top, y - ROW_GAP / 2.0));
     for (index, id) in tabs.iter().enumerate() {
-        let row = Rect::new(SIDEBAR_PAD, y, inner, AGENT_ROW_HEIGHT);
-        items.push((SidebarItem::Tab(*id), row));
+        if page.rows_at(*id) == [None, None] {
+            continue;
+        }
         if index > 0 {
-            let above = row.y - ROW_GAP / 2.0;
+            let above = y - ROW_GAP / 2.0;
             gaps.push(Gap::plain(Section::Agents, index, above, above));
         }
-        y += AGENT_ROW_HEIGHT + ROW_GAP;
+        y += place_rows(page, *id, (SIDEBAR_PAD, y), inner, items);
     }
     let below = y - ROW_GAP / 2.0;
     gaps.push(Gap::plain(Section::Agents, tabs.len(), below, below));

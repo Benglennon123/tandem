@@ -84,18 +84,21 @@ pub(super) fn appearance_for(page: Option<Rgb>) -> Option<Retained<NSAppearance>
 }
 
 impl State {
-    /// True when `item`'s row opens onto the page in `space`: the active tab's. In the
-    /// strip no tab joins the page.
+    /// True when `item`'s row opens onto the page in `space`: the active tab's, and
+    /// its split mate's, as the two are cut as one. In the strip no tab joins the page.
     pub(super) fn shows_page(&self, space: &Space, item: SidebarItem) -> bool {
-        !self.on_top() && item.tab().is_some_and(|tab| space.active() == Some(tab))
+        !self.on_top()
+            && item.tab().is_some_and(|tab| {
+                space.active() == Some(tab) || (self.has_hole(space) && space.is_on_page(tab))
+            })
     }
 
-    /// The page color `item` shows in `space`: its own page's, for the active tab.
+    /// The page color `item` shows in `space`: the active tab's page's.
     pub(super) fn seen_through(&self, space: &Space, item: SidebarItem) -> Option<Rgb> {
         if !self.shows_page(space, item) {
             return None;
         }
-        self.browser.tab(item.tab()?)?.page_color
+        self.browser.tab(space.active()?)?.page_color
     }
 
     /// Dresses `row` for the page color it shows, or for the window again. Every

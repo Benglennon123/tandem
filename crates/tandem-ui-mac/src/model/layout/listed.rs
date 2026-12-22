@@ -7,6 +7,7 @@
 use tandem_core::TabId;
 
 use super::page::Gap;
+use super::split_group::place_rows;
 use super::{ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SidebarItem};
 use crate::model::browser::{Section, SectionEntry, Space};
 use crate::tokens::space;
@@ -45,6 +46,13 @@ pub(super) fn lay_out(
         gaps.push(gap(0, None, aim, line, 0.0, true));
     }
     for entry in page.entries(section) {
+        if let SectionEntry::Tab(id) = entry
+            && page.rows_at(id) == [None, None]
+        {
+            // Its row shows in its split's group, somewhere else.
+            p += 1;
+            continue;
+        }
         let nudge = if after_folder { NUDGE } else { 0.0 };
         if p > 0 || first.is_none() {
             let above = if p == 0 { y - 1.0 } else { y - ROW_GAP / 2.0 };
@@ -53,9 +61,7 @@ pub(super) fn lay_out(
         after_folder = false;
         let folder = match entry {
             SectionEntry::Tab(id) => {
-                let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
-                items.push((SidebarItem::Tab(id), row));
-                y += ROW_HEIGHT + ROW_GAP;
+                y += place_rows(page, id, (SIDEBAR_PAD, y), inner, items);
                 p += 1;
                 continue;
             }
@@ -84,21 +90,16 @@ pub(super) fn lay_out(
             .iter()
             .copied()
             .enumerate()
-            .filter(|(_, t)| !folded || page.active() == Some(*t))
+            .filter(|(_, t)| page.rows_at(*t) != [None, None])
+            .filter(|(_, t)| !folded || page.is_on_page(*t))
             .collect();
         for (i, id) in shown {
-            let row = Rect::new(
-                SIDEBAR_PAD + FOLDER_INDENT,
-                y,
-                inner - FOLDER_INDENT,
-                ROW_HEIGHT,
-            );
-            items.push((SidebarItem::Tab(id), row));
             if !folded && i > 0 {
-                let above = row.y - ROW_GAP / 2.0;
+                let above = y - ROW_GAP / 2.0;
                 gaps.push(gap(p + i, Some(folder), above, above, FOLDER_INDENT, false));
             }
-            y += ROW_HEIGHT + ROW_GAP;
+            let at = (SIDEBAR_PAD + FOLDER_INDENT, y);
+            y += place_rows(page, id, at, inner - FOLDER_INDENT, items);
         }
         if !folded {
             let below = y - ROW_GAP / 2.0;

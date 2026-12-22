@@ -2,8 +2,10 @@
 
 mod delegate;
 mod dialogs;
+mod document;
 mod favicon;
 mod page;
+mod picture;
 mod popup;
 mod private_api;
 mod store;
@@ -15,8 +17,10 @@ use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
 pub use page::{SavedPage, WebPage};
 pub use store::Store;
 
+use crate::track::Track;
+
 /// What a page tells the app.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum WebEvent {
     /// The page title changed.
     Title(String),
@@ -50,6 +54,27 @@ pub enum WebEvent {
     Crashed,
     /// The page has no match for the text being searched.
     NotFound,
+    /// The app's watcher script logged this.
+    Watched(String),
+    /// The song the page plays, or its state, changed.
+    Track(Track),
+    /// The song's cover came, or could not be had.
+    Cover {
+        /// Its address, as in [`Track::cover`].
+        url: String,
+        /// The picture.
+        png: Option<Vec<u8>>,
+    },
+    /// The page opened a picture in picture window of its own, of this size in points.
+    /// [`WebPage::document_view`] shows it.
+    Document {
+        /// Width.
+        width: u32,
+        /// Height.
+        height: u32,
+    },
+    /// The window the page opened closed.
+    DocumentClosed,
 }
 
 /// Receives a page's events, on the main thread or, for the icon, another.

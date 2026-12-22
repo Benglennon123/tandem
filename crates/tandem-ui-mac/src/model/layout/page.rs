@@ -12,6 +12,7 @@ use super::{
     CLOSE_SIZE, GROUP_GAP, HEADER_HEIGHT, ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SPACE_TOP, listed,
 };
 use crate::model::browser::{FolderId, Section, Space};
+use crate::model::split::SplitPair;
 use crate::tokens::space;
 
 /// Width of the "Clear" button at the right end of a clearable group header.
@@ -140,6 +141,8 @@ pub struct SpaceLayout {
     pub grid: Option<EssentialsGrid>,
     /// The agent tabs, hairline band included, once an agent has a tab in this space.
     pub agents: Option<Rect>,
+    /// The splits whose two rows show together, as a group.
+    pub splits: Vec<SplitPair>,
     pub(super) gaps: Vec<Gap>,
     /// The folder of each tab in a folder, by section and index.
     pub(super) foldered: Vec<((Section, usize), FolderId)>,
@@ -196,7 +199,7 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
     }
     let tabs = page.section(Section::Tabs);
     // "Clear" closes loose tabs only, so a list of folders alone has nothing to clear.
-    if tabs.iter().any(|t| page.folder_of(*t).is_none()) {
+    if tabs.iter().any(|t| page.is_clearable(*t)) {
         let button = Rect::new(rule.max_x() - CLEAR_WIDTH, rule.y, CLEAR_WIDTH, rule.height);
         clear = Some((Section::Tabs, button));
     }
@@ -218,12 +221,13 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
 
     // Agent tabs appear under their hairline once an agent opens one.
     let agents = page.section(Section::Agents);
-    if !agents.is_empty() {
-        let rect = super::agents::lay_out(agents, y, inner, &mut items, &mut gaps);
+    if agents.iter().any(|t| page.rows_at(*t) != [None, None]) {
+        let rect = super::agents::lay_out(page, agents, y, inner, &mut items, &mut gaps);
         y = rect.max_y() + GROUP_GAP;
         agents_rect = Some(rect);
     }
     SpaceLayout {
+        splits: super::split_group::shown(page, &items),
         items,
         height: y,
         list_top,
@@ -307,6 +311,31 @@ impl SpaceLayout {
         agent: bool,
         from: Option<(Section, usize)>,
     ) -> Option<DropTarget> {
+        self.land(x, y, agent, from, false)
+    }
+
+    /// Where a row pulled out of its split's group would land. As
+    /// [`Self::drop_target`], but back where it came from counts too, as it
+    /// leaves the group either way.
+    #[must_use]
+    pub fn pull_out_target(
+        &self,
+        x: f64,
+        y: f64,
+        agent: bool,
+        from: Option<(Section, usize)>,
+    ) -> Option<DropTarget> {
+        self.land(x, y, agent, from, true)
+    }
+
+    fn land(
+        &self,
+        x: f64,
+        y: f64,
+        agent: bool,
+        from: Option<(Section, usize)>,
+        leaving: bool,
+    ) -> Option<DropTarget> {
         let from_folder = from.and_then(|from| {
             self.foldered
                 .iter()
@@ -315,7 +344,7 @@ impl SpaceLayout {
         });
         if let Some(grid) = self.grid.as_ref().filter(|g| !agent && g.takes_drop(x, y)) {
             let slot = grid.insert_index(x, y);
-            let index = settle(Section::Essentials, slot, None, from, None)?;
+            let index = settle(Section::Essentials, slot, None, from, None, leaving)?;
             return Some(DropTarget {
                 section: Section::Essentials,
                 index,
@@ -328,7 +357,14 @@ impl SpaceLayout {
             .shown_gaps()
             .filter(|g| g.section.accepts(agent))
             .min_by(|a, b| (a.aim - at).abs().total_cmp(&(b.aim - at).abs()))?;
-        let index = settle(gap.section, gap.index, gap.folder, from, from_folder)?;
+        let index = settle(
+            gap.section,
+            gap.index,
+            gap.folder,
+            from,
+            from_folder,
+            leaving,
+        )?;
         Some(DropTarget {
             section: gap.section,
             index,
@@ -404,17 +440,19 @@ pub(super) fn foldered(page: &Space) -> Vec<((Section, usize), FolderId)> {
 }
 
 /// The index a tab dropped in gap `index` of `section` ends up at once it has
-/// left `from`, or `None` when that is where it already is, in the same folder.
+/// left `from`, or `None` when that is where it already is, in the same folder,
+/// unless it is `leaving` a group.
 fn settle(
     section: Section,
     index: usize,
     folder: Option<FolderId>,
     from: Option<(Section, usize)>,
     from_folder: Option<FolderId>,
+    leaving: bool,
 ) -> Option<usize> {
     match from {
         Some((s, at)) if s == section => {
-            if (index == at || index == at + 1) && folder == from_folder {
+            if !leaving && (index == at || index == at + 1) && folder == from_folder {
                 return None;
             }
             Some(if index > at { index - 1 } else { index })
