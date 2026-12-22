@@ -1120,6 +1120,7 @@ The last row matches a warm launch of the same build, which put the window at 55
 - Small writes still on the main thread, rare and tiny: zoom levels and `settings.json` when the human changes a setting.
 - Command bar history lookups are out of scope here. They are being reworked separately.
 - The command bar's fuzzy matcher built its whole scoring table for every row, even rows that could never match, and lowercased each character through the Unicode tables. It now rejects a row that does not hold the pattern in one pass first, uses flat tables and folds ASCII directly. Scores are unchanged. In a debug build, typing 11 keys over 200 tabs and a 100,000 page history went from 640 to 740 ms to 55 to 131 ms, and matching 5000 URLs from 340 to 450 ms to 16 to 18 ms.
+- Chromium made the main thread wait on the GPU process each time a page's compositor went, at a tab switch, a close and a split. With a busy WebGL page a tab switch took up to 246 ms. CEF patch `0023` takes the wait away: 0 hangs over 100 ms against 6 in three runs each. See [Ardia's Chromium patches](research/ardia-patches.md).
 
 ### Clicks inside apps
 

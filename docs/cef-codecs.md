@@ -86,6 +86,9 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0018` | Adds `--tandem-release-video-after-enumeration`: an `enumerateDevices()` starts the timer of `ReleaseVideoSourceProviderIfNotInUse`, so the video capture process exits after a page that only enumerated. Without it nothing changes. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it. See "Utilities and fixed per-process cost" in `docs/performance.md` |
 | `0019` | Adds `--tandem-shared-worker-process`, which starts each shared worker in a renderer of its own instead of its creator's, so a closed tab's renderer ends rather than staying alive with the worker and the closed page's memory. tandem passes it unless `TANDEM_SHARED_WORKER_PROCESS=0`. See the extra renderer in `docs/research/memory-floor.md` |
 | `0020` | Stops the first Bluetooth prompt freezing the app. Chromium also called `IOBluetoothDevice pairedDevices` on a pool thread to show the prompt, and when the human answered, IOBluetooth deadlocked that thread and the main thread. The CBCentralManager it makes first shows the prompt on its own. Seen signing in to Google with a phone passkey on a fresh profile |
+| `0023` | Lets a page's compositor go without the browser's main thread waiting on the GPU process, at each tab hide and close. Off with `--disable-features=AsyncRootFrameSinkTeardown`. From Ardia. See `docs/research/ardia-patches.md` |
+| `0024` | Restarts the GPU process when its compositor thread has hung for 25 s. Off with `--disable-features=VizCompositorHangWatchdog`. From Ardia. Check it with `just gpu-hang-check` |
+| `0025` | Zeroes decrypted passwords in the browser process before their memory is freed. From Ardia, with a test of ours. See Testing 0025 |
 
 The sync and gen phases apply them, and skip one already applied. A later patch can edit lines an earlier one added, as `0009` does on `0007`, so the script finds the applied ones on copies of the files, taking them off from the last down. The tree and its file times stay as they are. A patch that applies neither way stops the build there, before hours of compiling. They also take off patches an earlier build left in the tree that are not in this build's folder, so the framework never holds an unlisted patch. If one does not reverse, the build stops and names it.
 
@@ -157,6 +160,18 @@ Don't put an ASIF image on an HFS+ disk. It read small files about 1.5 times fas
 Don't run the sync phase while iterating. On the pinned commit it would reset every file CEF and we patch, and the next build would recompile all that includes them. The script now skips gclient sync when CEF is already at the pinned commit. `CEF_CODECS_FORCE_SYNC=1` runs it anyway.
 
 To try a patch without touching everyone's CEF, set `CEF_CODECS_INSTALL` to another folder and build tandem with `CEF_PATH` pointing there.
+
+### Testing 0025
+
+`tandem_wipe_unittests` looks at every block of memory as it is freed, for a password it just handled. No normal build makes it. Once the tree has built CEF, hold the build lock, keep a copy of `out/Release_GN_arm64/args.gn` in `chromium/src`, and add this line to it:
+
+```
+root_extra_deps=["//components/password_manager/core/browser/tandem"]
+```
+
+Then run `gn gen out/Release_GN_arm64`, build `tandem_wipe_unittests` with `autoninja` and run it with `--single-process-tests`. It took 7 steps and about 20 seconds. Put `args.gn` back afterwards and run `gn gen` again.
+
+On 22 December 2026 all 3 tests passed with the patch. With the patch's two `.cc` changes taken off, the password was still readable in 2 blocks freed by `PasswordString` and in 5 freed while decrypting.
 
 ### The development build
 
