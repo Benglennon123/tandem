@@ -149,6 +149,21 @@ The walk through 30 real sites in one tab, 15 s each, three laps, compact CRLSet
 - Most of the rest is allocator overhead. The process grew 32 MB for 12 MB of live heap, and PartitionAlloc held 87 MB dirty for 54 MB live. Freed pages still committed and size class slack are the likely parts. They were not split.
 - The earlier walk's fresh profile started before the CRLSet had downloaded, so part of its 25 MB of new live objects was probably the CRLSet itself.
 
+The same 30 sites in new tabs, five open at a time and then closed, four laps, one run on December 22 2026. Each figure is with one tab left, 60 s after the last close:
+
+| When | Browser | Live heap, sampled |
+| --- | --- | --- |
+| Start | 84 MB | 45.9 MB |
+| Lap 1 | 113 MB | 53.8 MB |
+| Lap 2 | 112 MB | 54.4 MB |
+| Lap 3 | 113 MB | 54.9 MB |
+| Lap 4 | 113 MB | 55.9 MB |
+
+- Closed tabs give their memory back. With five tabs open the browser read 116 to 120 MB, and 3 to 7 MB of that went on closing them.
+- Live heap still rose 2.1 MB over the last 90 tabs, while the footprint stayed level. The two parts big enough to name are LevelDB's block cache, 0.7 MB, and ad blocking filters compiled on first use, 0.4 MB. The rest is in pieces of 0.2 MB or less, too small for this sampling to name.
+- On the first lap the clear owners are script code cache entries on their way to disk, about 1.1 MB, and ad blocking filters, about 1.0 MB.
+- What makes the everyday browser process grow over days is still unknown. Both walks lasted under half an hour, on fresh profiles, with the same 30 sites and no sign-ins. If the slow rise is real and steady, it is about 2 MB per 90 tabs. One run can't tell that from caches still filling.
+
 The Rust transient: the favicon finder is the likely cause. `IconLinkVisitor` (`embed/favicon_fetch.rs`) takes the whole HTML of a page that reported no icon yet as one string, and `favicon::candidates` lowercases a second copy to look for `<link>`. A counting allocator that logs every allocation over 1 MB saw only two sources in a walk: this one, up to 2 x 1.5 MB on the largest page, and 1 MB buffers in the memory report. The 15 MB peak did not come back in this run. It would take a page of about 7 MB of HTML. Searching without the second copy would halve it.
 
 ### 2. The extra renderer, about 40 MB on average
