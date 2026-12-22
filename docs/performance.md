@@ -886,6 +886,41 @@ Keep in mind:
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
 - A variant can only pass switches. To try code, build it, copy the old bundle aside with `cp -cR`, and compare the two with `--browser`.
 
+### The everyday run
+
+`just mem-everyday` measures tandem as it mostly runs for a person: one page in front and tandem in the background. The quick loop's six tabs are heavy on the GPU and on blobs, and mislead about that. About 11 minutes a run, in the background, so agents may run it.
+
+```sh
+TANDEM_BUNDLE_ID=com.tandem-browser.tandem.dev.bench just bundle-shell --release
+just mem-everyday --runs 3
+just mem-everyday --runs 1 --idle 3 --variant b="--switch-b"     # a shorter look
+```
+
+- One tab walks through the 14 sites of `fixtures/everyday.txt`, 10 s each, so the browser process has grown. Then a page like a pull request, `code.html`, opens in a tab of its own and the walked tab closes.
+- 30 s later tandem counts as in the background. It measures then, and 3 and 8 minutes later, past the first and the second background relief.
+- Pictures are served over HTTP, not made as blobs. See [what a relief frees](#what-a-relief-frees-december-21-2026).
+- The table shows each role at each point, and the last one next to the medians of one person's history, December 16 to 21 2026. Under each run it prints what each relief gave back.
+- Build with a `TANDEM_BUNDLE_ID` of its own, as above. A plain dev bundle shares the everyday app's, so when tandem is the default browser macOS may hand a link the human clicks to the hidden test window. That happened once on December 21 2026.
+- Results go to `target/membench/everyday/`.
+
+First results, December 22 2026, release dev bundle, CEF 158.0.7, 3 runs, median MB with the range:
+
+| | Total | Browser | Renderers | GPU | Utility |
+| --- | --- | --- | --- | --- | --- |
+| In front, after the walk | 297 (296 to 305) | 90 | 136 | 51 | 20 |
+| Away 3 min | 265 (264 to 265) | 90 | 103 | 51 | 20 |
+| Away 8 min | 265 (263 to 265) | 90 | 103 | 51 | 20 |
+| History, median | 531 | 168 | 166 | 103 | 61 |
+
+It repeats to within 2 MB once away, so it can show small changes to the fixed cost. It is still half the size of real use. Where it differs, and the likely reasons:
+
+- Browser, 78 MB lower. The walk takes it from about 64 to 90 MB. A walk through 30 real sites took it to 141 MB, and it goes on growing for a day. See [the memory floor](research/memory-floor.md#the-bisect-december-21-2026). Local pages have no TLS, cookies or large caches.
+- Renderers, 63 MB lower. The front page holds 91 MB against 147 MB for a code host in the history. Real use also keeps other tabs live and leftover renderers.
+- GPU, 52 MB lower. The window is 1280 by 820 and transparent, and the front page is still.
+- Utility, 41 MB lower. The network service holds 14 MB against about 32 MB on real sites, and no page starts audio or video capture, about 20 MB.
+
+So use it to compare builds and switches on one quiet page. For the size of real use, read `just mem-history`.
+
 ### A quick check at many tabs
 
 `just mem-tabs N` checks a change's memory at many tabs, in about a minute a browser. It opens the first N session fixtures one by one, 1.5 s each, waits 30 s, and measures the whole process tree by role. It is `tandem-membench --quick --off-screen`: every window stays off screen and no browser is activated, so agents may run it with Chrome too. It holds the measurement lock.
@@ -1358,6 +1393,49 @@ Measured on December 14 2026 with `just mem-quick --off-screen`, 3 runs alternat
 - Blank tiles: a fast scroll of the English Wikipedia United States article over DevTools, right after a relief, checkerboarded 157 and 91 frames against 141 to 151 for the baseline. No added blank tiles.
 - `just responsiveness-bench`, 3 pairs alternating: tab switch p50 12 to 19 ms against 20 to 21 ms, no hangs. `just instant-bench --phases tabs`, 3 rounds: tab return +0 ms, unloaded return +1 ms. `just scroll-bench`: 0.8% missed refreshes for both. None of these three gives a 10 s quiet stretch, so they show the timer costs nothing, not a switch right after a purge.
 - The win holds only for pages that hold blobs. See [what a relief frees](#what-a-relief-frees-december-21-2026).
+
+#### What a relief frees, December 21 2026
+
+On macOS a relief frees one thing that shows: blobs. The fixtures make blobs, real pages mostly do not, so the bench's 90 MB never showed up in real use.
+
+In the everyday memory history of December 16 to 21 2026, 1,697 reliefs ran. 1,657 left the browser process at the same whole megabyte, and none freed 5 MB of it.
+
+What Chromium 158.0.8127.89 does with a moderate notification on macOS, from its source:
+
+- `BlobMemoryController` writes every blob it holds in memory to disk, once they come to 5 MB. At `critical` it does nothing, which is why critical freed less. It listens each time, so later reliefs work too.
+- `DiscardableSharedMemoryManager`, which holds decoded images, only trims to half of its 512 MB limit. It is also skipped when the same level comes twice, since `StatefulMemoryPressure` is on. Nothing here comes near 256 MB.
+- Pressure is not forwarded to renderers. The GPU process and the network service do get it.
+- `SuppressMemoryListeners` masks some listeners, but not the blob controller. Blobs and discardable memory now hear of pressure through the memory coordinator, whose own listener is not masked. The mask is not the cause.
+
+The check, one tab with the photos fixture, 60 pictures, one run each. "Served" loads the same number of pictures over HTTP, with `?served=1`, instead of making them with `toBlob`:
+
+| Build | Pictures | Browser before | Browser after | Written to `blob_storage` |
+| --- | --- | --- | --- | --- |
+| Release dev bundle | Blobs | 138 MB | 62 MB | 73 MB |
+| The same, a second photos tab, second relief | Blobs | 146 MB | 70 MB | 74 MB more |
+| The same | Served | 61 MB | 61 MB | 0 |
+| The same, `SuppressMemoryListeners` off | Blobs | 141 MB | 65 MB | 73 MB |
+| Signed 0.2.7, the background relief | Blobs | 137 MB | 61 MB | 73 MB |
+
+So the notification arrives in both builds, and what it frees equals what lands on disk. No other role moved.
+
+On the six quick pages, 3 runs each, the browser process held 168 MB with blob pictures and no relief. With served pictures it held 72 to 80 MB, relief or not, and four front reliefs freed 0 to 2 MB.
+
+`--disable-features=SuppressMemoryListeners` wins nothing, so it stays off `DISABLED_FEATURES`. December 22 2026, 3 runs each, alternating on the quick loop, MB:
+
+| Run | Variant | Total | Browser | Renderers | GPU | Utility |
+| --- | --- | --- | --- | --- | --- | --- |
+| `just mem-quick --idle 3` | As shipped | 897 (891 to 902) | 99 | 324 | 451 | 20 |
+| | Listeners not suppressed | 875 (875 to 880) | 98 | 309 | 450 | 20 |
+| `just mem-everyday`, away 8 min | As shipped | 265 (263 to 265) | 90 | 103 | 51 | 20 |
+| | Listeners not suppressed | 264 (263 to 268) | 92 | 102 | 51 | 20 |
+
+- The 22 MB on the quick loop is all in renderers, which on macOS never hear the notification, so it can't come from the switch. The app page's renderer swings by more than that between runs.
+- On the quick loop the background relief took the browser from 161 to 189 MB down to 72 to 99 MB in both variants.
+- On the everyday run all 12 background reliefs changed the browser by 0 to 1 MB, as in the history.
+- The switch won nothing, so its cost to tab switching and scrolling was not measured.
+
+Recommendation: remove both reliefs. They run every five minutes while tandem is away and free nothing people have. What removing them costs is on the fixtures only, where tandem would read about 90 MB higher. That number was never a saving for people, so comparisons with other browsers are fairer without it. The human decides.
 
 #### Hidden tab relief, December 21 2026
 
