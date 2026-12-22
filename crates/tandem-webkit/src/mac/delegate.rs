@@ -23,7 +23,7 @@ use objc2_web_kit::{
 
 use super::document::Document;
 use super::popup::Popup;
-use super::{WebEvent, WebEvents, dialogs, favicon, private_api};
+use super::{WebEvent, WebEvents, dialogs, favicon, picture, private_api};
 use crate::failure;
 use crate::moves::{self, Move, Opens, Step};
 use crate::{pip, track};
@@ -49,6 +49,8 @@ pub(super) struct Ivars {
     document: RefCell<Option<Document>>,
     /// The next window the page opens is its picture in picture window.
     document_next: Cell<bool>,
+    /// The address of the song's cover fetched last.
+    cover: RefCell<String>,
     /// A load has started and not yet committed or failed.
     on_its_way: Cell<bool>,
     /// What the running load asked for, to name it if it fails.
@@ -136,6 +138,7 @@ define_class!(
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
             self.ivars().on_its_way.set(false);
+            self.ivars().cover.take();
             // The window belongs to the page that opened it.
             self.drop_document();
             self.tell(WebEvent::Committed);
@@ -259,6 +262,7 @@ impl Delegate {
             popups: RefCell::default(),
             document: RefCell::default(),
             document_next: Cell::new(false),
+            cover: RefCell::default(),
             on_its_way: Cell::new(false),
             asked: RefCell::default(),
         });
@@ -366,10 +370,30 @@ impl Delegate {
         if text == pip::WINDOW_NEXT {
             self.ivars().document_next.set(true);
         } else if let Some(track) = track::read(&text) {
+            let url = track.cover.clone();
             self.tell(WebEvent::Track(track));
+            self.fetch_cover(url);
         } else {
             self.tell(WebEvent::Watched(text));
         }
+    }
+
+    /// Fetches a song's cover, once for songs that share it.
+    fn fetch_cover(&self, url: String) {
+        if !self.is_tab() || *self.ivars().cover.borrow() == url {
+            return;
+        }
+        self.ivars().cover.replace(url.clone());
+        if url.is_empty() {
+            return;
+        }
+        let events = self.events();
+        picture::fetch(&url.clone(), move |png| {
+            events(WebEvent::Cover {
+                url: url.clone(),
+                png,
+            });
+        });
     }
 
     pub(super) fn events(&self) -> WebEvents {

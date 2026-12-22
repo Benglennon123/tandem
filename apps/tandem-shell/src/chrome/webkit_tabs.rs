@@ -23,7 +23,7 @@ use tandem_engine_cef::edge::{self, EdgePoint};
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_engine_cef::pip;
 use tandem_ui_mac::mac::BrowserChrome;
-use tandem_ui_mac::model::music_bar::{Track, TrackAction};
+use tandem_ui_mac::model::music_player::{Position, Track, TrackAction};
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
 use tandem_ui_mac::model::{Command, NavState, Tab, zoom};
 use tandem_webkit::{SavedPage, Store, WebEvent, WebEvents, WebPage, sites, track};
@@ -330,8 +330,15 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
                 playing: track.playing,
                 previous: track.previous,
                 next: track.next,
+                cover: track.cover,
+                position: track.position.map(|p| Position {
+                    at: p.at,
+                    length: p.length,
+                    rate: p.rate,
+                }),
             }),
         ),
+        WebEvent::Cover { url, png } => chrome.set_tab_cover(tab, &url, png),
         WebEvent::Document { width, height } => {
             chrome.picture_in_picture(tab, PipEvent::Document(VideoSize { width, height }));
         }

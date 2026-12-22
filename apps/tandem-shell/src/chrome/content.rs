@@ -883,7 +883,11 @@ impl ContentSource for CefContent {
         self.with_page(tab, LiveBrowser::toggle_picture_in_picture_playback);
     }
 
-    fn control_track(&mut self, tab: TabId, action: tandem_ui_mac::model::music_bar::TrackAction) {
+    fn control_track(
+        &mut self,
+        tab: TabId,
+        action: tandem_ui_mac::model::music_player::TrackAction,
+    ) {
         webkit_tabs::control_track(tab, action);
     }
 

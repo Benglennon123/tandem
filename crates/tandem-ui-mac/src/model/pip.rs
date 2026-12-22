@@ -22,9 +22,10 @@ use std::collections::{HashMap, HashSet};
 use tandem_core::TabId;
 
 use super::layout::Rect;
-use super::music_bar::Track;
+use super::music_player::{self, Track};
 use crate::tokens::pip::{
-    BAR, BUTTON, CALL, CALL_MIN, CALL_MOST, MIN_WIDTH, PAD, SCREEN_INSET, WIDTH,
+    BAR, BUTTON, CALL, CALL_MIN, CALL_MOST, MIN_WIDTH, MUSIC_CLOSE, MUSIC_CLOSE_SYMBOL, PAD, PLAY,
+    PLAY_SYMBOL, SCREEN_INSET, SYMBOL, WIDTH,
 };
 
 /// Shown on the page sheet while its video floats.
@@ -64,8 +65,8 @@ pub enum Kind {
     Video,
     /// A call: the whole page, as it lays out at the window's size.
     Call,
-    /// The song a page plays with no video, in a slim bar. The page stays in its tab.
-    /// See [`super::music_bar`].
+    /// The song a page plays with no video, in a small player. The page stays in its
+    /// tab. See [`super::music_player`].
     Music,
     /// A window the page opened and filled itself, such as a call's with its mute,
     /// camera and share buttons. The tab's page stays in its tab.
@@ -77,12 +78,6 @@ impl Kind {
     /// over it.
     #[must_use]
     pub fn has_bar(self) -> bool {
-        self != Self::Video
-    }
-
-    /// True when the content takes typing, so a click in it may take the keyboard.
-    #[must_use]
-    pub fn takes_keys(self) -> bool {
         matches!(self, Self::Call | Self::Document)
     }
 }
@@ -245,6 +240,8 @@ pub struct PictureInPicture {
     videos: HashMap<TabId, VideoSize>,
     /// The song each tab plays, if its page tells.
     tracks: HashMap<TabId, Track>,
+    /// The last cover fetched for each tab's songs, as PNG bytes.
+    covers: HashMap<TabId, Vec<u8>>,
     /// The tabs in a call. Each floats its whole page if you leave it.
     calls: HashSet<TabId>,
     /// The tabs whose page opens its own window when asked.
@@ -293,7 +290,28 @@ impl PictureInPicture {
         self.tracks.get(&tab)
     }
 
-    /// A page told what it plays, or went. Returns how the music bar ends, if this
+    /// The cover of the song `tab` plays, as PNG bytes. While a new song's cover is on
+    /// its way this is the one before, so the player does not blink.
+    #[must_use]
+    pub fn cover(&self, tab: TabId) -> Option<&[u8]> {
+        self.track(tab).filter(|t| !t.cover.is_empty())?;
+        self.covers.get(&tab).map(Vec::as_slice)
+    }
+
+    /// The cover at `url` came, or could not be had. Returns false for a song that is
+    /// no longer the one `tab` plays.
+    pub fn set_cover(&mut self, tab: TabId, url: &str, png: Option<Vec<u8>>) -> bool {
+        if self.track(tab).is_none_or(|t| t.cover != url) {
+            return false;
+        }
+        match png {
+            Some(png) => self.covers.insert(tab, png),
+            None => self.covers.remove(&tab),
+        };
+        true
+    }
+
+    /// A page told what it plays, or went. Returns how the music player ends, if this
     /// ends it.
     pub fn set_track(&mut self, tab: TabId, track: Option<Track>) -> Option<End> {
         if let Some(track) = track {
@@ -301,6 +319,7 @@ impl PictureInPicture {
             return None;
         }
         self.tracks.remove(&tab);
+        self.covers.remove(&tab);
         self.floating.filter(|f| f.kind == Kind::Music)?;
         self.end_if(tab, End::PageLeft)
     }
@@ -409,7 +428,7 @@ impl PictureInPicture {
     /// `Some(None)` means it floats and nothing was floating before. A call
     /// floats ahead of any video: the window its page opens, which the chrome now
     /// asks for, or its whole page if it has none. A tab that plays a song and no video
-    /// shows the music bar.
+    /// shows the music player.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
         self.leave(tab, state, Origin::Auto)
     }
@@ -604,16 +623,16 @@ pub enum Button {
     Back,
     /// Plays or pauses. In the middle.
     Play,
-    /// Goes to the song before. Only on the music bar.
+    /// Goes to the song before. Only on the music player.
     Previous,
-    /// Goes to the next song. Only on the music bar.
+    /// Goes to the next song. Only on the music player.
     Next,
 }
 
 impl Button {
     /// The buttons over a video, in drawing order.
     const VIDEO: [Self; 3] = [Self::Close, Self::Back, Self::Play];
-    /// The buttons on the music bar, in drawing order.
+    /// The buttons on the music player, in drawing order.
     const MUSIC: [Self; 5] = [
         Self::Close,
         Self::Previous,
@@ -634,29 +653,56 @@ impl Button {
     }
 
     /// Where the button over `kind` sits, top-left origin: in a video's window
-    /// `width` by `height`, or in a call's bar of that size.
+    /// or a music player `width` by `height`, or in a call's bar of that size.
     #[must_use]
     pub fn frame(self, kind: Kind, width: f64, height: f64) -> Rect {
+        if kind == Kind::Music {
+            return music_player::button_frame(self, width, height);
+        }
         let pad = if kind.has_bar() {
             (BAR - BUTTON) / 2.0
         } else {
             PAD
         };
-        // On the music bar the controls sit in a row, left of the way back.
-        let from_right =
-            |n: f64| Rect::new(width - (n + 1.0) * (pad + BUTTON), pad, BUTTON, BUTTON);
         match self {
-            Self::Next => from_right(1.0),
-            Self::Play if kind == Kind::Music => from_right(2.0),
-            Self::Previous => from_right(3.0),
             Self::Close => Rect::new(pad, pad, BUTTON, BUTTON),
             Self::Back => Rect::new(width - pad - BUTTON, pad, BUTTON, BUTTON),
-            Self::Play => Rect::new(
+            Self::Play | Self::Previous | Self::Next => Rect::new(
                 (width - BUTTON) / 2.0,
                 (height - BUTTON) / 2.0,
                 BUTTON,
                 BUTTON,
             ),
+        }
+    }
+
+    /// The side of the button over `kind`.
+    #[must_use]
+    pub fn size(self, kind: Kind) -> f64 {
+        match (kind, self) {
+            (Kind::Music, Self::Play) => PLAY,
+            (Kind::Music, Self::Close) => MUSIC_CLOSE,
+            _ => BUTTON,
+        }
+    }
+
+    /// The size of its symbol over `kind`.
+    #[must_use]
+    pub fn symbol_size(self, kind: Kind) -> f64 {
+        match (kind, self) {
+            (Kind::Music, Self::Close) => MUSIC_CLOSE_SYMBOL,
+            (Kind::Music, Self::Play | Self::Previous | Self::Next) => PLAY_SYMBOL,
+            _ => SYMBOL,
+        }
+    }
+
+    /// True when it shows only while the pointer is over the window.
+    #[must_use]
+    pub fn waits(self, kind: Kind) -> bool {
+        match kind {
+            Kind::Video => true,
+            Kind::Music => matches!(self, Self::Close | Self::Back),
+            Kind::Call | Kind::Document => false,
         }
     }
 
@@ -1059,11 +1105,13 @@ mod tests {
             playing: true,
             previous: true,
             next: true,
+            cover: "https://i.example/midas".into(),
+            position: None,
         }
     }
 
     #[test]
-    fn leaving_a_song_shows_the_music_bar() {
+    fn leaving_a_song_shows_the_music_player() {
         let heard = TabState {
             sound: true,
             ..TabState::default()
@@ -1091,15 +1139,33 @@ mod tests {
     }
 
     #[test]
-    fn the_music_bars_buttons_sit_apart_in_a_row() {
-        let width = crate::tokens::pip::MUSIC;
-        let row = Button::over(Kind::Music)
-            .iter()
-            .map(|b| b.frame(Kind::Music, width, BAR));
-        let row: Vec<Rect> = row.collect();
+    fn a_cover_shows_for_its_own_song_until_the_next_one_comes() {
+        let tab = TabId::new();
+        let mut pip = PictureInPicture::default();
+        pip.set_track(tab, Some(midas()));
+        assert!(!pip.set_cover(tab, "https://i.example/old", Some(vec![1])));
+        assert_eq!(pip.cover(tab), None);
+        assert!(pip.set_cover(tab, &midas().cover, Some(vec![2])));
+        let mut next = midas();
+        next.cover = "https://i.example/next".into();
+        pip.set_track(tab, Some(next.clone()));
+        assert_eq!(pip.cover(tab), Some(&[2][..]), "no blink");
+        assert!(pip.set_cover(tab, &next.cover, None));
+        assert_eq!(pip.cover(tab), None, "it could not be had");
+        pip.set_cover(tab, &next.cover, Some(vec![3]));
+        next.cover = String::new();
+        pip.set_track(tab, Some(next));
+        assert_eq!(pip.cover(tab), None, "a song with none");
+    }
+
+    #[test]
+    fn the_music_players_buttons_sit_apart_in_a_row() {
+        let (width, height) = crate::tokens::pip::MUSIC;
+        let row = [Button::Previous, Button::Play, Button::Next]
+            .map(|b| b.frame(Kind::Music, width, height));
         assert!(row.windows(2).all(|p| p[0].x + p[0].width < p[1].x));
-        let play = Button::Play.frame(Kind::Music, width, BAR);
-        let hit = Button::at(Kind::Music, width, BAR, play.x + 1.0, play.y + 1.0);
+        let play = Button::Play.frame(Kind::Music, width, height);
+        let hit = Button::at(Kind::Music, width, height, play.x + 1.0, play.y + 1.0);
         assert_eq!(hit, Some(Button::Play));
     }
 

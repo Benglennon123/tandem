@@ -312,10 +312,16 @@ impl BrowserChrome {
             .with_state(|s| s.picture_in_picture(tab, event));
     }
 
-    /// The song a tab's page plays changed, or its page went. The music bar shows it
-    /// when you leave the tab. See [`crate::model::music_bar`].
-    pub fn set_tab_track(&self, tab: TabId, track: Option<crate::model::music_bar::Track>) {
+    /// The song a tab's page plays changed, or its page went. The music player shows it
+    /// when you leave the tab. See [`crate::model::music_player`].
+    pub fn set_tab_track(&self, tab: TabId, track: Option<crate::model::music_player::Track>) {
         self.controller.with_state(|s| s.set_tab_track(tab, track));
+    }
+
+    /// The cover at `url` of the song a tab plays came as PNG bytes, or could not be had.
+    pub fn set_tab_cover(&self, tab: TabId, url: &str, png: Option<Vec<u8>>) {
+        self.controller
+            .with_state(|s| s.set_tab_cover(tab, url, png));
     }
 
     /// A tab's page shows a prompt over itself. Goes back to the tab if its page

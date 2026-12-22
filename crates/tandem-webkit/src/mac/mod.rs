@@ -5,6 +5,7 @@ mod dialogs;
 mod document;
 mod favicon;
 mod page;
+mod picture;
 mod popup;
 mod private_api;
 mod store;
@@ -19,7 +20,7 @@ pub use store::Store;
 use crate::track::Track;
 
 /// What a page tells the app.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum WebEvent {
     /// The page title changed.
     Title(String),
@@ -57,6 +58,13 @@ pub enum WebEvent {
     Watched(String),
     /// The song the page plays, or its state, changed.
     Track(Track),
+    /// The song's cover came, or could not be had.
+    Cover {
+        /// Its address, as in [`Track::cover`].
+        url: String,
+        /// The picture.
+        png: Option<Vec<u8>>,
+    },
     /// The page opened a picture in picture window of its own, of this size in points.
     /// [`WebPage::document_view`] shows it.
     Document {

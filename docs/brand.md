@@ -588,16 +588,23 @@ A tab's video in a small window that floats over every app. See [media](media.md
 | `pip-call` | 400 by 300 pt | A call under its bar when it opens, unless its page asks for a size |
 | `pip-call-min` | 240 by 160 pt | The smallest a call gets, under its bar |
 | `pip-call-most` | 80 percent | The most of the screen's width and height a call opens at |
-| `pip-music` | 400 pt | The music bar's width when it opens. It is `pip-bar` high |
-| `pip-music-min` | 280 pt | The narrowest it gets |
-| `pip-music-most` | 640 pt | The widest it gets |
+| `pip-music` | 380 by 88 pt | The music player when it opens |
+| `pip-music-min` | 320 pt | The narrowest it gets |
+| `pip-music-most` | 560 pt | The widest it gets |
+| `pip-music-pad` | 12 pt | Around and between its parts |
+| `pip-cover` | 64 pt | The song's cover, with `radius-row` corners |
+| `pip-play` | 40 pt | Its round play button |
+| `pip-play-symbol` | 16 pt | The symbols of its controls |
+| `pip-music-close` | 20 pt | Its close button |
+| `pip-music-close-symbol` | 9 pt | The symbol inside its close button |
+| `pip-line` | 3 pt | The line that shows how far the song is |
 | `pip-symbol` | 12 pt | The symbol inside a button, medium weight |
 | `pip-letterbox` | `#1A1917` | Around a video of another shape, in every appearance: Ink `paper`, as video sits on dark |
 
 - The window is the video and nothing else: no title bar, no frame of its own beyond the system's rounded corners and shadow. It keeps the video's shape.
 - Its three buttons are `sheet` circles with `ink` symbols, so they read on any picture: close at the top left, back to tab at the top right, play or pause in the middle. They fade in over `fast` while the pointer is over the window and out when it leaves. Nothing moves.
 - A call takes clicks, so nothing covers it. A `paper` bar above it holds close at the left, the site's name in `small` and `ink-2` in the middle, and back to tab at the right. They always show. The bar drags the window, which takes any shape.
-- A song with no video shows as the music bar: one slim `paper` bar, with no cover. Close sits at the left, then the song's name in `body` and `ink` and its artist in `ink-2`, then previous, play and next, then back to tab. A control the page has no use for turns `ink-3`. It gets wider or narrower, never taller, and fades in and out.
+- A song with no video shows as the music player: a `paper` card with the cover at the left, the song's name in `title` and `ink` over its artist in `body` and `ink-2`, and previous, play and next at the right. Play is a solid `ink` circle with a `paper` symbol, the one strong button. The others have no circle, and turn `ink-3` when the page has no use for them. Under them runs a thin line, `ink` on `rule`, that steps once a second. It is left out when the page does not say how far the song is. Close at the cover's corner and back to tab on the cover are `sheet` circles that fade in over `fast` under the pointer. A song with no cover shows a note on `wash`. The player gets wider or narrower, never taller, and fades in and out.
 - Going back to its tab, the window flies onto the page's sheet over `layout` (240 ms) with `ease-out`, and the page takes the video back where it lands. Closing it fades it out over `fast` with `ease-in`. With Reduce Motion, going back fades too.
 - Picture in picture is yours, so it is paper and ink. No accent. An agent's tab never floats.
 - A window the page opened itself fades out instead of flying, as its page never left the tab.

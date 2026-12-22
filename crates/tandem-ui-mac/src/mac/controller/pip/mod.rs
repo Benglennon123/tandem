@@ -15,6 +15,7 @@ mod document;
 mod flight;
 mod leave;
 mod music;
+mod progress;
 mod shell;
 mod window;
 
@@ -23,11 +24,11 @@ use objc2_app_kit::{NSApplication, NSScreen, NSTextAlignment};
 
 use self::document::DocumentWindow;
 use self::leave::Leaving;
-use self::music::MusicBar;
+use self::music::MusicPlayer;
 use self::shell::Shell;
 use self::window::PipWindow;
 use super::*;
-use crate::model::music_bar::TrackAction;
+use crate::model::music_player::TrackAction;
 use crate::model::pip::{
     Answer, Button, End, Kind, PLACEHOLDER, PictureInPicture, PipEvent, TabState, call_frame,
     window_frame,
@@ -42,7 +43,7 @@ pub(super) struct Pip {
     /// Holds the window the floating tab's page opened.
     document: Option<DocumentWindow>,
     /// Shows the floating tab's song. Never open along with the other two.
-    music: Option<MusicBar>,
+    music: Option<MusicPlayer>,
     /// The window on its way out, until it lands.
     leaving: Option<Leaving>,
     /// Counts ways out, so a late landing knows it was overtaken.

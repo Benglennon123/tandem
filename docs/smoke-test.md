@@ -189,7 +189,7 @@ Needs macOS 14 and your own Spotify account.
 4. **Kept apart.** In another space, and in a private window, the site asks you to sign in. Close the private windows and open a new one: signed out again.
 5. **Agents.** Ask an agent to list your tabs: the streaming tab is not among them.
 6. **Miniplayer.** Play a song and press the miniplayer button at the bottom right of Spotify's page. Correct: a small window floats in the bottom right of the screen with the cover, and its play, skip and like buttons work. Switch tabs, then apps: it stays on top and the music goes on. Press back to tab, then open it again and press close: the music goes on both times.
-7. **Music bar.** With the miniplayer closed and a song playing, switch to another tab, then come back, then switch to another app. Correct: a slim bar with the song and artist floats in the bottom right each time, and goes as you return. Its previous, pause, play and next work, and the name follows the song. Close it: the music goes on.
+7. **Music player.** With the miniplayer closed and a song playing, switch to another tab, then come back, then switch to another app. Correct: a small player with the cover, the song and the artist floats in the bottom right each time, and goes as you return. The line under them moves with the song, stops when you pause, and starts over with the next one. With the pointer over it, close and back to tab show on the cover, and both work. Its previous, pause, play and next work, and the cover and name follow the song. Close it: the music goes on.
 8. **A video.** Play a video podcast and switch to another tab. Correct: only the video floats, with sound. Switch back: it returns to its page. Do the same by switching to another app.
 
 ## After
