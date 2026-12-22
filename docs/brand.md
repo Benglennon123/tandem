@@ -241,18 +241,18 @@ Tab handling is yours, so it stays in ink.
 
 ### Tab card
 
-Rest the pointer on a tab's row and a small card comes beside the sidebar, with its quickest actions. It is yours, so it is paper and ink. The idea comes from [Ardia](https://github.com/ardia-browser/ardia)'s tab hover card.
+Rest the pointer on a tab's row and a small card comes beside the sidebar, with its two quickest actions. It is yours, so it is paper and ink. The idea comes from [Ardia](https://github.com/ardia-browser/ardia)'s tab hover card.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `tab-card-width` | 264 pt | The card |
+| `tab-card-width` | 248 pt | The card |
 | `tab-card-icon` | 20 pt | The site icon |
 | `tab-card-button` | 48 pt | A button's height |
 | `tab-card-delay` | 800 ms | How long the pointer rests on a row before the card comes, so passing over the list shows nothing |
 | `tab-card-leave` | 160 ms | How long the card waits while the pointer heads for it |
 
 - The card is a `sheet` on the row radius with the one shadow, in line with its row. The site icon, the title in `ink` and the site in `ink-3` sit over the buttons.
-- A button is a `wash` tile with its symbol over its word. "Pin" keeps the tab, and says "Unpin" on a pinned one. "Essential" moves it to the Essentials grid, and is left out once the grid is full. "Split" puts the tab beside the one showing, and says "Unsplit" on a tab in a split. The tab showing has no "Split". "Reset" comes last, on a pinned tab that has left its pinned page, and takes it back there.
+- A button is a `wash` tile with its symbol over its word. "Pin" keeps the tab, and says "Unpin" on a pinned one. "Split" puts the tab beside the one showing, and says "Unsplit" on a tab in a split. The tab showing has no "Split".
 - An agent's tab offers only "Split". A tab with nothing to offer gets no card.
 - It fades in and out over `fast`. A press, a scroll or a drag in the sidebar takes it away, and that row brings no card until the pointer leaves it.
 - The tab's menu has the same actions, so the card is hidden from VoiceOver.

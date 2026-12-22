@@ -13,7 +13,6 @@ use tandem_core::TabId;
 use super::browser::Browser;
 use super::layout::{ChromeLayout, Rect};
 use super::sidebar::SidebarSide;
-use super::tab::Tab;
 use super::tab_menu::TabAction;
 use crate::tokens::{space, tab_card as token, text};
 
@@ -155,26 +154,12 @@ pub fn card_buttons(browser: &Browser, tab: TabId) -> Vec<CardButton> {
         } else {
             button("Pin", "pin", TabAction::Pin)
         });
-        if browser.can_add_essential(tab) {
-            out.push(button(
-                "Essential",
-                "square.grid.2x2",
-                TabAction::AddEssential,
-            ));
-        }
     }
     let active = browser.active_tab().map(|t| t.id);
     if browser.split_of(tab).is_some() {
         out.push(button("Unsplit", "rectangle", TabAction::Unsplit));
     } else if active != Some(tab) && active.is_some() && browser.split_partner(tab) == active {
         out.push(button("Split", "rectangle.split.2x1", TabAction::Split));
-    }
-    if section.keeps_tabs() && browser.tab(tab).is_some_and(Tab::left_pinned_page) {
-        out.push(button(
-            "Reset",
-            "arrow.uturn.backward",
-            TabAction::BackToPinned,
-        ));
     }
     out
 }
@@ -342,44 +327,18 @@ mod tests {
     }
 
     #[test]
-    fn it_offers_pin_essential_and_split() {
+    fn it_offers_pin_and_split() {
         let mut b = Browser::new("Home");
         let x = b.open_tab("https://a.test/", "A");
         let y = b.open_tab("https://b.test/", "B");
         b.activate(x).unwrap();
-        assert_eq!(words(&b, y), ["Pin", "Essential", "Split"]);
-        assert_eq!(
-            words(&b, x),
-            ["Pin", "Essential"],
-            "nothing to sit beside itself"
-        );
+        assert_eq!(words(&b, y), ["Pin", "Split"]);
+        assert_eq!(words(&b, x), ["Pin"], "nothing to sit beside itself");
         b.set_pinned(y, true).unwrap();
-        assert_eq!(words(&b, y), ["Unpin", "Essential", "Split"]);
+        assert_eq!(words(&b, y), ["Unpin", "Split"]);
         b.split(x, y).unwrap();
-        assert_eq!(words(&b, x), ["Pin", "Essential", "Unsplit"]);
-        assert_eq!(words(&b, y), ["Unpin", "Essential", "Unsplit"]);
-    }
-
-    #[test]
-    fn a_pinned_tab_away_from_its_page_offers_reset() {
-        let mut b = Browser::new("Home");
-        let x = b.open_tab("https://a.test/", "A");
-        b.set_pinned(x, true).unwrap();
-        assert_eq!(words(&b, x), ["Unpin", "Essential"]);
-        b.set_pinned_url(x, "https://other.test/").unwrap();
-        assert_eq!(words(&b, x), ["Unpin", "Essential", "Reset"]);
-    }
-
-    #[test]
-    fn a_full_grid_offers_no_essential() {
-        let mut b = Browser::new("Home");
-        for i in 0..crate::model::MAX_ESSENTIALS {
-            let t = b.open_tab(format!("https://e{i}.test/"), "");
-            b.add_essential(t, usize::MAX).unwrap();
-        }
-        let x = b.open_tab("https://a.test/", "A");
-        b.activate(x).unwrap();
-        assert_eq!(words(&b, x), ["Pin"]);
+        assert_eq!(words(&b, x), ["Pin", "Unsplit"]);
+        assert_eq!(words(&b, y), ["Unpin", "Unsplit"]);
     }
 
     #[test]

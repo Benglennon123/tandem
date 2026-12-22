@@ -408,7 +408,7 @@ pub mod split {
 /// The card beside a tab row the pointer rests on.
 pub mod tab_card {
     /// `tab-card-width`.
-    pub const WIDTH: f64 = 264.0;
+    pub const WIDTH: f64 = 248.0;
     /// `tab-card-icon`: side of the site icon.
     pub const ICON: f64 = 20.0;
     /// `tab-card-button`: height of a button, its icon over its word.
