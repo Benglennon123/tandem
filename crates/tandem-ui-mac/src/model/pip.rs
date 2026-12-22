@@ -2,7 +2,8 @@
 //!
 //! A page asks for it with `requestPictureInPicture()`, or it starts by itself when
 //! you leave a tab whose video plays with sound, unless that is turned off in
-//! settings. Leaving a tab in a call, one using the camera, microphone or screen,
+//! settings. Leaving tandem for another app does the same for the tab on screen, and
+//! coming back brings it home. Leaving a tab in a call, one using the camera, microphone or screen,
 //! opens the window the page made for it, with the call's own buttons, as Chrome
 //! does. A call whose page has no such window floats its whole page. A page may
 //! also open its window itself, from a click, with
@@ -111,6 +112,8 @@ pub enum Origin {
     Asked,
     /// You left a tab whose video played with sound.
     Auto,
+    /// You left tandem for another app, with the tab on screen.
+    Away,
 }
 
 /// Why a picture in picture ends.
@@ -375,6 +378,24 @@ impl PictureInPicture {
     /// floats ahead of any video: the window its page opens, which the chrome now
     /// asks for, or its whole page if it has none.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
+        self.leave(tab, state, Origin::Auto)
+    }
+
+    /// You left tandem for another app with `tab` on screen. Returns true if it
+    /// starts floating, by the rules of [`Self::left`]. What floats already stays,
+    /// as changing apps should not pause a video.
+    pub fn left_app(&mut self, tab: TabId, state: TabState) -> bool {
+        self.floating.is_none() && self.leave(tab, state, Origin::Away).is_some()
+    }
+
+    /// tandem is in front again with `tab` on screen. Ends what floated because you
+    /// left the app. One you or the page asked for stays.
+    pub fn back_in_app(&mut self, tab: TabId) -> Option<End> {
+        self.floating.filter(|f| f.origin == Origin::Away)?;
+        self.end_if(tab, End::Returned)
+    }
+
+    fn leave(&mut self, tab: TabId, state: TabState, origin: Origin) -> Option<Option<Floating>> {
         if self.auto_off || state.agent || state.split || state.fullscreen {
             return None;
         }
@@ -387,10 +408,10 @@ impl PictureInPicture {
             } else {
                 Kind::Call
             };
-            return Some(self.start(tab, kind, Origin::Auto, CALL_SIZE));
+            return Some(self.start(tab, kind, origin, CALL_SIZE));
         }
         let video = *self.videos.get(&tab)?;
-        Some(self.start(tab, Kind::Video, Origin::Auto, video))
+        Some(self.start(tab, Kind::Video, origin, video))
     }
 
     /// `tab` came on screen. Its floating video comes back to it. A window you
@@ -436,7 +457,7 @@ impl PictureInPicture {
             origin,
             video,
             playing: true,
-            waiting: kind == Kind::Document && origin == Origin::Auto,
+            waiting: kind == Kind::Document && origin != Origin::Asked,
         });
         before
     }
@@ -800,6 +821,58 @@ mod tests {
         assert_eq!(pip.shown(tab), Some(End::Returned));
         assert!(pip.floating().is_none());
         assert!(End::Returned.tells_page() && !End::Returned.pauses());
+    }
+
+    #[test]
+    fn leaving_the_app_floats_the_tab_on_screen_until_you_return() {
+        let mut pip = PictureInPicture::default();
+        let (tab, other) = (TabId::new(), TabId::new());
+        assert!(!pip.left_app(tab, on_screen()));
+        pip.report(tab, PipEvent::Video(Some(HD)));
+        assert!(pip.left_app(tab, on_screen()));
+        assert_eq!(pip.floating().map(|f| f.origin), Some(Origin::Away));
+        // Another tab came on screen meanwhile. It returns with its own.
+        assert_eq!(pip.back_in_app(other), None);
+        assert_eq!(pip.back_in_app(tab), Some(End::Returned));
+        assert_eq!(pip.back_in_app(tab), None);
+    }
+
+    #[test]
+    fn leaving_the_app_follows_the_rules_of_leaving_a_tab() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Video(Some(HD)));
+        let agent = TabState {
+            agent: true,
+            ..on_screen()
+        };
+        assert!(!pip.left_app(tab, agent));
+        pip.set_auto(false);
+        assert!(!pip.left_app(tab, on_screen()));
+    }
+
+    #[test]
+    fn changing_apps_leaves_what_floats_alone() {
+        let mut pip = PictureInPicture::default();
+        let (tab, other) = (TabId::new(), TabId::new());
+        pip.report(other, PipEvent::Video(Some(HD)));
+        pip.request(tab, HD, on_screen());
+        assert!(!pip.left_app(other, on_screen()));
+        assert_eq!(pip.tab(), Some(tab));
+        // The page asked for it, so it stays as you come back.
+        assert_eq!(pip.back_in_app(tab), None);
+    }
+
+    #[test]
+    fn leaving_the_app_in_a_call_asks_the_page_for_its_window() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Call(true));
+        pip.report(tab, PipEvent::Enters(true));
+        assert!(pip.left_app(tab, on_screen()));
+        let answer = pip.document(tab, ASKED, on_screen());
+        assert_eq!(answer, DocumentAnswer::Fill);
+        assert_eq!(pip.back_in_app(tab), Some(End::Returned));
     }
 
     #[test]

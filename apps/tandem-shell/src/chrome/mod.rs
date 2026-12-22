@@ -559,6 +559,13 @@ pub(crate) fn open_urls(urls: &[String]) {
     chrome.show();
 }
 
+/// tandem came in front, or another app did, so a video or call can float.
+pub(crate) fn app_in_front(front: bool) {
+    if let Some(windows) = windows() {
+        windows.app_in_front(front);
+    }
+}
+
 /// Opens links from other apps, such as one clicked in Slack or Mail, as the
 /// settings say. A link a rule covers opens as a tab in the rule's space, in whichever
 /// normal window has it. Any other opens in a quick window over the normal window used

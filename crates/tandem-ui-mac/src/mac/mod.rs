@@ -325,8 +325,22 @@ impl BrowserChrome {
             .unwrap_or(false)
     }
 
+    /// Another app came in front. Floats the video or call on screen here, if
+    /// automatic picture in picture is on. Returns true if something floats.
+    #[must_use]
+    pub fn app_left(&self) -> bool {
+        self.controller
+            .with_state(|s| s.pip_app_left())
+            .unwrap_or(false)
+    }
+
+    /// tandem is in front again. What [`Self::app_left`] floated comes home.
+    pub fn app_returned(&self) {
+        self.controller.with_state(|s| s.pip_app_returned());
+    }
+
     /// Turns automatic picture in picture on or off: a video playing with sound
-    /// floats when you leave its tab.
+    /// floats when you leave its tab or tandem.
     pub fn set_auto_pip(&self, on: bool) {
         self.controller.with_state(|s| s.set_auto_pip(on));
     }
