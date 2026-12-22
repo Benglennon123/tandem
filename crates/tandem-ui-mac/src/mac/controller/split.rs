@@ -125,7 +125,7 @@ impl State {
     }
 
     /// Takes the mate's page off the sheet. A page that still lives is told it is hidden.
-    fn unmount_mate(&mut self) {
+    pub(super) fn unmount_mate(&mut self) {
         let Some((tab, view)) = self.ui.split.mate.take() else {
             return;
         };

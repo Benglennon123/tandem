@@ -227,6 +227,10 @@ My browsing stays on my Mac. History, cookies and settings live in my profile, a
 
 tandem is built by one person, in spare time, for fun. Bug reports are the most useful thing you can send. For anything bigger than a small fix, open an issue first. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change, and report security problems privately as [SECURITY.md](SECURITY.md) says.
 
+## Thanks
+
+The card that comes up when you rest on a tab, with its quick actions, is inspired by [Ardia](https://github.com/ardia-browser/ardia). Dragging a tab to the side of the page to split it takes after Ardia and [Zen](https://github.com/zen-browser/desktop).
+
 ## License
 
 The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork.

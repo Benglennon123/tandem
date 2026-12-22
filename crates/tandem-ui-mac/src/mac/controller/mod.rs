@@ -17,6 +17,10 @@
 //! - `folders`: folder rows in the Pinned section, and the rename prompt.
 //! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
 //!   and dragging a tile or a folder.
+//! - `split_card`: the card a dragged tab becomes, and the empty pane it opens.
+//! - `split_drag`: holding a dragged tab over the page to open it in split view.
+//! - `tab_card`: the card beside a row the pointer rests on, to pin and split.
+//! - `tab_icon`: a tab's icon on such a card.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
 //! - `profiles`: the space menu, the profile sheet, and reloading pages whose
 //!   space changed profile.
@@ -110,10 +114,14 @@ mod site_icons;
 mod space_name;
 mod spaces;
 mod split;
+mod split_card;
+mod split_drag;
 mod strip;
 mod swipe;
 mod tab_ahead;
+mod tab_card;
 mod tab_drag;
+mod tab_icon;
 mod tab_menu;
 mod takeover;
 mod toast;
@@ -204,6 +212,9 @@ pub(crate) struct State {
     drag: Option<Drag>,
     /// Holding a dragged tab over a row: folders a tab, opens a folder.
     hold: hold::Holding,
+    /// A tab held over the page, and the split it would make.
+    split_drag: split_drag::SplitDrag,
+    tab_card: tab_card::TabCardView,
     /// The tab row's context menu.
     menu: tab_menu::TabMenu,
     swipe: Option<swipe::Tracked>,
@@ -526,11 +537,13 @@ impl State {
         self.sync_approval();
         self.sync_replay(&chrome);
         self.sync_split(&chrome);
+        self.sync_split_drag();
         self.sync_web_panel();
         self.sync_find(&chrome);
         self.sync_glance(&chrome);
         self.sync_command(&chrome);
         self.sync_link_hover();
+        self.sync_tab_card();
         self.sync_page_color();
     }
 
