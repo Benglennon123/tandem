@@ -597,7 +597,7 @@ A tab's video in a small window that floats over every app. See [media](media.md
 - Going back to its tab, the window flies onto the page's sheet over `layout` (240 ms) with `ease-out`, and the page takes the video back where it lands. Closing it fades it out over `fast` with `ease-in`. With Reduce Motion, going back fades too.
 - Picture in picture is yours, so it is paper and ink. No accent. An agent's tab never floats.
 - A window the page opened itself fades out instead of flying, as its page never left the tab.
-- While a video the page asked to float is away, its page sheet says "Playing in picture in picture" in `body` and `ink-2`.
+- While the page of the tab on screen is away in the floating window, its sheet says "Playing in picture in picture" in `body` and `ink-2`.
 - The window fades in over `fast`. Reduce Motion keeps the fade, as it moves nothing.
 
 ## Quick window

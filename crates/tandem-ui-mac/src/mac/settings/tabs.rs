@@ -20,7 +20,7 @@ const ARCHIVE_HINT: &str = "Pinned tabs, Essentials and agent tabs stay.";
 /// Under the keep closed menu.
 const KEEP_HINT: &str = "Find them under Closed at the bottom of your tabs.";
 /// Under the picture in picture switch.
-const PIP_HINT: &str = "A video playing with sound keeps going in a small window.";
+const PIP_HINT: &str = "A video playing with sound, or a call, keeps going in a small window.";
 
 /// An unload time in the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,7 +111,7 @@ impl TabsSection {
             prefs.update(|s| s.tabs.auto_picture_in_picture = on);
         });
         form.caption(cx, "Video");
-        let row = form.row(cx, "Picture in picture when you leave a tab");
+        let row = form.row(cx, "Picture in picture when you leave a tab or tandem");
         row.set_hint(PIP_HINT);
         row.control(&pip);
 

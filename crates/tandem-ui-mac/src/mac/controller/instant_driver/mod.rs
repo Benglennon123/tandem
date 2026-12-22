@@ -26,7 +26,8 @@
 //! clicking its row does, `unload <text>` unloads that tab as idle unloading
 //! does, `hover <text>` rests the pointer on that tab's row, `close` closes the
 //! front tab, and `back` and `forward` step the front tab through its history,
-//! as the toolbar buttons and their shortcuts do. A select of a tab that loaded
+//! as the toolbar buttons and their shortcuts do. `away` and `here` do what
+//! another app, then tandem, coming in front does. A select of a tab that loaded
 //! again under the resting pointer replies `ok <epoch ms>
 //! ahead <frame epoch ms>`.
 //!
@@ -69,6 +70,8 @@ enum Act {
     Close,
     Back,
     Forward,
+    Away,
+    Here,
     Covered(f64),
     Where(String),
     Pointer(Pointer, f64, f64),
@@ -91,6 +94,8 @@ fn parse(line: &str) -> Option<Act> {
         "close" => Act::Close,
         "back" => Act::Back,
         "forward" => Act::Forward,
+        "away" => Act::Away,
+        "here" => Act::Here,
         "covered" => Act::Covered(rest.trim().parse().ok()?),
         "where" => Act::Where(needs(rest)?),
         "move" => pointer::parse(Pointer::Moved, rest)?,
@@ -328,6 +333,14 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 }
                 Ok("")
             }
+            Act::Away => {
+                s.pip_app_left();
+                Ok("")
+            }
+            Act::Here => {
+                s.pip_app_returned();
+                Ok("")
+            }
             Act::Cancel => match s.cancel_drag() {
                 true => Ok(""),
                 false => Err("no drag to cancel".to_owned()),
@@ -417,6 +430,8 @@ mod tests {
         assert_eq!(parse("covered 12.5"), Some(Act::Covered(12.5)));
         assert_eq!(parse("back"), Some(Act::Back));
         assert_eq!(parse("forward\n"), Some(Act::Forward));
+        assert_eq!(parse("away"), Some(Act::Away));
+        assert_eq!(parse("here"), Some(Act::Here));
         assert_eq!(
             parse("where github.com"),
             Some(Act::Where("github.com".into()))
