@@ -14,21 +14,17 @@ just build-cef-codecs --work /path --jobs 6 # or CEF_BUILD_DIR and CEF_BUILD_JOB
 
 The work dir is `/Volumes/cef-build`, an APFS image the script attaches when it is not mounted. Without the image it falls back to `/Volumes/External-ssd/cef-build`, where every run is a full build. See Build speed. Both are on the maintainer's Mac. On any other Mac, pass `--work DIR` with a folder on a disk with 150 GB free.
 
-Run a full build in the background, since it takes nearly 2 hours:
+### Running a build
 
-```sh
-W=/Volumes/cef-build
-mkdir -p "$W/logs" "$W/tools"
-rm -rf "$W/tools/cef-patches"
-cp -R scripts/release/build-cef-codecs.sh scripts/release/cef-patches "$W/tools/"
-nohup "$W/tools/build-cef-codecs.sh" --work "$W" > "$W/logs/run.log" 2>&1 < /dev/null &
-```
+`just build-cef-codecs` starts the build as a launchd job and waits for it, through `scripts/release/cef-build-job.sh`. It prints the phases and exits with the build's status. If the wait stops, because a turn ended or a command timed out, the build goes on. `just build-cef-codecs --attach` waits for it again.
 
-Run a copy, not the file in the checkout, with the `cef-patches` folder beside it. Bash reads a script as it runs, so editing or switching branches mid-build can break it.
+- The job builds from a copy of the script and the patches, so you can edit or switch branches meanwhile. The copy and the log are in `~/Library/Logs/tandem/cef-build/<time>/`.
+- One build runs at a time. A second waits for the lock, so don't wrap it in one of your own.
+- Never start a build with `launchctl submit`. It restarts the job each time it ends: on 2026-12-20 a 3 minute build looped for 93 minutes while a release waited on it. launchd also holds such a job back. In three alternating runs, with other work on the Mac, it read files at 383 to 1,680 a second and hashed at 186 to 731 MB/s. The same work with `ProcessType` `Interactive`, which the job uses, did 2,650 to 4,070 and 2,239 to 2,450.
 
-The script runs five phases: `sync`, `gen`, `build`, `distrib` and `install`. Each is safe to run again. `--from build` resumes at a phase, and `--only distrib` runs one. Logs go to `$W/logs`, one per phase.
+The script runs five phases: `sync`, `gen`, `build`, `distrib` and `install`. Each is safe to run again. `--from build` resumes at a phase, and `--only distrib` runs one. Each phase also logs to `logs/` in the work dir.
 
-It then prints the archive's SHA-256 and installs the distribution at `~/.local/share/cef-codecs/<cef version>/cef_macos_aarch64`, the layout `cef-dll-sys` reads. `CEF_CODECS_INSTALL` installs it elsewhere. The install is 340 MB, so tandem builds work with the work disk unplugged.
+The first build of a CEF version makes a distribution archive. It prints the archive's SHA-256 and installs it at `~/.local/share/cef-codecs/<cef version>/cef_macos_aarch64`, the layout `cef-dll-sys` reads. `CEF_CODECS_INSTALL` installs it elsewhere. The install is 340 MB, so tandem builds work with the work disk unplugged.
 
 ## Build tandem against it
 
@@ -135,12 +131,16 @@ hdiutil create -type SPARSEBUNDLE -fs APFS -size 500g -volname cef-build \
   /Volumes/External-ssd/cef-build.sparsebundle
 ```
 
-The script attaches it, with `-nobrowse`, when it is not mounted, and uses `/Volumes/cef-build` as the work dir. Copying the git and CIPD caches over from an old work dir and syncing from them took 35 minutes, not a fresh download.
+When it is not mounted, the script attaches it and uses `/Volumes/cef-build` as the work dir. Copying the git and CIPD caches over from an old work dir and syncing from them took 35 minutes, not a fresh download.
+
+The script attaches it through launchd. An image attached from an agent's shell goes away when that agent's session ends: on 2026-12-22 a test image attached from a shell vanished within 5 minutes, while this one, attached by launchd at the same time, stayed. That likely explains the times the image dropped off during builds. Don't attach it by hand from an agent. If a build seems stuck, check that `/Volumes/cef-build` is still mounted: siso keeps spinning when it is not.
+
+Don't put an ASIF image on an HFS+ disk. It read small files about 1.5 times faster than a fresh sparse bundle, but on 2026-12-21, minutes after we moved to one, the Mac kernel panicked in the HFS+ driver while `diskimagesiod` was serving it. One panic, so not proof, but not worth a second try.
 
 ### Iterating on a patch
 
 1. Edit `chromium/src` in the image, or the patch file.
-2. Run `just build-cef-codecs --from gen`. Gen only applies patches not yet applied and reruns `gn gen`, which leaves outputs alone.
+2. Run `just build-cef-codecs --from gen`. Gen applies the patches not yet applied, and skips `gn gen` when the CEF commit and `GN_DEFINES` are the same. Siso reruns gn itself when a `BUILD.gn` changes. The build makes only the framework, and install copies it next to the headers already in `~/.local/share/cef-codecs`, with no archive. It is the same framework the archive would hold, checked file by file.
 3. Rebuild tandem with `just bundle-shell`.
 
 Don't run the sync phase while iterating. On the pinned commit it would reset every file CEF and we patch, and the next build would recompile all that includes them. The script now skips gclient sync when CEF is already at the pinned commit. `CEF_CODECS_FORCE_SYNC=1` runs it anyway.
