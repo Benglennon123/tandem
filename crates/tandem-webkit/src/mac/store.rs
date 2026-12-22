@@ -50,6 +50,9 @@ impl Store {
                 tracing::warn!(code = error.code(), %session, "webkit data was not deleted");
             }
         });
+        // At launch nothing has used WebKit yet, and removing a store does not start it:
+        // it crashes. Making any store does.
+        let _started = Self::in_memory(mtm);
         // SAFETY: a valid UUID, on the main thread, on macOS 14 or later.
         unsafe {
             WKWebsiteDataStore::removeDataStoreForIdentifier_completionHandler(&id, &done, mtm);

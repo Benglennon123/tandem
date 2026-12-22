@@ -469,10 +469,16 @@ impl PageStart {
     /// it. The old page closes, and with it the process it was stuck on. History
     /// starts over.
     fn restart(&self, url: &str) {
-        let webkit = super::with_tab(self.tab, |chrome| {
-            webkit_tabs::moves_there(chrome, self.tab, url)
+        let (webkit, muted) = super::with_tab(self.tab, |chrome| {
+            let muted = chrome
+                .browser()
+                .and_then(|b| b.tab(self.tab).map(|tab| tab.audio.muted));
+            (
+                webkit_tabs::moves_there(chrome, self.tab, url),
+                muted.unwrap_or(false),
+            )
         })
-        .unwrap_or(false);
+        .unwrap_or_default();
         let was_webkit = webkit_tabs::close(self.tab);
         let old = self.pages.borrow_mut().remove(&self.tab);
         if let Some(old) = old {
@@ -484,6 +490,12 @@ impl PageStart {
         }
         if !self.start(url, webkit) {
             return;
+        }
+        // Before the page shows, so a muted tab stays silent.
+        if webkit {
+            webkit_tabs::with(self.tab, |page| page.set_muted(muted));
+        } else if let Some(page) = self.pages.borrow().get(&self.tab) {
+            page.with_live(move |live| live.set_audio_muted(muted));
         }
         if moved {
             self.serve(webkit);
@@ -537,6 +549,8 @@ impl ContentSource for CefContent {
             drop(crate::places::take(tab.id));
         } else if webkit_tabs::takes(tab) {
             if start.start(url_of(tab), true) {
+                // Unlike a Chromium tab, it comes back from an unload as a new page.
+                self.set_muted(tab.id, tab.audio.muted);
                 start.serve(true);
             }
         } else if start.start(url_of(tab), false) {

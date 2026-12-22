@@ -32,5 +32,9 @@ objc2-web-kit = { workspace = true, features = [
     "WKWebsiteDataStore", "WKWindowFeatures", "block2", "objc2-app-kit", "objc2-core-foundation",
 ] }
 
+[[test]]
+name = "delete_store"
+harness = false # WebKit needs the main thread, which the harness keeps for itself.
+
 [lints]
 workspace = true
