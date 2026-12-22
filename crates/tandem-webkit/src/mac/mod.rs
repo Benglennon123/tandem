@@ -1,0 +1,67 @@
+//! The WebKit page and what serves it. Everything here runs on the main thread.
+
+mod delegate;
+mod dialogs;
+mod favicon;
+mod page;
+mod popup;
+mod private_api;
+mod store;
+
+use std::sync::Arc;
+
+use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
+
+pub use page::{SavedPage, WebPage};
+pub use store::Store;
+
+/// What a page tells the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WebEvent {
+    /// The page title changed.
+    Title(String),
+    /// The page moved to a new URL, with or without a load.
+    Address(String),
+    /// The site's icon, as PNG bytes.
+    Favicon(Vec<u8>),
+    /// Loading or history changed.
+    Loading {
+        /// A load is on its way.
+        loading: bool,
+        /// Back has somewhere to go.
+        can_go_back: bool,
+        /// Forward has somewhere to go.
+        can_go_forward: bool,
+    },
+    /// A new page started to show.
+    Committed,
+    /// Sound started or stopped.
+    Audio(bool),
+    /// The page asked for this URL in a new tab.
+    OpenTab(String),
+    /// The page failed to load, with the Chromium code that means the same.
+    LoadFailed {
+        /// The page that failed.
+        url: String,
+        /// A Chromium net error.
+        code: i32,
+    },
+    /// The page's process ended.
+    Crashed,
+    /// The page has no match for the text being searched.
+    NotFound,
+}
+
+/// Receives a page's events, on the main thread or, for the icon, another.
+pub type WebEvents = Arc<dyn Fn(WebEvent) + Send + Sync>;
+
+/// True on macOS 14 and later, where WebKit keeps named data stores. Before that every
+/// space would share one, so streaming sites stay in Chromium.
+#[must_use]
+pub fn supported() -> bool {
+    NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion {
+        majorVersion: 14,
+        minorVersion: 0,
+        patchVersion: 0,
+    })
+}

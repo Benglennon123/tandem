@@ -23,6 +23,13 @@ use tandem_engine_cef::agent::AgentPage;
 use tandem_engine_cef::embed::post_to_ui;
 use tokio::sync::oneshot;
 
+/// Why an agent cannot take a tab that is not on offer.
+const NOT_FREE: &str = "that tab is not one of the human's free tabs. See tandem.listHumanTabs";
+
+/// Why an agent cannot take a streaming site's tab.
+const IN_WEBKIT: &str = "that tab runs in WebKit to play protected media, and agents cannot drive it. \
+    Open the site in a tab of your own to read it. Its media will not play there";
+
 /// Opens agent tabs in the chrome.
 #[derive(Debug, Default, Clone, Copy)]
 pub(crate) struct AgentTabs;
@@ -76,22 +83,25 @@ impl EngineBackend for AgentTabs {
         let (tx, rx) = oneshot::channel();
         let agent = owner.agent.clone();
         let posted = post_to_ui(move || {
+            if crate::chrome::webkit_tabs::opens_there(tab) {
+                let _ = tx.send(Err(IN_WEBKIT));
+                return;
+            }
             let taken = crate::chrome::take_human_tab(tab, &agent);
             if taken.is_some() {
                 crate::passwords::withdraw(tab);
             }
-            let _ = tx.send(taken);
+            let _ = tx.send(taken.ok_or(NOT_FREE));
         });
         if !posted {
             return Err(EngineError::Unsupported {
                 what: "cef runtime not running".to_owned(),
             });
         }
-        let browser = rx.await.ok().flatten().ok_or_else(|| {
-            EngineError::Refused(
-                "that tab is not one of the human's free tabs. See tandem.listHumanTabs".to_owned(),
-            )
-        })?;
+        let browser = rx
+            .await
+            .unwrap_or(Err(NOT_FREE))
+            .map_err(|why| EngineError::Refused(why.to_owned()))?;
         tracing::info!(%tab, "agent took a human tab");
         Ok(Box::new(ChromeAgentPage {
             page: AgentPage::new(browser, owner),

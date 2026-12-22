@@ -65,8 +65,14 @@ function picture(rand, w, h) {
 }
 
 // An <img> holding a PNG of a picture, as a page's images would be.
+// With `?served=1` the server makes the picture and the page loads it over HTTP, as
+// real pages do. Otherwise it is a blob, whose bytes the browser process holds.
 function pictureImage(rand, w, h) {
   const img = new Image(w, h);
+  if (OPTIONS.get('served') === '1') {
+    img.src = `/__picture?seed=${Math.floor(rand() * 1e9)}&w=${w}&h=${h}`;
+    return img;
+  }
   picture(rand, w, h).toBlob((blob) => {
     img.src = URL.createObjectURL(blob);
   }, 'image/png');

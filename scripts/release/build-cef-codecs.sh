@@ -292,6 +292,7 @@ phase_sync() {
   # automate-git moves CEF to the new commit before gclient sync, so a sync that dies
   # partway must not leave the old stamp to skip the next run.
   rm -f "$work/.done-sync" "$work/gen-inputs.txt"
+  rm -rf "$work/patches-in-tree"
   fetch_automate
   # --no-build and --no-distrib: this phase only syncs and patches. The later phases
   # run gn, ninja and make_distrib themselves, so we control parallelism and resume.
@@ -321,6 +322,25 @@ phase_sync() {
   apply_patches
 }
 
+# Reverses the patches an earlier build left in the tree that this build's folder does not
+# have, from the last down. Without this they would end up in the framework unlisted.
+take_off_old_patches() {
+  local kept="$work/patches-in-tree" old sum
+  [[ -d "$kept" ]] || return 0
+  find "$kept" -name '*.patch' | sort -r | while IFS= read -r old; do
+    sum="$(shasum -a 256 < "$old")"
+    if shasum -a 256 "$patches"/*.patch | grep -F "${sum%% *}" >/dev/null; then
+      continue
+    fi
+    if git -C "$src" apply --reverse --check "$old" 2>/dev/null; then
+      git -C "$src" apply --reverse "$old"
+      log "patch $(basename "$old"): taken off, not in $patches"
+    elif ! git -C "$src" apply --check "$old" 2>/dev/null; then
+      die "patch $(basename "$old") from an earlier build is in the tree and does not reverse. Take it off by hand with $old."
+    fi
+  done
+}
+
 # Applies cef-patches/*.patch to the Chromium tree, after CEF's own. A patch already
 # applied is skipped, so re-runs are safe. One that applies neither way stops the
 # build here, before hours of compiling. After a CEF bump, refresh it by hand.
@@ -329,6 +349,7 @@ apply_patches() {
   local list
   list=("$(cd "$patches" && pwd)"/*.patch)
   [[ -e "${list[0]}" ]] || die "no patches in $patches"
+  take_off_old_patches
   # A later patch can edit lines an earlier one added, so the earlier one only reverses
   # once the later is off. Work out which are applied on copies of the files they
   # touch, taking them off from the last down, so the tree and its file times stay.
@@ -365,6 +386,10 @@ apply_patches() {
     fi
   done
   (cd "$patches" && shasum -a 256 ./*.patch) > "$work/patches-in-tree.txt"
+  # Copies, so the next build can take off the ones it does not have.
+  rm -rf "$work/patches-in-tree"
+  mkdir -p "$work/patches-in-tree"
+  cp "${list[@]}" "$work/patches-in-tree/"
 }
 
 # Puts the checksums of the patches a framework was built with inside it, so they
@@ -426,9 +451,41 @@ gen_dev() {
   (cd "$src" && gn gen "out/$out_config") 2>&1 | tee -a "$logs/gen.log"
 }
 
+# On a first build of an out dir, compiles the files our patches touch before the rest,
+# so a patch that no longer compiles stops the build in minutes, not near its end. Nothing
+# is built twice. Files under cef/ are left out: they need Chromium's packed resources,
+# which come late in the build, so checking them first would check nothing early.
+check_patched_files() {
+  [[ ! -d "$(framework_dir)" ]] || return 0
+  local list objects=() object
+  list="$(mktemp "${TMPDIR:-/tmp}/cef-patched.XXXXXX")"
+  local patch
+  for patch in "$patches"/*.patch; do
+    git apply --numstat "$patch" | cut -f3
+  done | sort -u | grep -E '\.(cc|cpp|c|mm)$' | grep -vE '^cef/|_unittest\.' \
+    | sed 's#^# ../../#' > "$list" || true
+  if [[ -s "$list" ]]; then
+    while IFS= read -r object; do
+      objects+=("$object")
+    done < <(cd "$src/out/$out_config" && grep -rhF --include='*.ninja' -f "$list" obj \
+      | sed -nE 's/^build (obj\/[^ :]+\.o): .*/\1/p' | sort -u)
+  fi
+  rm -f "$list"
+  if [[ ${#objects[@]} -eq 0 ]]; then
+    log "no patched files to compile first"
+    return 0
+  fi
+  log "compiling the ${#objects[@]} patched files first"
+  # -k 0 goes on after a failure, so one run names every broken patch.
+  (cd "$src" && autoninja -k 0 -j "$jobs" -C "out/$out_config" "${objects[@]}") 2>&1 \
+    | tee "$logs/patched.log" \
+    || die "a patched file does not compile. See $logs/patched.log."
+}
+
 phase_build() {
   [[ -f "$src/out/$out_config/args.gn" ]] || die "no $out_config. Run the gen phase first."
   bootstrap_depot_tools
+  check_patched_files
   # autoninja hands -j to siso or ninja.
   (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" "$target") 2>&1 \
     | tee "$logs/build.log"

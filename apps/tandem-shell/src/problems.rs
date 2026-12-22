@@ -65,6 +65,14 @@ pub(crate) fn attach(tab: TabId, view: &NSView, restart: Restart) {
     });
 }
 
+/// Loads `url` in a new page, in the engine it opens in. A no-op for a tab with no page.
+/// Call it outside a chrome update, which the choice of engine asks about the tab.
+pub(crate) fn start_over(tab: TabId, url: &str) {
+    if let Some(restart) = with_tab(tab, |t| Rc::clone(&t.restart)) {
+        restart(url);
+    }
+}
+
 /// The tab's browser arrived.
 pub(crate) fn set_browser(tab: TabId, browser: LiveBrowser) {
     with_tab(tab, |t| t.browser = Some(browser));

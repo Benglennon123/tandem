@@ -1,7 +1,7 @@
 //! What tandem's benchmarks share: the browsers they know, starting one in the
 //! background on a fresh profile and quitting it, opening its tabs, driving a page
 //! over DevTools, page lists,
-//! the fixture pages and their server, the schedule, the Mac they run on, and a
+//! the fixture pages with their pictures and server, the schedule, the Mac they run on, and a
 //! small WebSocket client for talking to browsers.
 //!
 //! `tandem-membench` measures memory, `tandem-energybench` energy,
@@ -16,5 +16,6 @@ pub mod host;
 pub mod launch;
 pub mod open;
 pub mod pages;
+pub mod pictures;
 pub mod schedule;
 pub mod ws;

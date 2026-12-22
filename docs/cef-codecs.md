@@ -86,9 +86,13 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0018` | Adds `--tandem-release-video-after-enumeration`: an `enumerateDevices()` starts the timer of `ReleaseVideoSourceProviderIfNotInUse`, so the video capture process exits after a page that only enumerated. Without it nothing changes. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it. See "Utilities and fixed per-process cost" in `docs/performance.md` |
 | `0019` | Adds `--tandem-shared-worker-process`, which starts each shared worker in a renderer of its own instead of its creator's, so a closed tab's renderer ends rather than staying alive with the worker and the closed page's memory. tandem passes it unless `TANDEM_SHARED_WORKER_PROCESS=0`. See the extra renderer in `docs/research/memory-floor.md` |
 | `0020` | Stops the first Bluetooth prompt freezing the app. Chromium also called `IOBluetoothDevice pairedDevices` on a pool thread to show the prompt, and when the human answered, IOBluetooth deadlocked that thread and the main thread. The CBCentralManager it makes first shows the prompt on its own. Seen signing in to Google with a phone passkey on a fresh profile |
+| `0021` | Stores the certificate revocation list compactly, about 16 MB off the browser process with the same answers. A backport of Chromium's `CRLSetCompactSerials`, turned on. Drop it once CEF has it. See "The compact CRLSet" in `docs/research/memory-floor.md` |
+| `0023` | Lets a page's compositor go without the browser's main thread waiting on the GPU process, at each tab hide and close. Off with `--disable-features=AsyncRootFrameSinkTeardown`. From Ardia. See `docs/research/ardia-patches.md` |
+| `0024` | Restarts the GPU process when its compositor thread has hung for 25 s. Off with `--disable-features=VizCompositorHangWatchdog`. From Ardia. Check it with `just gpu-hang-check` |
+| `0025` | Zeroes decrypted passwords in the browser process before their memory is freed. From Ardia, with a test of ours. See Testing 0025 |
 | `0030` | Lets Chromium keep passkeys on this Mac with Touch ID, in the keychain access group the app is signed with that ends in `.webauthn`. Asks tandem before each passkey request: `Tandem.setPasskeys` turns them on in a tab, `Tandem.passkeyAsked` asks, `Tandem.answerPasskey` answers. Off or unanswered, the page gets `NotAllowedError` at once. The dialog says "This device", not "Your Chrome profile". See the passkey flow in `docs/architecture/pages.md`. Applies to Chromium 158 and 160 |
 
-The sync and gen phases apply them, and skip one already applied. A later patch can edit lines an earlier one added, as `0009` does on `0007`, so the script finds the applied ones on copies of the files, taking them off from the last down. The tree and its file times stay as they are. A patch that applies neither way stops the build there, before hours of compiling.
+The sync and gen phases apply them, and skip one already applied. A later patch can edit lines an earlier one added, as `0009` does on `0007`, so the script finds the applied ones on copies of the files, taking them off from the last down. The tree and its file times stay as they are. A patch that applies neither way stops the build there, before hours of compiling. They also take off patches an earlier build left in the tree that are not in this build's folder, so the framework never holds an unlisted patch. If one does not reverse, the build stops and names it.
 
 What still does not play, as in Safari: H.264 High 10, 4:2:2 and 4:4:4. H.264 needs the GPU process, so with `--disable-accelerated-video-decode` it does not play. A raw `.aac` file in a plain `<audio>` element does not play, since FFmpeg's ADTS demuxer is not in the `Chromium` config. AAC through Media Source does.
 
@@ -119,6 +123,17 @@ Measured on 2026-12-06, on an M4 Pro with 12 cores and 24 GB, 8 jobs, with the r
 
 A one-patch rebuild compiles the few files the patch touches, 14 s here, then relinks the framework. The link is most of it: 81 s with ThinLTO's cache warm, 150 s cold. The cache is on by default in `out/Release_GN_arm64/thinlto-cache` and holds about 1.2 GB. With distrib and install, a patch change goes from 100 minutes to under 3, about 35 times faster.
 
+Skipping `gn gen` and the archive when they are not needed took a one-file rebuild from 204 s to 116 s, the average of two runs each on 2026-12-22, with warm caches and the runs interleaved.
+
+| Phase | Before | Now |
+| --- | --- | --- |
+| gen | 13 s | 1 s |
+| build | 128 s | 111 s |
+| distrib | 55 s | skipped |
+| install | 7 s | 3 s |
+
+A patch that touches more files takes longer: 78 steps took 3.5 minutes and 625 steps took 9.
+
 On the Rust side, cargo watches the files under `CEF_PATH`, so a new install recompiles `cef-dll-sys`, `cef`, `tandem-engine-cef` and `tandem-shell`, 6 s in a debug build. Pointing `CEF_PATH` at a new folder for the first time took 49 s. Neither is worth working around.
 
 ### Why APFS
@@ -148,6 +163,18 @@ Don't run the sync phase while iterating. On the pinned commit it would reset ev
 
 To try a patch without touching everyone's CEF, set `CEF_CODECS_INSTALL` to another folder and build tandem with `CEF_PATH` pointing there.
 
+### Testing 0025
+
+`tandem_wipe_unittests` looks at every block of memory as it is freed, for a password it just handled. No normal build makes it. Once the tree has built CEF, hold the build lock, keep a copy of `out/Release_GN_arm64/args.gn` in `chromium/src`, and add this line to it:
+
+```
+root_extra_deps=["//components/password_manager/core/browser/tandem"]
+```
+
+Then run `gn gen out/Release_GN_arm64`, build `tandem_wipe_unittests` with `autoninja` and run it with `--single-process-tests`. It took 7 steps and about 20 seconds. Put `args.gn` back afterwards and run `gn gen` again.
+
+On 22 December 2026 all 3 tests passed with the patch. With the patch's two `.cc` changes taken off, the password was still readable in 2 blocks freed by `PasswordString` and in 5 freed while decrypting.
+
 ### The development build
 
 `--dev` builds a second configuration in `out/Dev_GN_arm64`. It is not official, so no ThinLTO, no PGO and no DCHECKs, and it builds only the framework. It installs to `~/.local/share/cef-codecs-dev`, with the release install's headers. Release builds refuse it, since its speed and memory are not what we ship.
@@ -159,6 +186,19 @@ It is not measured, and with a release rebuild under 2 minutes it is not the def
 At 8 jobs the full build kept about 8.3 steps running on average, the CPU was 16% idle, and the Mac barely swapped, 165 MB over the whole build. 10 jobs might take about 15% off a full build. That is not measured, and 8 leaves the Mac usable, so the default stays at 8. A rebuild after a patch change is link bound, so jobs make no difference there.
 
 The full build ran 13.7 hours of steps in 99 minutes. C++ compiles were 12.4 hours of that. The framework link was 2.5 minutes.
+
+### Patched files first
+
+The first build in a new out dir compiles the files our patches touch before the rest, 30 of them today, and stops if one fails. Those files need about 7 minutes of steps from cold, estimated from the full build's log, so a patch that no longer compiles should show up in about 10 minutes, not near the end. `logs/patched.log` names every one that failed. Nothing is built twice. Files under `cef/` are not checked early, since they need Chromium's packed resources, which come late.
+
+### Where a full build's time goes
+
+Measured on 2026-12-22 from the full build of 2026-12-06, and by running its own compile commands into a scratch folder at 8 jobs.
+
+- 96% of the time in steps is CPU time, so the disk and siso have little left to give. Siso's source at main has no file flush for outputs.
+- About 90% of a C++ compile is clang reading headers, not generating code. The release args turn precompiled headers off.
+- Precompiled headers with `-fpch-instantiate-templates` cut that sharply. All 1,062 files of `content/browser` took 1.3 minutes against 6.1 in the full build, and `blink/renderer/core` 6.5 against 13.0 with other work on the Mac. Of 36,426 functions compared in 300 files, 15 had different machine code. Blink's object files grow to about twice the size, and what that costs the link is not measured.
+- A new PGO profile comes with most Chromium updates, and its file name is on every compile command, so an update recompiles everything even when the source barely changed.
 
 ### Remote execution
 

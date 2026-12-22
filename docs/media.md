@@ -65,7 +65,26 @@ tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to 
 
 ## DRM: Spotify, Netflix and some Vimeo videos
 
-Widevine is off for now, by decision. tandem keeps the CDM out, so no DRM plays: Netflix, Spotify, and Vimeo videos served only with Widevine, such as 76979871. These are known limits. See Widevine in [licenses](licenses.md). We plan to apply to Google for a Widevine agreement in the future. It also brings VMP, so Spotify and Netflix would play. `TANDEM_WIDEVINE=1` lets it back in for testing. The rest of this section is what we found while it was on, kept for when it comes back.
+Widevine is off for now, by decision. tandem keeps the CDM out, so no DRM plays in Chromium: Netflix, and Vimeo videos served only with Widevine, such as 76979871. Spotify plays in WebKit instead, see below. These are known limits. See Widevine in [licenses](licenses.md). We plan to apply to Google for a Widevine agreement in the future. It also brings VMP, so Spotify and Netflix would play. `TANDEM_WIDEVINE=1` lets it back in for testing. The rest of this section is what we found while it was on, kept for when it comes back.
+
+### Streaming sites in WebKit
+
+On by default, as partial support in the alpha. Spotify opens in WebKit, which ships with macOS and plays protected media through Apple's FairPlay. It needs no Google agreement, no entitlement and no CEF patch. `TANDEM_STREAMING_IN_WEBKIT=0` turns it off. It needs macOS 14: before that WebKit has no named data stores, and every space would share one sign-in. The list is in `crates/tandem-webkit/src/sites.rs`. Another service joins it once a human has signed in and played something on it.
+
+What was checked, December 2026, on macOS 27: a public FairPlay test stream plays at 1080p with sound in a visible `WKWebView`, signed ad hoc with the hardened runtime, and in a tandem tab, where skipping, full screen, tab switching and mute work too. Spotify plays signed in, checked by hand in tandem. No other service has been played, so none is on the list. In a small hidden test host, protected video got its license but its clock stayed at 0, for a reason not found, though a background run of tandem played it. If playback stalls in a hidden window, try a visible one before calling it broken. A page that attaches its media keys before the `encrypted` event failed to decode that stream, so attach them in the event.
+
+How it behaves:
+
+- Only the human's tabs. An agent's tab on the same site stays in Chromium, and agents neither see nor take a WebKit tab.
+- You sign in once more. No cookie moves between the engines.
+- A link off the service opens a new tab. Redirects, forms, popups and links to Google, Apple and other sign-in pages stay, so a sign-in is never cut short. The rules are in `crates/tandem-webkit/src/moves.rs`.
+- A clicked link from Chromium to a listed site opens a new tab. A typed address or a redirect moves the tab over, and its history starts over.
+- Nothing is blocked. Blocking Spotify's audio host leaves its player silent at 0:00.
+- The user agent says Safari and then tandem. Without Safari's part, Spotify shows a page for phones with no player.
+
+Not there yet: find counts, remembered zoom, print, developer tools, picture in picture, downloads, file uploads, saved passwords, passkeys, extensions, tailors, tandem's context menu, page pictures, prompts that name the space, and memory figures for these pages. Muting and the sound indicator use private WebKit methods, checked before use.
+
+Memory, one run each, the signed-out Spotify home page after 40 s, a development build, all of tandem's processes: 592 MB in WebKit, 482 MB in Chromium.
 
 ### What works
 

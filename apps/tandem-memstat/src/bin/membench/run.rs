@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 use serde::Serialize;
+use tandem_memory::feel::Note;
 use tandem_memory::history::TopProcess;
 use tandem_memory::{MemoryReport, Role, format};
 
@@ -18,7 +19,7 @@ use crate::open::Driver;
 use crate::schedule::{Mark, Schedule};
 
 /// Samples averaged at each mark, the last ones before it.
-const MARK_SAMPLES: usize = 3;
+pub(crate) const MARK_SAMPLES: usize = 3;
 /// How often to print progress between marks.
 const PROGRESS: Duration = Duration::from_secs(60);
 
@@ -33,8 +34,12 @@ pub(crate) struct Sample {
     pub(crate) renderers: usize,
     /// The browser process, in bytes.
     pub(crate) browser: u64,
+    /// Every renderer together, in bytes.
+    pub(crate) renderer: u64,
     /// GPU processes, in bytes.
     pub(crate) gpu: u64,
+    /// Utility processes, in bytes.
+    pub(crate) utility: u64,
     /// The largest renderer, in bytes. With `browser` and `gpu`, it shows when an
     /// outlier grew, which the last sample alone cannot.
     pub(crate) largest_renderer: u64,
@@ -75,6 +80,9 @@ pub(crate) struct RunResult {
     /// What tandem kept of its unloads, returns and back steps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) day: Option<crate::day::DayFeel>,
+    /// What tandem kept of its cache reliefs, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) reliefs: Vec<Note>,
 }
 
 impl RunResult {
@@ -206,6 +214,7 @@ pub(crate) fn run_once(
         result.sites = renderer_sites(&dir.path().join("profile"));
         if browser.kind == Kind::Tandem {
             result.day = crate::day::read(&dir.path().join("profile"));
+            result.reliefs = reliefs(&dir.path().join("profile"));
         }
         print_sites(out, &result.sites)?;
     }
@@ -256,7 +265,9 @@ fn sample(
             total: report.total(),
             renderers,
             browser: report.role(Role::Browser).footprint,
+            renderer: report.role(Role::Renderer).footprint,
             gpu: report.role(Role::Gpu).footprint,
+            utility: report.role(Role::Utility).footprint,
             largest_renderer: report
                 .processes
                 .iter()
@@ -291,6 +302,7 @@ fn sample(
         visible_pages: None,
         sites: Vec::new(),
         day: None,
+        reliefs: Vec::new(),
     })
 }
 
@@ -305,6 +317,14 @@ fn renderer_sites(profile: &Path) -> Vec<TopProcess> {
             .cloned()
             .collect()
     })
+}
+
+/// The cache reliefs tandem noted in `profile`.
+fn reliefs(profile: &Path) -> Vec<Note> {
+    let dir = tandem_memory::history::dir_in(profile);
+    let mut notes = tandem_memory::history::read_notes(&dir, 0).unwrap_or_default();
+    notes.retain(|n| matches!(n, Note::Relief { .. }));
+    notes
 }
 
 /// One line of the largest renderers and their sites.
@@ -346,7 +366,9 @@ mod tests {
                 total,
                 renderers: 1,
                 browser: 0,
+                renderer: 0,
                 gpu: 0,
+                utility: 0,
                 largest_renderer: 0,
             })
             .collect()
