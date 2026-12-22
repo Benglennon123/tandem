@@ -157,7 +157,7 @@ Set in code for every build, release included:
 
 - `--use-mock-keychain`, in `tandem-engine-cef/src/runtime.rs`, in every build not signed with a keychain access group. Dev builds are such builds. A release signed with `TANDEM_PROVISIONING_PROFILE` keeps Chromium's key in the data protection keychain instead.
 - `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation`, in `switches.rs`, with `FedCm` added unless `TANDEM_FEDCM` is on and the framework has patch 0016, in `fedcm/mod.rs`.
-- `--enable-features=BackForwardCacheSize:cache_size/2`, in `switches.rs`.
+- `--enable-features=BackForwardCacheSize:cache_size/2,UseSCContentSharingPicker,SCContentSharingPickerAnySource,SkipUndecryptablePasswords,CRLSetCompactSerials`, in `switches.rs`.
 - `--load-extension` with the helper and installed extensions.
 
 Anything in `TANDEM_CHROMIUM_SWITCHES` is added on top, except in a build with the real key, which takes none.

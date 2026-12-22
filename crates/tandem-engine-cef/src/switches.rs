@@ -97,11 +97,16 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
 ///
 /// `SkipUndecryptablePasswords` lets the logins the key opens be read and filled when
 /// the store also holds some it does not. Without it, one such login fails them all.
+///
+/// `CRLSetCompactSerials` stores the certificate revocation list compactly, about 16 MB
+/// off the browser process with the same answers. Off by default in Chromium 160. See
+/// "The compact CRLSet" in docs/research/memory-floor.md.
 pub(crate) const ENABLED_FEATURES: &[&str] = &[
     "BackForwardCacheSize:cache_size/2",
     "UseSCContentSharingPicker",
     "SCContentSharingPickerAnySource",
     "SkipUndecryptablePasswords",
+    "CRLSetCompactSerials",
 ];
 
 /// Hands a trackpad history swipe to the app as notifications, in place of
