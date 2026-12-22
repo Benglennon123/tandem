@@ -192,7 +192,8 @@ fn tidy(name: &str) -> String {
 }
 
 /// Works the song, as the page's own handlers do for the media keys.
-pub(crate) fn act_script(key: &str, action: TrackAction) -> String {
+#[must_use]
+pub fn act_script(key: &str, action: TrackAction) -> String {
     let action = match action {
         TrackAction::Toggle => "toggle",
         TrackAction::Previous => "previoustrack",
