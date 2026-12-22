@@ -36,6 +36,8 @@
 //! the middle of the first tab row whose URL contains `<text>`, or of the
 //! approval's Allow button for `where allow`. `move <x> <y>`, `down <x> <y>` and
 //! `up <x> <y>` send a pointer event to the chrome view under that window point.
+//! `drag <x> <y>` moves a pressed row there, over the page or anywhere else, and
+//! `cancel` ends its drag as Escape does.
 //! Window points start at the top left of the window's content.
 
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -73,6 +75,7 @@ enum Act {
     Covered(f64),
     Where(String),
     Pointer(Pointer, f64, f64),
+    Cancel,
 }
 
 /// Reads one line of the protocol. None for a line it does not know.
@@ -97,7 +100,9 @@ fn parse(line: &str) -> Option<Act> {
         "where" => Act::Where(needs(rest)?),
         "move" => pointer::parse(Pointer::Moved, rest)?,
         "down" => pointer::parse(Pointer::Down, rest)?,
+        "drag" => pointer::parse(Pointer::Dragged, rest)?,
         "up" => pointer::parse(Pointer::Up, rest)?,
+        "cancel" => Act::Cancel,
         _ => return None,
     })
 }
@@ -336,6 +341,10 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 s.pip_app_returned();
                 Ok("")
             }
+            Act::Cancel => match s.cancel_drag() {
+                true => Ok(""),
+                false => Err("no drag to cancel".to_owned()),
+            },
             Act::Covered(_) | Act::Where(_) | Act::Pointer(..) => Ok(""),
         })
     });

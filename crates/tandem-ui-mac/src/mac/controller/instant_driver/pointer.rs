@@ -5,7 +5,7 @@
 //! AppKit routes the mouse, through the same path VoiceOver presses take. So
 //! hover fills, clicks and answers are the app's own. Points are in the window's
 //! content, from its top left, so a recording of the window can draw a cursor at
-//! them. A point over the page replies `err no chrome under the point`: the demo
+//! them. A pressed row can be dragged anywhere. Any other point over the page replies `err no chrome under the point`: the demo
 //! works the page over DevTools.
 
 use super::*;
@@ -44,8 +44,15 @@ fn send(this: &ChromeController, kind: Pointer, x: f64, y: f64) -> Result<String
     let window = window.ok_or("no window")?;
     let content = window.contentView().ok_or("no content view")?;
     let at = NSPoint::new(x, content.frame().size.height - y);
-    let hit = content.hitTest(at).ok_or("nothing under the point")?;
-    let target = crate::mac::access::event_view_above(&hit).ok_or("no chrome under the point")?;
+    let dragging = matches!(kind, Pointer::Dragged | Pointer::Up)
+        && this.with_state(|s| s.drag.is_some()).unwrap_or(false);
+    let target = if dragging {
+        // As AppKit does: the view that took the press gets the rest of it.
+        this.with_state(|s| s.ui.sidebar.clone()).ok_or("busy")?
+    } else {
+        let hit = content.hitTest(at).ok_or("nothing under the point")?;
+        crate::mac::access::event_view_above(&hit).ok_or("no chrome under the point")?
+    };
     // The root holds the page too. A point only it takes is over the page.
     if std::ptr::eq::<EventView>(&*target, &*root) {
         return Err("no chrome under the point".to_owned());

@@ -28,6 +28,8 @@ pub enum ChromePart {
     Sidebar,
     /// The Downloads card, by the downloads button.
     Downloads,
+    /// The card beside a tab row the pointer rests on.
+    TabCard,
     /// The control pill over an agent's tab.
     Pill,
     /// The trail card under the control pill.
@@ -94,6 +96,8 @@ pub struct PanelLayer {
 pub struct Overlays {
     /// The Downloads card.
     pub downloads: Option<Rect>,
+    /// The card beside a tab row.
+    pub tab_card: Option<Rect>,
     /// The open web panel.
     pub panel: Option<PanelLayer>,
     /// The control pill.
@@ -265,6 +269,11 @@ fn push_floating(out: &mut PointerScene, overlays: &Overlays, content: Rect, win
     if let Some(find) = overlays.find {
         out.push(
             Layer::clicks(clip(find, window), chrome(ChromePart::FindBar)).rounded(radius::CONTROL),
+        );
+    }
+    if let Some(card) = overlays.tab_card {
+        out.push(
+            Layer::clicks(clip(card, window), chrome(ChromePart::TabCard)).rounded(radius::ROW),
         );
     }
     if let Some(glance) = overlays.glance {

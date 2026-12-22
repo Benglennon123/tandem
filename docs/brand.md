@@ -231,13 +231,31 @@ Tab handling is yours, so it stays in ink.
 - Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
 - The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
 - Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
-- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
+- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Near a side of the page it opens in split view, see [Split view](#split-view). Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
 - No heading sits in the tab list. The address bar, Essentials, pinned tabs and your tabs run as one column.
 - Pinned tabs come first, with no header. One `rule` hairline parts them from your tabs, and the "New tab" row sits just under it.
 - "Clear" shows in `ink-2` at the hairline's right end while it is hovered, and turns `ink` under the pointer. The line stops short of it.
 - A pinned tab that left its pinned page shows a small return arrow in `ink-3`, the size of the close button. Its tooltip says "Back to pinned page".
 - The address bar ends in a copy button: a `doc.on.doc` symbol in `ink-3` on the `control` radius. Under the pointer it takes `wash` and its symbol turns `ink`, while the bar stays at rest. Its tooltip names the shortcut, "Copy URL  ⇧⌘C". It shows only when the tab has a URL, and it is yours, so never the accent.
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
+
+### Tab card
+
+Rest the pointer on a tab's row and a small card comes beside the sidebar, with its two quickest actions. It is yours, so it is paper and ink. The idea comes from [Ardia](https://github.com/ardia-browser/ardia)'s tab hover card.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `tab-card-width` | 248 pt | The card |
+| `tab-card-icon` | 20 pt | The site icon |
+| `tab-card-button` | 48 pt | A button's height |
+| `tab-card-delay` | 800 ms | How long the pointer rests on a row before the card comes, so passing over the list shows nothing |
+| `tab-card-leave` | 160 ms | How long the card waits while the pointer heads for it |
+
+- The card is a `sheet` on the row radius with the one shadow, in line with its row. The site icon, the title in `ink` and the site in `ink-3` sit over the buttons.
+- A button is a `wash` tile with its symbol over its word. "Pin" keeps the tab, and says "Unpin" on a pinned one. "Split" puts the tab beside the one showing, and says "Unsplit" on a tab in a split. The tab showing has no "Split".
+- An agent's tab offers only "Split". A tab with nothing to offer gets no card.
+- It fades in and out over `fast`. A press, a scroll or a drag in the sidebar takes it away, and that row brings no card until the pointer leaves it.
+- The tab's menu has the same actions, so the card is hidden from VoiceOver.
 
 ### Tabs on top
 
@@ -533,6 +551,27 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 - It grows out of the link you clicked: the card starts at `glance-grow` about the point where you Shift-clicked and scales to full size over `layout` (240 ms) with `ease-out`, while it and the scrim fade in over `fast`. A click outside the card grows it from the nearest point of its edge. Only a transform moves, on the render server, so the page inside never lays out on the way.
 - Closing draws it back toward the link as it and the scrim fade out, over `fast` with `ease-in`, and the page goes once they are gone. "Open as tab" puts the page in its tab at once, then the card empties to its header and edge and grows out to the page sheet's edges over `layout` (240 ms) with `ease-out`, fading as it goes, so the page shows through the whole way and you see the card become the tab. With Reduce Motion, opening only fades and closing and "Open as tab" are a cut.
 - The header's buttons are measured to their text, never a fixed width.
+
+## Split view
+
+Two tabs of a space side by side on the page sheet. It is yours, so it is paper and ink. No accent, except the outline an agent's pane keeps.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `split-pane-min` | 320 pt | The narrowest pane a dropped tab may make. On a narrower page nothing opens |
+| `split-reach` | 24 pt | How far past the sidebar a dragged tab goes before it leaves the list, so a loose reorder never splits |
+| `split-edge` | 25% | How much of the page's width, at each side, opens a pane. The middle opens nothing |
+| `split-slack` | 24 pt | How far past its side a held tab keeps the pane open, so it never flickers |
+| `split-card` | 168 x 112 pt | A held tab once it is out of the list |
+
+- One `rule` hairline parts the panes. The pane with focus has no mark of its own.
+- Past the sidebar the held tab becomes a small page: a `sheet` card on the row radius with the one shadow, its site icon over its title, centered on the pointer. The page from before the press shows again, and the drop line hides, as nothing lands in the list.
+- Near the left or right side of the page, the page slides over and an empty pane opens where the tab would land. It is `wash` with a 2 pt `ink-3` outline on the sheet radius, 8 pt of `paper` from the page. It never shows the tab's own page, so it reads as a place and not as a result. It opens over `fast` with `ease-out` and closes over `fast` with `ease-in`.
+- Letting go puts the tab in the pane, with focus. The page beside it does not move. Let go in the middle, over the sidebar or with Escape and the page is as it was.
+- On a page already split, all of it is panes. The empty pane fades in over the one the tab would take. A tab already on the page trades sides.
+- Only layers slide. A page lays out once for its new size, never on each move.
+- One light trackpad tap as a pane opens. None as it closes or as the tab lands. Nothing else in tandem taps.
+- With Reduce Motion nothing slides. The page takes its place at once and the empty pane fades in over `fast`.
 
 ## Picture in picture
 

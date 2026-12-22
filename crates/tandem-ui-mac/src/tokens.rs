@@ -391,6 +391,36 @@ pub mod motion {
     }
 }
 
+/// Split view: a tab dragged onto the page.
+pub mod split {
+    /// `split-pane-min`: the narrowest pane a dropped tab may make.
+    pub const PANE_MIN: f64 = 320.0;
+    /// `split-reach`: how far past the sidebar a dragged tab leaves the list.
+    pub const REACH: f64 = 24.0;
+    /// `split-edge`: how much of the page's width at each side opens a pane.
+    pub const EDGE: f64 = 0.25;
+    /// `split-slack`: how far past its side a held tab keeps the pane open.
+    pub const SLACK: f64 = 24.0;
+    /// `split-card`: width and height of a held tab once it is out of the list.
+    pub const CARD: (f64, f64) = (168.0, 112.0);
+}
+
+/// The card beside a tab row the pointer rests on.
+pub mod tab_card {
+    /// `tab-card-width`.
+    pub const WIDTH: f64 = 248.0;
+    /// `tab-card-icon`: side of the site icon.
+    pub const ICON: f64 = 20.0;
+    /// `tab-card-button`: height of a button, its icon over its word.
+    pub const BUTTON: f64 = 48.0;
+    /// `tab-card-delay`: how long the pointer rests on a row first, in seconds.
+    pub const DELAY: f64 = 0.8;
+    /// `tab-card-leave`: how long the card waits for a pointer heading its way.
+    pub const LEAVE: f64 = 0.16;
+    /// How far along a move must go, per point across, to head for the card.
+    pub const AIM: f64 = 0.5;
+}
+
 /// The S-curve that carries the active tab into the page, `tab-slope`.
 pub mod tab_slope {
     /// How far from the page the tab starts to widen.
