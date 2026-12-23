@@ -12,24 +12,29 @@ pub const LIST_SCROLLER_WIDTH: f64 = 3.0;
 pub const LIST_SCROLLER_MIN: f64 = 24.0;
 
 impl SpaceLayout {
-    /// The layout with the tab list moved up by `scroll` points. Its rows,
-    /// drop gaps and the agent band move. Everything above it stays.
+    /// The layout with the tab list moved up by `scroll` points, or left in the
+    /// tab strip. Its rows, drop gaps and the agent band move. Everything
+    /// outside it stays.
     #[must_use]
     pub fn scrolled(mut self, scroll: f64) -> Self {
-        if scroll == 0.0 || self.is_across() {
+        if scroll == 0.0 {
             return self;
         }
+        let across = self.is_across();
+        let (dx, dy) = if across { (scroll, 0.0) } else { (0.0, scroll) };
         for (_, rect) in &mut self.items[self.fixed..] {
-            rect.y -= scroll;
+            *rect = rect.offset(-dx, -dy);
         }
         for gap in &mut self.gaps[self.fixed_gaps..] {
             gap.aim -= scroll;
             gap.line -= scroll;
         }
-        if let Some(rect) = &mut self.agents {
-            rect.y -= scroll;
+        if let Some(rect) = &mut self.agents
+            && !self.cross.is_some_and(|c| c.agents_hold)
+        {
+            *rect = rect.offset(-dx, -dy);
         }
-        self.height -= scroll;
+        self.height -= dy;
         self.scroll += scroll;
         self
     }

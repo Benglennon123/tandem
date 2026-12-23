@@ -30,6 +30,9 @@ impl Tracked {
 
 impl State {
     pub(super) fn sidebar_swipe(&mut self, dx: f64, dy: f64, phase: ScrollPhase) -> bool {
+        if self.on_top() && self.swipe.is_none() && self.scroll_strip(dx, dy) {
+            return true;
+        }
         match phase {
             ScrollPhase::Began => {
                 self.swipe = Some(Tracked::start());

@@ -57,17 +57,11 @@ impl State {
                 return true;
             }
             if on_account {
-                // Sign-in and settings need the state free, so they run after this event.
-                if let Some(command) = Self::account_command() {
-                    self.deferred.push((command, tandem_telemetry::Via::Mouse));
-                }
+                self.account_press();
                 return true;
             }
             if agents.contains(x, y) {
-                self.ui.agents.press();
-                // The page needs the state free, so it opens after this event.
-                self.deferred
-                    .push((Command::OpenAgents, tandem_telemetry::Via::Mouse));
+                self.agents_press();
                 return true;
             }
             return self
@@ -114,9 +108,25 @@ impl State {
         });
     }
 
+    /// A press on the account button.
+    pub(super) fn account_press(&mut self) {
+        // Sign-in and settings need the state free, so they run after this event.
+        if let Some(command) = Self::account_command() {
+            self.deferred.push((command, tandem_telemetry::Via::Mouse));
+        }
+    }
+
+    /// A press on the agents button.
+    pub(super) fn agents_press(&mut self) {
+        self.ui.agents.press();
+        // The page needs the state free, so it opens after this event.
+        self.deferred
+            .push((Command::OpenAgents, tandem_telemetry::Via::Mouse));
+    }
+
     /// Lights the agents button under the pointer. It stays lit while the agents
     /// page shows.
-    fn agents_hover(&mut self, kind: Pointer, on_agents: bool) {
+    pub(super) fn agents_hover(&self, kind: Pointer, on_agents: bool) {
         let on = match kind {
             Pointer::Moved => on_agents,
             Pointer::Exited => false,

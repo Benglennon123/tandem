@@ -200,7 +200,7 @@ mod tests {
     fn in_the_strip_they_sit_side_by_side() {
         let (mut b, t) = browser(3);
         b.split(t[0], t[2]).unwrap();
-        let l = layout_strip(b.active_space(), b.essentials(), 1000.0, 20.0);
+        let l = layout_strip(b.active_space(), b.essentials(), 1000.0, 20.0, None);
         let (left, right) = (row(&l, t[0]), row(&l, t[2]));
         assert_eq!(left.max_x(), right.x);
         let block = l.split_block(t[0]).unwrap();

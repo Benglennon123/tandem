@@ -35,8 +35,9 @@ pub use self::page::{
 };
 pub use self::scroll::{LIST_SCROLLER_MIN, LIST_SCROLLER_WIDTH};
 pub use self::strip::{
-    STRIP_GROUP_WIDTH, STRIP_HEIGHT, STRIP_ICON, STRIP_SPACE_MAX, STRIP_TAB_HEIGHT, STRIP_TAB_MAX,
-    STRIP_TAB_MIN, StripBar, layout_strip, strip_bar, strip_page_frame,
+    STRIP_FOLDER_COUNT, STRIP_FOLDER_MAX, STRIP_FOLDER_MIN, STRIP_FOLDER_NAME, STRIP_HEIGHT,
+    STRIP_ICON, STRIP_SPACE_MAX, STRIP_TAB_HEIGHT, STRIP_TAB_MAX, STRIP_TAB_MIN, StripBar,
+    StripParts, is_icon_row, layout_strip, strip_bar, strip_page_frame,
 };
 
 #[cfg(test)]
