@@ -192,7 +192,7 @@ Needs macOS 14 and your own Spotify account.
 
 1. **Spotify.** Open `https://open.spotify.com` and sign in, with Google or Apple if you use one. Correct: any sign-in window closes itself and you are signed in. Play a full song. Correct: sound to the end, then the next song starts. The tab shows its speaker. Mute and unmute it from the sidebar. Switch tabs: the music goes on.
 2. **Moving about.** Back, forward and reload work. Click a link off the service: it opens a new tab. Type `https://example.com` in the Spotify tab: it loads there. Type the Spotify address again: you are still signed in.
-3. **Coming back.** Unload the tab from its row's menu and open it: the same page returns. Quit and relaunch: still signed in.
+3. **Coming back.** Unload the tab from its row's menu and open it: the same page returns. Unload it again, rest the pointer on its row without clicking, move away for 15 seconds, then open it: the same page returns, not a blank one. Quit and relaunch: still signed in.
 4. **Kept apart.** In another space, and in a private window, the site asks you to sign in. Close the private windows and open a new one: signed out again.
 5. **Agents.** Ask an agent to list your tabs: the streaming tab is not among them.
 6. **Miniplayer.** Play a song and press the miniplayer button at the bottom right of Spotify's page. Correct: a small window floats in the bottom right of the screen with the cover, and its play, skip and like buttons work. Switch tabs, then apps: it stays on top and the music goes on. Press back to tab, then open it again and press close: the music goes on both times.
