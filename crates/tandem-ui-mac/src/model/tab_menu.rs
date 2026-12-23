@@ -63,6 +63,14 @@ pub enum TabAction {
     RenameSpace,
     /// Space switcher: make a new space.
     NewSpace,
+    /// Tab row menu: open a new tab.
+    NewTab,
+    /// Tab row menu: reopen the last closed tab.
+    ReopenClosed,
+    /// Tab row menu: list the closed tabs.
+    ShowClosed,
+    /// Tab row menu: close your loose tabs, as "Clear" does in the sidebar.
+    Clear,
     /// Tab menu: make the tab's page a web panel, and open it.
     AddPanel,
     /// Panel menu: load the panel's page again.
@@ -124,6 +132,10 @@ impl TabAction {
             Self::UnpinFolder => "unpin_folder",
             Self::RenameSpace => "rename_space",
             Self::NewSpace => "new_space",
+            Self::NewTab => "new_tab",
+            Self::ReopenClosed => "reopen_closed",
+            Self::ShowClosed => "show_closed",
+            Self::Clear => "clear",
             Self::AddPanel => "add_panel",
             Self::PanelReload => "panel_reload",
             Self::PanelMobile => "panel_mobile",
@@ -180,6 +192,10 @@ impl TabAction {
             Self::StopKeeping => 53,
             Self::RenameSpace => 30,
             Self::NewSpace => 31,
+            Self::NewTab => 32,
+            Self::ReopenClosed => 33,
+            Self::ShowClosed => 34,
+            Self::Clear => 35,
             Self::MoveToSpace(i) => {
                 SPACE_TAG + isize::try_from(i).unwrap_or(isize::MAX - SPACE_TAG)
             }
@@ -227,6 +243,10 @@ impl TabAction {
             53 => Self::StopKeeping,
             30 => Self::RenameSpace,
             31 => Self::NewSpace,
+            32 => Self::NewTab,
+            33 => Self::ReopenClosed,
+            34 => Self::ShowClosed,
+            35 => Self::Clear,
             t if t >= SPACE_TAG => Self::MoveToSpace(usize::try_from(t - SPACE_TAG).ok()?),
             _ => return None,
         })

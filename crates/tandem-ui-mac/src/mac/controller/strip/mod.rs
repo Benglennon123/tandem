@@ -8,9 +8,10 @@
 //! takes the place of the space name, dots and "+", and the downloads and
 //! settings buttons at the toolbar row's end. The Downloads list hangs in a
 //! card under the downloads button and opens from it. `input` routes the
-//! pointer.
+//! pointer, and `scroll` moves your tabs along a crowded row.
 
 mod input;
+mod scroll;
 mod views;
 
 use super::*;
@@ -65,10 +66,14 @@ impl State {
         let panels = crate::model::web_panel::layout::strip_width(self.panel_count());
         layout::strip_bar(
             width,
-            self.strip_lights(),
-            self.ui.strip.words.get(),
-            downloads,
-            panels,
+            layout::StripParts {
+                lights: self.strip_lights(),
+                space: self.ui.strip.words.get(),
+                panels,
+                update: crate::model::update::ready().is_some(),
+                downloads,
+                account: crate::model::account::on(),
+            },
         )
     }
 
@@ -89,12 +94,10 @@ impl State {
         bar: Option<&StripBar>,
     ) -> SpaceLayout {
         match bar {
-            Some(bar) => {
-                layout::layout_strip(space, self.browser.essentials(), bar.tabs.width, bar.center)
-            }
-            None => layout::layout_space(space, self.browser.essentials(), width)
-                .scrolled(self.list_scroll.of(space.id())),
+            Some(bar) => self.strip_row(space, bar),
+            None => layout::layout_space(space, self.browser.essentials(), width),
         }
+        .scrolled(self.list_scroll.of(space.id()))
     }
 
     /// The strip's bar when on top, for [`State::space_layout`].
@@ -141,7 +144,6 @@ impl State {
         let bar = self.strip_bar();
         ui.pages_clip.setFrame(ns_rect(bar.tabs));
         ui.list_scroller.setHidden(true);
-        ui.list_edge.setHidden(true);
         ui.essentials.setFrame(ns_rect(bar.tabs));
         let active = self.browser.active_space_index();
         let offset = self.swipe_offset();
@@ -153,15 +155,17 @@ impl State {
             page.view.setFrame(ns_rect(layout::strip_page_frame(
                 index, active, bar.tabs, offset,
             )));
-            // Nothing scrolls in the strip: the list covers the whole page.
-            page.list.setFrame(page.view.bounds());
-            page.list.setBoundsOrigin(NSPoint::new(0.0, 0.0));
-            // The space button names the space.
             let layout = self.space_layout(space, sb.width, Some(&bar));
+            // Your tabs scroll between the pinned ones and the "+".
+            let (from, to) = layout.strip_view().unwrap_or_default();
+            page.list
+                .setFrame(ns_rect(Rect::new(from, 0.0, to - from, bar.tabs.height)));
+            page.list.setBoundsOrigin(NSPoint::new(from, 0.0));
             super::sidebar::hang_rows(page, &layout, dragged);
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);
+                self.apply_strip_edges(&layout, &bar, offset);
             }
             for (item, rect) in &layout.items {
                 if Some(*item) == dragged || item.is_tile() {
@@ -175,12 +179,13 @@ impl State {
 
         // The space button stands in for the sidebar's space row.
         ui.settings.setHidden(true);
-        ui.agents.setHidden(true);
         self.place_downloads_button(None);
-        // The strip has no agents button, so no dot either.
-        ui.agents_dot.setAlphaValue(0.0);
-        self.place_account_button(None);
-        self.place_update_button(None);
+        // The shelf's other tools sit at the toolbar row's end.
+        ui.agents.setHidden(false);
+        ui.agents_dot.setAlphaValue(1.0);
+        self.place_agents_button(bar.agents);
+        self.place_account_button(bar.account);
+        self.place_update_button(bar.update);
         ui.new_space.setHidden(true);
         ui.bar_tag.setHidden(true);
         ui.space_name.setHidden(true);

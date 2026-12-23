@@ -153,11 +153,13 @@ impl State {
         self.render(0.0);
     }
 
-    /// The items the ring walks in the active space, top to bottom.
+    /// The items the ring walks in the active space, top to bottom, or left to
+    /// right in the tab strip.
     fn focus_items(&self) -> Vec<SidebarItem> {
         let (width, _) = self.sidebar_size();
-        let layout = self.space_layout(self.browser.active_space(), width, None);
-        focus_order(&layout.items)
+        let bar = self.bar_if_top();
+        let layout = self.space_layout(self.browser.active_space(), width, bar.as_ref());
+        focus_order(&layout.reading_order())
     }
 
     /// Keeps the ring on a real item after the rows changed. Runs on render.
@@ -195,6 +197,18 @@ impl State {
             return (false, None);
         }
         let order = self.focus_items();
+        let key = if self.on_top() {
+            let folded = match at {
+                SidebarItem::Folder(f) => {
+                    let space = self.browser.active_space();
+                    space.folder(f).map(crate::model::Folder::is_collapsed)
+                }
+                _ => None,
+            };
+            key.across(folded)
+        } else {
+            key
+        };
         match key {
             FocusKey::Up | FocusKey::Down | FocusKey::First | FocusKey::Last => {
                 if self.focus.ring.step(&order, key) {

@@ -26,6 +26,11 @@ pub(super) struct RowViews {
     pub(super) close: Option<Retained<Surface>>,
     pub(super) spinner: Option<Retained<NSProgressIndicator>>,
     pub(super) emphasis: std::cell::Cell<bool>,
+    /// The row shows its icon alone, as a pinned tab in the strip does. What
+    /// sits at a wider row's right end goes to the icon's corner.
+    pub(super) icon_only: std::cell::Cell<bool>,
+    /// Tab rows only: room kept at the right of the title, for what shows there.
+    pub(super) title_end: std::cell::Cell<f64>,
     /// The ink the row wears for the page color it shows: dark, light, or the window's.
     pub(super) dressed: std::cell::Cell<Option<bool>>,
     /// Tab rows only: an agent tab's status line, and a dot that breathes while it works.
@@ -73,7 +78,14 @@ pub(super) fn show_favicon(
     !view.isHidden()
 }
 
-pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
+/// Builds `item`'s row at `rect`. `across` is true in the tab strip, where a
+/// folder header hugs its name.
+pub(super) fn build_row(
+    mtm: MainThreadMarker,
+    item: SidebarItem,
+    rect: Rect,
+    across: bool,
+) -> RowViews {
     let (w, h) = (rect.width, rect.height);
     let unselected = Fill::Row {
         selected: false,
@@ -116,6 +128,8 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 close: None,
                 spinner: None,
                 emphasis: std::cell::Cell::new(false),
+                icon_only: std::cell::Cell::new(false),
+                title_end: std::cell::Cell::new(CLOSE_BUTTON + space::S8),
                 dressed: std::cell::Cell::new(None),
                 chevron: None,
                 count: None,
@@ -128,7 +142,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 rule: Some(line),
             }
         }
-        SidebarItem::Folder(_) => build_folder_row(mtm, rect),
+        SidebarItem::Folder(_) => build_folder_row(mtm, rect, across),
         // Tiles are built by `essentials`; a tile asked for here gets a row.
         SidebarItem::Tab(_) | SidebarItem::Essential(_) => {
             let root = Surface::new(mtm, unselected, radius::ROW);
@@ -205,6 +219,8 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 close: Some(close),
                 spinner: Some(spinner),
                 emphasis: std::cell::Cell::new(false),
+                icon_only: std::cell::Cell::new(false),
+                title_end: std::cell::Cell::new(CLOSE_BUTTON + space::S8),
                 dressed: std::cell::Cell::new(None),
                 chevron: None,
                 count: None,
@@ -242,6 +258,8 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 close: None,
                 spinner: None,
                 emphasis: std::cell::Cell::new(false),
+                icon_only: std::cell::Cell::new(false),
+                title_end: std::cell::Cell::new(CLOSE_BUTTON + space::S8),
                 dressed: std::cell::Cell::new(None),
                 chevron: None,
                 count: None,
@@ -259,7 +277,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
 
 /// A folder header: the group header's chevron and count, with the folder's
 /// name in ink, since the folder is yours.
-fn build_folder_row(mtm: MainThreadMarker, rect: Rect) -> RowViews {
+fn build_folder_row(mtm: MainThreadMarker, rect: Rect, across: bool) -> RowViews {
     let (w, h) = (rect.width, rect.height);
     let root = Surface::new(
         mtm,
@@ -274,9 +292,13 @@ fn build_folder_row(mtm: MainThreadMarker, rect: Rect) -> RowViews {
     let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink3);
     chevron.setFrame(ns_rect(Rect::new(space::S8, (h - box_) / 2.0, box_, box_)));
     root.addSubview(&chevron);
-    let name_x = space::S8 + ROW_BADGE + space::S8;
+    let (name_x, end) = if across {
+        (layout::STRIP_FOLDER_NAME, layout::STRIP_FOLDER_COUNT)
+    } else {
+        (space::S8 + ROW_BADGE + space::S8, space::S48)
+    };
     let name = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
-    place_label(&name, name_x, w - name_x - space::S48, h);
+    place_label(&name, name_x, w - name_x - end, h);
     name.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
     root.addSubview(&name);
     let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
@@ -293,6 +315,8 @@ fn build_folder_row(mtm: MainThreadMarker, rect: Rect) -> RowViews {
         close: None,
         spinner: None,
         emphasis: std::cell::Cell::new(false),
+        icon_only: std::cell::Cell::new(false),
+        title_end: std::cell::Cell::new(CLOSE_BUTTON + space::S8),
         dressed: std::cell::Cell::new(None),
         chevron: Some((chevron, std::cell::Cell::new("chevron.down"))),
         count: Some(count),

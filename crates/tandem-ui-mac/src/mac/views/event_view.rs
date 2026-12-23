@@ -9,9 +9,9 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSEvent, NSEventModifierFlags, NSEventPhase, NSResponder, NSTrackingArea,
-    NSTrackingAreaOptions, NSView,
+    NSTrackingAreaOptions, NSView, NSWindow,
 };
-use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSUserDefaults, ns_string};
 
 use super::hit_answer;
 use crate::model::pointer::HitRule;
@@ -186,7 +186,12 @@ define_class!(
             if !self.pointer(event, Pointer::Down)
                 && let Some(window) = self.window()
             {
-                window.performWindowDragWithEvent(event);
+                let chrome = matches!(self.ivars().source, Source::Root | Source::Sidebar);
+                if chrome && event.clickCount() == 2 {
+                    title_bar_double_click(&window);
+                } else {
+                    window.performWindowDragWithEvent(event);
+                }
             }
         }
 
@@ -280,6 +285,19 @@ define_class!(
 
     unsafe impl NSObjectProtocol for EventView {}
 );
+
+/// What a double click on a title bar does, as set in System Settings. The
+/// sidebar and the tab strip stand in for tandem's title bar.
+fn title_bar_double_click(window: &NSWindow) {
+    let action = NSUserDefaults::standardUserDefaults()
+        .stringForKey(ns_string!("AppleActionOnDoubleClick"))
+        .map(|s| s.to_string());
+    match action.as_deref() {
+        Some("None") => {}
+        Some("Minimize") => window.performMiniaturize(None),
+        _ => window.performZoom(None),
+    }
+}
 
 impl EventView {
     /// Creates a layer-backed event view.

@@ -80,15 +80,15 @@ impl State {
                 .ok_or("no ask showing")?;
             (&self.ui.trail.host, rect)
         } else {
-            if self.on_top() {
-                return Err("tabs on top have no rows".to_owned());
-            }
             let tab = self.driver_tab(text)?;
             let (width, _) = self.sidebar_size();
-            let layout = self.space_layout(self.browser.active_space(), width, None);
+            let bar = self.bar_if_top();
+            let layout = self.space_layout(self.browser.active_space(), width, bar.as_ref());
+            let (x, y) = self.page_origin();
             let rect = layout
                 .rect_of(SidebarItem::Tab(tab))
-                .ok_or_else(|| format!("no row for the tab at {text}"))?;
+                .ok_or_else(|| format!("no row for the tab at {text}"))?
+                .offset(x, y);
             (&self.ui.sidebar, rect)
         };
         let window = view.window().ok_or("no window")?;

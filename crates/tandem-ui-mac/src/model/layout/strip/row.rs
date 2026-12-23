@@ -1,158 +1,38 @@
-//! Geometry of the tab strip: the sidebar laid across the top of the window,
-//! for the `Top` sidebar setting.
+//! The tab row: one space's tabs, left to right.
 //!
-//! The strip has two rows, each with one job.
+//! Essentials are square tiles and pinned tabs are icons. Your tabs share the
+//! room left and end in a "+". Agent tabs keep the row's right end, after an
+//! upright hairline, so agents stay in view however many tabs you have.
 //!
-//! - The tab row is where you are and what is open: the traffic lights, the
-//!   space button, then the space's tabs. Essentials are square tiles, pinned
-//!   tabs are icons, your tabs share the room left and end in a "+". Agent
-//!   tabs keep the row's right end, after an upright hairline, so agents stay
-//!   in view however many tabs you have.
-//! - The toolbar row is what you do with the page: the sidebar toggle, back,
-//!   forward and reload, the address bar, then downloads and settings.
-//!
-//! The space button names the space. A space is its own profile, so it needs
-//! no second name. Its menu switches spaces, makes one and renames the space,
-//! so the sidebar's space dots, "+" and space name have no place here.
-//!
-//! A space's tabs lay out as a [`SpaceLayout`], as in the sidebar, so rows,
-//! hits, drags and fills work the same way. Only the axis turns: drop gaps aim
-//! and draw along `x`.
+//! Tabs shrink to [`STRIP_TAB_MIN`] and no further, so a title always reads.
+//! Past that your tabs scroll, and the rest of the row holds still. When even
+//! that leaves your tabs no room, agent tabs become icons, then pinned tabs
+//! join the list, then agent tabs do, so nothing is ever out of reach.
 
 use tandem_core::TabId;
 
-use super::agents::AGENT_RULE_BAND;
-use super::essentials::{ESSENTIAL_GAP, EssentialsGrid};
-use super::page::{Gap, SpaceLayout, foldered};
+use super::super::agents::AGENT_RULE_BAND;
+use super::super::essentials::{ESSENTIAL_GAP, EssentialsGrid};
+use super::super::page::{Across, Gap, SpaceLayout, foldered};
+use super::super::{GROUP_GAP, ROW_GAP, Rect, SidebarItem, TRAFFIC_LIGHT_ZONE, split_group};
 use super::{
-    ADDRESS_HEIGHT, COPY_SIZE, GROUP_GAP, ROW_GAP, Rect, SIDEBAR_PAD, SidebarChrome, SidebarItem,
-    TOOL_GAP, TOOL_SIZE, TRAFFIC_LIGHT_ZONE, ToolbarButton,
+    PART, STRIP_FOLDER_COUNT, STRIP_FOLDER_MAX, STRIP_FOLDER_MIN, STRIP_FOLDER_NAME, STRIP_ICON,
+    STRIP_TAB_HEIGHT, STRIP_TAB_MAX, STRIP_TAB_MIN,
 };
 use crate::model::browser::{Section, SectionEntry, Space};
-use crate::tokens::space;
 
-/// `strip-height`: the tab row, the address row and a gap under it.
-pub const STRIP_HEIGHT: f64 = TRAFFIC_LIGHT_ZONE + ADDRESS_HEIGHT + space::S8;
-/// `strip-tab`: height of a tab in the strip, and the side of an Essentials tile.
-pub const STRIP_TAB_HEIGHT: f64 = 32.0;
-/// `strip-tab-min`: the narrowest a tab gets before the row runs out of room.
-pub const STRIP_TAB_MIN: f64 = 96.0;
-/// `strip-tab-max`: the widest a tab gets when there is room to spare.
-pub const STRIP_TAB_MAX: f64 = 220.0;
-/// `strip-folder`: width of a folder header among the pinned icons.
-pub const STRIP_GROUP_WIDTH: f64 = 104.0;
-/// `strip-icon`: a pinned tab or the new tab button, the row favicon with 8 pt
-/// either side.
-pub const STRIP_ICON: f64 = 34.0;
-/// `strip-space-max`: the widest the space button gets. Longer names truncate.
-pub const STRIP_SPACE_MAX: f64 = 200.0;
-/// Room between the space button and the tabs, and between pinned tabs and yours.
-const PART: f64 = space::S12;
 /// How far the aim of a gap at a folder's end moves into the tab beside it, so
 /// "last in the folder" and "just after the folder" both stay reachable.
 const NUDGE: f64 = STRIP_ICON / 4.0;
-
-/// Where the strip's fixed parts sit, in strip coordinates.
-#[derive(Debug, Clone, PartialEq)]
-pub struct StripBar {
-    /// Toolbar buttons, address bar and copy button, on the toolbar row.
-    pub chrome: SidebarChrome,
-    /// The space button, at the start of the tab row.
-    pub space: Rect,
-    /// The rest of the tab row, after the space button. Space pages go here.
-    pub tabs: Rect,
-    /// Vertical centre of the tabs, in the tab row's coordinates.
-    pub center: f64,
-    /// The downloads button, while there are downloads to list.
-    pub downloads: Option<Rect>,
-    /// Room for the web panel icons, before downloads and settings, while there
-    /// are panels.
-    pub panels: Option<Rect>,
-    /// The settings button, at the toolbar row's right end.
-    pub settings: Rect,
-}
-
-/// Lays out the strip's fixed parts for a window `width` wide. `lights` is the
-/// traffic lights' right edge and vertical centre, `None` when they are hidden
-/// for good, as in fullscreen. `space` is how wide the space button's words
-/// are. `downloads` says whether the downloads button shows, and `panels` how
-/// wide the web panel icons are, zero for none.
-#[must_use]
-pub fn strip_bar(
-    width: f64,
-    lights: Option<(f64, f64)>,
-    space: f64,
-    downloads: bool,
-    panels: f64,
-) -> StripBar {
-    let half = STRIP_TAB_HEIGHT / 2.0;
-    let edge = (TRAFFIC_LIGHT_ZONE - STRIP_TAB_HEIGHT) / 4.0;
-    let center = lights
-        .map_or(TRAFFIC_LIGHT_ZONE / 2.0, |(_, cy)| cy)
-        .clamp(half + edge, TRAFFIC_LIGHT_ZONE - half - edge);
-    let top = (center - half).round();
-
-    // The tab row: the space button, then the space's tabs.
-    let lead = lights.map_or(SIDEBAR_PAD, |(right, _)| right + space::S12);
-    let button_width = (space + 2.0 * space::S12).min(STRIP_SPACE_MAX);
-    let space_button = Rect::new(lead, top, button_width, STRIP_TAB_HEIGHT);
-    let tabs_x = space_button.max_x() + PART;
-    let tabs = Rect::new(
-        tabs_x,
-        0.0,
-        (width - tabs_x - SIDEBAR_PAD).max(0.0),
-        TRAFFIC_LIGHT_ZONE,
-    );
-
-    // The toolbar row: buttons, the address bar, then downloads and settings.
-    let mid = TRAFFIC_LIGHT_ZONE + ADDRESS_HEIGHT / 2.0;
-    let tool = |x: f64| Rect::new(x, mid - TOOL_SIZE / 2.0, TOOL_SIZE, TOOL_SIZE);
-    let mut tools = Vec::with_capacity(ToolbarButton::ALL.len());
-    let mut x = SIDEBAR_PAD - 2.0;
-    for button in ToolbarButton::ALL {
-        tools.push((button, tool(x)));
-        x += TOOL_SIZE + TOOL_GAP;
-    }
-    let settings = tool(width - SIDEBAR_PAD + 2.0 - TOOL_SIZE);
-    let downloads = downloads.then(|| tool(settings.x - TOOL_GAP - TOOL_SIZE));
-    let address_x = x - TOOL_GAP + space::S8;
-    let end = downloads.map_or(settings.x, |d| d.x);
-    let panels = (panels > 0.0).then(|| {
-        Rect::new(
-            end - TOOL_GAP - panels,
-            TRAFFIC_LIGHT_ZONE,
-            panels,
-            ADDRESS_HEIGHT,
-        )
-    });
-    let address_end = panels.map_or(end, |p| p.x) - space::S8;
-    let address = Rect::new(
-        address_x,
-        TRAFFIC_LIGHT_ZONE,
-        (address_end - address_x).max(0.0),
-        ADDRESS_HEIGHT,
-    );
-    let inset = (ADDRESS_HEIGHT - COPY_SIZE) / 2.0;
-    let copy = Rect::new(
-        address.max_x() - inset - COPY_SIZE,
-        address.y + inset,
-        COPY_SIZE,
-        COPY_SIZE,
-    );
-    StripBar {
-        chrome: SidebarChrome {
-            tools,
-            address,
-            copy,
-        },
-        space: space_button,
-        tabs,
-        center,
-        downloads,
-        panels,
-        settings,
-    }
-}
+/// The least room your tabs scroll in before the rest of the row gives way.
+const LIST_MIN: f64 = 2.0 * STRIP_TAB_MIN + ROW_GAP;
+/// Room a label keeps around its words.
+const LABEL_PAD: f64 = 4.0;
+/// Rough width of a letter in a folder's name, in `body`. The model cannot
+/// measure text, and a header a few points loose looks no different.
+const LETTER: f64 = 7.5;
+/// The same for letters outside ASCII, which may be full width.
+const WIDE_LETTER: f64 = 13.0;
 
 /// Frame of space `index` in the tab row, when `active` is shown, with a swipe
 /// of `drag` points under way. Spaces sit side by side, as in the sidebar.
@@ -163,46 +43,204 @@ pub fn strip_page_frame(index: usize, active: usize, tabs: Rect, drag: f64) -> R
     Rect::new(slot * tabs.width + drag, 0.0, tabs.width, tabs.height)
 }
 
+/// How wide a folder header is for its name.
+fn folder_width(name: &str) -> f64 {
+    let words: f64 = name
+        .chars()
+        .map(|c| if c.is_ascii() { LETTER } else { WIDE_LETTER })
+        .sum();
+    (STRIP_FOLDER_NAME + words + LABEL_PAD + STRIP_FOLDER_COUNT)
+        .ceil()
+        .clamp(STRIP_FOLDER_MIN, STRIP_FOLDER_MAX)
+}
+
+/// What gives way in a crowded row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Crowding {
+    /// Everything fits, or only your tabs scroll.
+    None,
+    /// Agent tabs are icons.
+    AgentIcons,
+    /// Pinned tabs scroll with yours too.
+    PinnedScroll,
+    /// Everything but Essentials scrolls.
+    AllScroll,
+}
+
 /// Lays out one space's tabs across a tab row `width` wide, centred on
-/// `center`: the Essentials it shows, pinned tabs as icons and their folders,
-/// your tabs, the new tab button, then the agent tabs at the row's right end.
-/// Your tabs and agents' share the room left, between
-/// `STRIP_TAB_MIN` and `STRIP_TAB_MAX` wide each.
+/// `center`. Your tabs and agents' share the room left, between
+/// `STRIP_TAB_MIN` and `STRIP_TAB_MAX` wide each. `held` keeps them from
+/// growing past that width, while you close one after another with the pointer.
 #[must_use]
-pub fn layout_strip(page: &Space, essentials: &[TabId], width: f64, center: f64) -> SpaceLayout {
+pub fn layout_strip(
+    page: &Space,
+    essentials: &[TabId],
+    width: f64,
+    center: f64,
+    held: Option<f64>,
+) -> SpaceLayout {
     let top = (center - STRIP_TAB_HEIGHT / 2.0).round();
+    let row = |tab: f64, crowding| Row::place(page, essentials, top, tab, crowding);
     // Place once with no room for tabs, to learn what the rest takes.
-    let fixed = Placer::new(top, 0.0).run(page, essentials);
-    let tab = if fixed.flex == 0 {
+    let bare = row(0.0, Crowding::None);
+    let tab = if bare.flex() == 0 {
         STRIP_TAB_MAX
     } else {
         #[allow(clippy::cast_precision_loss)]
-        let share = (width - fixed.x) / fixed.flex as f64;
-        share.clamp(STRIP_TAB_MIN, STRIP_TAB_MAX).floor()
+        let share = (width - bare.wants()) / bare.flex() as f64;
+        share
+            .min(held.unwrap_or(STRIP_TAB_MAX))
+            .clamp(STRIP_TAB_MIN, STRIP_TAB_MAX)
+            .floor()
     };
-    let mut placed = Placer::new(top, tab).run(page, essentials);
-    placed.agents_to_the_end(width);
-    let (fixed, fixed_gaps) = (placed.items.len(), placed.gaps.len());
-    SpaceLayout {
-        splits: super::split_group::shown(page, &placed.items),
-        items: placed.items,
-        height: TRAFFIC_LIGHT_ZONE,
-        // The strip never scrolls, and every point is in its row.
-        list_top: f64::NEG_INFINITY,
-        scroll: 0.0,
-        fixed,
-        fixed_gaps,
-        clear: None,
-        grid: placed.grid,
-        agents: placed.agents,
-        gaps: placed.gaps,
-        foldered: foldered(page),
-        inner: width,
-        cross: Some((top, STRIP_TAB_HEIGHT)),
+    let mut placed = row(tab, Crowding::None);
+    if placed.wants() > width {
+        for crowding in [
+            Crowding::AgentIcons,
+            Crowding::PinnedScroll,
+            Crowding::AllScroll,
+        ] {
+            if placed.list_room(width) >= LIST_MIN {
+                break;
+            }
+            placed = row(tab, crowding);
+        }
+    }
+    placed.finish(page, width)
+}
+
+/// The three runs of the row, each placed on its own.
+struct Row {
+    /// Essentials and pinned tabs, which hold still.
+    lead: Placer,
+    /// What scrolls, from where `lead` ends.
+    list: Placer,
+    /// Agent tabs that hold still at the row's right end, placed from zero.
+    agents: Option<Placer>,
+}
+
+impl Row {
+    fn place(page: &Space, essentials: &[TabId], top: f64, tab: f64, crowding: Crowding) -> Self {
+        let mut lead = Placer::new(top, tab, 0.0);
+        lead.tiles(essentials);
+        let pinned_scroll = crowding >= Crowding::PinnedScroll;
+        if !pinned_scroll {
+            lead.listed(page, Section::Pinned);
+        }
+        let mut list = Placer::new(top, tab, lead.x);
+        if pinned_scroll {
+            list.listed(page, Section::Pinned);
+        }
+        list.listed(page, Section::Tabs);
+
+        let tabs = page.section(Section::Agents);
+        let any = tabs.iter().any(|t| page.rows_at(*t) != [None, None]);
+        let mut agents = None;
+        if any && crowding == Crowding::AllScroll {
+            list.agent_tabs(page, tabs);
+        } else if any {
+            let width = if crowding == Crowding::None {
+                tab
+            } else {
+                STRIP_ICON
+            };
+            let mut run = Placer::new(top, width, 0.0);
+            run.agent_tabs(page, tabs);
+            agents = Some(run);
+        }
+        Self { lead, list, agents }
+    }
+
+    /// Tabs that share the room left.
+    fn flex(&self) -> usize {
+        self.lead.flex + self.list.flex + self.agents.as_ref().map_or(0, |a| a.flex)
+    }
+
+    /// Where the list ends, with nothing cut off.
+    fn list_end(&self) -> f64 {
+        if self.list.items.is_empty() {
+            self.lead.x
+        } else {
+            self.list.x - ROW_GAP
+        }
+    }
+
+    /// Room for the "+" and the agent tabs after the list.
+    fn tail(&self) -> f64 {
+        let agents = self.agents.as_ref().and_then(|a| a.agents);
+        ROW_GAP + STRIP_ICON + agents.map_or(0.0, |a| GROUP_GAP + a.width)
+    }
+
+    /// How wide the row is with nothing cut off.
+    fn wants(&self) -> f64 {
+        self.list_end() + self.tail()
+    }
+
+    /// Room for the list in a row `width` wide.
+    fn list_room(&self, width: f64) -> f64 {
+        width - self.tail() - self.lead.x
+    }
+
+    fn finish(self, page: &Space, width: f64) -> SpaceLayout {
+        let start = self.lead.x;
+        let end = self.list_end();
+        let list = (start, end.min(start + self.list_room(width).max(0.0)));
+        let Self {
+            lead,
+            list: scrolls,
+            agents,
+        } = self;
+        let mut items = lead.items;
+        let mut gaps = lead.gaps;
+        let plus = if end > start { list.1 + ROW_GAP } else { start };
+        items.push((
+            SidebarItem::NewTab,
+            Rect::new(plus, lead.top, STRIP_ICON, STRIP_TAB_HEIGHT),
+        ));
+        let agents_hold = agents.is_some();
+        let mut zone = scrolls.agents;
+        if let Some(run) = agents
+            && let Some(at) = run.agents
+        {
+            let shift = width - at.max_x();
+            items.extend(run.items.iter().map(|(i, r)| (*i, r.offset(shift, 0.0))));
+            gaps.extend(run.gaps.into_iter().map(|mut g| {
+                g.aim += shift;
+                g.line += shift;
+                g
+            }));
+            zone = Some(at.offset(shift, 0.0));
+        }
+        let (fixed, fixed_gaps) = (items.len(), gaps.len());
+        items.extend(scrolls.items);
+        gaps.extend(scrolls.gaps);
+        SpaceLayout {
+            splits: split_group::shown(page, &items),
+            items,
+            height: TRAFFIC_LIGHT_ZONE,
+            // Up and down, every point is in its row. The list runs across.
+            list_top: f64::NEG_INFINITY,
+            scroll: 0.0,
+            fixed,
+            fixed_gaps,
+            clear: None,
+            grid: lead.grid,
+            agents: zone,
+            gaps,
+            foldered: foldered(page),
+            inner: width,
+            cross: Some(Across {
+                top: lead.top,
+                height: STRIP_TAB_HEIGHT,
+                list,
+                end,
+                agents_hold,
+            }),
+        }
     }
 }
 
-/// Walks a space left to right, placing items `tab` wide.
+/// Walks part of a space left to right, placing tabs `tab` wide.
 struct Placer {
     top: f64,
     tab: f64,
@@ -213,35 +251,20 @@ struct Placer {
     gaps: Vec<Gap>,
     grid: Option<EssentialsGrid>,
     agents: Option<Rect>,
-    /// Where the agent tabs' items and gaps start.
-    agents_from: (usize, usize),
 }
 
 impl Placer {
-    fn new(top: f64, tab: f64) -> Self {
+    fn new(top: f64, tab: f64, x: f64) -> Self {
         Self {
             top,
             tab,
-            x: 0.0,
+            x,
             flex: 0,
             items: Vec::new(),
             gaps: Vec::new(),
             grid: None,
             agents: None,
-            agents_from: (0, 0),
         }
-    }
-
-    fn run(mut self, page: &Space, essentials: &[TabId]) -> Self {
-        self.tiles(essentials);
-        self.listed(page, Section::Pinned);
-        self.listed(page, Section::Tabs);
-        self.push(SidebarItem::NewTab, STRIP_ICON);
-        let agents = page.section(Section::Agents);
-        if agents.iter().any(|t| page.rows_at(*t) != [None, None]) {
-            self.agent_tabs(page, agents);
-        }
-        self
     }
 
     /// Places an item `width` wide at the pen and moves the pen past it.
@@ -314,9 +337,11 @@ impl Placer {
             top,
         };
         let entries = page.entries(section);
-        if !pinned && entries.is_empty() {
+        if entries.is_empty() {
             let before = self.before();
-            self.gaps.push(gap(0, None, before, before, true));
+            // With nothing pinned, a tab pulled left past the first place pins.
+            let aim = if pinned { before - NUDGE * 2.0 } else { before };
+            self.gaps.push(gap(0, None, aim, before, true));
         }
         for entry in entries {
             if let SectionEntry::Tab(id) = entry
@@ -342,7 +367,7 @@ impl Placer {
                 continue;
             };
             let (n, folded) = (f.tabs().len(), f.is_collapsed());
-            let head = self.push(SidebarItem::Folder(folder), STRIP_GROUP_WIDTH);
+            let head = self.push(SidebarItem::Folder(folder), folder_width(f.name()));
             // The header takes a drop into the folder: first, or last when folded.
             let into = if folded { p + n } else { p };
             let line = head.max_x() + ROW_GAP / 2.0;
@@ -399,27 +424,9 @@ impl Placer {
         }
     }
 
-    /// Moves the agent tabs to the row's right end, when there is room, so
-    /// agents keep their place however many tabs you open.
-    fn agents_to_the_end(&mut self, width: f64) {
-        let Some(zone) = self.agents else { return };
-        let shift = (width - zone.max_x()).max(0.0);
-        let (items, gaps) = self.agents_from;
-        for (_, rect) in &mut self.items[items..] {
-            *rect = rect.offset(shift, 0.0);
-        }
-        for gap in &mut self.gaps[gaps..] {
-            gap.aim += shift;
-            gap.line += shift;
-        }
-        self.agents = Some(zone.offset(shift, 0.0));
-    }
-
     /// The agent tabs, after an upright hairline in a band of their own. Each
     /// shows its title over the agent's status line, as in the sidebar.
     fn agent_tabs(&mut self, page: &Space, tabs: &[TabId]) {
-        self.x += GROUP_GAP - ROW_GAP;
-        self.agents_from = (self.items.len(), self.gaps.len());
         let start = self.x;
         self.x += AGENT_RULE_BAND;
         // Just after the hairline, a dragged tab lands first.
@@ -447,6 +454,7 @@ impl Placer {
 mod tests {
     use super::*;
     use crate::model::Browser;
+    use crate::model::layout::SidebarHit;
 
     fn browser(pinned: usize, tabs: usize) -> (Browser, Vec<TabId>) {
         let mut b = Browser::default();
@@ -460,7 +468,7 @@ mod tests {
     }
 
     fn strip(b: &Browser, width: f64) -> SpaceLayout {
-        layout_strip(b.active_space(), b.essentials(), width, 20.0)
+        layout_strip(b.active_space(), b.essentials(), width, 20.0, None)
     }
 
     fn rect(l: &SpaceLayout, id: TabId) -> Rect {
@@ -500,6 +508,35 @@ mod tests {
         let (b, ids) = browser(0, 40);
         let crowded = strip(&b, 1000.0);
         assert!((rect(&crowded, ids[0]).width - STRIP_TAB_MIN).abs() < 1e-9);
+    }
+
+    #[test]
+    fn closing_tabs_keeps_the_next_close_button_under_the_pointer() {
+        let (mut b, ids) = browser(0, 9);
+        let lay =
+            |b: &Browser, held| layout_strip(b.active_space(), b.essentials(), 1200.0, 20.0, held);
+        let was = rect(&lay(&b, None), ids[3]);
+        b.close(ids[3]).unwrap();
+        assert_eq!(rect(&lay(&b, Some(was.width)), ids[4]), was);
+        assert!(
+            rect(&lay(&b, None), ids[4]).width > was.width,
+            "then they grow"
+        );
+    }
+
+    #[test]
+    fn a_tab_pins_in_the_strip_when_nothing_is_pinned() {
+        let (b, ids) = browser(0, 3);
+        let l = strip(&b, 1000.0);
+        let d = l.drop_target(-40.0, 20.0, false, b.position(ids[1]));
+        assert_eq!(d.map(|d| d.section), Some(Section::Pinned));
+    }
+
+    #[test]
+    fn a_folder_header_hugs_its_name() {
+        assert!((folder_width("A") - STRIP_FOLDER_MIN).abs() < 1e-9);
+        assert!(folder_width("Reading") < folder_width("Reading list"));
+        assert!((folder_width(&"long ".repeat(20)) - STRIP_FOLDER_MAX).abs() < 1e-9);
     }
 
     #[test]
@@ -566,68 +603,10 @@ mod tests {
         let l = strip(&b, 1000.0);
         let r = rect(&l, ids[1]);
         let y = r.center().1;
-        assert_eq!(
-            l.hit(r.max_x() - 4.0, y),
-            Some(super::super::SidebarHit::Close(ids[1]))
-        );
+        assert_eq!(l.hit(r.max_x() - 4.0, y), Some(SidebarHit::Close(ids[1])));
         assert_eq!(
             l.hit(r.x + 4.0, y),
-            Some(super::super::SidebarHit::Item(SidebarItem::Tab(ids[1])))
-        );
-    }
-
-    #[test]
-    fn the_space_button_leads_the_tab_row_after_the_lights() {
-        let bar = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, false, 0.0);
-        assert!(bar.space.x > 78.0);
-        assert!(bar.space.max_x() < bar.tabs.x, "the tabs follow it");
-        assert!((bar.space.center().1 - 18.0).abs() < 1e-9);
-        assert!((bar.tabs.max_x() - (1200.0 - SIDEBAR_PAD)).abs() < 1e-9);
-        // A long name stops growing the button.
-        let long = strip_bar(1200.0, Some((78.0, 18.0)), 900.0, false, 0.0);
-        assert!((long.space.width - STRIP_SPACE_MAX).abs() < 1e-9);
-        // Fullscreen: no lights, so the button starts at the edge.
-        let full = strip_bar(1200.0, None, 60.0, false, 0.0);
-        assert!((full.space.x - SIDEBAR_PAD).abs() < 1e-9);
-    }
-
-    #[test]
-    fn the_toolbar_row_ends_in_downloads_and_settings() {
-        let bar = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, false, 0.0);
-        let a = bar.chrome.address;
-        assert!(a.y >= bar.tabs.max_y() && a.max_y() < STRIP_HEIGHT);
-        let reload = bar.chrome.tool(ToolbarButton::Reload).unwrap();
-        assert!(reload.max_x() < a.x);
-        assert!(bar.chrome.tool(ToolbarButton::Sidebar).is_some());
-        assert_eq!(bar.downloads, None, "no downloads, no button");
-        assert!(a.max_x() < bar.settings.x);
-        assert!((bar.settings.center().1 - a.center().1).abs() < 1e-9);
-        let busy = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true, 0.0);
-        let d = busy.downloads.unwrap();
-        assert!(busy.chrome.address.max_x() < d.x && d.max_x() < busy.settings.x);
-        assert!(
-            busy.chrome.address.width < a.width,
-            "the address bar makes room"
-        );
-        assert_eq!(
-            bar.chrome.hit(a.x + 10.0, a.center().1),
-            Some(super::super::ChromeHit::Address)
-        );
-    }
-
-    #[test]
-    fn web_panel_icons_take_room_from_the_address_bar() {
-        let plain = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true, 0.0);
-        assert_eq!(plain.panels, None);
-        let with = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true, 90.0);
-        let room = with.panels.expect("room");
-        let downloads = with.downloads.expect("downloads");
-        assert_eq!(room.max_x() + TOOL_GAP, downloads.x);
-        assert_eq!(room.width, 90.0);
-        assert!(with.chrome.address.max_x() < room.x);
-        assert_eq!(
-            plain.chrome.address.width - with.chrome.address.width,
-            90.0 + TOOL_GAP
+            Some(SidebarHit::Item(SidebarItem::Tab(ids[1])))
         );
     }
 
@@ -639,7 +618,7 @@ mod tests {
         assert!((pin.width - STRIP_ICON).abs() < 1e-9);
         assert_eq!(
             l.hit(pin.max_x() - 2.0, pin.center().1),
-            Some(super::super::SidebarHit::Item(SidebarItem::Tab(ids[0])))
+            Some(SidebarHit::Item(SidebarItem::Tab(ids[0])))
         );
         assert!(rect(&l, ids[2]).width > STRIP_TAB_MIN);
     }

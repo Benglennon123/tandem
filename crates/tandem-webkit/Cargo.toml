@@ -27,7 +27,7 @@ objc2-foundation = { workspace = true, features = [
     "NSProcessInfo", "NSRunLoop", "NSString", "NSURL", "NSURLRequest", "NSURLResponse", "NSURLSession", "NSUUID", "block2",
 ] }
 objc2-web-kit = { workspace = true, features = [
-    "WKContentWorld", "WKFindConfiguration", "WKFindResult", "WKFrameInfo", "WKNavigation", "WKNavigationAction",
+    "WKBackForwardList", "WKBackForwardListItem", "WKContentWorld", "WKFindConfiguration", "WKFindResult", "WKFrameInfo", "WKNavigation", "WKNavigationAction",
     "WKNavigationDelegate", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKSecurityOrigin",
     "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration",
     "WKWebsiteDataStore", "WKWindowFeatures", "block2", "objc2-app-kit", "objc2-core-foundation",
@@ -36,6 +36,10 @@ objc2-web-kit = { workspace = true, features = [
 [[test]]
 name = "delete_store"
 harness = false # WebKit needs the main thread, which the harness keeps for itself.
+
+[[test]]
+name = "saved_page"
+harness = false # As above.
 
 [lints]
 workspace = true

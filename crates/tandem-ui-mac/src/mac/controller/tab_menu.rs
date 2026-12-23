@@ -15,8 +15,9 @@ use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State};
 use crate::model::space_menu::{space_menu, switcher_menu};
+use crate::model::strip_menu::strip_menu;
 use crate::model::tab_menu::{MenuEntry, TabAction, add_site_blocking, folder_menu, tab_menu};
-use crate::model::{FolderId, SpaceId};
+use crate::model::{Command, FolderId, SpaceId};
 
 /// What a context menu belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +30,8 @@ pub(super) enum MenuTarget {
     Space(SpaceId),
     /// The tab strip's space button: every space, then the shown one's menu.
     Spaces,
+    /// The empty part of the tab strip's tab row.
+    Strip,
     /// A web panel's icon. See `web_panels`.
     Panel(crate::model::web_panel::PanelId),
 }
@@ -65,6 +68,7 @@ impl State {
                 let space = self.browser.active_space().id();
                 self.space_action(space, action);
             }
+            Some(MenuTarget::Strip) => self.strip_action(action),
             Some(MenuTarget::Panel(id)) => {
                 self.panel_menu_action(id, action);
                 return;
@@ -149,8 +153,31 @@ impl State {
             | TabAction::PinFolder
             | TabAction::UnpinFolder
             | TabAction::RenameSpace
-            | TabAction::NewSpace => {}
+            | TabAction::NewSpace
+            | TabAction::NewTab
+            | TabAction::ReopenClosed
+            | TabAction::ShowClosed
+            | TabAction::Clear => {}
         }
+    }
+
+    /// Does one action from the empty tab row's menu. The caller renders.
+    fn strip_action(&mut self, action: TabAction) {
+        // Commands need the state free, so they run after this event.
+        let command = match action {
+            TabAction::NewTab => Command::NewTab,
+            TabAction::ReopenClosed => Command::ReopenClosedTab,
+            TabAction::ShowClosed => Command::ShowClosedTabs,
+            TabAction::Clear => {
+                let tabs = self.browser.clearable_tabs();
+                tracing::info!(count = tabs.len(), "tabs cleared");
+                self.close_many(&tabs);
+                return;
+            }
+            _ => return,
+        };
+        self.deferred
+            .push((command, tandem_telemetry::Via::TabMenu));
     }
 
     /// Does one folder action from the folder menu. The caller renders.
@@ -240,6 +267,7 @@ impl ChromeController {
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
                     MenuTarget::Space(space) => space_menu(&s.browser, space),
                     MenuTarget::Spaces => switcher_menu(&s.browser),
+                    MenuTarget::Strip => strip_menu(&s.browser),
                     MenuTarget::Panel(id) => s.panel_menu(id),
                 };
                 if entries.is_empty() {

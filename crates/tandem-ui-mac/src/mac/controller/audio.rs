@@ -8,7 +8,7 @@ use std::cell::Cell;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSImageView, NSTextField, NSView};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSImageView, NSView};
 use objc2_foundation::NSString;
 use tandem_core::TabId;
 
@@ -16,11 +16,13 @@ use super::{CLOSE_BUTTON, State};
 use crate::mac::style::{color, ns_rect, symbol, symbol_view};
 use crate::mac::views::{Fill, Surface};
 use crate::model::TabAudio;
-use crate::model::layout::{Rect, SpaceLayout};
+use crate::model::layout::{Rect, SpaceLayout, is_icon_row, tile_marker};
 use crate::tokens::{Color, Weight, radius, space, text};
 
 /// Edge of the speaker button. Matches the close button.
 const SIZE: f64 = CLOSE_BUTTON;
+/// Point size of the speaker in an icon's corner.
+const CORNER_GLYPH: f64 = 7.0;
 
 /// Left edge of the speaker in a row `width` points wide.
 pub(super) fn slot_x(width: f64) -> f64 {
@@ -38,6 +40,7 @@ pub(super) fn in_slot(x: f64, width: f64) -> bool {
 struct Shown {
     muted: bool,
     agent: bool,
+    icon_only: bool,
 }
 
 /// The speaker button on one tab row.
@@ -70,44 +73,46 @@ impl Speaker {
         }
     }
 
-    /// Shows the tab's sound state. Narrows the title while the speaker shows.
-    pub(super) fn update(
-        &self,
-        row: &NSView,
-        audio: TabAudio,
-        agent: bool,
-        title: Option<&NSTextField>,
-    ) {
+    /// Shows the tab's sound state. On a row that is its icon alone the speaker
+    /// sits in the icon's corner, on a plate so it reads there.
+    pub(super) fn update(&self, row: &NSView, audio: TabAudio, agent: bool, icon_only: bool) {
         let on = audio.shown();
-        let was_on = !self.root.isHidden();
-        if on != was_on {
-            self.root.setHidden(!on);
-            if let Some(title) = title {
-                let mut frame = title.frame();
-                frame.size.width += if on { -SIZE } else { SIZE };
-                title.setFrame(frame);
-            }
-        }
+        self.root.setHidden(!on);
         if !on {
             return;
         }
         let bounds = row.bounds().size;
-        self.root.setFrame(ns_rect(Rect::new(
-            slot_x(bounds.width),
-            ((bounds.height - SIZE) / 2.0).round(),
-            SIZE,
-            SIZE,
-        )));
+        let frame = if icon_only {
+            tile_marker(Rect::new(0.0, 0.0, bounds.width, bounds.height))
+        } else {
+            Rect::new(
+                slot_x(bounds.width),
+                ((bounds.height - SIZE) / 2.0).round(),
+                SIZE,
+                SIZE,
+            )
+        };
+        self.root.setFrame(ns_rect(frame));
+        self.root
+            .set_fill(if icon_only { Fill::Sheet } else { Fill::Clear });
+        self.icon
+            .setFrame(ns_rect(Rect::new(0.0, 0.0, frame.width, frame.height)));
+        let glyph = if icon_only {
+            CORNER_GLYPH
+        } else {
+            text::CAPTION.size
+        };
         let now = Shown {
             muted: audio.muted,
             agent,
+            icon_only,
         };
         if self.shown.replace(Some(now)) == Some(now) {
             return;
         }
         let name = if audio.muted { MUTED } else { SPEAKER };
         self.icon
-            .setImage(symbol(name, text::CAPTION.size, Weight::Medium).as_deref());
+            .setImage(symbol(name, glyph, Weight::Medium).as_deref());
         let tint = match (agent, audio.muted) {
             (true, _) => Color::Accent,
             (false, false) => Color::Ink2,
@@ -138,7 +143,12 @@ impl State {
             .and_then(|(item, rect)| Some((item.tab()?, *rect)))?;
         let (id, rect) = tab;
         let t = self.browser.tab(id)?;
-        (t.audio.shown() && in_slot(x - rect.x, rect.width)).then_some(id)
+        let on = if is_icon_row(rect.width) {
+            tile_marker(rect).contains(x, y)
+        } else {
+            in_slot(x - rect.x, rect.width)
+        };
+        (t.audio.shown() && on).then_some(id)
     }
 
     /// Mutes or unmutes a tab and tells its page.

@@ -23,7 +23,7 @@ impl State {
     }
 
     /// A vertical scroll over the sidebar moves the active space's tab list.
-    /// False in the tab strip, which does not scroll this way.
+    /// False in the tab strip, which scrolls across, see `strip::scroll`.
     pub(super) fn scroll_list(&mut self, dy: f64) -> bool {
         if self.on_top() || self.drag.is_some_and(|d| d.active && d.item.is_tile()) {
             return false;
@@ -47,6 +47,7 @@ impl State {
         let spaces: Vec<_> = self.browser.spaces().iter().map(|s| s.id()).collect();
         self.list_scroll.retain(|id| spaces.contains(&id));
         if self.on_top() {
+            self.settle_strip_scroll();
             return;
         }
         let (width, height) = (chrome.sidebar.width, chrome.sidebar.height);
@@ -79,6 +80,8 @@ impl State {
     /// ring moves onto it. Rows above the list hold still and need nothing.
     pub(super) fn reveal_row(&mut self, item: SidebarItem) {
         if self.on_top() {
+            self.reveal_in_strip(item);
+            self.render(0.0);
             return;
         }
         let (width, height) = self.sidebar_size();

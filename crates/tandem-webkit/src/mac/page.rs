@@ -107,11 +107,23 @@ impl WebPage {
         address(&self.web)
     }
 
-    /// What [`WebPage::restore`] needs to bring this page back with its history.
+    /// What [`WebPage::restore`] needs to bring this page back with its history. `None`
+    /// for a page that has loaded nothing: its state would restore as a blank page.
     #[must_use]
     pub fn save(&self) -> Option<SavedPage> {
+        if !self.has_loaded() {
+            return None;
+        }
         // SAFETY: on the main thread.
         unsafe { self.web.interactionState() }.map(SavedPage)
+    }
+
+    /// True once the page has a place in its history. Until then WebKit has nothing to
+    /// reload or save.
+    #[must_use]
+    pub fn has_loaded(&self) -> bool {
+        // SAFETY: plain getters, on the main thread.
+        unsafe { self.web.backForwardList().currentItem() }.is_some()
     }
 
     /// Loads a saved page again, with its history.

@@ -40,9 +40,19 @@ struct WebTab {
     waiting: Option<Waiting>,
 }
 
-enum Waiting {
+enum Waiting<P = SavedPage> {
     Url(String),
-    Saved(SavedPage),
+    Saved(P),
+}
+
+/// What an unloading tab keeps. A page readied under the pointer and never shown still
+/// has its tab's place waiting, and nothing of its own to save.
+fn place_to_keep<P>(waiting: Option<Waiting<P>>, live: impl FnOnce() -> Option<P>) -> Option<P> {
+    match waiting {
+        Some(Waiting::Saved(saved)) => Some(saved),
+        Some(Waiting::Url(_)) => None,
+        None => live(),
+    }
 }
 
 thread_local! {
@@ -165,9 +175,28 @@ pub(super) fn load(tab: TabId, url: &str) {
     });
 }
 
-/// Keeps the tab's history before it unloads.
+/// Loads the tab's own address, for a page with nothing to reload. Posted: it asks the
+/// chrome about the tab.
+fn load_address(tab: TabId) {
+    post_to_ui(move || {
+        let url = super::with_tab(tab, |chrome| {
+            chrome
+                .browser()
+                .and_then(|b| b.tab(tab).map(|tab| tab.url.clone()))
+        });
+        if let Some(url) = url.flatten() {
+            load(tab, &url);
+        }
+    });
+}
+
+/// Keeps the tab's history. Call only as it unloads: its page no longer loads what waited.
 pub(super) fn save(tab: TabId) {
-    let saved = TABS.with(|t| t.borrow().get(&tab).and_then(|web| web.page.save()));
+    let saved = TABS.with(|t| {
+        let mut tabs = t.borrow_mut();
+        let web = tabs.get_mut(&tab)?;
+        place_to_keep(web.waiting.take(), || web.page.save())
+    });
     if let Some(saved) = saved {
         SAVED.with(|s| s.borrow_mut().insert(tab, saved));
     }
@@ -196,7 +225,8 @@ pub(super) fn command(tab: TabId, command: Command) -> bool {
     with(tab, |page| match command {
         Command::Back => page.back(),
         Command::Forward => page.forward(),
-        Command::Reload | Command::ReloadWithoutTailors => page.reload(),
+        Command::Reload | Command::ReloadWithoutTailors if page.has_loaded() => page.reload(),
+        Command::Reload | Command::ReloadWithoutTailors => load_address(tab),
         Command::Stop => page.stop(),
         Command::ZoomIn => page.set_zoom_percent(zoom::zoom_in(page.zoom_percent())),
         Command::ZoomOut => page.set_zoom_percent(zoom::zoom_out(page.zoom_percent())),
@@ -362,6 +392,16 @@ mod tests {
 
         browser.take_for_agent(player, "claude").unwrap();
         assert!(!suits(browser.tab(player).unwrap()), "an agent's");
+    }
+
+    #[test]
+    fn a_page_never_shown_keeps_the_place_that_waited() {
+        let blank = || Some("blank");
+        let saved = Some(Waiting::Saved("song"));
+        assert_eq!(place_to_keep(saved, blank), Some("song"));
+        let url = Some(Waiting::Url("https://open.spotify.com/".to_owned()));
+        assert_eq!(place_to_keep(url, blank), None);
+        assert_eq!(place_to_keep(None, || Some("shown")), Some("shown"));
     }
 
     #[test]
