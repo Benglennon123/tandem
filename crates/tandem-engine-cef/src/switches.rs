@@ -404,7 +404,8 @@ mod tests {
             s[1].value.as_deref(),
             Some(
                 "BackForwardCacheSize:cache_size/1,UseSCContentSharingPicker,\
-                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,Foo,Bar<Trial"
+                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,\
+                 CRLSetCompactSerials,Foo,Bar<Trial"
             )
         );
     }
@@ -415,7 +416,7 @@ mod tests {
             Vec::new(),
             parse(
                 "--disable-features=BackForwardCacheSize,UseSCContentSharingPicker,\
-                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords",
+                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,CRLSetCompactSerials",
             ),
         );
         assert_eq!(
@@ -424,7 +425,7 @@ mod tests {
                 name: "disable-features".into(),
                 value: Some(format!(
                     "{},BackForwardCacheSize,UseSCContentSharingPicker,\
-                     SCContentSharingPickerAnySource,SkipUndecryptablePasswords",
+                     SCContentSharingPickerAnySource,SkipUndecryptablePasswords,CRLSetCompactSerials",
                     DISABLED_FEATURES.join(",")
                 ))
             }]
