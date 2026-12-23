@@ -12,6 +12,7 @@ use std::cell::Cell;
 
 use super::*;
 use crate::mac::controller::downloads::ring::ProgressRing;
+use crate::model::access::shelf;
 
 /// Size of the space button's chevron.
 const CHEVRON: f64 = 10.0;
@@ -207,6 +208,22 @@ impl State {
         let ring = self.downloads.model().ring();
         strip.ring.show(ring);
         strip.downloads_icon.setHidden(strip.ring.is_shown());
+    }
+
+    /// Tells VoiceOver about the strip's own buttons. Hidden ones stay silent.
+    pub(in crate::mac::controller) fn access_strip(&self) {
+        let strip = &self.ui.strip;
+        let running = self.downloads.model().in_progress();
+        for (view, said) in [
+            (
+                &strip.space,
+                shelf::spaces(self.browser.active_space().name()),
+            ),
+            (&strip.downloads, shelf::downloads(running)),
+            (&strip.settings, shelf::settings()),
+        ] {
+            crate::mac::access::apply(view, &said, crate::mac::views::PressAt::Middle);
+        }
     }
 
     /// The pointer moved onto or off one of the strip's buttons.

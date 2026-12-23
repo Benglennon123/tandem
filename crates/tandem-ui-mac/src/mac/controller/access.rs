@@ -106,6 +106,7 @@ impl State {
             access::clear(&self.ui.address.copy);
         }
         access::apply(&self.ui.settings, &shelf::settings(), PressAt::Middle);
+        self.access_strip();
         let needs_you = !self.ui.agents_dot.isHidden();
         access::apply(&self.ui.agents, &shelf::agents(needs_you), PressAt::Middle);
     }
