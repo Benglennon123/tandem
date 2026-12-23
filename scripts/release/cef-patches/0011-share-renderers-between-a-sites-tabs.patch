@@ -31,7 +31,7 @@ index 7bb9364..e64b9ca 100644
  #include "base/functional/callback_helpers.h"
  #include "base/json/json_reader.h"
  #include "base/json/json_writer.h"
-+#include "base/memory/memory_pressure_listener.h"
++#include "base/memory_coordinator/memory_pressure_source.h"
 +#include "content/browser/renderer_host/render_frame_host_impl.h"
  #include "base/task/thread_pool.h"
  #include "cef/libcef/browser/devtools/devtools_util.h"
@@ -44,7 +44,7 @@ index 7bb9364..e64b9ca 100644
 +    // tandem: Memory.simulatePressureNotification at a moderate level. A
 +    // protocol message would open a session, which keeps the tab from sharing
 +    // its renderer.
-+    base::MemoryPressureListener::SimulatePressureNotification(
++    base::MemoryPressureSource::SimulatePressureNotification(
 +        base::MEMORY_PRESSURE_LEVEL_MODERATE);
 +    base::DictValue reply;
 +    reply.Set("id", message_id);
