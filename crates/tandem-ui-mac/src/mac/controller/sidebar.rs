@@ -1,5 +1,6 @@
 //! The sidebar pages: creating rows, their text, their fills and their frames.
 
+use super::pinned_marker::{Beside, title_end};
 use super::*;
 use crate::model::see_through::wants_dark;
 
@@ -36,6 +37,16 @@ impl State {
         if self.on_top() {
             // The space button's width shapes the tab row.
             self.update_strip_text();
+        }
+        let across = self.on_top();
+        if self.ui.strip.rows_across.replace(across) != across {
+            // Rows are built for their height and shape, which differ between a
+            // side and the top. So are the lists' offsets.
+            for page in self.ui.pages.values() {
+                page.view.removeFromSuperview();
+            }
+            self.ui.pages.clear();
+            self.list_scroll = Default::default();
         }
         let bar = self.bar_if_top();
         let layouts: Vec<_> = self
@@ -87,7 +98,7 @@ impl State {
             for (item, rect) in &layout.items {
                 // Tiles live in one view above the pages, see `essentials`.
                 if !item.is_tile() && !page.rows.contains_key(item) {
-                    let row = build_row(mtm, *item, *rect);
+                    let row = build_row(mtm, *item, *rect, across);
                     row.root.setFrame(ns_rect(*rect));
                     page.view.addSubview(&row.root);
                     if !first {
@@ -95,6 +106,13 @@ impl State {
                         style::appear(&row.root);
                     }
                     page.rows.insert(*item, row);
+                }
+                if let Some(row) = page.rows.get(item) {
+                    let icon = across && item.tab().is_some() && layout::is_icon_row(rect.width);
+                    if row.icon_only.replace(icon) != icon {
+                        // Its insides are placed next, for the width it will have.
+                        row.root.setFrameSize(NSSize::new(rect.width, rect.height));
+                    }
                 }
             }
             super::split_group::sync_blocks(mtm, page, layout, first);
@@ -279,11 +297,7 @@ impl State {
                 if let Some(tab) = item.tab().and_then(|t| self.browser.tab(t)) {
                     self.update_agent_dot(tab.agent.as_ref(), row, hovered);
                 }
-                // In the strip a pinned tab is its icon alone.
-                let icon_only = self.on_top()
-                    && item
-                        .tab()
-                        .is_some_and(|t| space.section(Section::Pinned).contains(&t));
+                let icon_only = row.icon_only.get();
                 if let Some(title) = &row.title {
                     title.setHidden(icon_only);
                 }
@@ -304,14 +318,26 @@ impl State {
                 if let (Some(speaker), Some(tab)) =
                     (&row.speaker, item.tab().and_then(|t| self.browser.tab(t)))
                 {
-                    speaker.update(&row.root, tab.audio, tab.agent.is_some(), None);
+                    speaker.update(&row.root, tab.audio, tab.agent.is_some(), icon_only);
+                    // Tabs are short of room in the strip, so there a title runs
+                    // on where no close button or dot shows.
+                    let closes = row.close.as_ref().is_some_and(|c| !c.isHidden());
+                    let beside = Beside {
+                        speaker: tab.audio.shown(),
+                        end: !self.on_top() || closes || control.is_some(),
+                        icon_only,
+                    };
+                    let away = tab.left_pinned_page();
                     if let Some(marker) = &row.marker {
-                        marker.update(
-                            &row.root,
-                            tab.left_pinned_page(),
-                            tab.audio.shown(),
-                            row.title.as_deref(),
-                        );
+                        marker.update(&row.root, away, beside);
+                    }
+                    let end = title_end(away, beside);
+                    row.title_end.set(end);
+                    if let Some(title) = &row.title {
+                        let mut frame = title.frame();
+                        let room = row.root.bounds().size.width - frame.origin.x - end;
+                        frame.size.width = room.max(0.0);
+                        title.setFrame(frame);
                     }
                 }
                 // Your other tabs step back to ink-2, so the one you are on reads first.

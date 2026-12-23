@@ -31,8 +31,8 @@ impl SpaceLayout {
     #[must_use]
     pub fn hold_target(&self, x: f64, y: f64, dragged: SidebarItem) -> Option<HoldTarget> {
         let across = self.is_across();
-        // Rows scrolled above the list hold nothing.
-        let in_list = y >= self.list_top;
+        // Rows scrolled out of the list hold nothing.
+        let in_list = self.in_list(x, y);
         let (_, (item, rect)) = self.items.iter().enumerate().find(|(n, (i, r))| {
             *i != dragged
                 && (in_list || *n < self.fixed)
@@ -130,7 +130,13 @@ mod tests {
         let mut b = Browser::default();
         let a = b.open_tab("https://a.test/", "");
         let c = b.open_tab("https://c.test/", "");
-        let l = crate::model::layout::layout_strip(b.active_space(), b.essentials(), 1000.0, 20.0);
+        let l = crate::model::layout::layout_strip(
+            b.active_space(),
+            b.essentials(),
+            1000.0,
+            20.0,
+            None,
+        );
         let tab = l.rect_of(SidebarItem::Tab(c)).unwrap();
         let (mid, _) = tab.center();
         assert_eq!(

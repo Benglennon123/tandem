@@ -7,14 +7,14 @@
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSTextField, NSView};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSImageView, NSView};
 use objc2_foundation::NSString;
 use tandem_core::TabId;
 
 use super::{CLOSE_BUTTON, ICON_TINY, State};
 use crate::mac::style::{ns_rect, symbol_view};
 use crate::mac::views::{Fill, Surface};
-use crate::model::layout::{Rect, SpaceLayout};
+use crate::model::layout::{Rect, SpaceLayout, is_icon_row, tile_marker};
 use crate::tokens::{Color, Weight, radius, space};
 
 /// Edge of the marker button. Matches the close button and the speaker.
@@ -27,21 +27,31 @@ pub(super) fn slot_x(width: f64, speaker: bool) -> f64 {
     width - space::S8 - CLOSE_BUTTON - speaker - SIZE
 }
 
-/// Width left for a row's title, from `title_x` to whatever shows at the right.
-pub(super) fn title_width(width: f64, title_x: f64, speaker: bool, marker: bool) -> f64 {
-    let mut right = width - space::S8 - CLOSE_BUTTON;
-    if speaker {
-        right -= SIZE;
-    }
-    if marker {
-        right -= SIZE;
-    }
-    (right - title_x).max(0.0)
+/// What else a row shows beside its marker.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Beside {
+    /// The speaker.
+    pub(super) speaker: bool,
+    /// The close button, or the agent's dot in its place.
+    pub(super) end: bool,
+    /// The row is its icon alone.
+    pub(super) icon_only: bool,
+}
+
+/// Room a row's title keeps clear at the right for the `marker` and what is
+/// `beside` it. The close button's place stays while either sits next to it.
+pub(super) fn title_end(marker: bool, beside: Beside) -> f64 {
+    let button = |on: bool| if on { SIZE } else { 0.0 };
+    space::S8
+        + button(beside.end || beside.speaker || marker)
+        + button(beside.speaker)
+        + button(marker)
 }
 
 /// The marker button on one tab row.
 pub(super) struct Marker {
     root: Retained<Surface>,
+    icon: Retained<NSImageView>,
 }
 
 impl Marker {
@@ -61,35 +71,31 @@ impl Marker {
         root.addSubview(&icon);
         root.setToolTip(Some(&NSString::from_str("Back to pinned page")));
         row.addSubview(&root);
-        Self { root }
+        Self { root, icon }
     }
 
-    /// Shows or hides the marker and fits the title to what shows at the right.
-    pub(super) fn update(
-        &self,
-        row: &NSView,
-        shown: bool,
-        speaker: bool,
-        title: Option<&NSTextField>,
-    ) {
-        let bounds = row.bounds().size;
+    /// Shows or hides the marker.
+    pub(super) fn update(&self, row: &NSView, shown: bool, beside: Beside) {
+        // An icon's corner holds one mark, and sound comes first.
+        let shown = shown && !(beside.icon_only && beside.speaker);
         self.root.setHidden(!shown);
-        if shown {
-            self.root.setFrame(ns_rect(Rect::new(
-                slot_x(bounds.width, speaker),
+        if !shown {
+            return;
+        }
+        let bounds = row.bounds().size;
+        let frame = if beside.icon_only {
+            tile_marker(Rect::new(0.0, 0.0, bounds.width, bounds.height))
+        } else {
+            Rect::new(
+                slot_x(bounds.width, beside.speaker),
                 ((bounds.height - SIZE) / 2.0).round(),
                 SIZE,
                 SIZE,
-            )));
-        }
-        if let Some(title) = title {
-            let mut frame = title.frame();
-            let width = title_width(bounds.width, frame.origin.x, speaker, shown);
-            if (frame.size.width - width).abs() > 0.5 {
-                frame.size.width = width;
-                title.setFrame(frame);
-            }
-        }
+            )
+        };
+        self.root.setFrame(ns_rect(frame));
+        self.icon
+            .setFrame(ns_rect(Rect::new(0.0, 0.0, frame.width, frame.height)));
     }
 }
 
@@ -104,6 +110,9 @@ impl State {
         let t = self.browser.tab(id)?;
         if !t.left_pinned_page() {
             return None;
+        }
+        if is_icon_row(rect.width) {
+            return (!t.audio.shown() && tile_marker(*rect).contains(x, y)).then_some(id);
         }
         let left = rect.x + slot_x(rect.width, t.audio.shown());
         (left..left + SIZE).contains(&x).then_some(id)
@@ -123,12 +132,18 @@ mod tests {
     }
 
     #[test]
-    fn title_narrows_for_each_button() {
-        let w = 240.0;
-        let x = 32.0;
-        let plain = title_width(w, x, false, false);
-        assert_eq!(title_width(w, x, true, false), plain - SIZE);
-        assert_eq!(title_width(w, x, true, true), plain - 2.0 * SIZE);
-        assert_eq!(title_width(10.0, x, true, true), 0.0);
+    fn title_gives_room_to_each_button() {
+        let beside = |end, speaker| Beside {
+            speaker,
+            end,
+            icon_only: false,
+        };
+        assert_eq!(title_end(false, beside(false, false)), space::S8);
+        let closes = title_end(false, beside(true, false));
+        assert_eq!(closes, space::S8 + CLOSE_BUTTON);
+        assert_eq!(title_end(false, beside(true, true)), closes + SIZE);
+        assert_eq!(title_end(true, beside(true, true)), closes + 2.0 * SIZE);
+        // Beside the empty place of a close button.
+        assert_eq!(title_end(false, beside(false, true)), closes + SIZE);
     }
 }

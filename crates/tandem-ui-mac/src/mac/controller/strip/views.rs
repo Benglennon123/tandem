@@ -1,5 +1,7 @@
-//! The strip's own views: the space button at the start of the tab row, and
-//! the downloads and settings buttons at the toolbar row's end.
+//! The strip's own views: the space button at the start of the tab row, the
+//! hairline where your tabs run on past the row's end, and the downloads and
+//! settings buttons at the toolbar row's end. The agents, update and account
+//! buttons there are the sidebar shelf's own.
 //!
 //! The space button reads as a control at rest, on the address bar's fill: the
 //! space's name in `ink`, its profile in `ink-3` when it is not Default, and a
@@ -10,6 +12,7 @@ use std::cell::Cell;
 
 use super::*;
 use crate::mac::controller::downloads::ring::ProgressRing;
+use crate::model::access::shelf;
 
 /// Size of the space button's chevron.
 const CHEVRON: f64 = 10.0;
@@ -21,8 +24,14 @@ pub(in crate::mac::controller) enum StripButton {
     Space,
     /// The downloads button.
     Downloads,
+    /// The agents button.
+    Agents,
     /// The settings button.
     Settings,
+    /// The restart to update button.
+    Update,
+    /// The account button.
+    Account,
 }
 
 /// The strip's own views. Hidden while the sidebar sits on a side.
@@ -36,6 +45,17 @@ pub(in crate::mac::controller) struct StripViews {
     /// Fills as running downloads arrive, in place of the resting glyph.
     pub(in crate::mac::controller) ring: ProgressRing,
     settings: Retained<Surface>,
+    /// The hairline at the list's right end while more tabs wait past it. The
+    /// sidebar's own list hairline marks the left end.
+    pub(in crate::mac::controller) end_edge: Retained<Surface>,
+    /// The rows were last built for the strip, rather than for a side.
+    pub(in crate::mac::controller) rows_across: Cell<bool>,
+    /// Where the list showed at the last render.
+    pub(in crate::mac::controller) view: Cell<Option<(f64, f64)>>,
+    /// The width tabs keep while you close them with the pointer.
+    pub(in crate::mac::controller) held: Cell<Option<f64>>,
+    /// The pointer is over the toolbar row, where a swipe changes space.
+    pub(in crate::mac::controller) on_tools: Cell<bool>,
     /// How wide the space button's words and chevron are, from the last update.
     pub(in crate::mac::controller) words: Cell<f64>,
     /// The button under the pointer.
@@ -89,6 +109,9 @@ pub(in crate::mac::controller) fn build_strip(
     let ring = ProgressRing::new(mtm, &downloads);
     ring.place(layout::TOOL_SIZE);
     let (settings, _) = tool_button(mtm, parent, "gearshape", "Settings  \u{2318},");
+    let end_edge = Surface::new(mtm, Fill::Separator, 0.0);
+    end_edge.setHidden(true);
+    parent.addSubview(&end_edge);
     StripViews {
         space,
         name,
@@ -97,6 +120,11 @@ pub(in crate::mac::controller) fn build_strip(
         downloads_icon,
         ring,
         settings,
+        end_edge,
+        rows_across: Cell::new(false),
+        view: Cell::new(None),
+        held: Cell::new(None),
+        on_tools: Cell::new(false),
         words: Cell::new(0.0),
         hover: Cell::new(None),
     }
@@ -108,6 +136,8 @@ impl StripViews {
         self.space.setHidden(true);
         self.downloads.setHidden(true);
         self.settings.setHidden(true);
+        self.end_edge.setHidden(true);
+        self.held.set(None);
     }
 }
 
@@ -166,6 +196,9 @@ impl State {
         strip.settings.set_fill(Fill::Tool {
             hovered: on(StripButton::Settings) || self.cover_page() == Some(CoverPage::Settings),
         });
+        self.agents_hover(Pointer::Moved, on(StripButton::Agents));
+        self.update_hover(Pointer::Moved, on(StripButton::Update));
+        self.account_hover(Pointer::Moved, on(StripButton::Account));
     }
 
     /// Fills the downloads button's ring from the running downloads, or puts
@@ -175,6 +208,22 @@ impl State {
         let ring = self.downloads.model().ring();
         strip.ring.show(ring);
         strip.downloads_icon.setHidden(strip.ring.is_shown());
+    }
+
+    /// Tells VoiceOver about the strip's own buttons. Hidden ones stay silent.
+    pub(in crate::mac::controller) fn access_strip(&self) {
+        let strip = &self.ui.strip;
+        let running = self.downloads.model().in_progress();
+        for (view, said) in [
+            (
+                &strip.space,
+                shelf::spaces(self.browser.active_space().name()),
+            ),
+            (&strip.downloads, shelf::downloads(running)),
+            (&strip.settings, shelf::settings()),
+        ] {
+            crate::mac::access::apply(view, &said, crate::mac::views::PressAt::Middle);
+        }
     }
 
     /// The pointer moved onto or off one of the strip's buttons.

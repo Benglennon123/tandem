@@ -17,6 +17,18 @@ use crate::model::layout::{AGENT_RULE_BAND, SpaceLayout};
 /// X of a tab row's title: after the favicon.
 pub(super) const TITLE_X: f64 = space::S8 + ROW_BADGE + space::S8;
 
+/// Where an agent's mark, `side` across, sits in a row: where the close button
+/// does, or in the top right corner of a row that is its icon alone.
+fn mark_frame(row: &RowViews, side: f64, size: NSSize) -> Rect {
+    if row.icon_only.get() {
+        let inset = space::S4 / 2.0;
+        return Rect::new(size.width - side - inset, inset, side, side);
+    }
+    let x = size.width - space::S8 - (CLOSE_BUTTON + side) / 2.0;
+    let y = (size.height - side) / 2.0;
+    Rect::new(x.round(), y.round(), side, side)
+}
+
 impl State {
     /// How an agent tab's state shows, after the agent activity setting.
     pub(super) fn agent_tone(&self, agent: &AgentTab) -> Tone {
@@ -35,6 +47,7 @@ impl State {
         let width = (size.width - TITLE_X - CLOSE_BUTTON - space::S8).max(0.0);
         let Some(agent) = agent else {
             line.setHidden(true);
+            let width = (size.width - TITLE_X - row.title_end.get()).max(0.0);
             place_label(title, TITLE_X, width, size.height);
             return;
         };
@@ -46,11 +59,12 @@ impl State {
             Tone::Quiet => Color::Ink3,
         };
         line.setTextColor(Some(&color(tint)));
-        line.setHidden(false);
+        line.setHidden(row.icon_only.get());
         let title_h = title.intrinsicContentSize().height.ceil();
         let line_h = line.intrinsicContentSize().height.ceil();
         let top = ((size.height - title_h - line_h) / 2.0).round();
-        title.setFrame(ns_rect(Rect::new(TITLE_X, top, width, title_h)));
+        let title_w = (size.width - TITLE_X - row.title_end.get()).max(0.0);
+        title.setFrame(ns_rect(Rect::new(TITLE_X, top, title_w, title_h)));
         line.setFrame(ns_rect(Rect::new(TITLE_X, top + title_h, width, line_h)));
     }
 
@@ -67,35 +81,23 @@ impl State {
             Some(Tone::Alert) => Some(Color::NeedsYou),
             Some(Tone::Quiet) | None => None,
         };
-        let show = fill.is_some() && !hovered;
+        let icon_only = row.icon_only.get();
+        // An icon has no close button for the dot to give way to.
+        let show = fill.is_some() && (!hovered || icon_only);
         dot.setHidden(!show);
         if let Some(fill) = fill {
             dot.set_fill(Fill::Status(fill));
             let size = row.root.bounds().size;
-            let x = size.width - space::S8 - (CLOSE_BUTTON + STATUS_DOT) / 2.0;
-            let y = (size.height - STATUS_DOT) / 2.0;
-            dot.setFrame(ns_rect(Rect::new(
-                x.round(),
-                y.round(),
-                STATUS_DOT,
-                STATUS_DOT,
-            )));
+            dot.setFrame(ns_rect(mark_frame(row, STATUS_DOT, size)));
         }
         breathe(dot, show && tone == Some(Tone::Live));
         // A kept tab shows a lock there instead, in `ink-3`.
         if let Some(lock) = &row.lock {
             let kept = agent.is_some_and(|a| a.control == Control::Kept && !a.done);
-            lock.setHidden(!kept || hovered);
+            lock.setHidden(!kept || (hovered && !icon_only));
             if kept {
                 let size = row.root.bounds().size;
-                let x = size.width - space::S8 - (CLOSE_BUTTON + STATUS_LOCK) / 2.0;
-                let y = (size.height - STATUS_LOCK) / 2.0;
-                lock.setFrame(ns_rect(Rect::new(
-                    x.round(),
-                    y.round(),
-                    STATUS_LOCK,
-                    STATUS_LOCK,
-                )));
+                lock.setFrame(ns_rect(mark_frame(row, STATUS_LOCK, size)));
             }
         }
     }
@@ -120,6 +122,12 @@ impl State {
                     HAIRLINE,
                     (rect.height - 2.0 * space::S4).max(0.0),
                 );
+                let parent = if layout.agents_hold_still() {
+                    &page.view
+                } else {
+                    &page.list
+                };
+                super::sidebar::hang(&page.agent_rule, parent, true);
                 page.agent_rule.setFrame(ns_rect(line));
                 page.agent_rule.setHidden(false);
             }

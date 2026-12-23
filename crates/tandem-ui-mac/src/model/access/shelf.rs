@@ -34,6 +34,12 @@ pub fn copy_url() -> Access {
     Access::button("Copy URL")
 }
 
+/// The tab strip's space button, which names the space shown.
+#[must_use]
+pub fn spaces(shown: &str) -> Access {
+    Access::button(format!("Space, {}", shown.trim())).with_help("Switch, make or rename spaces")
+}
+
 /// The gear that opens settings.
 #[must_use]
 pub fn settings() -> Access {
@@ -125,6 +131,7 @@ mod tests {
             address("mail.example"),
             copy_url(),
             settings(),
+            spaces("Work"),
             downloads(1),
             agents(false),
             account(Some("me@example.com")),

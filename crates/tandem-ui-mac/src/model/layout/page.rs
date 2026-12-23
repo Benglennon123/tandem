@@ -147,9 +147,24 @@ pub struct SpaceLayout {
     /// The folder of each tab in a folder, by section and index.
     pub(super) foldered: Vec<((Section, usize), FolderId)>,
     pub(super) inner: f64,
-    /// In the tab strip: the top and height of the row. Gaps then aim and draw
-    /// along `x`. `None` in the sidebar, where they run along `y`.
-    pub(super) cross: Option<(f64, f64)>,
+    /// In the tab strip: how the row lies. Gaps then aim and draw along `x`.
+    /// `None` in the sidebar, where they run along `y`.
+    pub(super) cross: Option<Across>,
+}
+
+/// How the tab strip's row lies, in page coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Across {
+    /// Top of the row.
+    pub(super) top: f64,
+    /// Height of the row.
+    pub(super) height: f64,
+    /// Left and right edge of the list, which shows and scrolls your tabs.
+    pub(super) list: (f64, f64),
+    /// Where the list's last item ends before any scroll.
+    pub(super) end: f64,
+    /// The agent tabs hold still at the row's right end, rather than scroll.
+    pub(super) agents_hold: bool,
 }
 
 /// Lays out one space's page for a sidebar width: the Essentials it shows,
@@ -256,13 +271,29 @@ impl SpaceLayout {
         if self.is_across() { x } else { y }
     }
 
-    /// The drop gaps in view: those above the list, and those in it not
-    /// scrolled above its top.
+    /// True where the list shows. Outside it, rows scrolled there are hidden
+    /// and take no clicks.
+    pub(super) fn in_list(&self, x: f64, y: f64) -> bool {
+        match self.cross {
+            Some(c) => (c.list.0..c.list.1).contains(&x),
+            None => y >= self.list_top,
+        }
+    }
+
+    /// The drop gaps in view: those outside the list, and those in it not
+    /// scrolled out of it.
     fn shown_gaps(&self) -> impl Iterator<Item = &Gap> {
         self.gaps
             .iter()
             .enumerate()
-            .filter(|(i, g)| *i < self.fixed_gaps || g.aim >= self.list_top)
+            .filter(|(i, g)| {
+                *i < self.fixed_gaps
+                    || match self.cross {
+                        // A gap at either end sits just past the tabs beside it.
+                        Some(c) => g.line >= c.list.0 - ROW_GAP && g.line <= c.list.1 + ROW_GAP,
+                        None => g.aim >= self.list_top,
+                    }
+            })
             .map(|(_, g)| g)
     }
 
@@ -280,8 +311,8 @@ impl SpaceLayout {
         {
             return Some(SidebarHit::Clear(section));
         }
-        // Above the list, rows scrolled under it take no clicks.
-        let in_list = y >= self.list_top;
+        // Outside the list, rows scrolled there take no clicks.
+        let in_list = self.in_list(x, y);
         let (_, (item, rect)) = self
             .items
             .iter()
@@ -411,9 +442,10 @@ impl SpaceLayout {
     }
 
     fn line(&self, gap: &Gap) -> Rect {
-        if let Some((top, height)) = self.cross {
+        if let Some(c) = self.cross {
             // Upright, between two tabs in the strip.
-            return Rect::new((gap.line - DROP_LINE / 2.0).round(), top, DROP_LINE, height);
+            let x = (gap.line - DROP_LINE / 2.0).round();
+            return Rect::new(x, c.top, DROP_LINE, c.height);
         }
         let inset = space::S8;
         Rect::new(

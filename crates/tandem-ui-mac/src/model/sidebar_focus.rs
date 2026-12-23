@@ -63,6 +63,20 @@ pub enum FocusKey {
     Leave,
 }
 
+impl FocusKey {
+    /// The key in the tab strip, where Left and Right walk along the row. On a
+    /// folder, `folded` says whether it is, and they fold or unfold it first.
+    #[must_use]
+    pub fn across(self, folded: Option<bool>) -> Self {
+        match (self, folded) {
+            (Self::Fold, Some(false)) | (Self::Unfold, Some(true)) => self,
+            (Self::Fold, _) => Self::Up,
+            (Self::Unfold, _) => Self::Down,
+            _ => self,
+        }
+    }
+}
+
 /// What `code` with `held` does in the sidebar. `None` lets the key through, so
 /// menu shortcuts such as ⌘T still work.
 #[must_use]
@@ -166,6 +180,16 @@ mod tests {
     use tandem_core::TabId;
 
     use super::*;
+
+    #[test]
+    fn left_and_right_walk_the_strip_and_fold_first() {
+        assert_eq!(FocusKey::Fold.across(None), FocusKey::Up);
+        assert_eq!(FocusKey::Unfold.across(None), FocusKey::Down);
+        assert_eq!(FocusKey::Unfold.across(Some(true)), FocusKey::Unfold);
+        assert_eq!(FocusKey::Unfold.across(Some(false)), FocusKey::Down);
+        assert_eq!(FocusKey::Fold.across(Some(false)), FocusKey::Fold);
+        assert_eq!(FocusKey::Close.across(None), FocusKey::Close);
+    }
     use crate::model::Section;
 
     fn items() -> Vec<SidebarItem> {
