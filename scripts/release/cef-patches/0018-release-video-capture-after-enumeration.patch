@@ -13,10 +13,10 @@ connects to the service again. It needs ReleaseVideoSourceProviderIfNotInUse
 on, and is read in the browser process, from its command line.
 
 diff --git a/content/browser/renderer_host/media/media_devices_manager.cc b/content/browser/renderer_host/media/media_devices_manager.cc
-index da86c44a2a..b4e9249967 100644
+index 5da3116..9e23fce 100644
 --- a/content/browser/renderer_host/media/media_devices_manager.cc
 +++ b/content/browser/renderer_host/media/media_devices_manager.cc
-@@ -69,6 +69,17 @@ BASE_FEATURE(kReleaseVideoSourceProviderIfNotInUse,
+@@ -73,6 +73,17 @@ BASE_FEATURE(kReleaseVideoSourceProviderIfNotInUse,
  const base::FeatureParam<base::TimeDelta> kReleaseVideoSourceProviderTimeout{
      &kReleaseVideoSourceProviderIfNotInUse,
      "release_video_source_provider_timeout", base::Seconds(60)};
@@ -34,7 +34,7 @@ index da86c44a2a..b4e9249967 100644
  #endif
  
  BASE_FEATURE(kEnumerateDevicesRelaxedCache,
-@@ -634,6 +645,12 @@ void MediaDevicesManager::EnumerateDevices(
+@@ -702,6 +713,12 @@ void MediaDevicesManager::EnumerateDevices(
      start_mode = DeviceStartMonitoringMode::kStartVideo;
    }
    StartMonitoringAndPopulateCache(request_id, start_mode);
@@ -45,5 +45,5 @@ index da86c44a2a..b4e9249967 100644
 +  }
 +#endif
  
-   client_requests_.emplace_back(requested_types, std::move(callback));
-   bool all_results_cached = true;
+   client_requests_.emplace_back(request_id, requested_types,
+                                 video_enumeration_mode_, std::move(callback));

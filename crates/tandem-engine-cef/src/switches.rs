@@ -97,11 +97,16 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
 ///
 /// `SkipUndecryptablePasswords` lets the logins the key opens be read and filled when
 /// the store also holds some it does not. Without it, one such login fails them all.
+///
+/// `CRLSetCompactSerials` stores the certificate revocation list compactly, about 16 MB
+/// off the browser process with the same answers. Off by default in Chromium 160. See
+/// "The compact CRLSet" in docs/research/memory-floor.md.
 pub(crate) const ENABLED_FEATURES: &[&str] = &[
     "BackForwardCacheSize:cache_size/2",
     "UseSCContentSharingPicker",
     "SCContentSharingPickerAnySource",
     "SkipUndecryptablePasswords",
+    "CRLSetCompactSerials",
 ];
 
 /// Hands a trackpad history swipe to the app as notifications, in place of
@@ -399,7 +404,8 @@ mod tests {
             s[1].value.as_deref(),
             Some(
                 "BackForwardCacheSize:cache_size/1,UseSCContentSharingPicker,\
-                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,Foo,Bar<Trial"
+                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,\
+                 CRLSetCompactSerials,Foo,Bar<Trial"
             )
         );
     }
@@ -410,7 +416,7 @@ mod tests {
             Vec::new(),
             parse(
                 "--disable-features=BackForwardCacheSize,UseSCContentSharingPicker,\
-                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords",
+                 SCContentSharingPickerAnySource,SkipUndecryptablePasswords,CRLSetCompactSerials",
             ),
         );
         assert_eq!(
@@ -419,7 +425,7 @@ mod tests {
                 name: "disable-features".into(),
                 value: Some(format!(
                     "{},BackForwardCacheSize,UseSCContentSharingPicker,\
-                     SCContentSharingPickerAnySource,SkipUndecryptablePasswords",
+                     SCContentSharingPickerAnySource,SkipUndecryptablePasswords,CRLSetCompactSerials",
                     DISABLED_FEATURES.join(",")
                 ))
             }]

@@ -12,8 +12,11 @@ reports a picked display's id. Older systems keep the whole main display.
 With SCContentSharingPickerAnySource on, that one picker offers displays and
 windows, as Safari's does.
 
-Without the features nothing changes. See
-docs/adr/0067-screen-sharing-through-the-macos-picker.md.
+Since Chromium 160, content makes its picker only on macOS 26.4 and later, for
+problems it saw in older systems. Asking for it below that would get none, so
+the last hunk keeps it from 15.2, as in 158.
+
+Without the features nothing changes.
 
 diff --git a/cef/libcef/browser/media_access_query.cc b/cef/libcef/browser/media_access_query.cc
 index 65b52df5e..8d12b1140 100644
@@ -271,3 +274,19 @@ index dccb796835..0a71a7eaa4 100644
        config.allowedPickerModes = SCContentSharingPickerModeSingleDisplay;
        picker.defaultConfiguration = config;
        picker.maximumStreamCount = max_stream_count;
+diff --git a/content/browser/media/capture/native_screen_capture_picker.cc b/content/browser/media/capture/native_screen_capture_picker.cc
+index da3cc31..255fc79 100644
+--- a/content/browser/media/capture/native_screen_capture_picker.cc
++++ b/content/browser/media/capture/native_screen_capture_picker.cc
+@@ -20,7 +20,10 @@ MaybeCreateNativeScreenCapturePicker() {
+ #if BUILDFLAG(IS_MAC)
+   // Keep OS version check in sync with ShouldUseSCContentSharingPicker() in
+   // chrome/browser/media/webrtc/desktop_media_picker_utils.cc.
+-  if (base::mac::MacOSVersion() < 26'04'00 ||
++  // tandem: from 15.2, not 26.4. An Alloy tab has no Chrome dialog to fall back
++  // on, only the whole main display. Keep in sync with WantsNativePicker() in
++  // cef/libcef/browser/media_access_query.cc.
++  if (base::mac::MacOSVersion() < 15'02'00 ||
+       !base::FeatureList::IsEnabled(media::kUseSCContentSharingPicker)) {
+     return nullptr;
+   }

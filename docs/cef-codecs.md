@@ -47,12 +47,24 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## What it builds
 
-- CEF 158.0.7, branch 8127, commit `8900448`, the release cef-rs `=158.1.0` pins.
+- CEF 160.1.0, branch 8195, commit `2ac1e63`, on Chromium 160.0.8195.45. CEF itself names 160.0.8195.19, which lacks some of the critical security fixes 158 carried as patches. So `chromium_version` in the script takes Chrome's stable release instead, and `cef-patches/cef-own/160.0.8195.45.patch` moves the three of CEF's own patches that no longer fit. The sync stops if one still does not apply. CEF calls this branch a beta until January 5 2027, when Chrome 160 reaches everyone. When CEF names a Chromium at least as new, set `chromium_version` to empty and delete `cef-own/`.
 - arm64, Release only, minimal distribution.
 - `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium media_use_openh264=false`, with ThinLTO and PGO as Chrome ships. `proprietary_codecs` turns on Chromium's MP4, ADTS and MPEG-2 TS parsers and the macOS decoder paths. The `Chromium` FFmpeg config has no H.264 or AAC decoder. `media_use_openh264=false` leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
 - Our patches from `scripts/release/cef-patches/`, applied after CEF's own. See below.
 - `symbol_level=0` and no dSYMs, to save hours and disk. The unstripped framework still has every function name, and the install phase keeps it. See Symbolicating crashes.
 - `treat_warnings_as_errors=false`, since our Xcode can be newer than the one Chromium tests with.
+
+## Bindings
+
+cef-rs has no 160 release yet. tandem keeps `cef = "=158.1.0"`, for three reasons:
+
+- CEF versions its API. The bindings ask for version 15800 through `cef_api_hash`, and CEF 160 still supports every version from 13300 up. The framework then answers with the 15800 layouts.
+- Between branches 8127 and 8195 only enums changed in `include/`. No struct, function or handler did.
+- `cef-dll-sys` compiles CEF's wrapper from the installed headers, so the loader matches the framework.
+
+`cef-dll-sys` looks for its CEF under the version it was released with, and refuses a newer one. So the script installs CEF 160.1.0 in a folder named `158.0.7`, with that version in `archive.json`. `include/cef_version.h` and `tandem-codecs.txt` name the real one, and the license scripts read that. `cef_rs_version` in the script holds the borrowed name. While it differs from `cef_version`, the script needs `CEF_CODECS_INSTALL`, since the default folder would replace the 158 build that every other checkout links.
+
+When cef-rs ships 160, bump `cef` in `Cargo.toml`, set `cef_rs_version` to `cef_version`, and delete this section.
 
 ## Symbolicating crashes
 
@@ -86,12 +98,10 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0018` | Adds `--tandem-release-video-after-enumeration`: an `enumerateDevices()` starts the timer of `ReleaseVideoSourceProviderIfNotInUse`, so the video capture process exits after a page that only enumerated. Without it nothing changes. `TANDEM_RELEASE_VIDEO_AFTER_ENUMERATION` passes it. See "Utilities and fixed per-process cost" in `docs/performance.md` |
 | `0019` | Adds `--tandem-shared-worker-process`, which starts each shared worker in a renderer of its own instead of its creator's, so a closed tab's renderer ends rather than staying alive with the worker and the closed page's memory. tandem passes it unless `TANDEM_SHARED_WORKER_PROCESS=0`. See the extra renderer in `docs/research/memory-floor.md` |
 | `0020` | Stops the first Bluetooth prompt freezing the app. Chromium also called `IOBluetoothDevice pairedDevices` on a pool thread to show the prompt, and when the human answered, IOBluetooth deadlocked that thread and the main thread. The CBCentralManager it makes first shows the prompt on its own. Seen signing in to Google with a phone passkey on a fresh profile |
-| `0021` | Stores the certificate revocation list compactly, about 16 MB off the browser process with the same answers. A backport of Chromium's `CRLSetCompactSerials`, turned on. Drop it once CEF has it. See "The compact CRLSet" in `docs/research/memory-floor.md` |
 | `0023` | Lets a page's compositor go without the browser's main thread waiting on the GPU process, at each tab hide and close. Off with `--disable-features=AsyncRootFrameSinkTeardown`. From Ardia. See `docs/research/ardia-patches.md` |
 | `0024` | Restarts the GPU process when its compositor thread has hung for 25 s. Off with `--disable-features=VizCompositorHangWatchdog`. From Ardia. Check it with `just gpu-hang-check` |
 | `0025` | Zeroes decrypted passwords in the browser process before their memory is freed. From Ardia, with a test of ours. See Testing 0025 |
 | `0030` | Lets Chromium keep passkeys on this Mac with Touch ID, in the keychain access group the app is signed with that ends in `.webauthn`. Asks tandem before each passkey request: `Tandem.setPasskeys` turns them on in a tab, `Tandem.passkeyAsked` asks, `Tandem.answerPasskey` answers. Off or unanswered, the page gets `NotAllowedError` at once. The dialog says "This device", not "Your Chrome profile". See the passkey flow in `docs/architecture/pages.md`. Applies to Chromium 158 and 160 |
-| `0101` to `0111` | Google's own fixes for critical security bugs in Chromium 158, from Chrome 159 and Chrome 156's extended stable branch. Each file names its CVE, bug and commit. Drop them when CEF moves to a Chromium that has them. 160.0.8195.45 does, 160.0.8195.19 lacks some |
 
 The sync and gen phases apply them, and skip one already applied. A later patch can edit lines an earlier one added, as `0009` does on `0007`, so the script finds the applied ones on copies of the files, taking them off from the last down. The tree and its file times stay as they are. A patch that applies neither way stops the build there, before hours of compiling. They also take off patches an earlier build left in the tree that are not in this build's folder, so the framework never holds an unlisted patch. If one does not reverse, the build stops and names it.
 
@@ -216,7 +226,7 @@ Full builds happen once per CEF bump, run unattended, and now take 99 minutes. T
 ## Needs
 
 - An arm64 Mac.
-- Xcode. CEF branch 8127 asks for Xcode 27.0 with the 27.0 SDK on macOS 26.6 or newer. Xcode 27.2 works. Chromium's pinned 26.5 SDK applies only to Google's internal Xcode, so the system Xcode is used.
+- Xcode. CEF branch 8195 asks for Xcode 27.0 with the 27.0 SDK on macOS 26.6 or newer. Xcode 27.2 works. Chromium's pinned 26.5 SDK applies only to Google's internal Xcode, so the system Xcode is used.
 - Python 3, git and curl. The script fetches depot_tools itself.
 
 ## Rebuild for a new CEF release

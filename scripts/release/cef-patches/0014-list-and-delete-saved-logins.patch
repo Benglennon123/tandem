@@ -16,6 +16,7 @@ password the human copies. See tandem's
 docs/adr/0075-a-passwords-page.md.
 
 diff --git a/cef/libcef/browser/devtools/tandem_password_channel.cc b/cef/libcef/browser/devtools/tandem_password_channel.cc
+index a43686f..236a7ba 100644
 --- a/cef/libcef/browser/devtools/tandem_password_channel.cc
 +++ b/cef/libcef/browser/devtools/tandem_password_channel.cc
 @@ -12,6 +12,7 @@
@@ -45,6 +46,7 @@ diff --git a/cef/libcef/browser/devtools/tandem_password_channel.cc b/cef/libcef
  
  // static
 diff --git a/cef/libcef/browser/devtools/tandem_password_channel.h b/cef/libcef/browser/devtools/tandem_password_channel.h
+index 99ec650..b974977 100644
 --- a/cef/libcef/browser/devtools/tandem_password_channel.h
 +++ b/cef/libcef/browser/devtools/tandem_password_channel.h
 @@ -25,7 +25,8 @@ class WebContents;
@@ -58,9 +60,10 @@ diff --git a/cef/libcef/browser/devtools/tandem_password_channel.h b/cef/libcef/
   public:
    // Handles |message| if it calls one of the methods above. Returns false for
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index b7f8f7a..5815d56 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -139,6 +139,9 @@
+@@ -142,6 +142,9 @@
  #include "chrome/browser/net/system_network_context_manager.h"
  #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
  #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -70,17 +73,17 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
  #include "chrome/browser/payments/payment_request_display_manager_factory.h"
  #include "chrome/browser/performance_manager/public/chrome_browser_main_extra_parts_performance_manager.h"
  #include "chrome/browser/performance_manager/public/chrome_content_browser_client_performance_manager_part.h"
-@@ -457,6 +460,7 @@
+@@ -463,6 +466,7 @@
  #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
  #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
  #include "third_party/blink/public/public_buildflags.h"
 +#include "ui/base/clipboard/clipboard.h"
  #include "ui/base/clipboard/clipboard_format_type.h"
  #include "ui/base/clipboard/clipboard_metadata.h"
- #include "ui/base/page_transition_types.h"
-@@ -8222,6 +8226,18 @@ bool ChromeContentBrowserClient::IsClipboardPasteAllowed(
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+@@ -8467,6 +8471,18 @@ bool ChromeContentBrowserClient::IsClipboardPasteAllowed(
      content::RenderFrameHost* render_frame_host) {
-   DCHECK(render_frame_host);
+   CHECK(render_frame_host, base::NotFatalUntil::M163);
  
 +#if BUILDFLAG(ENABLE_CEF)
 +  // tandem: an agent shares the human's clipboard. A password copied there,
@@ -98,9 +101,10 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
    // preventing background tabs and subframes from scraping the clipboard.
    //
 diff --git a/chrome/browser/password_manager/BUILD.gn b/chrome/browser/password_manager/BUILD.gn
+index 89f5681..10fe2a3 100644
 --- a/chrome/browser/password_manager/BUILD.gn
 +++ b/chrome/browser/password_manager/BUILD.gn
-@@ -209,6 +209,12 @@ source_set("impl") {
+@@ -213,6 +213,12 @@ source_set("impl") {
      sources += [
        "tandem_password_bridge.cc",
        "tandem_password_bridge.h",
@@ -114,6 +118,7 @@ diff --git a/chrome/browser/password_manager/BUILD.gn b/chrome/browser/password_
    }
  
 diff --git a/chrome/browser/password_manager/tandem_password_bridge.cc b/chrome/browser/password_manager/tandem_password_bridge.cc
+index 6b82261..13fbed3 100644
 --- a/chrome/browser/password_manager/tandem_password_bridge.cc
 +++ b/chrome/browser/password_manager/tandem_password_bridge.cc
 @@ -219,6 +219,11 @@ bool TandemPasswordBridge::IsEnabled(content::WebContents* contents) {
@@ -129,6 +134,7 @@ diff --git a/chrome/browser/password_manager/tandem_password_bridge.cc b/chrome/
  void TandemPasswordBridge::SetEnabled(content::WebContents* contents,
                                        bool enabled,
 diff --git a/chrome/browser/password_manager/tandem_password_bridge.h b/chrome/browser/password_manager/tandem_password_bridge.h
+index ad3adcd..762cd16 100644
 --- a/chrome/browser/password_manager/tandem_password_bridge.h
 +++ b/chrome/browser/password_manager/tandem_password_bridge.h
 @@ -35,6 +35,9 @@ class TandemPasswordBridge
@@ -143,6 +149,7 @@ diff --git a/chrome/browser/password_manager/tandem_password_bridge.h b/chrome/b
    // Turned on again after that, it stays off in the page then shown, since an
 diff --git a/chrome/browser/password_manager/tandem_password_list.cc b/chrome/browser/password_manager/tandem_password_list.cc
 new file mode 100644
+index 0000000..51642a4
 --- /dev/null
 +++ b/chrome/browser/password_manager/tandem_password_list.cc
 @@ -0,0 +1,336 @@
@@ -484,6 +491,7 @@ new file mode 100644
 +WEB_CONTENTS_USER_DATA_KEY_IMPL(TandemPasswordList);
 diff --git a/chrome/browser/password_manager/tandem_password_list.h b/chrome/browser/password_manager/tandem_password_list.h
 new file mode 100644
+index 0000000..d1c8d17
 --- /dev/null
 +++ b/chrome/browser/password_manager/tandem_password_list.h
 @@ -0,0 +1,97 @@

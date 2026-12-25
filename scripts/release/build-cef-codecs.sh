@@ -48,10 +48,20 @@
 # Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
 set -euo pipefail
 
-# The CEF release cef-rs pins (cef-dll-sys 158.1.0+158.0.7). Bump all three together.
-cef_version="${CEF_CODECS_VERSION:-158.0.7}"
-cef_branch="${CEF_CODECS_BRANCH:-8127}"
-cef_commit="${CEF_CODECS_COMMIT:-89004482e7003e635a6178275ac8c294c1512103}"
+# The CEF release we build: the 160 beta, the newest commit on CEF branch 8195. Move to
+# CEF's stable 160 before a release goes to people. Bump all three together.
+cef_version="${CEF_CODECS_VERSION:-160.1.0}"
+cef_branch="${CEF_CODECS_BRANCH:-8195}"
+cef_commit="${CEF_CODECS_COMMIT:-2ac1e63c992fa2987abb5eb247cd9a2c794cd526}"
+# The Chromium to build it on. CEF 160.1.0 names 160.0.8195.19, which lacks security fixes
+# that Chrome's stable 160 has, so this takes Chrome's own release instead. Empty uses the
+# one CEF names. Drop it once CEF names one as new.
+chromium_version="${CEF_CODECS_CHROMIUM-160.0.8195.45}"
+# The CEF version in the cef-dll-sys release Cargo.toml pins (158.1.0+158.0.7). cef-rs has
+# no 160 yet. CEF 160 still answers for API version 15800, the one these bindings ask for,
+# so the install goes where cef-dll-sys looks for 158.0.7. Set it to $cef_version again when
+# cef-rs ships 160. See "Bindings" in docs/cef-codecs.md.
+cef_rs_version="${CEF_CODECS_RS_VERSION:-158.0.7}"
 
 apfs_image=/Volumes/External-ssd/cef-build.sparsebundle
 apfs_work=/Volumes/cef-build
@@ -122,7 +132,13 @@ if [[ "$dev" == 1 ]]; then
   install_default="$HOME/.local/share/cef-codecs-dev"
 fi
 # The install whose headers, wrapper sources and CMake files a new framework goes with.
-release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_version/cef_macos_aarch64"
+# Under a borrowed version the shared folder of that name holds the real one, so only this
+# build's own install will do.
+if [[ "$cef_rs_version" == "$cef_version" ]]; then
+  release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_version/cef_macos_aarch64"
+else
+  release_tree="${CEF_CODECS_RELEASE_INSTALL:-${CEF_CODECS_INSTALL:-}}/$cef_rs_version/cef_macos_aarch64"
+fi
 
 # Attaches the image through launchd. The process that serves an attached image ends with
 # the agent session that started it, which took the image away mid-build. launchd's own
@@ -173,6 +189,13 @@ src="$download_dir/chromium/src"
 logs="$work/logs"
 artifacts="$work/distrib"
 install_root="${CEF_CODECS_INSTALL:-$install_default}"
+# Under a borrowed version, the default install would replace the build every other
+# checkout on this Mac still links, so it takes an explicit folder.
+if [[ "$cef_rs_version" != "$cef_version" ]] && [[ -z "${CEF_CODECS_INSTALL:-}" ]]; then
+  echo "CEF $cef_version installs as $cef_rs_version for cef-rs. Set CEF_CODECS_INSTALL to a" >&2
+  echo "folder of its own, so it does not replace the real $cef_rs_version." >&2
+  exit 2
+fi
 tools="$work/tools"
 patches="${CEF_CODECS_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cef-patches}"
 
@@ -182,6 +205,7 @@ archive_needed=0
 if [[ "$dev" == 0 ]]; then
   if [[ "${CEF_CODECS_ARCHIVE:-0}" == 1 ]] || [[ "$from" == distrib ]] \
     || [[ ! -f "$release_tree/archive.json" ]] \
+    || ! grep -qF "\"$cef_version+" "$release_tree/include/cef_version.h" \
     || grep -qE '^\+\+\+ b/cef/(include|libcef_dll)/' "$patches"/*.patch; then
     archive_needed=1
   fi
@@ -225,7 +249,7 @@ check_host() {
   command -v python3 >/dev/null || die "needs python3"
   command -v git >/dev/null || die "needs git"
   command -v xcodebuild >/dev/null || die "needs Xcode, not just the command line tools"
-  # CEF branch 8127 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
+  # CEF branch 8195 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
   local xcode sdk
   xcode="$(xcodebuild -version | awk 'NR==1 {print $2}')"
   sdk="$(xcrun --sdk macosx --show-sdk-version)"
@@ -279,12 +303,18 @@ fetch_automate() {
   fi
 }
 
+# Whether the checkout is the Chromium this build names.
+chromium_is_pinned() {
+  [[ -z "$chromium_version" ]] \
+    || [[ "$(sed 's/.*=//' "$src/chrome/VERSION" 2>/dev/null | paste -sd. -)" == "$chromium_version" ]]
+}
+
 phase_sync() {
   # gclient sync on the same commit resets every file CEF and we patch, and the next
   # build recompiles all that includes them. Skip it when nothing moved.
   if [[ "${CEF_CODECS_FORCE_SYNC:-0}" != 1 ]] && [[ -d "$src/cef" ]] \
     && [[ "$(git -C "$src/cef" rev-parse HEAD 2>/dev/null)" == "$cef_commit" ]] \
-    && [[ -f "$work/.done-sync" ]]; then
+    && [[ -f "$work/.done-sync" ]] && chromium_is_pinned; then
     log "CEF already at ${cef_commit:0:7}, skipping gclient sync (CEF_CODECS_FORCE_SYNC=1 runs it)"
     apply_patches
     return 0
@@ -302,11 +332,13 @@ phase_sync() {
   # Chromium tag, so on a CEF branch bump automate-git deletes it and checks the new
   # tag out from the git cache. Without the flag it stops instead. On the same tag it
   # only re-runs gclient sync, which resets the tree, and our patches go back on below.
+  local synced=1
   python3 "$tools/automate-git-$cef_commit.py" \
     --download-dir="$download_dir" \
     --depot-tools-dir="$depot_tools" \
     --branch="$cef_branch" \
     --checkout="$cef_commit" \
+    ${chromium_version:+--chromium-checkout="refs/tags/$chromium_version"} \
     --no-chromium-history \
     --with-pgo-profiles \
     --arm64-build \
@@ -314,12 +346,38 @@ phase_sync() {
     --force-update \
     --no-build \
     --no-distrib \
-    2>&1 | tee "$logs/sync.log"
+    2>&1 | tee "$logs/sync.log" || synced=0
+  if [[ "$synced" == 0 ]]; then
+    # The one failure to go on from: every source is there, and only CEF's patches miss.
+    [[ -f "$(cef_patch_fixes)" ]] && grep -qF 'FAILED PATCHES' "$logs/sync.log" \
+      || die "the sync failed. See $logs/sync.log."
+  fi
   [[ -d "$src/cef" ]] || die "sync left no $src/cef"
   local head
   head="$(git -C "$src/cef" rev-parse HEAD)"
   [[ "$head" == "$cef_commit" ]] || die "CEF is at $head, expected $cef_commit"
+  chromium_is_pinned || die "the checkout is not Chromium $chromium_version"
+  fix_cef_patches
   apply_patches
+}
+
+# Our changes to CEF's own patch files, for a Chromium newer than the one they were
+# written for. No file when they all apply.
+cef_patch_fixes() {
+  echo "$patches/cef-own/$chromium_version.patch"
+}
+
+# Puts CEF's patches on again with those changes. patch_updater.py takes its patches off
+# each file first, and fails if any does not apply, so nothing is left half patched.
+fix_cef_patches() {
+  local fixes
+  fixes="$(cd "$patches" && pwd)/cef-own/$chromium_version.patch"
+  [[ -f "$fixes" ]] || return 0
+  git -C "$src/cef" checkout -- patch/patches
+  git -C "$src/cef" apply "$fixes" || die "$fixes does not apply to CEF $cef_version"
+  (cd "$src/cef" && python3 tools/patch_updater.py) 2>&1 | tee "$logs/cef-patches.log" \
+    || die "a CEF patch does not apply to Chromium $chromium_version. See $logs/cef-patches.log."
+  log "CEF's own patches applied with the fixes for Chromium $chromium_version"
 }
 
 # Reverses the patches an earlier build left in the tree that this build's folder does not
@@ -541,12 +599,11 @@ phase_install() {
   local name base
   name="$(basename "$archive")"
   base="${name%.tar.bz2}"
-  # download-cef reads the version from archive.json and needs it <= the pinned one.
   local built="${name#cef_binary_}"
   built="${built%%+*}"
   [[ "$built" == "$cef_version" ]] || die "built CEF $built, expected $cef_version"
 
-  local versioned="$install_root/$cef_version"
+  local versioned="$install_root/$cef_rs_version"
   local dest="$versioned/cef_macos_aarch64"
   local staging="$versioned/.staging"
   rm -rf "$staging"
@@ -570,10 +627,12 @@ phase_install() {
   done
   local sha1
   sha1="$(shasum -a 1 "$archive" | awk '{print $1}')"
+  # download-cef reads the version from this name and refuses one newer than cef-dll-sys,
+  # so it carries the cef-rs version. include/cef_version.h has the real one.
   cat > "$tree/archive.json" <<JSON
 {
   "type": "minimal",
-  "name": "$name",
+  "name": "${name/#cef_binary_$cef_version/cef_binary_$cef_rs_version}",
   "sha1": "$sha1"
 }
 JSON
@@ -621,7 +680,7 @@ keep_symbols() {
 install_framework() {
   local built
   built="$(framework_dir)/Versions/A"
-  local versioned="$install_root/$cef_version"
+  local versioned="$install_root/$cef_rs_version"
   local dest="$versioned/cef_macos_aarch64"
   local staging="$versioned/.staging"
   [[ -f "$release_tree/archive.json" ]] \
