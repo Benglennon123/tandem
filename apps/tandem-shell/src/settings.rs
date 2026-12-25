@@ -54,6 +54,15 @@ fn apply_tabs(tabs: tandem_settings::TabSettings) {
     });
 }
 
+/// Reads the settings and applies how tandem looks, so the first window is drawn in the
+/// chosen theme and accent. Call it before that window opens. [`install`] takes the rest.
+pub(crate) fn open() -> SettingsStore {
+    let store = SettingsStore::open(&tandem_core::paths::default_profile_dir());
+    tracing::info!(path = %store.path().display(), "settings");
+    apply_appearance(store.get().appearance);
+    store
+}
+
 /// Applies the theme to the app and the accent and agent activity to every window.
 fn apply_appearance(appearance: AppearanceSettings) {
     apply_theme(appearance.theme.dark());
@@ -69,15 +78,12 @@ fn apply_panels(panels: &PanelSettings) {
     with_every_window(move |chrome| chrome.set_web_panels(panels.clone()));
 }
 
-/// Loads settings, applies them, and installs the settings page and app delegate.
-/// Call on the main thread once the chrome is open.
-pub(crate) fn install(mtm: MainThreadMarker) {
+/// Applies the rest of what [`open`] read, and installs the settings page and app
+/// delegate. Call on the main thread once the chrome is open.
+pub(crate) fn install(mtm: MainThreadMarker, store: SettingsStore) {
     let profile = tandem_core::paths::default_profile_dir();
-    let store = SettingsStore::open(&profile);
-    tracing::info!(path = %store.path().display(), "settings");
     apply_search(&store.get().search);
     apply_tabs(store.get().tabs);
-    apply_appearance(store.get().appearance);
     apply_panels(&store.get().panels);
     crate::replay::apply(store.get().replay.frames);
     crate::agent_center::set_keep(store.get().agents.keep_history);

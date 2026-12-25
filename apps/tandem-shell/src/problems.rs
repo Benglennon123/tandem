@@ -17,12 +17,14 @@ use tandem_engine_cef::embed::LiveBrowser;
 use tandem_ui_mac::mac::ProblemPage;
 use tandem_ui_mac::model::problem::{PageProblem, ProblemAction, ProblemKind};
 
+use crate::chrome::webkit_tabs;
+
 /// Replaces a tab's browser with a fresh one loading this URL, in the same view.
 pub(crate) type Restart = Rc<dyn Fn(&str)>;
 
 struct TabState {
     view: Retained<NSView>,
-    /// None until the tab's browser arrives.
+    /// None until the tab's browser arrives, and always for a tab in WebKit.
     browser: Option<LiveBrowser>,
     /// The page's last address, to reload after a crash.
     url: String,
@@ -97,6 +99,8 @@ pub(crate) fn history_changed(tab: TabId, can_go_back: bool) {
 
 /// A new page committed. It replaces whatever problem was shown.
 ///
+/// A tab in WebKit calls it too when Go back uncovers the page it still has.
+///
 /// Loading state is not enough: Chromium loads its own error page after a failure,
 /// which would clear the problem the moment it appeared.
 pub(crate) fn load_started(tab: TabId) {
@@ -107,7 +111,10 @@ pub(crate) fn load_started(tab: TabId) {
 /// The main frame failed to load `url` with a Chromium net error.
 pub(crate) fn load_failed(tab: TabId, url: &str, code: i32) {
     let can_go_back = with_tab(tab, |t| t.can_go_back).unwrap_or(false);
-    if let Some(problem) = PageProblem::load_failed(url, code, can_go_back) {
+    if let Some(mut problem) = PageProblem::load_failed(url, code, can_go_back) {
+        if webkit_tabs::holds(tab) {
+            problem = problem.without_visit_anyway();
+        }
         // Only failures the human sees. Cancelled loads are not problems.
         tandem_telemetry::record(tandem_telemetry::Event::PageLoadFailed { code });
         show(tab, problem);
@@ -231,12 +238,18 @@ fn act(tab: TabId, action: ProblemAction) {
             .as_ref()
             .map(|(p, _)| p.url.clone())
             .unwrap_or_default();
-        t.browser.clone().map(|b| (b, url))
-    })
-    .flatten() else {
+        (t.browser.clone(), url)
+    }) else {
         return;
     };
     tracing::info!(%tab, ?action, "problem action");
+    if webkit_tabs::holds(tab) {
+        webkit_tabs::act(tab, action, &url);
+        return;
+    }
+    let Some(browser) = browser else {
+        return;
+    };
     match action {
         ProblemAction::TryAgain if url.is_empty() => browser.reload(),
         ProblemAction::TryAgain => browser.load(&url),

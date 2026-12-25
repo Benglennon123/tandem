@@ -25,6 +25,7 @@ use tandem_engine_cef::pip;
 use tandem_ui_mac::mac::BrowserChrome;
 use tandem_ui_mac::model::music_player::{Position, Track, TrackAction};
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
+use tandem_ui_mac::model::problem::ProblemAction;
 use tandem_ui_mac::model::{Command, NavState, Tab, zoom};
 use tandem_webkit::{SavedPage, Store, WebEvent, WebEvents, WebPage, sites, track};
 
@@ -38,6 +39,9 @@ const CRASHED: i32 = 2;
 struct WebTab {
     page: WebPage,
     waiting: Option<Waiting>,
+    /// True once a page came, until its process ends. A later load that fails leaves it
+    /// there, under the problem page.
+    arrived: bool,
 }
 
 enum Waiting<P = SavedPage> {
@@ -88,7 +92,7 @@ pub(super) fn moves_there(chrome: &BrowserChrome, tab: TabId, url: &str) -> bool
 }
 
 /// True while `tab` has a WebKit page.
-pub(super) fn holds(tab: TabId) -> bool {
+pub(crate) fn holds(tab: TabId) -> bool {
     TABS.with(|t| t.borrow().contains_key(&tab))
 }
 
@@ -141,6 +145,7 @@ pub(super) fn start(
     let web = WebTab {
         page,
         waiting: Some(waiting),
+        arrived: false,
     };
     let old = TABS.with(|t| t.borrow_mut().insert(tab, web));
     drop(old);
@@ -233,6 +238,55 @@ pub(super) fn command(tab: TabId, command: Command) -> bool {
         Command::ZoomReset => page.set_zoom_percent(zoom::DEFAULT),
         other => tracing::debug!(command = ?other, "not in webkit tabs yet"),
     })
+}
+
+/// What a button on the problem page does in WebKit.
+#[derive(Debug, PartialEq, Eq)]
+enum Answer {
+    Load(String),
+    /// For a load whose address is not known, such as a saved page's.
+    Reload,
+    /// Shows the page that is still there.
+    Uncover,
+    Back,
+}
+
+/// The answer to `action` after `url` failed. WebKit keeps the page it had when a load
+/// fails, where Chromium puts an error page in its place, so to go back is to show it.
+/// `None` for what only Chromium's pages offer.
+fn answer(action: ProblemAction, url: &str, arrived: bool) -> Option<Answer> {
+    Some(match action {
+        ProblemAction::TryAgain if url.is_empty() => Answer::Reload,
+        ProblemAction::TryAgain => Answer::Load(url.to_owned()),
+        ProblemAction::GoBack if arrived => Answer::Uncover,
+        ProblemAction::GoBack => Answer::Back,
+        ProblemAction::VisitAnyway | ProblemAction::Reload | ProblemAction::Wait => return None,
+    })
+}
+
+/// Runs a button of the problem page that covers the tab's WebKit page.
+pub(crate) fn act(tab: TabId, action: ProblemAction, url: &str) {
+    let arrived = TABS.with(|t| t.borrow().get(&tab).is_some_and(|web| web.arrived));
+    match answer(action, url, arrived) {
+        Some(Answer::Load(url)) => load(tab, &url),
+        Some(Answer::Reload) => {
+            command(tab, Command::Reload);
+        }
+        Some(Answer::Uncover) => problems::load_started(tab),
+        Some(Answer::Back) => {
+            command(tab, Command::Back);
+        }
+        None => tracing::warn!(%tab, ?action, "webkit has no such action"),
+    }
+}
+
+/// Notes that the tab's page came, or that its process ended.
+fn set_arrived(tab: TabId, arrived: bool) {
+    TABS.with(|t| {
+        if let Some(web) = t.borrow_mut().get_mut(&tab) {
+            web.arrived = arrived;
+        }
+    });
 }
 
 /// Reads the color the tab's page shows at `point`, for its row. False if it has no
@@ -330,6 +384,7 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
         }
         WebEvent::Committed => {
             crate::launch::page_committed(tab);
+            set_arrived(tab, true);
             problems::load_started(tab);
             pip_page_gone(chrome, tab);
             chrome.tab_painted(tab);
@@ -343,6 +398,7 @@ fn handle(chrome: &BrowserChrome, tab: TabId, event: WebEvent) {
             problems::load_failed(tab, &url, code);
         }
         WebEvent::Crashed => {
+            set_arrived(tab, false);
             pip_page_gone(chrome, tab);
             problems::crashed(tab, CRASHED);
         }
@@ -402,6 +458,19 @@ mod tests {
         let url = Some(Waiting::Url("https://open.spotify.com/".to_owned()));
         assert_eq!(place_to_keep(url, blank), None);
         assert_eq!(place_to_keep(None, || Some("shown")), Some("shown"));
+    }
+
+    #[test]
+    fn every_problem_button_webkit_shows_does_something() {
+        let url = "https://open.spotify.com/";
+        let try_again = |url| answer(ProblemAction::TryAgain, url, false);
+        assert_eq!(try_again(url), Some(Answer::Load(url.to_owned())));
+        assert_eq!(try_again(""), Some(Answer::Reload));
+        // The page before is still there, and history is one page further back.
+        let back = |arrived| answer(ProblemAction::GoBack, url, arrived);
+        assert_eq!(back(true), Some(Answer::Uncover));
+        assert_eq!(back(false), Some(Answer::Back));
+        assert_eq!(answer(ProblemAction::VisitAnyway, url, true), None);
     }
 
     #[test]
