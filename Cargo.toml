@@ -69,7 +69,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "ico
 # `single-thread` would make the engine unshareable across CEF's threads.
 # Reads the gzipped filter lists in tandem-adblock's build.rs.
 flate2 = "1.1"
-adblock = { version = "0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+adblock = { version = "0.14.0", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
 
 # Public suffixes, for passkey relying party IDs.
 psl = "2.1.263"
