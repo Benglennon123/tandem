@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use tandem_core::{LiveCount, TabId};
+use tandem_core::{LiveCount, SessionId, TabId};
 
 use super::{Browser, CloseOutcome};
 
@@ -22,6 +22,16 @@ static LIVE: LiveCount = LiveCount::new();
 #[must_use]
 pub fn live_page_views() -> usize {
     LIVE.get()
+}
+
+/// A page on its way to another window. It takes along the profile it was made in,
+/// so [`Browser::stale_views`] can tell there that it must load again.
+#[derive(Debug)]
+pub struct MovedPage<V> {
+    /// The page's view.
+    pub view: V,
+    /// The profile the page was made in. `None` is Default.
+    pub made_in: Option<SessionId>,
 }
 
 /// One window's page views, by tab.
