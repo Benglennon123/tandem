@@ -11,6 +11,9 @@ use tandem_core::SessionId;
 use super::*;
 use crate::model::tab_menu::TabAction;
 
+/// A page moving between windows, with the profile it was made in.
+pub(crate) type MovedPage = crate::model::pages::MovedPage<Retained<NSView>>;
+
 /// Pages and the profile each was made in. Lives in [`State`].
 pub(super) type ViewProfiles = HashMap<TabId, Option<SessionId>>;
 

@@ -56,7 +56,7 @@ use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSView, NSWindow,
+    NSApplication, NSWindow,
 };
 use tandem_core::{Control, TabId};
 
@@ -67,6 +67,7 @@ pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub(crate) use self::controller::CoverPage;
 pub(crate) use self::controller::IconWatcher;
 pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, TabLabel};
+use self::controller::profiles::MovedPage;
 pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
@@ -794,13 +795,13 @@ impl BrowserChrome {
     }
 
     /// Takes a tab and its page view out of this window.
-    pub(crate) fn detach_tab(&self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
+    pub(crate) fn detach_tab(&self, tab: TabId) -> Option<(Tab, Option<MovedPage>)> {
         self.controller.with_state(|s| s.detach_tab(tab)).flatten()
     }
 
     /// Adds a tab moved in from another window and shows it.
-    pub(crate) fn adopt_tab(&self, tab: Tab, view: Option<Retained<NSView>>) {
-        self.controller.with_state(|s| s.adopt_tab(tab, view));
+    pub(crate) fn adopt_tab(&self, tab: Tab, page: Option<MovedPage>) {
+        self.controller.with_state(|s| s.adopt_tab(tab, page));
     }
 
     /// Drops every page after the window closed.

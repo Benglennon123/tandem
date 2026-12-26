@@ -518,10 +518,10 @@ fn move_tab(shared: &Rc<Shared>, from: WindowId, tab: TabId, at: (f64, f64)) {
         None => return,
     };
     let Some(target) = target else { return };
-    let Some((data, view)) = source.detach_tab(tab) else {
+    let Some((data, page)) = source.detach_tab(tab) else {
         return;
     };
-    target.adopt_tab(data, view);
+    target.adopt_tab(data, page);
     target.show();
     tracing::info!(%tab, "tab moved to another window");
     if source.tab_count() == 0
