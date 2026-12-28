@@ -156,7 +156,7 @@ The pages build their content in script from a fixed seed (`bench/fixtures/_shar
 
 ### Holdout tier
 
-Six tasks kept out of tuning. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. All have the `holdout` tag. Run them with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
+Six tasks written to stay out of tuning. Three still do: `read-orders-join`, `ui-kanban-limit` and `ui-live-dispatch` have the `holdout` tag. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. Tool experiments ran the other three, `flow-settings-save`, `read-docs-versions` and `work-admin-session`, so they lost the tag before the first release run. Never run a tagged task to choose a change. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. Run the tagged ones with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
 
 | ID | What it takes | Size |
 |---|---|---|

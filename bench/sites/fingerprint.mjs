@@ -51,9 +51,9 @@ const NPX_ENV = { npm_config_prefer_offline: 'true' };
 const QUIET_FIRST_READ = { probe: 5500, sannysoft: 8000, creepjs: 8000 };
 
 // The pinned versions agentbench runs. Keep in step with harness.rs.
-const PLAYWRIGHT_MCP = '@playwright/mcp@0.0.86';
-const CHROME_DEVTOOLS_MCP = 'chrome-devtools-mcp@1.14.0';
-const BROWSER_USE = 'browser-use[cli]==1.0.9';
+const PLAYWRIGHT_MCP = '@playwright/mcp@0.0.88';
+const CHROME_DEVTOOLS_MCP = 'chrome-devtools-mcp@1.17.0';
+const BROWSER_USE = 'browser-use[cli]==1.0.12';
 const BROWSER_USE_LAUNCH = "import sys; from browser_use.cli import _run_mcp_stdio_server as run; run('browser_use.mcp.cli_mcp', own_browser=True, headless=True, user_data_dir=sys.argv[1])";
 const CHROME_APP = '/Applications/Google Chrome.app';
 

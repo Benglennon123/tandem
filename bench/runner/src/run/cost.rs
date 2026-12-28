@@ -28,6 +28,14 @@ const PRICES: &[(&str, Price)] = &[
         },
     ),
     (
+        "claude-sonnet-5-6",
+        Price {
+            input: 2.0,
+            output: 10.0,
+            cache_read: 0.10,
+        },
+    ),
+    (
         "claude-sonnet-5-5",
         Price {
             input: 2.0,

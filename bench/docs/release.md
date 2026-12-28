@@ -24,7 +24,7 @@ just bench-release --from target/agentbench/<time>.json     # report again, no m
 
 ## The design
 
-- **Tasks.** The 22 harder tasks, the 6 hard tier tasks and the 6 holdout tasks, 34 in all. See [methodology](methodology.md). They run offline on the fixture server, and the server's record decides a pass, not the page.
+- **Tasks.** The 22 harder tasks, the 6 hard tier tasks and the 6 written as holdout tasks, 34 in all. See [methodology](methodology.md). They run offline on the fixture server, and the server's record decides a pass, not the page.
 - **Harnesses.** tandem, browser-use, Playwright MCP and Chrome DevTools MCP, pinned to exact versions in `bench/runner/src/run/harness.rs`. Same model, prompt, step limit and fresh profile for each.
 - **Repeats.** 3 runs per task and harness. The model answers differently each time, so one run per task cannot separate a real gap from noise.
 - **Order.** Each repeat is a block with every task on every harness once, shuffled from the seed. Drift over the hours, such as a slow hour, a driver update or a warmer prompt cache, spreads evenly over the harnesses instead of landing on whichever ran last. A run stopped part way still has balanced blocks.
@@ -39,7 +39,7 @@ The question: does tandem cost less per task than each other tool, at a pass rat
 - **Pass rate.** tandem's pass rate less the other's, with the same bootstrap. It counts as no worse when the interval's low end is above minus 5 points.
 - **Verdict.** "Cheaper" when the cost interval lies wholly below 1 and the pass rate is no worse. "Costlier" when it lies wholly above 1. Otherwise "not shown".
 - **Missing cost.** A run with no cost recorded is left out of cost, counted in the report, and its task dropped from that comparison if no run on one side has a cost. It still counts for pass rate.
-- **Holdout.** tandem was never tuned on the 6 holdout tasks. The report gives their cost ratio at 95%, for reading only, since 6 tasks are too few for a claim. A real saving should show there too. If it does not, say so beside any claim.
+- **Holdout.** tandem was never tuned on the 3 holdout tasks. There were 6 until protocol version 2. Tool experiments had run the other 3, so they no longer count. The report gives the cost ratio at 95%, for reading only, since 3 tasks are too few for a claim. A real saving should show there too. If it does not, say so beside any claim.
 - **Noise.** Per harness, how much one task's cost varies from run to run. If it is large, the next protocol version needs more runs.
 
 ## What a claim says

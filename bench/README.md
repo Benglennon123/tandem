@@ -22,7 +22,7 @@ The agent loop is Claude Code, run headless with only the tool under test reacha
 | Local | One capability per task, on small fixture sites on `127.0.0.1` | That a tool can do the basics. Most tools pass most of these |
 | Harder | Patterns from public benchmarks: filters, comboboxes, wizards, virtual lists | Where agents and engines struggle most |
 | Hard (`hard` tag) | Pages too big to read whole, and long jobs over many steps | Which tool copes better when every tool can pass |
-| Holdout (`holdout` tag) | Six tasks no tool is ever tuned on | Whether a gain carries over |
+| Holdout (`holdout` tag) | Three tasks no tool is ever tuned on | Whether a gain carries over |
 | Human (`human` tag) | Working beside a scripted human | tandem only today. Other tools skip them |
 | Online | Fixed subsets of WebVoyager, Online-Mind2Web and WebArena-Verified | Whether local wins hold on real sites |
 
