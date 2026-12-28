@@ -2,7 +2,7 @@
 
 The benchmark behind every public claim about tandem's cost. It is set up so a claim holds when someone else runs it, and so we cannot tune the method to the result.
 
-Not run yet. It must be run, and its report kept, before any release or post claims a cost number. Until then the numbers in `bench/results/` are one run per task and are not claims.
+First run on 28 December 2026: [the report](../baselines/release/20261228T134405Z.md) and [the write-up](../results/README.md). Claims come only from a release run. The November baseline is one run per task and makes none.
 
 Run it before each release that claims a number. Only the human runs it: about 408 Sonnet runs, a few hours, with a tandem window showing for a few seconds per tandem run.
 
@@ -54,13 +54,10 @@ Quote it as written, with the interval and the model, and link the report. Do no
 
 - **Other models.** A claim holds for the model it ran on. Another model needs its own run.
 - **Other kinds of work.** The tasks are ours. The holdout tier and the online subsets in [methodology](methodology.md) are the checks that a gain carries over.
+- **A cold cache.** Runs follow each other, so tool definitions are cached from run to run. Where a tool puts its instructions decides how much of them is. Read a claim beside `bench/results/equal_cache.py`, which prices every tool alike.
 - **Ability.** Most tools pass nearly every task here, so this measures cost at the same pass rate, not which tool copes with more.
 - **Wall time.** tandem runs as a real app with a window. The others run headless. Time is in the raw results but makes no claim.
 - **Memory.** See `just mem-bench` in [performance](../../docs/performance.md).
-
-## Pilot
-
-The single-run baseline `20261130T213001Z`, read with this analysis as if it had one run per task, gave ratios of 0.83 against browser-use (98.3% interval 0.75 to 0.92), 0.77 against Playwright MCP (0.71 to 0.84) and 0.69 against Chrome DevTools MCP (0.60 to 0.78). On the holdout tasks, the ratio against browser-use was 0.92 with a 95% interval of 0.85 to 1.01, so no saving shown there. These are a guide for planning, not claims: one run per task breaks the protocol.
 
 ## Run it on your own Mac
 

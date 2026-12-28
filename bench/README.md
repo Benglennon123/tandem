@@ -2,7 +2,9 @@
 
 A benchmark for the tools a browser agent uses. tandem is one entry. Playwright MCP, Chrome DevTools MCP and browser-use are the others.
 
-Status: not yet published. It lives in the tandem repo and is run by the tandem team. The tasks, checks and kept results are here so they can be read and rerun, but the format may still change.
+Status: first results published on 28 December 2026. On Sonnet 5.6, tandem cost 37% less per task than Playwright MCP and 45% less than Chrome DevTools MCP, at a pass rate no worse. Against browser-use it cost 29% less as run, and 16% less with prompt caching evened out. See [what makes a browser agent cheaper](results/README.md).
+
+The benchmark lives in the tandem repo and is run by the tandem team. The tasks, checks and kept results are here so they can be read and rerun. The format may still change.
 
 ## What it measures
 
@@ -76,6 +78,7 @@ tandem-only today:
 - `baselines/web/`: `just web-bench` results, the browserbench.org speed benchmarks in tandem and Chrome. See the Web benchmarks section of [performance](../docs/performance.md).
 - `scripts/`: the online task importer and the WebArena-Verified Docker setup.
 - `release/protocol.toml`: the release benchmark's protocol, fixed before each run.
+- `baselines/release/`: every release run, with its report.
 - `docs/release.md`: how the release benchmark makes claims that hold.
 - `experiments/`: ideas tried and not shipped, with what to change before trying again.
 - `docs/methodology.md`: the full method. Tasks, checks, metrics, harnesses and how to keep a result.
