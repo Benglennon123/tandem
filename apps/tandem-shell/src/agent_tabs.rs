@@ -145,6 +145,10 @@ impl Page for ChromeAgentPage {
         self.page.evaluate(script).await
     }
 
+    async fn read(&mut self, script: Evaluate) -> Result<Option<serde_json::Value>, EngineError> {
+        self.page.read(script).await
+    }
+
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {
         self.page.clear_secrets().await
     }

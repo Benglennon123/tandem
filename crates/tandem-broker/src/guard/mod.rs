@@ -7,12 +7,14 @@
 //!   held action itself, so the agent cannot swap in another. "Allow on this site"
 //!   lets the agent's commits on that site through until it disconnects, but never a
 //!   payment.
-//! - **Page JavaScript.** `evaluate` asks once per site: once, always, or never.
-//!   Always and never are kept in the profile's site permissions.
+//! - **Page JavaScript.** A script that only reads runs without asking, see
+//!   [`reading`]. Any other asks once per site: once, always, or never. Always and
+//!   never are kept in the profile's site permissions.
 //!
 //! Either way, the next action result, and the tab list, say what the human chose.
 
 pub(crate) mod commit;
+pub(crate) mod reading;
 pub(crate) mod wait;
 
 use std::collections::HashSet;
@@ -164,11 +166,6 @@ impl Broker {
         }
     }
 
-    /// Checks that the human lets agents run JavaScript on the tab's site, and asks
-    /// the first time.
-    ///
-    /// # Errors
-    /// [`BrokerError::ScriptsRefused`], or [`BrokerError::NeedsApproval`] when it asks.
     /// The site's name when the human chose "Don't allow" for scripts on the tab's
     /// site, whether approvals are on or not.
     pub(crate) fn scripts_denied(&self, tab: TabId) -> Option<String> {
@@ -178,6 +175,21 @@ impl Broker {
         denied.then(|| host(url.as_ref()))
     }
 
+    /// Whether the human has yet to say if agents may run JavaScript on the tab's site,
+    /// so a script that only reads is worth trying before asking.
+    pub(crate) fn scripts_undecided(&self, tab: TabId) -> bool {
+        self.approvals
+            && self
+                .sites
+                .get(&self.tab_origin(tab), SitePermission::AgentScripts)
+                .is_none()
+    }
+
+    /// Checks that the human lets agents run JavaScript on the tab's site, and asks
+    /// the first time.
+    ///
+    /// # Errors
+    /// [`BrokerError::ScriptsRefused`], or [`BrokerError::NeedsApproval`] when it asks.
     pub(crate) fn check_script(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         if !self.approvals {
             return Ok(());

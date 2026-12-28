@@ -20,6 +20,35 @@ pub(crate) fn params(script: &Evaluate) -> Value {
     })
 }
 
+/// The `Runtime.evaluate` parameters for `script` run only as far as it reads. V8 stops
+/// it, past any `catch`, at the first thing that could have a side effect. A block
+/// keeps its `const`s from staying in the page, where a second run would trip on them.
+///
+/// No promise is awaited: V8 counts awaiting as a side effect, and would refuse every
+/// script.
+pub(crate) fn read_params(script: &Evaluate) -> Value {
+    json!({
+        "expression": format!("{{{}\n}}", script.expression()),
+        "returnByValue": true,
+        "throwOnSideEffect": true,
+        "timeout": TIMEOUT_MS,
+    })
+}
+
+/// What V8 throws when a script run with [`read_params`] did more than read.
+const SIDE_EFFECT: &str = "EvalError: Possible side-effect in debug-evaluate";
+
+/// The answer of a script run with [`read_params`], or `None` when it did more than
+/// read. An empty object may be a promise, which looks the same by value, so it counts
+/// as more.
+pub(crate) fn read_answer(reply: &Value) -> Result<Option<Value>, EngineError> {
+    match reply::returned(reply) {
+        Err(e) if e.starts_with(SIDE_EFFECT) => Ok(None),
+        Ok(Value::Object(o)) if o.is_empty() => Ok(None),
+        _ => answer(reply).map(Some),
+    }
+}
+
 /// The answer in a `Runtime.evaluate` reply, or the page's error in one line.
 pub(crate) fn answer(reply: &Value) -> Result<Value, EngineError> {
     reply::returned(reply).map_err(|e| EngineError::Script(format!("the page threw: {e}")))
@@ -47,10 +76,25 @@ mod run {
         /// Runs `script` in the page. Fails at once if a dialog is open, and with the
         /// dialog's line if the script opens one.
         pub(crate) async fn run_script(&mut self, script: Evaluate) -> Result<Value, EngineError> {
+            let reply = self.evaluate_with(super::params(&script)).await?;
+            super::answer(&reply)
+        }
+
+        /// Runs `script` only as far as it reads. `None` when it tried to do more.
+        pub(crate) async fn read_script(
+            &mut self,
+            script: &Evaluate,
+        ) -> Result<Option<Value>, EngineError> {
+            let reply = self.evaluate_with(super::read_params(script)).await?;
+            super::read_answer(&reply)
+        }
+
+        /// The reply to `Runtime.evaluate` with `params`, within the script's timeout.
+        async fn evaluate_with(&mut self, params: Value) -> Result<Value, EngineError> {
             self.blocked().await?;
             let devtools = self.devtools().await?;
             let events = devtools.events()?;
-            let call = devtools.call("Runtime.evaluate", super::params(&script));
+            let call = devtools.call("Runtime.evaluate", params);
             let limit = Duration::from_millis(u64::from(TIMEOUT_MS));
             let started = Instant::now();
             let timed = async {
@@ -66,7 +110,7 @@ mod run {
                 }
             };
             match Self::unless_dialog(self.browser.clone(), events, timed).await {
-                Ok(Some(reply)) => super::answer(&reply),
+                Ok(Some(reply)) => Ok(reply),
                 Ok(None) => {
                     self.blocked().await?;
                     Err(EngineError::Refused("a dialog opened".to_owned()))
@@ -98,6 +142,33 @@ mod tests {
         assert_eq!(p["expression"], "((n) => n * 2)(...[4])");
         assert_eq!(p["returnByValue"], true);
         assert_eq!(p["awaitPromise"], true);
+    }
+
+    #[test]
+    fn a_read_stops_at_side_effects_and_leaves_nothing() {
+        let script = Script::Expression("const t = document.title; t // it".to_owned());
+        let p = read_params(&Evaluate::new(script, vec![]).unwrap());
+        assert_eq!(p["expression"], "{const t = document.title; t // it\n}");
+        assert_eq!(p["throwOnSideEffect"], true);
+        assert!(
+            p.get("awaitPromise").is_none(),
+            "it would refuse every read"
+        );
+    }
+
+    #[test]
+    fn a_read_that_did_more_has_no_answer() {
+        let threw = |description: &str| {
+            json!({ "result": {}, "exceptionDetails": { "text": "Uncaught",
+                "exception": { "description": description } } })
+        };
+        let title = json!({ "result": { "type": "string", "value": "Hi" } });
+        assert_eq!(read_answer(&title).unwrap(), Some(json!("Hi")));
+        let refused = threw("EvalError: Possible side-effect in debug-evaluate\n    at <a>:1:1");
+        assert_eq!(read_answer(&refused).unwrap(), None);
+        let promise = json!({ "result": { "type": "object", "value": {} } });
+        assert_eq!(read_answer(&promise).unwrap(), None);
+        assert!(read_answer(&threw("TypeError: x is null")).is_err());
     }
 
     #[test]

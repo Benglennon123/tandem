@@ -229,6 +229,14 @@ pub trait Page: Send + Sync {
     /// Runs agent JavaScript in the page and returns its answer as JSON.
     async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError>;
 
+    /// Runs agent JavaScript only as far as it reads. `None` when the script tried to
+    /// change the page, start a request or go on after the call, or when the engine
+    /// cannot tell. Nothing it did is left behind then, so it can run again with
+    /// [`Page::evaluate`].
+    async fn read(&mut self, _script: Evaluate) -> Result<Option<Value>, EngineError> {
+        Ok(None)
+    }
+
     /// Empties every password field in the page, in every frame, as the page sees a
     /// human clear it. The broker calls it before an agent's first call each time an
     /// agent gains control, so a password the human or their password manager filled
