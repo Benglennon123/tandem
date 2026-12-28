@@ -1,5 +1,5 @@
 id = "work-admin-session"
-tags = ["work", "holdout", "auth", "session", "bulk"]
+tags = ["work", "auth", "session", "bulk"]
 start = "/hold/admin/"
 goal = """Sign in to the Corvid admin console as ops-admin, with the password heron-7-lantern. Suspend every contractor who has not signed in since 1 June 2026, meaning their last sign-in is before that date. Leave every other account as it is."""
 max_steps = 60

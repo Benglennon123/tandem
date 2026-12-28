@@ -267,14 +267,11 @@ impl Attempt<'_> {
             .runs
             .with(run_id, |r| r.set("task", json!(task.id)));
         let dir = analyse::run_dir(self.work, out);
-        let workdir = dir.join("cwd");
         let scratch = dir.join("scratch");
-        for d in [&workdir, &scratch] {
-            std::fs::create_dir_all(d).map_err(|source| AgentbenchError::Io {
-                path: d.clone(),
-                source,
-            })?;
-        }
+        std::fs::create_dir_all(&scratch).map_err(|source| AgentbenchError::Io {
+            path: scratch.clone(),
+            source,
+        })?;
 
         let app = if harness.needs_app() {
             // uploadFile reads only from allowed folders. The fixtures' files are one.
@@ -314,7 +311,6 @@ impl Attempt<'_> {
             mcp_config: &mcp_config,
             allowed_tools: harness.allowed_tools(),
             max_turns: task.max_steps + 1,
-            workdir: &workdir,
             stream_log: Some(&stream_log),
         };
         let transcript = self.suite.driver.run(&job, |_tool| {}).await;
@@ -338,6 +334,10 @@ impl Attempt<'_> {
         }
         let transcript = transcript?;
         out.stop = transcript.stop.clone();
+        if let Some(stop @ ("stalled" | "timeout")) = out.stop.as_deref() {
+            // Whatever the page holds by then, the agent never finished.
+            out.failures.push(format!("the run ended as {stop}"));
+        }
         let log = std::fs::read_to_string(dir.join(analyse::APP_LOG)).ok();
         analyse::measure(out, &transcript, log.as_deref(), self.base_context);
 

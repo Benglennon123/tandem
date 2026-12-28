@@ -124,9 +124,8 @@ pub async fn judge(
 ) -> Verdict {
     let stream = std::fs::read_to_string(dir.join(super::analyse::STREAM)).unwrap_or_default();
     let judge_dir = dir.join("judge");
-    let workdir = judge_dir.join("cwd");
     let config = judge_dir.join("mcp.json");
-    let ready = std::fs::create_dir_all(&workdir)
+    let ready = std::fs::create_dir_all(&judge_dir)
         .and_then(|()| std::fs::write(&config, r#"{"mcpServers":{}}"#));
     if let Err(err) = ready {
         return no_verdict(format!("cannot set up the judge: {err}"));
@@ -138,7 +137,6 @@ pub async fn judge(
         mcp_config: &config,
         allowed_tools: String::new(),
         max_turns: 1,
-        workdir: &workdir,
         stream_log: Some(&log),
     };
     let driver = Driver {

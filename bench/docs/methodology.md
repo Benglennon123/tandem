@@ -156,7 +156,7 @@ The pages build their content in script from a fixed seed (`bench/fixtures/_shar
 
 ### Holdout tier
 
-Six tasks kept out of tuning. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. All have the `holdout` tag. Run them with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
+Six tasks written to stay out of tuning. Three still do: `read-orders-join`, `ui-kanban-limit` and `ui-live-dispatch` have the `holdout` tag. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. Tool experiments ran the other three, `flow-settings-save`, `read-docs-versions` and `work-admin-session`, so they lost the tag before the first release run. Never run a tagged task to choose a change. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. Run the tagged ones with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
 
 | ID | What it takes | Size |
 |---|---|---|
@@ -377,7 +377,8 @@ The runner does not hold its own agent loop. It drives Claude Code headless (`cl
 - Claude Sonnet 5.5 runs by default, on the human's Claude Code subscription. No API key in the runner. Opus 5.5 used the subscription up too fast for routine runs, so pass `--model claude-opus-5-5` only for a baseline you mean to record.
 - Compare runs only on the same model. An Opus baseline is not a before for a Sonnet run.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
-- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
+- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs with `--strict-mcp-config`, so only the harness under test can reach a page.
+- It starts in an empty folder outside the repo, with Claude Code's project memory off (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`). Until 28 December 2026 it started inside the repo, where Claude Code adds the maintainer's notes on tandem to every agent's context, whichever tool it has. `base_context` in the results shows it: about 7,500 tokens on that day with the notes, about 700 without. The kept runs from before then are likely to carry some of it.
 - Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `bench/runner/src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
 - A run that prints nothing for 2 minutes counts as `stalled`, and one past 10 minutes as `timeout`. Both fail.
 - The model, driver version and harness version go in the results.
@@ -436,6 +437,7 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 | Baseline | Model | Build | Harnesses | Tasks | Runs per task |
 |---|---|---|---|---|---|
 | [20261130T213001Z](../baselines/20261130T213001Z.md) | Sonnet 5.5 | `d3bf05b` | all four | the 22 harder tasks, the hard tier and the holdout tier, 34 in all | 1 |
+| [release/20261228T134405Z](../baselines/release/20261228T134405Z.md) | Sonnet 5.6 | `98d792f9` | all four | the same 34 | 3, by the [release protocol](release.md) |
 
 `20261130T213001Z` is the first baseline of tandem with code mode as the only way in. Baselines from before code mode were removed. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
 
