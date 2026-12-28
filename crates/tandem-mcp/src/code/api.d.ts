@@ -55,8 +55,8 @@ addSiteRule(text: string): void;
 removeSiteRule(text: string): void;
 handBack(): void;
 closeTab(): void;
-/** The human's free tabs. takeTab drives one until they click it. */
-listHumanTabs(): { id: TabId; url: string; title: string; active: boolean }[];
+/** The human's free tabs. takeTab drives one until they click. */
+listHumanTabs(): { id: TabId; url: string; title: string; active: boolean; left?: true }[];
 takeTab(tab: TabId): void;
 releaseTab(tab: TabId): void;
 /** A download's text, up to 64 KB. */

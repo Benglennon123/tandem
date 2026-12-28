@@ -360,7 +360,7 @@ pub async fn dispatch(
             broker.close_tab(agent, tab()?).map_err(err)?;
             Ok(Value::Null)
         }
-        "listHumanTabs" => Ok(json!(broker.human_tabs().await)),
+        "listHumanTabs" => Ok(json!(broker.human_tabs(agent).await)),
         "takeTab" => {
             broker.take_tab(agent, tab()?).await.map_err(err)?;
             Ok(Value::Null)

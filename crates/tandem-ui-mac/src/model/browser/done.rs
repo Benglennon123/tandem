@@ -3,6 +3,9 @@
 //! The tab stays open where it was, in the agent group, and is the human's now. It
 //! keeps its trail and replay, so the human can look through what happened. It shows
 //! "done", with no dot, no outline and nothing to hand back.
+//!
+//! Until the human uses it, an agent that reconnects may take it up again, as
+//! `taken.rs` says. Once they click, type or go somewhere in it, none may.
 
 use tandem_core::{Control, TabId};
 
@@ -21,11 +24,21 @@ impl Browser {
             return false;
         };
         agent.done = true;
+        agent.yours = matches!(agent.control, Control::Human | Control::Kept);
         // Not "you took over": the human did nothing. The trail says it once.
         agent.control = Control::Human;
         agent.trail.push(Entry::Done);
         tracing::debug!(%tab, "agent done with its tab");
         true
+    }
+
+    /// The human used `tab`. If an agent left it, it is theirs for good.
+    pub(crate) fn used_by_human(&mut self, tab: TabId) {
+        if let Ok(t) = self.tab_mut(tab)
+            && let Some(agent) = t.agent.as_mut().filter(|a| a.done)
+        {
+            agent.yours = true;
+        }
     }
 }
 
@@ -95,6 +108,70 @@ mod tests {
         let agent = b.tab(tab).and_then(|t| t.agent.as_ref()).unwrap();
         assert_eq!(agent.control, Control::Human);
         assert_eq!(status_line(agent), "claude · done");
+    }
+
+    #[test]
+    fn a_left_tab_is_offered_and_taken_up_again_in_place() {
+        let (mut b, tab) = agent_tab();
+        assert!(b.human_tabs().is_empty());
+        b.agent_done(tab);
+        let offered = b.human_tabs();
+        assert_eq!(offered.len(), 1);
+        assert!(offered[0].left);
+
+        b.take_for_agent(tab, "claude").unwrap();
+        assert!(b.human_tabs().is_empty());
+        let t = b.tab(tab).unwrap();
+        assert!(t.in_agent_group());
+        let agent = t.agent.as_ref().unwrap();
+        assert!(!agent.done);
+        assert_eq!(agent.control, Control::Agent);
+        assert_eq!(
+            lines(&b, tab),
+            [
+                "claude opened this tab",
+                "claude is done",
+                "claude took this tab from you"
+            ]
+        );
+        // The human's click takes it over, and it can be left again.
+        assert_eq!(
+            b.human_input(tab, PageInput::MouseDown),
+            Some(Control::Human)
+        );
+        assert!(b.agent_done(tab));
+    }
+
+    #[test]
+    fn a_left_tab_the_human_used_is_never_offered_or_taken() {
+        let uses: [fn(&mut Browser, TabId); 5] = [
+            |b, tab| {
+                b.human_input(tab, PageInput::MouseDown);
+                b.agent_done(tab);
+            },
+            |b, tab| {
+                b.set_control(tab, Control::Kept).unwrap();
+                b.agent_done(tab);
+            },
+            |b, tab| {
+                b.agent_done(tab);
+                b.human_input(tab, PageInput::MouseDown);
+            },
+            |b, tab| {
+                b.agent_done(tab);
+                b.human_input(tab, PageInput::KeyDown { command: false });
+            },
+            |b, tab| {
+                b.agent_done(tab);
+                b.navigate(tab, "https://mine.test/").unwrap();
+            },
+        ];
+        for (i, used) in uses.into_iter().enumerate() {
+            let (mut b, tab) = agent_tab();
+            used(&mut b, tab);
+            assert!(b.human_tabs().is_empty(), "case {i}");
+            assert!(b.take_for_agent(tab, "claude").is_err(), "case {i}");
+        }
     }
 
     #[test]

@@ -181,7 +181,7 @@ impl Broker {
             notify(&state, agent, AgentEvent::Stopped);
         }
         tracing::info!(%agent, "human stopped the agent");
-        self.let_go_of_all(agent);
+        self.let_go_of_all(agent, None);
     }
 
     /// Tells the hook `agent` disconnected. It forgets the agent's halt, as the id is

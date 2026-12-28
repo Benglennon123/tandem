@@ -3,8 +3,11 @@
 //! A taken tab keeps its place in the sidebar and in the saved session. While the
 //! agent holds it, it shows the agent like any agent tab, and the human's click takes
 //! it over. Letting go removes the agent and leaves the tab open, never closed.
+//!
+//! A tab an agent opened and left can be taken too, until the human uses it. It stays
+//! in the agent group with its trail, and is done again when the agent lets go.
 
-use tandem_core::{HumanTab, TabId};
+use tandem_core::{Control, HumanTab, TabId};
 
 use super::{AgentTab, Browser};
 use crate::UiMacError;
@@ -18,12 +21,13 @@ impl Browser {
         let active = self.active_tab().map(|t| t.id);
         let mut tabs: Vec<HumanTab> = self
             .tabs()
-            .filter(|t| t.agent.is_none())
+            .filter(|t| t.agent.as_ref().is_none_or(AgentTab::left))
             .map(|t| HumanTab {
                 id: t.id,
                 url: t.url.clone(),
                 title: t.title.clone(),
                 active: Some(t.id) == active,
+                left: t.agent.is_some(),
             })
             .collect();
         tabs.sort_by_key(|t| (!t.active, t.id));
@@ -36,6 +40,14 @@ impl Browser {
     /// [`UiMacError::UnknownTab`], or [`UiMacError::AgentHasTab`] if an agent holds it.
     pub fn take_for_agent(&mut self, tab: TabId, agent: &str) -> Result<(), UiMacError> {
         let t = self.tab_mut(tab)?;
+        if let Some(left) = t.agent.as_mut().filter(|a| a.left()) {
+            agent.clone_into(&mut left.name);
+            left.done = false;
+            left.control = Control::Agent;
+            left.trail.push(Entry::Took);
+            tracing::debug!(%tab, "agent took up a tab an agent left");
+            return Ok(());
+        }
         if t.agent.is_some() {
             return Err(UiMacError::AgentHasTab(tab));
         }
@@ -65,7 +77,6 @@ impl Browser {
 mod tests {
     use super::*;
     use crate::model::{PageInput, SavedSession, Section};
-    use tandem_core::Control;
 
     fn browser() -> (Browser, TabId, TabId) {
         let mut b = Browser::new("Personal");

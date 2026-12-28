@@ -107,8 +107,17 @@ impl Recorder {
                 url: "https://human.test/".to_owned(),
                 title: "Human".to_owned(),
                 active: false,
+                left: false,
             })
             .collect();
+    }
+
+    /// One of the human's tabs is one an agent opened and left.
+    pub(crate) fn set_left(&self, tab: tandem_core::TabId) {
+        let mut human = self.human.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(t) = human.iter_mut().find(|t| t.id == tab) {
+            t.left = true;
+        }
     }
 
     /// One of the human's tabs is at `url`.

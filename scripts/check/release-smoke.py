@@ -281,12 +281,16 @@ def main():
         else:
             real_sites(s)
 
-        @item("20e", "a finished agent's tabs go to the human, and a new session can close its own")
+        @item("20e", "a finished agent's tabs go to the human, and a new session can take one up and close its own")
         def agent_done():
             s.close()
             log_has(log, "its tabs went to the human", 5)
             s2 = Session(app, sock)
             try:
+                back = s2.run('return tandem.listHumanTabs().filter(t => t.left).map(t => t.id)')
+                taken = s2.run(f'tandem.takeTab("{tab["a"]}"); return tandem.listTabs().map(t => t.id)'
+                               ) if tab["a"] in back else []
+                s2.run(f'tandem.releaseTab("{tab["a"]}")') if taken else None
                 closed = s2.run(f'const t = tandem.openTab(); tandem.navigate(t, "{base}/page?close");'
                                 ' tandem.closeTab(t); return tandem.listTabs().length')
             finally:
@@ -294,13 +298,13 @@ def main():
             text = Path(log).read_text(errors="replace")
             gone = re.search(r"its tabs went to the human .*tabs=(\d+)", text)
             moved = int(gone[1]) if gone else 0
-            # The finished tab stays in the agent group, shown as done, so it is not
-            # among the human's free tabs. It must not have closed.
+            # The finished tab stays in the agent group, shown as done. It must not
+            # have closed.
             after = text[gone.end():] if gone else ""
             still_open = not any("tab closed" in line and f"tab={tab['a']}" in line
                                  for line in after.splitlines())
-            ok = moved >= 1 and still_open and closed == 0
-            return ok, f"{moved} tabs went to the human, first tab open {still_open}, new session's tabs left {closed}"
+            ok = moved >= 1 and still_open and taken == [tab["a"]] and closed == 0
+            return ok, f"{moved} tabs went to the human, first tab open {still_open}, taken up again {bool(taken)}, new session's tabs left {closed}"
         agent_done()
         s = None
 

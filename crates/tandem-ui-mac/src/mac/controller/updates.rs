@@ -213,9 +213,10 @@ impl State {
         true
     }
 
-    /// The agent let go of a tab it took. It is the human's again, still open.
+    /// The agent let go of a tab it took. It is the human's again, still open. One an
+    /// agent had opened is done again.
     pub(crate) fn give_back(&mut self, tab: TabId) {
-        if self.browser.give_back(tab) {
+        if self.browser.give_back(tab) || self.browser.agent_done(tab) {
             self.render(FADE_DURATION);
         }
     }
