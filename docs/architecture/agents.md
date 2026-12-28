@@ -74,7 +74,9 @@ sequenceDiagram
 
 `tandem.evaluate(tab, fn, ...args)` runs a function, or a string expression, in the tab's main frame, through `Runtime.evaluate` in the page's own world (`agent/evaluate.rs` in the engine). It returns JSON, at most 256 KB, within 10 s. It fails while a dialog is open. Recipes cannot use it: a replay refuses it, and a run that used it cannot be saved.
 
-The human allows it per site the first time: once, always or never, with always and never kept in `permissions.json`. See [approvals](#approvals). Still to do: refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them, and keep the script's source in the action log, which now records only `evaluate`.
+A script that only reads runs without asking. The broker first runs it with V8's `throwOnSideEffect` (`Page::read`), which stops it, past any `catch`, before it can change the page, send a request or await. It still asks when a password field is filled, or when the script names cookies or site storage (`tandem-broker/src/guard/reading.rs`). The storage check goes by the script's text, so it is not a wall. V8 is strict: `new URL`, `Object.assign`, `cloneNode` and every `await` count as more than a read.
+
+For any other script, the human allows it per site the first time: once, always or never, with always and never kept in `permissions.json`. Never stops reads too. See [approvals](#approvals). Still to do: refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them, and keep the script's source in the action log, which now records only `evaluate`.
 
 ### Console and requests
 
@@ -82,7 +84,7 @@ The human allows it per site the first time: once, always or never, with always 
 
 ### Approvals
 
-An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the chrome asks in the agent panel's steps, or in a card over the page while the panel is folded (`tandem-ui-mac/src/mac/controller/approval/`). Allowed, the broker runs the held action itself. `evaluate` asks once per site the same way. `TANDEM_APPROVALS=0` turns it off for test runs.
+An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the chrome asks in the agent panel's steps, or in a card over the page while the panel is folded (`tandem-ui-mac/src/mac/controller/approval/`). Allowed, the broker runs the held action itself. An `evaluate` that does more than read asks once per site the same way. `TANDEM_APPROVALS=0` turns it off for test runs.
 
 The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 

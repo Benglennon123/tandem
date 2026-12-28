@@ -26,6 +26,9 @@ pub(crate) enum Reads {
     /// It runs the agent's own code in the page, which could read a field's value and
     /// may go on running after the call.
     Values,
+    /// It runs the agent's own code where it can read a field's value but change
+    /// nothing, and is gone after the call.
+    ValuesOnly,
     /// It acts, or reads the page the way a person would see it.
     Shown,
     /// It leaves the page or answers its dialog.
@@ -115,13 +118,13 @@ impl Broker {
                 }
             }
         }
-        if reads == Reads::Values {
-            if let Some(tab) = in_reach {
-                return Err(BrokerError::Paused { tab });
-            }
-            if entry.scrub == 0 {
-                entry.scripted = true;
-            }
+        if matches!(reads, Reads::Values | Reads::ValuesOnly)
+            && let Some(tab) = in_reach
+        {
+            return Err(BrokerError::Paused { tab });
+        }
+        if reads == Reads::Values && entry.scrub == 0 {
+            entry.scripted = true;
         }
         Ok(entry.scrub)
     }

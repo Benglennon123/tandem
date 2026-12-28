@@ -31,12 +31,18 @@ pub(crate) struct Recorder {
     human: Arc<Mutex<Vec<HumanTab>>>,
     snapshot: Arc<Mutex<Snapshot>>,
     fail_clears: Arc<AtomicBool>,
+    passwords: Arc<AtomicBool>,
 }
 
 impl Recorder {
     /// Whether every page fails to clear its password fields from now on.
     pub(crate) fn fail_clears(&self, fail: bool) {
         self.fail_clears.store(fail, Ordering::Relaxed);
+    }
+
+    /// Whether every page has a filled password field from now on.
+    pub(crate) fn passwords(&self, filled: bool) {
+        self.passwords.store(filled, Ordering::Relaxed);
     }
 
     /// Pages report [`Attention::Needed`] with this reason as soon as they open.
@@ -128,6 +134,7 @@ impl Recorder {
             taken,
             snapshot: Arc::clone(&self.snapshot),
             fail_clears: Arc::clone(&self.fail_clears),
+            passwords: Arc::clone(&self.passwords),
         })
     }
 }
@@ -182,6 +189,7 @@ struct RecordedPage {
     taken: bool,
     snapshot: Arc<Mutex<Snapshot>>,
     fail_clears: Arc<AtomicBool>,
+    passwords: Arc<AtomicBool>,
 }
 
 /// Dropping a page writes `release` for a taken tab and `drop` for one the agent
@@ -243,6 +251,18 @@ impl Page for RecordedPage {
         let expression = script.expression();
         push(&self.calls, format!("evaluate {expression}"));
         Ok(Value::String(expression))
+    }
+
+    /// Only a script that starts with `read` or `[` reads.
+    async fn read(&mut self, script: Evaluate) -> Result<Option<Value>, EngineError> {
+        let expression = script.expression();
+        push(&self.calls, format!("read {expression}"));
+        if expression.starts_with('[') {
+            return Ok(Some(Value::Bool(!self.passwords.load(Ordering::Relaxed))));
+        }
+        Ok(expression
+            .starts_with("read")
+            .then_some(Value::String(expression)))
     }
 
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {
