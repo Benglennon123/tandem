@@ -25,6 +25,8 @@ use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{MainThreadMarker, msg_send};
 use objc2_foundation::{NSBundle, NSString};
 
+use crate::model::update;
+
 /// The Info.plist keys Sparkle needs before it can run.
 const REQUIRED_KEYS: [&str; 2] = ["SUFeedURL", "SUPublicEDKey"];
 
@@ -60,8 +62,14 @@ pub fn updates_available() -> bool {
     UPDATER.with(|u| u.borrow().is_some())
 }
 
-/// Checks for a new version now, with Sparkle's window showing the result.
+/// Checks for a new version now, with Sparkle's window showing the result. Once an
+/// update is staged it offers the restart instead: Sparkle's session stays open until
+/// the install, and it ignores a check while one is.
 pub fn check_for_updates() {
+    if update::ready().is_some() {
+        restart_to_update();
+        return;
+    }
     UPDATER.with(|u| {
         if let Some(sparkle) = u.borrow().as_ref() {
             // SAFETY: checkForUpdates: is an action method taking an optional sender.
