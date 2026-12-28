@@ -377,7 +377,8 @@ The runner does not hold its own agent loop. It drives Claude Code headless (`cl
 - Claude Sonnet 5.5 runs by default, on the human's Claude Code subscription. No API key in the runner. Opus 5.5 used the subscription up too fast for routine runs, so pass `--model claude-opus-5-5` only for a baseline you mean to record.
 - Compare runs only on the same model. An Opus baseline is not a before for a Sonnet run.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
-- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
+- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs with `--strict-mcp-config`, so only the harness under test can reach a page.
+- It starts in an empty folder outside the repo, with Claude Code's project memory off (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`). Until 28 December 2026 it started inside the repo, where Claude Code adds the maintainer's notes on tandem to every agent's context, whichever tool it has. `base_context` in the results shows it: about 7,500 tokens on that day with the notes, about 700 without. The kept runs from before then are likely to carry some of it.
 - Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `bench/runner/src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
 - A run that prints nothing for 2 minutes counts as `stalled`, and one past 10 minutes as `timeout`. Both fail.
 - The model, driver version and harness version go in the results.
