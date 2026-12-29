@@ -16,6 +16,9 @@ use crate::error::AgentbenchError;
 /// How long one tool call may take.
 const CALL_WITHIN: Duration = Duration::from_secs(90);
 
+/// The progress token of every call.
+const PROGRESS: &str = "size";
+
 /// One tool call's answer, as the model would read it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
@@ -80,7 +83,12 @@ impl Client {
         let result = self
             .request(
                 "tools/call",
-                json!({ "name": "execute", "arguments": { "code": code, "params": params } }),
+                // The token asks for the beats a call sends while it waits on the human.
+                json!({
+                    "name": "execute",
+                    "arguments": { "code": code, "params": params },
+                    "_meta": { "progressToken": PROGRESS },
+                }),
             )
             .await?;
         Ok(answer(&result))
@@ -113,18 +121,34 @@ impl Client {
                 let Ok(msg) = serde_json::from_str::<Value>(&line) else {
                     continue;
                 };
+                if let Some(waits) = waiting(&msg) {
+                    return Ok(Err(waits));
+                }
                 if msg.get("id").and_then(Value::as_u64) != Some(id) {
                     continue;
                 }
                 if let Some(err) = msg.get("error") {
                     return Err(fail(&format!("{method} failed: {err}")));
                 }
-                return Ok(msg.get("result").cloned().unwrap_or(Value::Null));
+                return Ok(Ok(msg.get("result").cloned().unwrap_or(Value::Null)));
             }
         };
-        tokio::time::timeout(CALL_WITHIN, read)
+        let read = tokio::time::timeout(CALL_WITHIN, read)
             .await
-            .map_err(|_| fail(&format!("{method} took over {}s", CALL_WITHIN.as_secs())))?
+            .map_err(|_| fail(&format!("{method} took over {}s", CALL_WITHIN.as_secs())))??;
+        match read {
+            Ok(result) => Ok(result),
+            Err(waits) => {
+                // Nobody will answer. Free the app for the next script.
+                self.send(&json!({
+                    "jsonrpc": "2.0",
+                    "method": "notifications/cancelled",
+                    "params": { "requestId": id, "reason": waits },
+                }))
+                .await?;
+                Ok(json!({ "isError": true, "content": [{ "type": "text", "text": waits }] }))
+            }
+        }
     }
 
     async fn send(&mut self, msg: &Value) -> Result<(), AgentbenchError> {
@@ -139,6 +163,19 @@ impl Client {
             .await
             .map_err(|e| fail(&format!("writing to the MCP bridge: {e}")))
     }
+}
+
+/// What a call waits on, when `msg` is the beat it sends while it waits on the human.
+/// Nothing else in tandem sends progress.
+fn waiting(msg: &Value) -> Option<String> {
+    if msg.get("method").and_then(Value::as_str) != Some("notifications/progress") {
+        return None;
+    }
+    let message = msg.pointer("/params/message").and_then(Value::as_str);
+    Some(format!(
+        "stopped to ask the human: {}",
+        message.unwrap_or("no message")
+    ))
 }
 
 /// The text a `tools/call` result shows the model: its text blocks, joined by newlines,
@@ -165,6 +202,21 @@ fn fail(reason: &str) -> AgentbenchError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_beat_means_the_call_waits_on_the_human() {
+        let beat = json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": { "progressToken": PROGRESS, "progress": 1.0, "message": "waiting for the human to approve" },
+        });
+        assert_eq!(
+            waiting(&beat).unwrap(),
+            "stopped to ask the human: waiting for the human to approve"
+        );
+        assert!(waiting(&json!({ "id": 2, "result": {} })).is_none());
+        assert!(waiting(&json!({ "method": "notifications/message" })).is_none());
+    }
 
     #[test]
     fn an_answer_joins_its_text_blocks() {

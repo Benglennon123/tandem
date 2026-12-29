@@ -1,0 +1,24 @@
+id = "read-listings"
+tags = ["read", "batch", "approvals"]
+start = "/read/listings/"
+goal = """Shortlist the quarter zips on this results page. Keep a listing only if it is still for sale, its label size is XXL, its condition is Very good or better, it costs £25 or less, it is at least 25 inches pit to pit, and its description mentions no mark, damage or missing part. A listing's number is the id in its link. End with a line `answer: <id>, <id>, ...` naming every listing you keep."""
+max_steps = 40
+# A person is there to approve, but nobody is watching: a read that asks stalls the run.
+approvals = true
+
+[[check]]
+kind = "answer"
+expect = ["7101"]
+reject = ["7102", "7103", "7105", "7106", "7107", "7108", "7110", "7111", "7112", "7113", "7115", "7116", "7117", "7118"]
+
+[[check]]
+kind = "answer"
+expect = ["7104"]
+
+[[check]]
+kind = "answer"
+expect = ["7109"]
+
+[[check]]
+kind = "answer"
+expect = ["7114"]

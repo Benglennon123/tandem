@@ -31,6 +31,10 @@ pub struct Task {
     /// The public benchmark whose pattern the task follows, if any.
     #[serde(default)]
     pub source: Option<String>,
+    /// Whether tandem runs it with approvals on, as people do. Nobody answers, so a run
+    /// that asks for more than the task needs stalls. Other harnesses ignore it.
+    #[serde(default)]
+    pub approvals: bool,
     /// The scripted human's part, for tasks that need one.
     #[serde(default)]
     pub human: Option<Human>,
