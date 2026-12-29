@@ -1689,8 +1689,8 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  tar@8.1.2:
-    resolution: {integrity: sha512-yzdgDKPqRFlEYBtTJVP91hT2zyTwadRzAALlGccmGhNYucV2iJyShQLTdSAh/YY9efLmjNjkktsvAwhVg6Sifw==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   tiny-inflate@1.0.3:
@@ -2502,7 +2502,7 @@ snapshots:
       node-fetch: 2.7.0
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.1.2
+      tar: 8.2.3
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -3659,7 +3659,7 @@ snapshots:
       picocolors: 1.1.1
       sax: 1.6.1
 
-  tar@8.1.2: {}
+  tar@8.2.3: {}
 
   tiny-inflate@1.0.3: {}
 
