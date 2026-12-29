@@ -90,6 +90,9 @@ type PageHandle = Arc<AsyncMutex<Box<dyn Page>>>;
 #[derive(Default)]
 struct State {
     tabs: HashMap<TabId, TabEntry>,
+    /// Tabs an agent opened and still held when it disconnected, with its name. Kept
+    /// after the tab closes, since only the chrome hears of that. See `taken.rs`.
+    left: HashMap<TabId, String>,
     pages: HashMap<TabId, PageHandle>,
     downloads: downloads::Downloads,
     on_control: Option<ControlHook>,

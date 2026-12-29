@@ -46,4 +46,8 @@ pub struct HumanTab {
     pub title: String,
     /// The tab is the one the human is looking at.
     pub active: bool,
+    /// An agent opened it, then disconnected, and the human has not used it since.
+    /// The broker shows it only to agents of the same name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub left: bool,
 }

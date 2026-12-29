@@ -69,6 +69,15 @@ When an agent disconnects or finishes, `Broker::agent_gone` lets go of every tab
 4. A popup the agent drove closes.
 5. Only `closeTab` closes an agent's tab.
 
+### Taking up a tab again
+
+Each connection is a new agent, so an agent that reconnects starts with an empty `listTabs()`. It may take up the tab it left, instead of opening another.
+
+1. `listHumanTabs()` also lists the tabs an agent opened and left, marked `left: true`. Only an agent of the same name, as its client introduced itself, sees or takes them. The name is what the client says, so another session of the same app sees them too.
+2. While an agent has no tab at the start of an `execute` run and there are such tabs, the result says how many in `left_tabs`. Nothing is taken unasked.
+3. `takeTab` works as for any tab of the human's: the click takes it over, password fields are cleared first, and `closeTab` is refused. The tab stays in the agent group with its trail, and is done again when the agent lets go.
+4. The tab is not offered if the human had it when the agent left, or has clicked, typed or gone somewhere in it since (`AgentTab::yours`). Nor if the human stopped the agent. The broker keeps this in memory only.
+
 ## Agents page
 
 One page for every agent, on the sheet like settings.
