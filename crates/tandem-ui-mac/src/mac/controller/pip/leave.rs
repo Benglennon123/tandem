@@ -152,6 +152,9 @@ impl State {
 
     /// Closes the window and puts its page view back where it belongs.
     fn pip_settle(&mut self, page: Retained<NSView>, tab: TabId, why: End) {
+        // Whatever ended it: a page that left by itself does not know its bars are
+        // hidden, and a tab that moved to another window took its page along.
+        self.content.show_scrollbars(tab, true);
         if why == End::TabGone {
             return;
         }

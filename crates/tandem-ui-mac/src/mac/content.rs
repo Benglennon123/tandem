@@ -196,6 +196,10 @@ pub trait ContentSource {
     /// pause it if `pause`.
     fn leave_pip(&mut self, _tab: TabId, _pause: bool) {}
 
+    /// The tab's page went into a floating window, which never shows a scroll bar, or
+    /// came home. Hide the page's scroll bars, or bring them back if `on`.
+    fn show_scrollbars(&mut self, _tab: TabId, _on: bool) {}
+
     /// The human left a call's tab. Run the page's own handler for entering picture
     /// in picture, so it opens its window.
     fn enter_pip(&mut self, _tab: TabId) {}

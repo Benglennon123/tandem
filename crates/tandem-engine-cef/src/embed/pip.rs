@@ -22,6 +22,11 @@ impl LiveBrowser {
         self.run_in_main_frame(&pip::leave_script(pause));
     }
 
+    /// Hides every scroll bar of the page while it floats, or brings them back.
+    pub fn show_scrollbars(&self, on: bool) {
+        self.run_in_main_frame(&pip::scrollbars_script(on));
+    }
+
     /// Plays or pauses the video in picture in picture.
     pub fn toggle_picture_in_picture_playback(&self) {
         self.run_in_main_frame(&pip::toggle_script());

@@ -385,6 +385,7 @@ impl State {
             handler(&controller),
         );
         self.pip.window = Some(window);
+        self.content.show_scrollbars(tab, false);
         // A call shows its whole page, so nothing is lifted.
         if f.kind == Kind::Video {
             self.content.show_pip(tab, LETTERBOX.argb());
