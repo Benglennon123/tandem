@@ -8,8 +8,9 @@
 //!   lets the agent's commits on that site through until it disconnects, but never a
 //!   payment.
 //! - **Page JavaScript.** A script that only reads runs without asking, see
-//!   [`reading`]. Any other asks once per site: once, always, or never. Always and
-//!   never are kept in the profile's site permissions.
+//!   [`reading`]. One that fetches or waits is refused with how to read pages instead,
+//!   and the human is not asked. Any other asks once per site: once, always, or never.
+//!   Always and never are kept in the profile's site permissions.
 //!
 //! Either way, the next action result, and the tab list, say what the human chose.
 
@@ -21,7 +22,7 @@ use std::collections::HashSet;
 
 use tandem_core::trail::Target;
 use tandem_core::{
-    Action, AgentId, Answer, Ask, AskKind, Control, Decision, LogEntry, SitePermission,
+    Action, AgentId, Answer, Ask, AskKind, Control, Decision, Evaluate, LogEntry, SitePermission,
     SnapshotOptions, TabId,
 };
 use tandem_session::{SitePermissions, origin_of};
@@ -186,11 +187,18 @@ impl Broker {
     }
 
     /// Checks that the human lets agents run JavaScript on the tab's site, and asks
-    /// the first time.
+    /// the first time. `evaluate` is the script when it is for `evaluate`, and `None`
+    /// for a tailor's, which may well fetch or wait.
     ///
     /// # Errors
-    /// [`BrokerError::ScriptsRefused`], or [`BrokerError::NeedsApproval`] when it asks.
-    pub(crate) fn check_script(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
+    /// [`BrokerError::ScriptsRefused`], [`BrokerError::ScriptWaits`] for a script that
+    /// fetches or waits, or [`BrokerError::NeedsApproval`] when it asks.
+    pub(crate) fn check_script(
+        &self,
+        agent: AgentId,
+        tab: TabId,
+        evaluate: Option<&Evaluate>,
+    ) -> Result<(), BrokerError> {
         if !self.approvals {
             return Ok(());
         }
@@ -209,6 +217,10 @@ impl Broker {
         }
         if allowed.script_once.remove(&(agent, origin)) {
             return Ok(());
+        }
+        if evaluate.is_some_and(reading::waits) {
+            tracing::info!(%agent, %tab, "script that waits refused");
+            return Err(BrokerError::ScriptWaits);
         }
         let ask = Ask {
             kind: AskKind::Script,

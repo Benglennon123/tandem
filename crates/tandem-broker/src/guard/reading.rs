@@ -33,6 +33,18 @@ fn names_tokens(script: &Evaluate) -> bool {
     TOKENS.iter().any(|t| source.contains(t))
 }
 
+/// What a script that fetches or waits is written with.
+const WAITING: [&str; 5] = ["async", "await", "then", "fetch", "XMLHttpRequest"];
+
+/// Whether `script` fetches or waits, by the words in its text. Such a script is told
+/// how to read pages instead of being put to the human.
+pub(crate) fn waits(script: &Evaluate) -> bool {
+    script
+        .expression()
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+        .any(|word| WAITING.contains(&word))
+}
+
 /// The answer of a script that only reads, or `None` when the human must be asked.
 ///
 /// # Errors
@@ -66,5 +78,15 @@ mod tests {
         assert!(names("document.cookie"));
         assert!(names("window.localStorage.token"));
         assert!(!names("document.body.innerText"));
+    }
+
+    #[test]
+    fn scripts_that_fetch_or_wait_are_told_apart() {
+        let waits =
+            |s: &str| waits(&Evaluate::new(Script::Expression(s.to_owned()), vec![]).unwrap());
+        assert!(waits("async () => document.title"));
+        assert!(waits("fetch('item.html').then((r) => r.text())"));
+        assert!(!waits("document.querySelector('#go').click()"));
+        assert!(!waits("window.fetched + strengthen"));
     }
 }

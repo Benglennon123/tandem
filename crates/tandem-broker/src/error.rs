@@ -86,6 +86,14 @@ pub enum BrokerError {
         /// The site.
         site: String,
     },
+    /// The script fetches or waits, which `evaluate` is not for. The human is not asked:
+    /// the agent has a way that needs nobody.
+    #[error(
+        "nothing ran. evaluate reads the open page at once, without async, await, then or \
+         fetch. To read other pages, navigate to each and read it there with evaluate or \
+         snapshot, in one loop"
+    )]
+    ScriptWaits,
     /// A site rule could not be added, such as one too long or on a tab with no site.
     #[error("the rule was not saved: {0}")]
     SiteRule(String),
@@ -110,7 +118,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 27] = [
+    pub const CODES: [&'static str; 28] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -135,6 +143,7 @@ impl BrokerError {
         "not_taken",
         "needs_approval",
         "scripts_refused",
+        "script_waits",
         "site_rule",
         "tailors_off",
         "tailor_refused",
@@ -169,6 +178,7 @@ impl BrokerError {
             Self::NotTaken(_) => "not_taken",
             Self::NeedsApproval { .. } => "needs_approval",
             Self::ScriptsRefused { .. } => "scripts_refused",
+            Self::ScriptWaits => "script_waits",
             Self::SiteRule(_) => "site_rule",
             Self::TailorsOff => "tailors_off",
             Self::Tailor(_) => "tailor_refused",
@@ -215,6 +225,7 @@ mod tests {
             BrokerError::ScriptsRefused {
                 site: "mail.example".into(),
             },
+            BrokerError::ScriptWaits,
             BrokerError::SiteRule("too long".into()),
             BrokerError::TailorsOff,
             BrokerError::Tailor("no".into()),
