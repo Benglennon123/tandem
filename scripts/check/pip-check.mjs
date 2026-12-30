@@ -6,7 +6,8 @@
 // Serves a page that works as Google Meet does: it uses a capture source, sets the
 // `enterpictureinpicture` media session handler, and moves its tiles and a mute
 // button into the window it opens with `documentPictureInPicture.requestWindow()`.
-// The capture is Chromium's own fake one, so macOS asks for nothing. The instant
+// tandem's main window stays off screen, where a stray click can't switch its tabs. Only
+// the floating windows show. The capture is Chromium's own fake one, so macOS asks for nothing. The instant
 // driver switches tabs and DevTools looks at the page. The human's windows may cover
 // tandem's, so Chromium is told that a covered page is not a hidden one.
 import http from 'node:http';
@@ -88,10 +89,10 @@ fs.mkdirSync(`${dir}/profile`);
 fs.writeFileSync(`${dir}/profile/permissions.json`, JSON.stringify({ version: 1, sites: { [site]: { screen_share: 'allow' } } }));
 const port = 9300 + Math.floor(Math.random() * 500);
 const logFile = `${dir}/app.log`;
-const args = ['-g', '-n', '-a', app, '--stdout', logFile, '--stderr', logFile];
+const args = ['-g', '-j', '-n', '-a', app, '--stdout', logFile, '--stderr', logFile];
 for (const e of [
   `TANDEM_PROFILE=${dir}/profile`, `TANDEM_SOCKET=${dir}/t.sock`, `TANDEM_CEF_CACHE=${dir}/cef`,
-  'TANDEM_LAUNCH_BACKGROUND=1', `TANDEM_INSTANT_DRIVER=${dir}/driver.sock`, 'TANDEM_TELEMETRY=off', 'NO_COLOR=1',
+  'TANDEM_LAUNCH_BACKGROUND=1', 'TANDEM_BENCH_OFF_SCREEN=1', `TANDEM_INSTANT_DRIVER=${dir}/driver.sock`, 'TANDEM_TELEMETRY=off', 'NO_COLOR=1',
   `TANDEM_CHROMIUM_SWITCHES=--remote-debugging-port=${port} --remote-allow-origins=* --disable-backgrounding-occluded-windows --mute-audio`,
   ...(process.env.TANDEM_PROBE_DIR ? [`TANDEM_PROBE_DIR=${process.env.TANDEM_PROBE_DIR}`] : []),
 ]) args.push('--env', e);
