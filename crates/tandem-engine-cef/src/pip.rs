@@ -17,6 +17,11 @@
 //! for its home size once, while the video is still lifted. The page keeps playing as
 //! it was: same element, same sound, same controls in the page once it comes back.
 //!
+//! A floating window never shows a scroll bar. The top layer covers the page but not
+//! the bars at the edges of its viewport, and a page is often wider than the window. So
+//! [`scrollbars_script`] hides every bar while the page floats, and a window the page
+//! opens itself gets the same as it opens. What scrolls still scrolls.
+//!
 //! The script reports, as marked console messages that [`parse`] reads:
 //! - `request:W:H` when the page asks for picture in picture,
 //! - `exit` when the page leaves it, or the video it showed is gone,
@@ -108,6 +113,17 @@ pub(crate) const WATCHER_PART: &str = r"
     let lastVideo = '';
     let again = null;
     let lastPlaying = '';
+    let barless = null;
+    const hideBars = (w) => {
+      const sheet = new w.CSSStyleSheet();
+      sheet.replaceSync('@layer { * { scrollbar-width: none !important; } ' +
+        '::-webkit-scrollbar { display: none !important; } }');
+      w.document.adoptedStyleSheets = [...w.document.adoptedStyleSheets, sheet];
+      return sheet;
+    };
+    const showBars = (sheet) => {
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets].filter((s) => s !== sheet);
+    };
     const send = (s) => log(pipTag + s);
     const size = (v) => Math.round(v.videoWidth || v.clientWidth || 16) + ':' +
       Math.round(v.videoHeight || v.clientHeight || 9);
@@ -157,6 +173,7 @@ pub(crate) const WATCHER_PART: &str = r"
       v.style.getPropertyValue(k) === val && v.style.getPropertyPriority(k) === 'important';
     const raise = (v) => {
       if (!saved) return;
+      if (barless && ![...document.adoptedStyleSheets].includes(barless)) barless = hideBars(window);
       const moved = saved.pins.filter(([k, val]) => !pinned(v, k, val));
       for (const [k] of moved) keepOwn(v, k);
       for (const [k, val] of moved) v.style.setProperty(k, val, 'important');
@@ -259,7 +276,10 @@ pub(crate) const WATCHER_PART: &str = r"
         DocumentPictureInPicture.prototype.requestWindow = native(openWas, function (...args) {
           const o = args[0] || {};
           send('window:' + (Math.round(o.width) || 0) + ':' + (Math.round(o.height) || 0));
-          return openWas.apply(this, args);
+          const opened = openWas.apply(this, args);
+          // First in line, so the bars are gone before the page fills its window.
+          opened.then(hideBars).catch(() => {});
+          return opened;
         });
       }
     };
@@ -293,6 +313,10 @@ pub(crate) const WATCHER_PART: &str = r"
         settle(false, new DOMException('Picture in picture is not available here.', 'NotAllowedError'));
       },
       leave(pause) { leave(pause); pipReport(); },
+      scrollbars(on) {
+        if (!on && !barless) barless = hideBars(window);
+        if (on && barless) { showBars(barless); barless = null; }
+      },
       toggle() { if (current) { if (current.paused) current.play(); else current.pause(); } },
       ask(x, y) {
         let v = document.elementsFromPoint(x, y).find((el) => el instanceof HTMLVideoElement);
@@ -406,6 +430,12 @@ pub fn refuse_script() -> String {
 #[must_use]
 pub fn leave_script(pause: bool) -> String {
     on_hooks(&format!("leave({pause})"))
+}
+
+/// Hides every scroll bar of a page as it floats, or brings them back.
+#[must_use]
+pub fn scrollbars_script(on: bool) -> String {
+    on_hooks(&format!("scrollbars({on})"))
 }
 
 /// Plays or pauses the video in picture in picture.
@@ -563,6 +593,15 @@ mod tests {
     fn nothing_floats_out_of_fullscreen() {
         assert!(WATCHER_PART.contains("if (document.fullscreenElement) return null;"));
         assert!(WATCHER_PART.contains("'fullscreenchange'"));
+    }
+
+    /// The layout itself is checked in the app, by `just pip-check`.
+    #[test]
+    fn a_floating_page_and_its_own_window_hide_their_scroll_bars() {
+        assert!(scrollbars_script(false).contains("pip.scrollbars(false);"));
+        assert!(scrollbars_script(true).contains("pip.scrollbars(true);"));
+        assert!(WATCHER_PART.contains("scrollbar-width: none !important"));
+        assert!(WATCHER_PART.contains("opened.then(hideBars)"));
     }
 
     #[test]

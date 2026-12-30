@@ -387,6 +387,12 @@ quit-check *ARGS:
 media-test *ARGS:
     scripts/check/media-test.sh {{ARGS}}
 
+# Check picture in picture: a video, a call's own window and a whole page float, show no
+# scroll bar and go home whole. Muted, on a temp profile in the background, about a minute.
+# Build first with `just bundle-shell`. Takes the app's path. See docs/media.md.
+pip-check *ARGS:
+    node scripts/check/pip-check.mjs {{ARGS}}
+
 # Show what the background clean would free now, and whether it is on. Pass --yes to
 # free it now. It runs on its own every 15 minutes once `just setup` has run.
 clean-stale *ARGS:

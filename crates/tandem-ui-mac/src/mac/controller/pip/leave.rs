@@ -156,6 +156,8 @@ impl State {
             return;
         }
         let shown = self.pip_put_home(&page, tab);
+        // Also when the page left by itself: it does not know its bars are hidden.
+        self.content.show_scrollbars(tab, true);
         if why.tells_page() {
             self.content.leave_pip(tab, why.pauses());
         }

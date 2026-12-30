@@ -892,6 +892,13 @@ impl ContentSource for CefContent {
         self.with_page(tab, move |page| page.leave_picture_in_picture(pause));
     }
 
+    fn show_scrollbars(&mut self, tab: TabId, on: bool) {
+        if webkit_tabs::with(tab, |page| page.run(&pip::scrollbars_script(on))) {
+            return;
+        }
+        self.with_page(tab, move |page| page.show_scrollbars(on));
+    }
+
     fn enter_pip(&mut self, tab: TabId) {
         self.with_page(tab, LiveBrowser::enter_picture_in_picture);
     }

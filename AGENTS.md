@@ -25,6 +25,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - A new telemetry event gets a row in `docs/telemetry.md` and never carries a URL, title, search, typed text or path.
 - `tandem-workspace-hack` is generated. Run `just hakari` after changing dependencies or features.
 - Run `just sandbox-check` after changing the helper, the bundle, signing or CEF.
+- Run `just pip-check` after changing picture in picture or CEF.
 - Agents may run `just mem-quick`, `just mem-day`, `just responsiveness-bench`, `just energy` and `just web-bench --check`. `just mem-bench` and full `just web-bench` open windows, so the human runs them.
 
 ## Crate boundaries
