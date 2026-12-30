@@ -20,8 +20,8 @@ impl Broker {
     /// Runs `script` in a tab's page and returns its answer.
     ///
     /// # Errors
-    /// Authorization errors, [`BrokerError::NeedsApproval`] or
-    /// [`BrokerError::ScriptsRefused`] while the human has not allowed scripts on the
+    /// Authorization errors, [`BrokerError::NeedsApproval`],
+    /// [`BrokerError::ScriptWaits`] or [`BrokerError::ScriptsRefused`] while the human has not allowed scripts on the
     /// site, an engine error, or an answer over the size limit.
     pub async fn evaluate(
         &self,
@@ -35,7 +35,7 @@ impl Broker {
         {
             return Ok(answer);
         }
-        self.check_script(agent, tab)?;
+        self.check_script(agent, tab, Some(&script))?;
         self.record(agent, tab, LogEntry::Evaluate)?;
         let mut page = self
             .agent_page(By::Agent(agent), tab, Reads::Values)

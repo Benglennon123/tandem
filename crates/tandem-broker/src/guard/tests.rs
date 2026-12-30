@@ -221,6 +221,30 @@ async fn a_script_that_only_reads_never_asks() {
 }
 
 #[tokio::test]
+async fn a_script_that_waits_is_corrected_without_asking() {
+    let (b, calls, agent, tab) = on_page().await;
+    let fetching = || expression("(async () => (await fetch('/item/2')).text())()");
+    let answer = b.evaluate(agent, tab, fetching()).await;
+    let Err(error @ BrokerError::ScriptWaits) = answer else {
+        panic!("{answer:?}");
+    };
+    assert!(error.to_string().contains("navigate to each"), "{error}");
+    assert_eq!(info(&b, tab).control, Control::Agent);
+    assert!(
+        !calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|c| c.starts_with("evaluate"))
+    );
+
+    // Where the human allows scripts, any script runs.
+    let _ = b.evaluate(agent, tab, script()).await;
+    b.answer(tab, Answer::Always).await.unwrap();
+    b.evaluate(agent, tab, fetching()).await.unwrap();
+}
+
+#[tokio::test]
 async fn a_read_does_not_use_up_a_script_allowed_once() {
     let (b, _, agent, tab) = on_page().await;
     let _ = b.evaluate(agent, tab, script()).await;

@@ -279,6 +279,9 @@ impl Attempt<'_> {
                 "TANDEM_UPLOAD_DIRS".to_owned(),
                 self.state.files.display().to_string(),
             )];
+            if task.approvals {
+                env.push(app::approvals_on());
+            }
             if phase.recipes() {
                 env.push((tandem_recipes::FLAG.to_owned(), "1".to_owned()));
             }

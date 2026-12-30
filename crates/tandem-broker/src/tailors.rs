@@ -96,7 +96,7 @@ impl Broker {
         self.tailor_store()?;
         self.authorize(agent, tab)?;
         if draft.as_ref().is_some_and(|d| d.js.is_some()) {
-            self.check_script(agent, tab)?;
+            self.check_script(agent, tab, None)?;
         }
         let tailor = match draft {
             Some(draft) => Some(ActiveTailor {

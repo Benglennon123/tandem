@@ -27,6 +27,14 @@ const READY_WITHIN: Duration = Duration::from_secs(60);
 /// How often to look again while waiting.
 const POLL: Duration = Duration::from_millis(250);
 
+/// The variable that turns approvals on or off.
+const APPROVALS: &str = "TANDEM_APPROVALS";
+
+/// The variable that launches an app with approvals on, as people run it.
+pub fn approvals_on() -> (String, String) {
+    (APPROVALS.to_owned(), "1".to_owned())
+}
+
 /// Apps quit on drop rather than by [`App::shutdown`], for the runner's last log line.
 static DROPPED: AtomicUsize = AtomicUsize::new(0);
 
@@ -107,8 +115,9 @@ impl App {
             ("TANDEM_CEF_CACHE".to_owned(), path(&guard.dir.join("cef"))),
             ("TANDEM_LAUNCH_BACKGROUND".to_owned(), "1".to_owned()),
             ("TANDEM_TELEMETRY".to_owned(), "off".to_owned()),
-            // No human answers approval cards in a benchmark.
-            ("TANDEM_APPROVALS".to_owned(), "0".to_owned()),
+            // No human answers approval cards in a benchmark. A task or script about
+            // asking turns them back on with [`approvals_on`].
+            (APPROVALS.to_owned(), "0".to_owned()),
             ("NO_COLOR".to_owned(), "1".to_owned()),
             ("RUST_LOG".to_owned(), "info".to_owned()),
         ];

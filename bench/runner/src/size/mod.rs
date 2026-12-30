@@ -18,7 +18,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 
 use crate::error::AgentbenchError;
-use crate::run::app::App;
+use crate::run::app::{App, approvals_on};
 use crate::run::calls::{self, BYTES_PER_TOKEN, OpBytes};
 use crate::server::{self, AppState};
 use crate::state::RunId;
@@ -60,10 +60,10 @@ impl Measured {
     }
 }
 
-/// Runs every script in `dir` on a fresh app from the bundle at `app`. Each script
-/// gets its own fixture run, so none sees another's changes. Results and the app's log
-/// go to `keep`. A script that fails stops the run, unless `keep_errors`, which keeps
-/// its error as its result.
+/// Runs every script in `dir` from the bundle at `app`: those about approvals on an app
+/// that asks, the rest on one that does not. Each script gets its own fixture run, so
+/// none sees another's changes. Results and the apps' logs go to `keep`. A script that
+/// fails stops the run, unless `keep_errors`, which keeps its error as its result.
 pub async fn measure(
     app: &Path,
     dir: &Path,
@@ -71,7 +71,8 @@ pub async fn measure(
     state: Arc<AppState>,
     keep_errors: bool,
 ) -> Result<Vec<Measured>, AgentbenchError> {
-    let scripts = budget::scripts(dir)?;
+    let (asking, plain): (Vec<_>, Vec<_>) =
+        budget::scripts(dir)?.into_iter().partition(|s| s.approvals);
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
         .await
         .map_err(AgentbenchError::Server)?;
@@ -85,50 +86,87 @@ pub async fn measure(
         source,
     })?;
 
-    let env = [(
-        "TANDEM_UPLOAD_DIRS".to_owned(),
-        state.files.display().to_string(),
-    )];
-    let launched = App::launch(app, &env, None).await?;
-    let mut client = mcp::Client::connect(app, &launched.socket()).await?;
-    let mut out = Vec::new();
-    for script in &scripts {
-        let started = std::time::Instant::now();
-        let answer = run_one(&mut client, script, &origin, &state).await?;
-        let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let text = canonical_refs(&answer.text.replace(&origin, ORIGIN));
-        if !keep_errors && (answer.is_error || text.starts_with("{\"error\"")) {
-            return Err(AgentbenchError::Runner(format!(
-                "size script {} failed: {text}",
-                script.name
-            )));
-        }
-        write(&keep.join(format!("{}.txt", script.name)), &text)?;
-        tracing::info!(script = %script.name, bytes = text.len(), ms, "size script done");
-        out.push(Measured {
-            name: script.name.clone(),
-            task: script.task.clone(),
-            bytes: text.len(),
-            ops: Vec::new(),
-            text,
-            ms,
-        });
-    }
-    client.close().await;
-    let log = keep.join("app.log");
-    launched.shutdown(Some(&log)).await?;
+    let group = Group {
+        app,
+        keep,
+        origin: &origin,
+        state: &state,
+        keep_errors,
+    };
+    let mut out = group.run(&plain, "app.log", None).await?;
+    let asks = Some(approvals_on());
+    out.extend(group.run(&asking, "app-approvals.log", asks).await?);
     server.abort();
-
-    let logged = std::fs::read_to_string(&log)
-        .map(|l| calls::logged(&l))
-        .unwrap_or_default();
-    let logged: Vec<_> = logged.into_iter().filter(|l| l.tool == "execute").collect();
-    for (m, (script, l)) in out.iter_mut().zip(scripts.iter().zip(&logged)) {
-        if l.code_bytes == script.code.len() {
-            m.ops = l.ops.clone();
-        }
-    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(out)
+}
+
+/// What the scripts that share one app need.
+struct Group<'a> {
+    app: &'a Path,
+    keep: &'a Path,
+    origin: &'a str,
+    state: &'a AppState,
+    keep_errors: bool,
+}
+
+impl Group<'_> {
+    /// Runs `scripts` on one fresh app, launched with `extra` set. Its log is kept as
+    /// `log`. No scripts launch no app.
+    async fn run(
+        &self,
+        scripts: &[Script],
+        log: &str,
+        extra: Option<(String, String)>,
+    ) -> Result<Vec<Measured>, AgentbenchError> {
+        if scripts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut env = vec![(
+            "TANDEM_UPLOAD_DIRS".to_owned(),
+            self.state.files.display().to_string(),
+        )];
+        env.extend(extra);
+        let launched = App::launch(self.app, &env, None).await?;
+        let mut client = mcp::Client::connect(self.app, &launched.socket()).await?;
+        let mut out = Vec::new();
+        for script in scripts {
+            let started = std::time::Instant::now();
+            let answer = run_one(&mut client, script, self.origin, self.state).await?;
+            let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            let text = canonical_refs(&answer.text.replace(self.origin, ORIGIN));
+            if !self.keep_errors && (answer.is_error || text.starts_with("{\"error\"")) {
+                return Err(AgentbenchError::Runner(format!(
+                    "size script {} failed: {text}",
+                    script.name
+                )));
+            }
+            write(&self.keep.join(format!("{}.txt", script.name)), &text)?;
+            tracing::info!(script = %script.name, bytes = text.len(), ms, "size script done");
+            out.push(Measured {
+                name: script.name.clone(),
+                task: script.task.clone(),
+                bytes: text.len(),
+                ops: Vec::new(),
+                text,
+                ms,
+            });
+        }
+        client.close().await;
+        let log = self.keep.join(log);
+        launched.shutdown(Some(&log)).await?;
+
+        let logged = std::fs::read_to_string(&log)
+            .map(|l| calls::logged(&l))
+            .unwrap_or_default();
+        let logged: Vec<_> = logged.into_iter().filter(|l| l.tool == "execute").collect();
+        for (m, (script, l)) in out.iter_mut().zip(scripts.iter().zip(&logged)) {
+            if l.code_bytes == script.code.len() {
+                m.ops = l.ops.clone();
+            }
+        }
+        Ok(out)
+    }
 }
 
 async fn run_one(

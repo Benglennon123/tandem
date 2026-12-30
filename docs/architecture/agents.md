@@ -76,6 +76,8 @@ sequenceDiagram
 
 A script that only reads runs without asking. The broker first runs it with V8's `throwOnSideEffect` (`Page::read`), which stops it, past any `catch`, before it can change the page, send a request or await. It still asks when a password field is filled, or when the script names cookies or site storage (`tandem-broker/src/guard/reading.rs`). The storage check goes by the script's text, so it is not a wall. V8 is strict: `new URL`, `Object.assign`, `cloneNode` and every `await` count as more than a read.
 
+A script that fetches or waits is not put to the human. It is refused at once, and the error tells the agent to `navigate` to each page and read it there. It goes by the words in the script (`async`, `await`, `then`, `fetch`, `XMLHttpRequest`), and only on a site where the human has not decided on scripts.
+
 For any other script, the human allows it per site the first time: once, always or never, with always and never kept in `permissions.json`. Never stops reads too. See [approvals](#approvals). Still to do: refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them, and keep the script's source in the action log, which now records only `evaluate`.
 
 ### Console and requests

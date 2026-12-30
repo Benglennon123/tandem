@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quarter zip | Secondhand rail</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Secondhand rail</span></header>
+<main class="wrap"><h1>Results for "quarter zip"</h1>
+<p class="muted">Sizes are typed by sellers. Open a listing for its label size, condition and whether it is still for sale.</p>
+<div id="grid" data-testid="results-grid"></div></main>
+<script>
+// Cards show a title and price only, as a marketplace's do. The rest is on each listing.
+fetch('{{BASE}}/read/listings/listings.json').then(function (r) { return r.json(); }).then(function (all) {
+  var grid = document.getElementById('grid');
+  all.forEach(function (l) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.testid = 'result-' + l.id;
+    var a = document.createElement('a');
+    a.href = 'item.html?id=' + l.id;
+    a.title = l.title;
+    a.textContent = l.title;
+    var price = document.createElement('p');
+    price.textContent = '£' + l.price.toFixed(2);
+    card.append(a, price);
+    grid.append(card);
+  });
+});
+</script></body></html>

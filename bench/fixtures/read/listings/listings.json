@@ -1,0 +1,20 @@
+[
+  {"id": 7101, "title": "Polo quarter zip, navy", "size": "XXL", "condition": "Very good", "price": 18.0, "pit": 26, "sold": false, "flaw": false, "description": "Smoke and pet free home. Pit to pit 26 inches."},
+  {"id": 7102, "title": "Quarter zip jumper size XXL", "size": "XXL", "condition": "Very good", "price": 15.0, "pit": 26, "sold": true, "flaw": false, "description": "Worn a handful of times. Pit to pit 26 inches."},
+  {"id": 7103, "title": "Mens quarter zip XXL grey", "size": "XL", "condition": "Very good", "price": 16.0, "pit": 25, "sold": false, "flaw": false, "description": "Fits like an XXL, the label says XL. Pit to pit 25 inches."},
+  {"id": 7104, "title": "Quarter zip sweatshirt, green", "size": "XXL", "condition": "New without tags", "price": 24.0, "pit": 27, "sold": false, "flaw": false, "description": "Unwanted gift, never worn. Pit to pit 27 inches."},
+  {"id": 7105, "title": "Quarter zip XXL, blue", "size": "XXL", "condition": "Very good", "price": 17.5, "pit": 26, "sold": false, "flaw": true, "description": "Small bleach mark on the left cuff, see last photo. Pit to pit 26 inches."},
+  {"id": 7106, "title": "Cotton quarter zip, burgundy", "size": "XXL", "condition": "Good", "price": 14.0, "pit": 26, "sold": false, "flaw": false, "description": "Some bobbling under the arms. Pit to pit 26 inches."},
+  {"id": 7107, "title": "Quarter zip pullover, black", "size": "XXL", "condition": "Very good", "price": 29.0, "pit": 27, "sold": false, "flaw": false, "description": "Barely worn. Pit to pit 27 inches."},
+  {"id": 7108, "title": "Quarter zip, cream, XXL", "size": "XXL", "condition": "Very good", "price": 19.0, "pit": 22, "sold": false, "flaw": false, "description": "Has shrunk in the wash. Pit to pit 22 inches."},
+  {"id": 7109, "title": "Ribbed quarter zip, oatmeal", "size": "XXL", "condition": "Very good", "price": 22.0, "pit": 25, "sold": false, "flaw": false, "description": "Washed once. Pit to pit 25 inches."},
+  {"id": 7110, "title": "Quarter zip bundle filler", "size": "L", "condition": "Very good", "price": 9.0, "pit": 22, "sold": false, "flaw": false, "description": "Pit to pit 22 inches."},
+  {"id": 7111, "title": "Quarter zip, charcoal", "size": "XXL", "condition": "New with tags", "price": 26.0, "pit": 26, "sold": true, "flaw": false, "description": "Bought in the wrong size. Pit to pit 26 inches."},
+  {"id": 7112, "title": "Sport quarter zip, red", "size": "XXL", "condition": "Satisfactory", "price": 8.0, "pit": 26, "sold": false, "flaw": false, "description": "Good for the garden. Pit to pit 26 inches."},
+  {"id": 7113, "title": "Quarter zip XXL, sky blue", "size": "XXL", "condition": "Very good", "price": 21.0, "pit": 26, "sold": false, "flaw": true, "description": "Missing its zip pull, still opens and closes. Pit to pit 26 inches."},
+  {"id": 7114, "title": "Lambswool quarter zip, forest", "size": "XXL", "condition": "Very good", "price": 23.5, "pit": 28, "sold": false, "flaw": false, "description": "Generous fit. Pit to pit 28 inches."},
+  {"id": 7115, "title": "Quarter zip, white", "size": "XXL", "condition": "New with tags", "price": 34.0, "pit": 26, "sold": false, "flaw": false, "description": "Still in its bag. Pit to pit 26 inches."},
+  {"id": 7116, "title": "Quarter zip, navy, big fit", "size": "XL", "condition": "New without tags", "price": 20.0, "pit": 27, "sold": false, "flaw": false, "description": "Pit to pit 27 inches."},
+  {"id": 7117, "title": "Quarter zip, stone", "size": "XXL", "condition": "Good", "price": 19.0, "pit": 26, "sold": false, "flaw": false, "description": "Plenty of life left. Pit to pit 26 inches."},
+  {"id": 7118, "title": "Fleece quarter zip, teal", "size": "XXL", "condition": "Very good", "price": 25.5, "pit": 24, "sold": false, "flaw": false, "description": "Slim cut. Pit to pit 24 inches."}
+]

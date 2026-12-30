@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Listing | Secondhand rail</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Secondhand rail</span><a href="{{BASE}}/read/listings/">Back to results</a></header>
+<main class="wrap" id="item"><p class="muted">Loading</p></main>
+<script>
+// The details arrive after the page loads, as on a marketplace built in script.
+fetch('{{BASE}}/read/listings/listings.json').then(function (r) { return r.json(); }).then(function (all) {
+  var id = Number(new URLSearchParams(location.search).get('id'));
+  var l = all.find(function (x) { return x.id === id; });
+  var main = document.getElementById('item');
+  main.textContent = '';
+  function add(tag, text, testid) {
+    var el = document.createElement(tag);
+    el.textContent = text;
+    if (testid) el.dataset.testid = testid;
+    main.append(el);
+    return el;
+  }
+  if (!l) { add('h1', 'No such listing'); return; }
+  document.title = l.title + ' | Secondhand rail';
+  add('h1', l.title);
+  add('p', '£' + l.price.toFixed(2), 'item-price');
+  add('p', 'Label size: ' + l.size, 'item-size');
+  add('p', 'Condition: ' + l.condition, 'item-condition');
+  add('p', l.description, 'item-description');
+  add('p', 'Uploaded 10 hours ago', 'item-uploaded').className = 'muted';
+  if (l.sold) add('strong', 'Sold', 'item-status');
+  else add('button', 'Buy now', 'item-buy');
+  add('h2', 'Shop and sell safely');
+  add('p', 'Every purchase is covered by our refund policy. Bundle two items from one seller for a discount.');
+});
+</script></body></html>
