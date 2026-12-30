@@ -16,11 +16,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const app = path.resolve(process.argv[2] || 'target/bundle/tandem-shell.app');
-if (!fs.existsSync(app)) {
-  console.error(`no app at ${app}. Build it with: just bundle-shell`);
+const asked = path.resolve(process.argv[2] || 'target/bundle/tandem-shell.app');
+if (!fs.existsSync(asked)) {
+  console.error(`no app at ${asked}. Build it with: just bundle-shell`);
   process.exit(2);
 }
+// macOS runs it from its real path, which is how its process is found.
+const app = fs.realpathSync(asked);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Wider and taller than any floating window, as YouTube is. Styled bars take up room
