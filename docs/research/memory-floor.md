@@ -123,7 +123,7 @@ A walk through 30 real sites in one tab, 15 s each, reproduces that growth. Foot
 
 #### The compact CRLSet and the site walk, named, December 21 2026
 
-CEF patch 0021 backports `CRLSetCompactSerials`, turned on. One release bundle, fresh profile, the everyday CRLSet component copied in, component downloads blocked, one data: page, 150 s in, alternating:
+On CEF 158, patch 0021 backported `CRLSetCompactSerials`, turned on. Chromium 160 has it, and `switches.rs` turns it on. One release bundle, fresh profile, the everyday CRLSet component copied in, component downloads blocked, one data: page, 150 s in, alternating:
 
 | CRLSet storage | Browser process, 3 runs | Mean |
 | --- | --- | --- |

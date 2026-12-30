@@ -1,0 +1,80 @@
+Centers the passkey and security key dialog over the page.
+
+Chromium places it from the views::Widget that holds the page. tandem puts
+pages in an NSWindow of its own, so there is none. CEF then sets only the
+dialog's size, and each resize moves it to a corner of the screen.
+
+diff --git a/chrome/browser/ui/views/webauthn/authenticator_request_dialog_view.cc b/chrome/browser/ui/views/webauthn/authenticator_request_dialog_view.cc
+index 58fd7d2..7dfa24b 100644
+--- a/chrome/browser/ui/views/webauthn/authenticator_request_dialog_view.cc
++++ b/chrome/browser/ui/views/webauthn/authenticator_request_dialog_view.cc
+@@ -11,6 +11,7 @@
+ #include "base/check.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/notreached.h"
+ #include "chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.h"
+ #include "chrome/browser/ui/views/webauthn/pin_options_button.h"
+@@ -32,7 +33,10 @@
+ #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+ #include "ui/base/ui_base_types.h"
+ #include "ui/color/color_id.h"
++#include "ui/display/display.h"
++#include "ui/display/screen.h"
+ #include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/text_constants.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/bubble/bubble_frame_view.h"
+@@ -47,6 +51,7 @@
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/style/typography.h"
+ #include "ui/views/view.h"
++#include "ui/views/widget/widget.h"
+ #include "ui/views/window/dialog_client_view.h"
+ #include "ui/views/window/dialog_delegate.h"
+ 
+@@ -95,6 +100,24 @@ std::unique_ptr<views::View> CreateGpmAccountInfoView(
+ 
+   return account_info;
+ }
++
++// tandem: the dialog's bounds on screen, centered over the page. Empty, which
++// leaves its position alone, when the page is gone or in no window.
++gfx::Rect CenteredOverPage(base::WeakPtr<content::WebContents> web_contents,
++                           views::Widget* widget) {
++  const gfx::Rect page =
++      web_contents ? web_contents->GetContainerBounds() : gfx::Rect();
++  if (page.IsEmpty()) {
++    return gfx::Rect();
++  }
++  const gfx::Size size = widget->GetRootView()->GetPreferredSize({});
++  gfx::Rect bounds(page.x() + (page.width() - size.width()) / 2,
++                   page.y() + (page.height() - size.height()) / 2,
++                   size.width(), size.height());
++  bounds.AdjustToFit(
++      display::Screen::Get()->GetDisplayMatching(page).work_area());
++  return bounds;
++}
+ }  // namespace
+ 
+ using Step = AuthenticatorRequestDialogModel::Step;
+@@ -337,6 +360,17 @@ void AuthenticatorRequestDialogView::UpdateUIForCurrentSheet() {
+       dialog_manager->delegate()->GetWebContentsModalDialogHost(
+           constrained_window::GetTopLevelWebContents(web_contents())));
+ 
++  // tandem: the page is in a window of tandem's, not a views::Widget, so the
++  // call above only sets the size, and resizing puts the dialog in a corner.
++  set_desired_bounds_delegate(base::BindRepeating(
++      &CenteredOverPage, web_contents()->GetWeakPtr(),
++      base::Unretained(GetWidget())));
++  if (const gfx::Rect bounds =
++          CenteredOverPage(web_contents()->GetWeakPtr(), GetWidget());
++      !bounds.IsEmpty()) {
++    GetWidget()->SetBounds(bounds);
++  }
++
+   // Reset focus to the highest priority control on the new/updated sheet.
+   if (GetInitiallyFocusedView()) {
+     GetInitiallyFocusedView()->RequestFocus();

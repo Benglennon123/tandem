@@ -2,13 +2,14 @@ Lets FFmpeg demux AAC that it cannot decode, for <video src="x.mp4">.
 
 FFmpeg fills sample_fmt only when it has the decoder. Chromium already
 handles this for AC3 and E-AC3. AAC gets the same: planar float, which is
-what AudioToolbox outputs, and no sample_fmt check.
+what AudioToolbox outputs. Up to Chromium 158 it also skipped a sample_fmt
+check, which 160 no longer has.
 
 diff --git a/media/ffmpeg/ffmpeg_common.cc b/media/ffmpeg/ffmpeg_common.cc
-index 1eeaafafaf..d1398bbc32 100644
+index e178a07..750e913 100644
 --- a/media/ffmpeg/ffmpeg_common.cc
 +++ b/media/ffmpeg/ffmpeg_common.cc
-@@ -403,6 +403,13 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
+@@ -424,6 +424,13 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
  #else
        NOTREACHED();
  #endif
@@ -22,15 +23,3 @@ index 1eeaafafaf..d1398bbc32 100644
  #if BUILDFLAG(ENABLE_PLATFORM_MPEG_H_AUDIO)
      case AudioCodec::kMpegHAudio:
        channel_layout = CHANNEL_LAYOUT_BITSTREAM;
-@@ -480,6 +487,11 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
-   }
- #endif
- 
-+  // tandem: AAC demuxed without a decoder has no |sample_fmt| to check.
-+  if (codec_context->sample_fmt == AV_SAMPLE_FMT_NONE) {
-+    return true;
-+  }
-+
-   // Verify that AudioConfig.bytes_per_channel was calculated correctly for
-   // codecs that have |sample_fmt| set by FFmpeg.
-   DCHECK_EQ(av_get_bytes_per_sample(codec_context->sample_fmt),
