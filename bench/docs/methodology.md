@@ -25,6 +25,7 @@ The full suite is never the way to check that something works, or that a change 
 - A script's first line names its task, `// task: chore-bulk`. It gets the task's start page as `params.url`, on a fresh fixture run of its own.
 - Scripts find nodes by role and name, with `tandem.find` and `tandem.locate`, never by a ref written in the script. So they survive a change to the snapshot format.
 - Each result is counted as the model would read it, in bytes, with tokens estimated at 2.5 bytes per token, as for a call no turn measured. Below each script, `inside execute` gives the bytes each API call produced, from the app's `code mode bytes` events.
+- A second line `// approvals: on` runs a script on a second app that asks the human before it acts, as people run tandem. Every other script and task runs with approvals off. The script fails within about 10 seconds if it stops to ask. `read-listings-batch`, `read-listings-search` and `read-listings-text` hold page scripts agents wrote for real shopping jobs, which only read. In tandem 0.3.2 each one asked, and the agent saw a call that hung. `read-listings-fetch` tries to `fetch` the listings instead, and checks that the agent is told how to read them without anyone being asked.
 - `bench/size/budgets.toml` holds each script's bytes. The check fails when a result grows past its budget by more than 2%, or 16 bytes for a small one. When a result shrinks it shows the before and after. Lower the budget then with `just bench-size --update`. Raise one only when the growth is meant, in the same spirit as the perf budgets in `crates/tandem-ui-mac/tests/perf/`.
 - The numbers are the same every run. Refs are renumbered by first appearance before counting, since Chromium's node numbers shift between launches. The fixture server's origin is counted as port 8740. The size check seeds the pages' `Math.random`, so `ui-random-ids` lays out the same.
 - Each script's time inside the app shows in the `ms` column. It has no budget, since it varies run to run, but a slow action shows up here in seconds, with no model. Use it as the first check on speed, before the gap check or the hard tier.
@@ -138,6 +139,7 @@ These follow patterns from public benchmarks, where agents and engines struggle 
 | `work-list` | Filter a list, then bulk assign the matches | WorkArena |
 | `chore-count` | Count matches across 8 pages of orders | WebChoreArena |
 | `chore-bulk` | Change 11 orders spread over 8 pages | WebChoreArena |
+| `read-listings` | Shortlist 4 of 18 secondhand listings, whose size, condition and flaws show only on their own pages. tandem runs it with approvals on | A real shopping job |
 
 ### Hard tier
 
@@ -156,7 +158,7 @@ The pages build their content in script from a fixed seed (`bench/fixtures/_shar
 
 ### Holdout tier
 
-Six tasks kept out of tuning. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. All have the `holdout` tag. Run them with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
+Six tasks written to stay out of tuning. Three still do: `read-orders-join`, `ui-kanban-limit` and `ui-live-dispatch` have the `holdout` tag. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. Tool experiments ran the other three, `flow-settings-save`, `read-docs-versions` and `work-admin-session`, so they lost the tag before the first release run. Never run a tagged task to choose a change. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. Run the tagged ones with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
 
 | ID | What it takes | Size |
 |---|---|---|
@@ -288,6 +290,7 @@ expect = { shop = { last_search = { category = "shirts", color = "red", size = "
 - `answer` compares the agent's final text with `expect`, or with a recorded fact named by `from_state`. `mode` is `text` for whole words, the default, `exact`, or `number` for the last number. `reject` fails an answer that names a wrong value. If the answer has an `answer:` label, only the text after it counts.
 - A task with several `[[check]]` tables passes only if all of them pass.
 - `{files}` in a goal stands for `bench/files/`, for uploads.
+- `approvals = true` runs tandem with approvals on, as people do. Nobody answers, so an agent that is made to ask for something the task does not need stalls, and the run fails. Other harnesses ignore it.
 - `source` names the public benchmark a task's pattern comes from.
 
 ## Metrics
@@ -377,7 +380,8 @@ The runner does not hold its own agent loop. It drives Claude Code headless (`cl
 - Claude Sonnet 5.5 runs by default, on the human's Claude Code subscription. No API key in the runner. Opus 5.5 used the subscription up too fast for routine runs, so pass `--model claude-opus-5-5` only for a baseline you mean to record.
 - Compare runs only on the same model. An Opus baseline is not a before for a Sonnet run.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
-- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
+- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs with `--strict-mcp-config`, so only the harness under test can reach a page.
+- It starts in an empty folder outside the repo, with Claude Code's project memory off (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`). Until 28 December 2026 it started inside the repo, where Claude Code adds the maintainer's notes on tandem to every agent's context, whichever tool it has. `base_context` in the results shows it: about 7,500 tokens on that day with the notes, about 700 without. The kept runs from before then are likely to carry some of it.
 - Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `bench/runner/src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
 - A run that prints nothing for 2 minutes counts as `stalled`, and one past 10 minutes as `timeout`. Both fail.
 - The model, driver version and harness version go in the results.
@@ -436,6 +440,7 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 | Baseline | Model | Build | Harnesses | Tasks | Runs per task |
 |---|---|---|---|---|---|
 | [20261130T213001Z](../baselines/20261130T213001Z.md) | Sonnet 5.5 | `d3bf05b` | all four | the 22 harder tasks, the hard tier and the holdout tier, 34 in all | 1 |
+| [release/20261228T134405Z](../baselines/release/20261228T134405Z.md) | Sonnet 5.6 | `98d792f9` | all four | the same 34 | 3, by the [release protocol](release.md) |
 
 `20261130T213001Z` is the first baseline of tandem with code mode as the only way in. Baselines from before code mode were removed. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
 

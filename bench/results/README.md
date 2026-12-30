@@ -1,101 +1,120 @@
-# Cost per task: what the kept runs show
+# What makes a browser agent cheaper
 
-Is tandem cheaper per task than other browser tools? On this run, yes. Across 34 tasks, tandem's median cost per task was $0.035. The cheapest other tool, Playwright MCP, came to $0.044. tandem passed all 34. So did browser-use and Playwright MCP.
+We gave four browser tools the same 34 tasks, the same model and the same agent loop, three times each. Almost every run passed. The bill was very different.
 
-That is one run per task, on Sonnet 5.5, on tasks the tandem team wrote. Read the limits below before you quote it.
+On Sonnet 5.6, tandem cost 37% less per task than Playwright MCP and 45% less than Chrome DevTools MCP. Against browser-use it cost 29% less as run. About half of that gap comes from how the prompt cache treated browser-use here. With that evened out, it is 16%.
 
-The run is [`20261130T213001Z`](../baselines/20261130T213001Z.md), recorded on 30 November 2026 at build `d3bf05b`. It is the first baseline of tandem with code mode as the only way in. Runs kept before it measured tandem before code mode, so they were removed.
+The run is [`20261228T134405Z`](../baselines/release/20261228T134405Z.md): 408 runs on 28 December 2026, on `claude-sonnet-5-6` through Claude Code 2.1.358. It cost $21.81 at list prices. The tandem team built one of the tools and wrote the tasks, so read [the limits](#limits) too.
 
-Every chart here is made from a results file in `bench/baselines/` by `plot.py`. Run `uv run bench/results/plot.py` to make them again.
+## Result
 
-## Headline
-
-| Tool | Passed | Median cost per task | Total for 34 tasks | Median wall time |
+| Tool | Passed | Mean cost per run | Turns per run | Median time |
 |---|---|---|---|---|
-| tandem | 34/34 | $0.035 | $1.58 | 12.4 s |
-| browser-use | 34/34 | $0.046 | $1.79 | 12.7 s |
-| Playwright MCP | 34/34 | $0.044 | $2.02 | 15.9 s |
-| Chrome DevTools MCP | 32/34 | $0.051 | $2.02, plus 2 runs with no cost recorded | 15.8 s |
+| tandem | 102/102 | $0.040 | 5.0 | 12.0 s |
+| browser-use 1.0.12 | 102/102 | $0.049 | 5.4 | 14.8 s |
+| Playwright MCP 0.0.88 | 101/102 | $0.057 | 9.1 | 15.2 s |
+| Chrome DevTools MCP 1.17.0 | 100/102 | $0.070 | 9.6 | 15.3 s |
 
-![Median cost per task by tool](median-cost-by-tool.png)
+Cost, turns and time leave out Chrome DevTools MCP's two failed runs, which record no cost. In both, a script the agent wrote hung and never returned.
 
-Medians take the lower middle, as the runner's report does. The tasks are the 22 harder tasks, the 6 of the hard tier and the 6 of the holdout tier. See [methodology](../docs/methodology.md) for each.
+The claims, as the [protocol](../release/protocol.toml) fixed them before the run. All three hold together at a 5% error rate:
 
-## Per task
+- tandem costs 29% less per task than browser-use (98.3% interval: 18% less to 40% less), at a pass rate no more than 5 points lower. 34 tasks, 3 runs each, on claude-sonnet-5-6.
+- tandem costs 37% less per task than Playwright MCP (98.3% interval: 27% less to 45% less), at a pass rate no more than 5 points lower. 34 tasks, 3 runs each, on claude-sonnet-5-6.
+- tandem costs 45% less per task than Chrome DevTools MCP (98.3% interval: 35% less to 54% less), at a pass rate no more than 5 points lower. 34 tasks, 3 runs each, on claude-sonnet-5-6.
+
+These are averages of each task's cost ratio, so every task counts the same. On the total bill the gaps are smaller: 18%, 30% and 41%.
+
+## Quote the browser-use number with care
+
+Text the model has seen in the last hour is cached and costs a fortieth of new text here. Most tools put their instructions in their tool definitions, which come first and stay cached from run to run. browser-use sends most of its guidance as server instructions. About 1,600 tokens of them were paid for again in all 102 of its runs. The likely reason is that Claude Code places them after text that changes every run.
+
+That is a real cost in this setup. But each run here starts fresh in a new folder, which makes it bigger than in one long session. So we priced the runs again with the cache treating every tool alike, and once with nothing cached at all:
+
+| Against | As run | Equal cache | Nothing cached |
+|---|---|---|---|
+| browser-use | 29% less (18% to 40%) | 16% less (2% to 29%) | 7% less, not shown |
+| Playwright MCP | 37% less (27% to 45%) | 37% less (27% to 46%) | 43% less (36% to 49%) |
+| Chrome DevTools MCP | 45% less (35% to 54%) | 46% less (35% to 55%) | 62% less (56% to 66%) |
+
+The leads over Playwright MCP and Chrome DevTools MCP hold every way. The lead over browser-use is real but modest, and gone for a one-off task with a cold cache. We thought of this check after seeing the run, so it is not part of the protocol. [`equal_cache.py`](equal_cache.py) does it again.
+
+## Where the money goes
+
+![Mean cost per run, split by kind of token](cost-by-part.png)
+
+What the model writes costs about the same whichever tool it has: $0.011 a run on three of the four, and $0.014 on Chrome DevTools MCP. The difference is what gets put in front of it. New context, mostly tool results, is 60% to 71% of every tool's bill.
+
+Four things go with a lower bill. This run compares whole tools, so these are patterns in the data. It did not switch one feature at a time, so it can't prove how much each one saves.
+
+**1. Fewer round trips.** Playwright MCP and Chrome DevTools MCP take about 9 turns a run, mostly one click or one look at a time. tandem and browser-use take about 5, because the agent writes a short script that does several steps. Each extra turn returns more page and reads the whole conversation again.
+
+**2. Smaller answers.** Playwright MCP returned 16 KB of results a run and Chrome DevTools MCP 14 KB. tandem returned 9 KB and browser-use 8 KB.
+
+**3. Text over pictures.** browser-use took a screenshot in 31 of 102 runs, at about 1,700 tokens each. That was 11% of its bill. tandem's agents took none. tandem's widest leads are on pages with popups, banners and lookalikes, such as `ui-distractor` and `ui-cookie-banner`. There browser-use averaged over three screenshots a run.
+
+**4. Small, stable instructions.** Chrome DevTools MCP starts each run with about 15,300 tokens of context, against 4,200 for tandem. Cached, that is cheap per turn, but it is read again on every turn. Instructions that miss the cache cost far more, as browser-use shows above.
+
+Fewer bytes alone are not enough. Our [experiments](../experiments/README.md) tried several ways to trim what tandem returns. Folding lines the agent had already seen cut the bytes, but the agent took more turns to find its place. The saving has to leave the agent sure of where it is.
+
+## Where tandem loses
 
 ![tandem against the cheapest other tool, per task](per-task-vs-cheapest.png)
 
-Each row sets tandem's cost against the cheapest other tool that passed the task. tandem was cheaper on 23 of 34 tasks. On the median task it cost 12% less than the cheapest other tool.
+tandem was cheaper than every other tool on 28 of 34 tasks. The six it lost:
 
-Where it wins most:
-
-- Pages that fight the agent: `ui-distractor`, `ui-random-ids` and `ui-cookie-banner`, 26% to 33% cheaper.
-- Forms with dependent fields: `work-form`, 35% cheaper than browser-use, and less than a third of Chrome DevTools MCP's cost.
-- Long signed-in jobs: `work-admin-session`, 20% cheaper, and `work-reconcile`, 15% cheaper.
-
-Where it loses:
-
-- 11 tasks cost more on tandem. Six of them by 10% or more, five of them listed below.
-- `chore-count`, `ui-kanban-limit` and `spa-triage` are within 4%. That is noise for one run.
-
-## The five tasks where tandem is furthest behind
-
-Each is set against the cheapest other tool on that task. The figures come from the runs' `calls`, `cost_split` and `output_split`.
-
-| Task | tandem | Cheapest other | Behind by | What drives it |
+| Task | tandem | Cheapest other | Dearer by | What the runs show |
 |---|---|---|---|---|
-| `work-list` | $0.094 | browser-use $0.065 | 43% | Turns and script length. tandem took 10 turns to browser-use's 8, and wrote about twice the tool input (1.9k tokens to 0.9k). Output cost was $0.030 to $0.014. Tool results were 14.7 KB to 10.5 KB. |
-| `form-wizard` | $0.046 | browser-use $0.037 | 22% | Turns. tandem walked the five steps in 7 calls over 8 turns. browser-use did it in 3 calls over 4. Result bytes were close, 6.4 KB to 5.6 KB. |
-| `read-thread` | $0.058 | browser-use $0.049 | 18% | Tool result bytes, then an error. tandem's first call returned 14.8 KB. Its second failed with `click: ref e16281 is gone` after the thread changed, which cost a turn. |
-| `read-sortable` | $0.030 | Chrome DevTools MCP $0.026 | 14% | Tool result bytes. Same 2 calls on both, but tandem returned 4.3 KB to 2.4 KB, so its cache writes cost $0.022 to $0.016. |
-| `flow-settings-save` | $0.069 | browser-use $0.061 | 14% | Tool result bytes and script length. Turns were about even, 9 to 8, but tandem returned 11.9 KB to 4.8 KB and wrote 1.6k tokens of tool input to 1.1k. |
+| `read-reference` | $0.058 | Playwright MCP $0.037 | 57% | One 1 MB page. tandem returned 22 KB of it, Playwright MCP 9 KB |
+| `spa-triage` | $0.197 | browser-use $0.139 | 41% | 14 turns to 9. Clicks that changed nothing, then a hunt for the way back |
+| `read-deep` | $0.030 | Playwright MCP $0.027 | 12% | Slightly larger results |
+| `work-list` | $0.069 | browser-use $0.062 | 11% | 7.3 turns to 6, and more output |
+| `read-thread` | $0.060 | browser-use $0.054 | 11% | One run took 8 turns |
+| `chore-bulk` | $0.050 | browser-use $0.046 | 9% | More output, slightly larger results |
 
-`ui-sheet` is next, 10% behind Playwright MCP, from longer scripts: 1.6k tokens of tool input to 0.9k.
+They share a pattern: long pages and long lists. That is where tandem has the most to gain next.
 
-## Pass rate by tier
+## Holdout tasks
 
-![Pass rate by tool and tier](pass-rate-by-tier.png)
+Three tasks were never run while choosing a change to tandem. There it cost 28% less than browser-use (95% interval: 8% to 43%), 43% less than Playwright MCP and 57% less than Chrome DevTools MCP. With equal caching, the browser-use figure is 20% and its interval includes no difference. Three tasks are too few for a claim.
 
-| Tier | tandem | browser-use | Playwright MCP | Chrome DevTools MCP |
-|---|---|---|---|---|
-| 22 harder tasks | 22/22 | 22/22 | 22/22 | 22/22 |
-| Hard tier | 6/6 | 6/6 | 6/6 | 4/6 |
-| Holdout tier | 6/6 | 6/6 | 6/6 | 6/6 |
+## What we fixed before the run
 
-Median cost by tier:
+A trial run found problems in our own setup. All were fixed and committed before the release run started.
 
-| Tier | tandem | browser-use | Playwright MCP | Chrome DevTools MCP |
-|---|---|---|---|---|
-| 22 harder tasks | $0.025 | $0.036 | $0.037 | $0.044 |
-| Hard tier | $0.061 | $0.073 | $0.067 | $0.041, with 2 runs at $0 |
-| Holdout tier | $0.050 | $0.055 | $0.076 | $0.059 |
+- **Leaked notes.** Claude Code loaded the maintainer's notes on tandem into every agent, about 6,800 tokens a run, because runs started inside the repo. They now start in an empty folder with that memory off.
+- **Stalled runs could pass.** A run that hung passed if the page happened to be right by then. It now fails, as the method always said.
+- **Holdout tasks that weren't.** Three of the original six had been used in tool experiments. They no longer count as holdout.
+- **Old versions.** The three other tools moved to their latest releases, and the model from Sonnet 5.5 to 5.6.
 
-tandem's lead is widest on the harder tasks. It is narrower on the hard and holdout tiers, where pages are big or jobs are long. On the holdout tier, which tandem was never tuned on, it was still the cheapest.
-
-Chrome DevTools MCP failed `spa-triage` and `work-reconcile`. In both, the agent's own `evaluate_script` looped on a pager button and never returned. Chrome DevTools MCP has no script timeout, so the runner's 120 second stall rule ended the run. That is the tool's failure, not the fixture's. The runner records no tokens or cost for a stalled run, so these two count as $0. That makes Chrome DevTools MCP's hard tier median and total look lower than they were.
+The results published here before, from 30 November 2026, were one run per task and probably had the leaked notes too. Don't quote them. The file is kept because the [experiments](../experiments/README.md) compare against it.
 
 ## Limits
 
-- One run per task. A gap under about 10% on one task can be run-to-run noise. The totals and medians across 34 tasks are steadier than any one row.
-- Sonnet 5.5 only, through Claude Code. Another model, or another agent loop, may use the tools differently. Runs on different models never compare.
-- The tandem team wrote the tasks and the fixtures. Most follow patterns from public benchmarks, and the holdout tier was kept out of tuning. Still, the tasks are not neutral.
-- Every task is on a local fixture site. Nothing here says how the tools do on the live web.
-- The other tools ran at the pinned versions in the [summary](../baselines/20261130T213001Z.md), each on its own headless browser. tandem ran as the real app, in the background.
+- One model, through one agent loop. Another model or client may use the tools differently and cache them differently.
+- We wrote the tasks. Most follow patterns from public benchmarks, but they are not neutral, and tandem was tuned on some of them.
+- Every task runs on a local test site. This says nothing about the live web.
+- Nearly every run passed, so this compares cost, not ability.
+- tandem ran as the real app, hidden in the background. The others ran headless. Time makes no claim.
+- Costs are list prices. The runs used a Claude subscription.
 
-## The latest gap check
+## Run it again
+
+```sh
+just bench-release
+```
+
+See [the release benchmark](../docs/release.md) for the method and what you need. `uv run bench/results/plot.py` makes the charts again. To redo the cache check:
+
+```sh
+python3 bench/results/equal_cache.py bench/baselines/release/20261228T134405Z.json equal > /tmp/equal.json
+just bench-release --from /tmp/equal.json
+```
+
+If your results disagree with ours, tell us and send the results file.
+
+## The gap check
 
 ![Gap check: tandem against browser-use](gap-check-vs-browser-use.png)
 
-Sonnet 5.5, one run each, from `bench/baselines/gap/`. tandem was cheaper on `ui-random-ids`, `chore-bulk` and `form-combobox`, and dearer on `spa-virtual`.
-
-What it can tell you:
-
-- Whether tandem has got cheaper or dearer on these four tasks since the last accepted run.
-- How tandem compares with browser-use on them, with the same model and driver.
-
-What it cannot tell you:
-
-- How tandem compares across the suite. These four tasks were picked because tandem cost most on them, and tandem was tuned against them. They are not a fair sample. The baseline above is the suite-wide answer.
-- Anything about Playwright MCP or Chrome DevTools MCP, which the gap check does not run.
-- Anything finer than a large gap. It is one run per task, so differences of a few percent are within run-to-run noise.
-- How an Opus run would look. Runs on different models never compare.
+A quick check we use while working, one run each on four tasks picked because tandem cost most on them. It is not a fair sample. The kept runs are from November, with the leaked notes, so accept new ones before reading much into a change.

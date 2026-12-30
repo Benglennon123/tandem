@@ -27,7 +27,11 @@ fn button(r: &str, name: &str) -> SnapshotNode {
 
 /// A broker on a page with "Send", "Place order" and "Next", already read.
 async fn on_page() -> (Broker, Calls, AgentId, TabId) {
-    let engine = Recorder::default();
+    on_page_of(Recorder::default()).await
+}
+
+/// The same, on `engine`.
+async fn on_page_of(engine: Recorder) -> (Broker, Calls, AgentId, TabId) {
     engine.set_snapshot(Snapshot {
         nodes: vec![
             button("e1", "Send"),
@@ -196,6 +200,82 @@ async fn scripts_ask_once_per_site() {
     b.answer(tab, Answer::Always).await.unwrap();
     b.evaluate(agent, tab, script()).await.unwrap();
     b.evaluate(agent, tab, script()).await.unwrap();
+}
+
+fn expression(source: &str) -> Evaluate {
+    Evaluate::new(Script::Expression(source.into()), vec![]).unwrap()
+}
+
+#[tokio::test]
+async fn a_script_that_only_reads_never_asks() {
+    let (b, calls, agent, tab) = on_page().await;
+    let answer = b.evaluate(agent, tab, expression("read 1")).await.unwrap();
+    assert_eq!(answer, json!("read 1"));
+    assert_eq!(info(&b, tab).control, Control::Agent);
+    // It left nothing in the page, so the page is not loaded again for the human.
+    b.human_takeover(tab).unwrap();
+    b.shed_scripts(tab).await;
+    let calls = calls.lock().unwrap();
+    assert!(!calls.iter().any(|c| c.starts_with("evaluate")));
+    assert!(!calls.iter().any(|c| c == "shed_scripts"));
+}
+
+#[tokio::test]
+async fn a_script_that_waits_is_corrected_without_asking() {
+    let (b, calls, agent, tab) = on_page().await;
+    let fetching = || expression("(async () => (await fetch('/item/2')).text())()");
+    let answer = b.evaluate(agent, tab, fetching()).await;
+    let Err(error @ BrokerError::ScriptWaits) = answer else {
+        panic!("{answer:?}");
+    };
+    assert!(error.to_string().contains("navigate to each"), "{error}");
+    assert_eq!(info(&b, tab).control, Control::Agent);
+    assert!(
+        !calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|c| c.starts_with("evaluate"))
+    );
+
+    // Where the human allows scripts, any script runs.
+    let _ = b.evaluate(agent, tab, script()).await;
+    b.answer(tab, Answer::Always).await.unwrap();
+    b.evaluate(agent, tab, fetching()).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_read_does_not_use_up_a_script_allowed_once() {
+    let (b, _, agent, tab) = on_page().await;
+    let _ = b.evaluate(agent, tab, script()).await;
+    b.answer(tab, Answer::Once).await.unwrap();
+    b.evaluate(agent, tab, expression("read 1")).await.unwrap();
+    b.evaluate(agent, tab, script()).await.unwrap();
+}
+
+#[tokio::test]
+async fn reading_passwords_or_tokens_asks() {
+    for (source, passwords) in [("read cookie", false), ("read 1", true)] {
+        let engine = Recorder::default();
+        engine.passwords(passwords);
+        let (b, _, agent, tab) = on_page_of(engine).await;
+        let answer = b.evaluate(agent, tab, expression(source)).await;
+        assert!(
+            matches!(answer, Err(BrokerError::NeedsApproval { .. })),
+            "{source}: {answer:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_site_that_refuses_scripts_refuses_reads_too() {
+    let (b, _, agent, tab) = on_page().await;
+    let _ = b.evaluate(agent, tab, script()).await;
+    b.answer(tab, Answer::Deny).await.unwrap();
+    assert!(matches!(
+        b.evaluate(agent, tab, expression("read 1")).await,
+        Err(BrokerError::ScriptsRefused { .. })
+    ));
 }
 
 #[tokio::test]

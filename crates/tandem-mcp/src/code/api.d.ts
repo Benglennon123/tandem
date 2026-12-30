@@ -55,8 +55,8 @@ addSiteRule(text: string): void;
 removeSiteRule(text: string): void;
 handBack(): void;
 closeTab(): void;
-/** The human's free tabs. takeTab drives one until they click it. */
-listHumanTabs(): { id: TabId; url: string; title: string; active: boolean }[];
+/** The human's free tabs. takeTab drives one until they click. */
+listHumanTabs(): { id: TabId; url: string; title: string; active: boolean; left?: true }[];
 takeTab(tab: TabId): void;
 releaseTab(tab: TabId): void;
 /** A download's text, up to 64 KB. */
@@ -64,6 +64,6 @@ readDownload(id: string): { text: string; truncated: boolean };
 /** Base64 you cannot see. Look with the screenshot tool. */
 screenshot(o?: { ref?: Ref; full_page?: boolean }): { base64: string };
 logs(o?: { all?: boolean; since?: "load" | "last" }): { console: string[]; network: string[]; note?: string };
-/** Runs fn(...args) or an expression in the page. fn sees only args. For bulk reads. */
+/** Runs fn(...args) or an expression in the page. fn sees only args. No async or fetch. */
 evaluate(fn: string | Function, ...args: any[]): any;
 };

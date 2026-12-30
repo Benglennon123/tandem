@@ -4,10 +4,10 @@
 # and bump `version`. Never change it after seeing a run's results to make a claim pass.
 # A results file keeps a copy of the protocol it ran under, and its report uses that.
 
-version = 1
+version = 2
 
 # The model every harness runs on, through Claude Code.
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 
 # The harness the claims are about, and the harnesses it is compared with.
 subject = "tandem"
@@ -28,10 +28,13 @@ pass_margin = 0.05
 # Bootstrap resamples for each interval.
 resamples = 10000
 
-# Tasks with this tag were never used to tune the subject. Reported on their own.
+# Tasks with this tag were never run while choosing a change to the subject. Reported on
+# their own. Version 1 also counted flow-settings-save, read-docs-versions and
+# work-admin-session, which tool experiments had used, so version 2 drops them.
 holdout_tag = "holdout"
 
-# The 22 harder tasks, the 6 of the hard tier and the 6 of the holdout tier.
+# The 22 harder tasks, the 6 of the hard tier, and the 6 written as the holdout tier, of
+# which 3 still are.
 tasks = [
   "chore-bulk", "chore-count",
   "flow-download", "flow-multitab", "flow-settings-save",

@@ -1,5 +1,5 @@
 id = "read-docs-versions"
-tags = ["read", "holdout", "search", "versions"]
+tags = ["read", "search", "versions"]
 start = "/hold/docs/"
 goal = """In the current version of the Quarry docs, what is the default of the setting pool.max_idle_ms, and which release changed it to that? End with a line `answer: <release>, <default>`."""
 max_steps = 25

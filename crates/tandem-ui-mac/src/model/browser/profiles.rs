@@ -132,4 +132,28 @@ mod tests {
         assert_eq!(b.stale_views(views()), vec![a]);
         assert!(b.stale_views([(a, work), (c, None)]).is_empty());
     }
+
+    #[test]
+    fn a_tab_from_another_window_loads_again_unless_it_keeps_its_profile() {
+        let mut from = Browser::default();
+        from.new_space("Work");
+        let work = from.active_space().profile();
+        let tab = from.open_tab("https://mail.test/", "");
+        let made_in = from.profile_of(tab);
+        assert_eq!(made_in, work);
+        let moved = from.detach(tab).unwrap();
+        assert_eq!(
+            from.profile_of(tab),
+            None,
+            "read the profile before the tab goes"
+        );
+
+        let mut to = Browser::default();
+        to.attach(moved);
+        assert_eq!(to.stale_views([(tab, made_in)]), vec![tab]);
+
+        let moved = to.detach(tab).unwrap();
+        from.attach(moved);
+        assert!(from.stale_views([(tab, made_in)]).is_empty());
+    }
 }

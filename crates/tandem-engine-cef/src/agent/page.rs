@@ -500,6 +500,11 @@ impl Page for AgentPage {
         self.run_script(script).await
     }
 
+    async fn read(&mut self, script: Evaluate) -> Result<Option<Value>, EngineError> {
+        self.off_browser_pages().await?;
+        self.read_script(&script).await
+    }
+
     async fn shed_scripts(&mut self) -> Result<(), EngineError> {
         self.shed_agent_scripts().await
     }

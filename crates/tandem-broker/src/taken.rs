@@ -7,7 +7,10 @@
 //! does the agent disconnecting. A taken tab is never closed by the agent.
 //!
 //! [`Broker::agent_gone`] lets go of every tab an agent held, the ones it opened too.
-//! None of them closes.
+//! None of them closes. Each connection is a new agent, so a tab an agent opened and
+//! left is offered, as [`HumanTab::left`], to a later agent of the same name. It is
+//! never handed over unasked, and not offered once the human used it or stopped the
+//! agent.
 //!
 //! A tab on one of the browser's own pages, such as `chrome://webrtc-internals`, is
 //! never listed or taken.
@@ -24,16 +27,36 @@ use crate::tab::TabEntry;
 use crate::{Broker, BrokerError, PageHandle, control};
 
 impl Broker {
-    /// The human's tabs an agent may take: in normal windows, held by no agent, and
-    /// not on one of the browser's own pages.
-    pub async fn human_tabs(&self) -> Vec<HumanTab> {
+    /// The human's tabs `agent` may take: in normal windows, held by no agent, and
+    /// not on one of the browser's own pages. A tab an agent left is among them only
+    /// if that agent had the same name.
+    pub async fn human_tabs(&self, agent: AgentId) -> Vec<HumanTab> {
         let Some(backend) = self.backend.as_ref() else {
             return Vec::new();
         };
+        let name = self.agent_name(agent);
         let mut tabs = backend.human_tabs().await;
         let state = self.state();
-        tabs.retain(|t| !state.tabs.contains_key(&t.id) && !is_browser_page(&t.url));
+        tabs.retain(|t| {
+            !state.tabs.contains_key(&t.id)
+                && !is_browser_page(&t.url)
+                && (!t.left || state.left.get(&t.id) == Some(&name))
+        });
         tabs
+    }
+
+    /// How many tabs an earlier agent of `agent`'s name left that it may take up.
+    /// Asks the engine only if there can be any.
+    pub async fn left_tabs(&self, agent: AgentId) -> usize {
+        let name = self.agent_name(agent);
+        if !self.state().left.values().any(|n| *n == name) {
+            return 0;
+        }
+        self.human_tabs(agent)
+            .await
+            .iter()
+            .filter(|t| t.left)
+            .count()
     }
 
     /// Takes one of the human's tabs for `agent`. The agent drives it as one of its
@@ -42,15 +65,23 @@ impl Broker {
     ///
     /// # Errors
     /// [`BrokerError::NotOwner`] if another agent holds it, [`BrokerError::NoBackend`],
-    /// or an engine error if the tab is not one of the human's or shows a browser page.
+    /// or an engine error if the tab is not one of the human's, shows a browser page, or
+    /// was left by an agent of another name.
     pub async fn take_tab(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
-        let at = backend
+        let name = self.agent_name(agent);
+        let entry = backend
             .human_tabs()
             .await
             .into_iter()
-            .find(|entry| entry.id == tab)
-            .map(|entry| entry.url);
+            .find(|entry| entry.id == tab);
+        if entry.as_ref().is_some_and(|entry| entry.left)
+            && self.state().left.get(&tab) != Some(&name)
+        {
+            tracing::info!(%agent, %tab, "refused to take a tab another agent left");
+            return Err(EngineError::Refused(NOT_YOURS.to_owned()).into());
+        }
+        let at = entry.map(|entry| entry.url);
         if at.as_deref().is_some_and(is_browser_page) {
             tracing::info!(%agent, %tab, "refused to take a tab on a browser page");
             return Err(EngineError::Refused(BROWSER_PAGE.to_owned()).into());
@@ -127,7 +158,7 @@ impl Broker {
     pub fn agent_gone(&self, agent: AgentId) {
         // Said first, so the agents page reads the tabs let go as its leaving.
         self.agent_left(agent);
-        self.let_go_of_all(agent);
+        self.let_go_of_all(agent, Some(self.agent_name(agent)));
         {
             let mut state = self.state();
             state.allowed.forget(agent);
@@ -136,8 +167,9 @@ impl Broker {
         self.forget_proven(agent);
     }
 
-    /// Lets go of every tab `agent` holds, as [`Broker::agent_gone`] says.
-    pub(crate) fn let_go_of_all(&self, agent: AgentId) {
+    /// Lets go of every tab `agent` holds, as [`Broker::agent_gone`] says. Those it
+    /// opened are offered to later agents called `offer_to`, or to none.
+    pub(crate) fn let_go_of_all(&self, agent: AgentId, offer_to: Option<String>) {
         let pages: Vec<(bool, PageHandle)> = {
             let mut state = self.state();
             let held: Vec<(TabId, bool)> = state
@@ -146,6 +178,14 @@ impl Broker {
                 .filter(|(_, t)| t.owner == agent)
                 .map(|(id, t)| (*id, t.scripted))
                 .collect();
+            for (tab, _) in &held {
+                // A taken tab was opened by an agent only if it was left before.
+                let opened = state.tabs.get(tab).is_some_and(|t| !t.taken);
+                let again = state.left.remove(tab).is_some();
+                if let Some(name) = offer_to.as_ref().filter(|_| opened || again) {
+                    state.left.insert(*tab, name.clone());
+                }
+            }
             held.into_iter()
                 .filter_map(|(tab, scripted)| Some((scripted, release(&mut state, tab)?)))
                 .collect()
@@ -163,6 +203,9 @@ impl Broker {
 /// Why a tab on a browser page cannot be taken.
 const BROWSER_PAGE: &str =
     "that tab shows a browser page, which only the human may use. See tandem.listHumanTabs";
+
+/// Why an agent cannot take a tab an agent of another name left.
+const NOT_YOURS: &str = "another agent left that tab. See tandem.listHumanTabs";
 
 /// Takes a tab out of the broker. Dropping its page tells the chrome, which gives a
 /// taken tab back or marks an opened one done, so the hook hears nothing here.
@@ -206,9 +249,14 @@ mod tests {
         let (b, recorder, _) = broker();
         let (one, two) = (TabId::new(), TabId::new());
         recorder.set_human_tabs(&[one, two]);
-        assert_eq!(b.human_tabs().await.len(), 2);
+        assert_eq!(b.human_tabs(AgentId::new()).await.len(), 2);
         b.take_tab(AgentId::new(), one).await.unwrap();
-        let left: Vec<TabId> = b.human_tabs().await.iter().map(|t| t.id).collect();
+        let left: Vec<TabId> = b
+            .human_tabs(AgentId::new())
+            .await
+            .iter()
+            .map(|t| t.id)
+            .collect();
         assert_eq!(left, vec![two]);
     }
 
@@ -218,7 +266,12 @@ mod tests {
         let (agent, web, internals) = (AgentId::new(), TabId::new(), TabId::new());
         recorder.set_human_tabs(&[web, internals]);
         recorder.set_human_tab_url(internals, "chrome://webrtc-internals/");
-        let listed: Vec<TabId> = b.human_tabs().await.iter().map(|t| t.id).collect();
+        let listed: Vec<TabId> = b
+            .human_tabs(AgentId::new())
+            .await
+            .iter()
+            .map(|t| t.id)
+            .collect();
         assert_eq!(listed, vec![web]);
         let err = b.take_tab(agent, internals).await.unwrap_err();
         assert!(err.to_string().contains("browser page"), "{err}");
@@ -342,6 +395,58 @@ mod tests {
         ));
         let left: Vec<TabId> = b.tabs(other).iter().map(|t| t.id).collect();
         assert_eq!(left, vec![kept]);
+    }
+
+    #[tokio::test]
+    async fn a_later_agent_of_the_same_name_takes_up_a_left_tab() {
+        let (b, recorder, _) = broker();
+        let (first, second, other) = (AgentId::new(), AgentId::new(), AgentId::new());
+        b.set_agent_name(first, "claude");
+        b.set_agent_name(second, "claude");
+        b.set_agent_name(other, "codex");
+        let (tab, own) = (b.open_tab(first).await.unwrap(), TabId::new());
+        assert_eq!(b.left_tabs(second).await, 0);
+        b.agent_gone(first);
+        recorder.set_human_tabs(&[own, tab]);
+        recorder.set_left(tab);
+
+        // Nothing is taken unasked, and the human's own tab is not counted.
+        assert!(b.tabs(second).is_empty());
+        assert_eq!(b.left_tabs(second).await, 1);
+        // An agent of another name neither sees nor takes it.
+        assert_eq!(b.left_tabs(other).await, 0);
+        let seen: Vec<TabId> = b.human_tabs(other).await.iter().map(|t| t.id).collect();
+        assert_eq!(seen, [own]);
+        assert!(b.take_tab(other, tab).await.is_err());
+
+        b.take_tab(second, tab).await.unwrap();
+        b.act(second, tab, navigate()).await.unwrap();
+        assert_eq!(b.left_tabs(first).await, 0);
+        assert!(matches!(
+            b.close_tab(second, tab),
+            Err(BrokerError::HumansTab(_))
+        ));
+        // Left again, it is offered again.
+        b.agent_gone(second);
+        let third = AgentId::new();
+        b.set_agent_name(third, "claude");
+        assert_eq!(b.left_tabs(third).await, 1);
+    }
+
+    #[tokio::test]
+    async fn tabs_of_a_stopped_agent_are_not_offered() {
+        let (b, recorder, _) = broker();
+        let (first, second, third) = (AgentId::new(), AgentId::new(), AgentId::new());
+        let tab = b.open_tab(first).await.unwrap();
+        recorder.set_human_tabs(&[tab]);
+        recorder.set_left(tab);
+        b.agent_gone(first);
+        b.take_tab(second, tab).await.unwrap();
+        b.stop_agent(second);
+        b.agent_gone(second);
+        assert_eq!(b.left_tabs(third).await, 0);
+        assert!(b.human_tabs(third).await.is_empty());
+        assert!(b.take_tab(third, tab).await.is_err());
     }
 
     #[tokio::test]

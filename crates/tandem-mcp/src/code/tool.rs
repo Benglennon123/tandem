@@ -75,8 +75,8 @@ pub(crate) struct ExecuteArgs {
 #[tool_router(router = code_router, vis = "pub(crate)")]
 impl TandemServer {
     #[tool(description = concat!(
-        "Run JavaScript against the `tandem` API below. Tabs persist between \
-         runs, nothing else does.\n\n```ts\n",
+        "Run JavaScript on the `tandem` API. Only tabs persist between \
+         runs. Reuse yours.\n\n```ts\n",
         include_str!("api.d.ts"),
         "```"
     ))]
@@ -101,6 +101,7 @@ impl TandemServer {
         let code_bytes = args.code.len();
         let began = std::time::Instant::now();
         let before = super::approval::before(self.broker(), agent);
+        let had_none = self.broker().tabs(agent).is_empty();
         let (outcome, trace, bytes, ops) =
             run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
         let calls = trace.calls();
@@ -123,6 +124,9 @@ impl TandemServer {
         let mut extra = Map::new();
         super::approval::wait(self.broker(), agent, &before, &context, &mut extra).await;
         extra.extend(site_rule_fields(self.broker(), agent));
+        if had_none {
+            extra.extend(left_tab_fields(self.broker(), agent).await);
+        }
         let result = render(outcome, extra);
         super::bytes::log(
             "execute",
@@ -174,6 +178,24 @@ pub(crate) fn site_rule_fields(
     let briefs = broker.take_site_rule_briefs(agent);
     if !briefs.is_empty() {
         fields.insert("site_rules".into(), json!(briefs));
+    }
+    fields
+}
+
+/// Points an agent that began a run with no tab to those an earlier connection of its
+/// app left open. Says nothing once it took a tab, or when there are none.
+async fn left_tab_fields(broker: &tandem_broker::Broker, agent: AgentId) -> Map<String, Value> {
+    let mut fields = Map::new();
+    if broker.tabs(agent).iter().any(|t| t.taken) {
+        return fields;
+    }
+    let left = broker.left_tabs(agent).await;
+    if left > 0 {
+        let note = format!(
+            "{left} open from your app's earlier connection. To go on in one, takeTab \
+             a `left` tab from listHumanTabs()"
+        );
+        fields.insert("left_tabs".into(), json!(note));
     }
     fields
 }

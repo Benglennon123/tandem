@@ -22,6 +22,7 @@ impl Browser {
         }
         t.url.clone_from(&url);
         t.title.clear();
+        self.used_by_human(tab);
         self.record_typed(url);
         Ok(())
     }

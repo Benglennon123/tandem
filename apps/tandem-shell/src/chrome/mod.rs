@@ -152,6 +152,8 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     crate::imports::merge_in_background(profile.clone());
     // Set before the first window opens, so its first page events find it.
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
+    // Before the first window, which would else show in the system's theme for a moment.
+    let settings = crate::launch::step("startup settings read", crate::settings::open);
     let first_tab = browser.active_tab().map(|tab| tab.id);
     let window_began = std::time::Instant::now();
     let chrome = crate::launch::step("startup window", || windows.open_with(browser))
@@ -186,7 +188,9 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
     crate::agent_center::install(mtm, agents_reporter);
-    crate::launch::step("startup settings", || crate::settings::install(mtm));
+    crate::launch::step("startup settings", || {
+        crate::settings::install(mtm, settings);
+    });
     tandem_ui_mac::mac::probe::schedule_from_env();
     install_quit();
     Ok(())

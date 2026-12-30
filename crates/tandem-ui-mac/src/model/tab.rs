@@ -36,6 +36,9 @@ pub struct AgentTab {
     /// The agent finished or disconnected. The tab is the human's now, still open,
     /// with its trail and replay.
     pub done: bool,
+    /// The human had the tab when the agent left, or used it since. No agent is
+    /// offered it again.
+    pub yours: bool,
     /// What the agent says it is doing, in one line. `None` until it says.
     pub task: Option<String>,
 }
@@ -51,8 +54,16 @@ impl AgentTab {
             trail: Trail::default(),
             replay: Replay::default(),
             done: false,
+            yours: false,
             task: None,
         }
+    }
+
+    /// The agent left the tab and the human has not used it, so an agent may take it
+    /// up again.
+    #[must_use]
+    pub fn left(&self) -> bool {
+        self.done && !self.yours
     }
 
     /// Who the panel's action hands the tab to: the human while the agent works or

@@ -42,6 +42,7 @@ impl Browser {
         if !input.takes_over() {
             return None;
         }
+        self.used_by_human(tab);
         let agent = self.tab(tab)?.agent.as_ref()?;
         if matches!(agent.control, Control::Human | Control::Kept) {
             return None;

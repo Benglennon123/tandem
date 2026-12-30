@@ -97,7 +97,7 @@ mod pinned_marker;
 mod pip;
 mod pointer;
 mod private_window;
-mod profiles;
+pub(super) mod profiles;
 mod quick;
 mod recent;
 mod replay;

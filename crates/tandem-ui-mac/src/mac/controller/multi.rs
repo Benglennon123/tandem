@@ -5,12 +5,11 @@
 //! to its [`Hook`] once its state is no longer borrowed. The coordinator in
 //! `mac::windows` acts on them and calls back in through the methods here.
 
-use objc2::rc::Retained;
-use objc2_app_kit::NSView;
 use objc2_foundation::{NSPoint, NSString};
 use tandem_core::TabId;
 
 use super::super::windows::{Hook, WindowRequest};
+use super::profiles::MovedPage;
 use super::{ChromeController, ROWS_DURATION, State};
 use crate::model::{Command, Tab, WindowKind};
 
@@ -89,10 +88,16 @@ impl State {
 
     /// Takes a tab out of this window, with its page view, to move it to another.
     /// The page keeps running: nothing tells the content source it closed.
-    pub(crate) fn detach_tab(&mut self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
+    pub(crate) fn detach_tab(&mut self, tab: TabId) -> Option<(Tab, Option<MovedPage>)> {
+        // Read before the tab goes, while this window still knows its space.
+        let now_in = self.browser.profile_of(tab);
         let data = self.browser.detach(tab).ok()?;
         self.pip_forget(tab);
-        let view = self.tab_views.release(tab);
+        let made_in = self.view_profiles.remove(&tab).unwrap_or(now_in);
+        let page = self
+            .tab_views
+            .release(tab)
+            .map(|view| MovedPage { view, made_in });
         self.idle.forget(tab);
         if self.ui.mounted.as_ref().is_some_and(|(id, _)| *id == tab)
             && let Some((_, mounted)) = self.ui.mounted.take()
@@ -103,14 +108,16 @@ impl State {
             self.hover = None;
         }
         self.render(ROWS_DURATION);
-        Some((data, view))
+        Some((data, page))
     }
 
-    /// Adds a tab moved in from another window and shows it, reusing its page view.
-    pub(crate) fn adopt_tab(&mut self, tab: Tab, view: Option<Retained<NSView>>) {
+    /// Adds a tab moved in from another window and shows it. It reuses the page
+    /// unless that was made in another profile. Then the page loads again here.
+    pub(crate) fn adopt_tab(&mut self, tab: Tab, page: Option<MovedPage>) {
         let id = tab.id;
-        if let Some(view) = view {
+        if let Some(MovedPage { view, made_in }) = page {
             self.tab_views.adopt(id, view);
+            self.view_profiles.insert(id, made_in);
         }
         self.browser.attach(tab);
         self.render(ROWS_DURATION);

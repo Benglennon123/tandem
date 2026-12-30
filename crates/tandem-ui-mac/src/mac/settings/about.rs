@@ -10,7 +10,7 @@ use objc2_foundation::{NSBundle, NSString};
 
 use super::form::{Form, Row, set_on, switch};
 use super::{Cx, Section};
-use crate::mac::updater::{app_version, check_for_updates, restart_to_update, updates_available};
+use crate::mac::updater::{app_version, check_for_updates, updates_available};
 use crate::model::{licenses, update};
 
 /// Under the switch, when this build can update.
@@ -30,13 +30,7 @@ impl AboutSection {
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
         let form = Form::new(cx.mtm);
         let available = updates_available();
-        let check = cx.button(update::settings_button(false), || {
-            if update::ready().is_some() {
-                restart_to_update();
-            } else {
-                check_for_updates();
-            }
-        });
+        let check = cx.button(update::settings_button(false), check_for_updates);
         check.setEnabled(available);
         let version = form.row(cx, &update::settings_line(&app_version(), None));
         version.control(&check);

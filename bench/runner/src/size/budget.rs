@@ -1,6 +1,7 @@
 //! The size check's scripts and their byte budgets, kept in `size/` in this crate.
 //!
 //! Each script is a `.js` file whose first line names its task, `// task: chore-bulk`.
+//! A second line `// approvals: on` runs it on an app that asks before it acts.
 //! `budgets.toml` maps each script's name to the bytes its result may have. A result
 //! may grow past its budget by [`margin`] before the check fails. One that shrinks is
 //! shown, so the budget can be lowered.
@@ -26,6 +27,9 @@ pub struct Script {
     pub name: String,
     /// The task whose start page the script gets as `params.url`.
     pub task: String,
+    /// Whether it runs with approvals on, from a second line `// approvals: on`. It then
+    /// fails if it stops to ask the human.
+    pub approvals: bool,
     /// The script.
     pub code: String,
 }
@@ -84,7 +88,13 @@ pub fn scripts(dir: &Path) -> Result<Vec<Script>, AgentbenchError> {
                     path: path.clone(),
                     reason: "the first line must be `// task: <id>`".to_owned(),
                 })?;
-            Ok(Script { name, task, code })
+            let approvals = code.lines().nth(1) == Some("// approvals: on");
+            Ok(Script {
+                name,
+                task,
+                approvals,
+                code,
+            })
         })
         .collect()
 }
@@ -181,6 +191,10 @@ mod tests {
             );
             assert!(budgets.contains_key(&s.name), "{} has no budget", s.name);
         }
+        assert!(
+            scripts.iter().any(|s| s.approvals),
+            "no script checks that reading does not ask"
+        );
         for name in budgets.keys() {
             assert!(
                 scripts.iter().any(|s| &s.name == name),

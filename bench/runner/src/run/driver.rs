@@ -2,8 +2,9 @@
 //!
 //! `claude -p --output-format stream-json` runs the agent loop, so the loop is the same
 //! for every harness. Its built-in tools are all off (`--tools ""`), no settings, skills
-//! or `CLAUDE.md` load, and it runs in an empty directory. Only the harness under test
-//! can reach a page.
+//! or `CLAUDE.md` load, and it runs in an empty directory outside the repo with its
+//! memory off. Inside the repo it would read the notes it keeps on this project, the
+//! benchmark's own findings among them. Only the harness under test can reach a page.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,9 @@ use crate::error::AgentbenchError;
 const STALL_AFTER: Duration = Duration::from_secs(120);
 /// How often the stall check runs while the driver is quiet.
 const POLL: Duration = Duration::from_secs(5);
+
+/// Keeps the driver from loading or writing the memory it keeps for each project.
+const NO_MEMORY: &str = "CLAUDE_CODE_DISABLE_AUTO_MEMORY";
 
 /// The system prompt every harness gets.
 pub const SYSTEM_PROMPT: &str = "You control a web browser through the tools you have. \
@@ -52,8 +56,6 @@ pub struct Job<'a> {
     pub allowed_tools: String,
     /// The agent's turn limit.
     pub max_turns: u32,
-    /// An empty directory to run in.
-    pub workdir: &'a Path,
     /// Where to save the driver's raw output, one JSON event per line.
     pub stream_log: Option<&'a Path>,
 }
@@ -109,9 +111,11 @@ impl Driver {
         job: &Job<'_>,
         mut on_tool: impl FnMut(&str),
     ) -> Result<Transcript, AgentbenchError> {
+        let workdir = empty_dir()?;
         let mut child = Command::new(&self.claude)
             .args(self.args(job))
-            .current_dir(job.workdir)
+            .current_dir(workdir.path())
+            .env(NO_MEMORY, "1")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -185,9 +189,8 @@ impl Driver {
     /// A harness's tool definitions are its runs' first-turn input less this. One call,
     /// about two thousand tokens. `None` if it fails twice.
     pub async fn baseline(&self, dir: &Path) -> Option<u64> {
-        let workdir = dir.join("cwd");
         let config = dir.join("mcp.json");
-        let ready = std::fs::create_dir_all(&workdir)
+        let ready = std::fs::create_dir_all(dir)
             .and_then(|()| std::fs::write(&config, r#"{"mcpServers":{}}"#));
         if let Err(err) = ready {
             tracing::warn!(%err, "cannot set up the baseline run");
@@ -202,7 +205,6 @@ impl Driver {
             mcp_config: &config,
             allowed_tools: String::new(),
             max_turns: 1,
-            workdir: &workdir,
             stream_log: Some(&log),
         };
         // One call. A driver's first start can stall, so it gets a second try.
@@ -219,6 +221,17 @@ impl Driver {
     }
 }
 
+/// An empty directory outside any checkout, removed when dropped.
+fn empty_dir() -> Result<tempfile::TempDir, AgentbenchError> {
+    tempfile::Builder::new()
+        .prefix("agentbench-cwd-")
+        .tempdir()
+        .map_err(|source| AgentbenchError::Io {
+            path: std::env::temp_dir(),
+            source,
+        })
+}
+
 /// The task as the agent reads it.
 pub fn prompt(goal: &str, start_url: &str) -> String {
     format!("Open {start_url} in the browser.\n\nTask: {goal}")
@@ -227,6 +240,14 @@ pub fn prompt(goal: &str, start_url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_agent_starts_in_an_empty_folder_outside_the_repo() {
+        let dir = empty_dir().unwrap();
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+        let inside = dir.path().ancestors().any(|d| d.join(".git").exists());
+        assert!(!inside, "{}", dir.path().display());
+    }
 
     #[test]
     fn turns_off_built_in_tools_and_settings() {
@@ -241,7 +262,6 @@ mod tests {
             mcp_config: Path::new("/tmp/mcp.json"),
             allowed_tools: "mcp__tandem".to_owned(),
             max_turns: 10,
-            workdir: Path::new("/tmp"),
             stream_log: None,
         };
         let args = driver.args(&job);

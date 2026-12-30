@@ -93,3 +93,32 @@ fn the_design_lead_is_in_the_directory() {
         other => panic!("unexpected {}", other.kind()),
     }
 }
+
+#[test]
+fn read_listings_keeps_every_listing_that_qualifies() {
+    let listings = fixture("read/listings/listings.json");
+    let (keep, drop): (Vec<&Value>, Vec<&Value>) =
+        listings.as_array().unwrap().iter().partition(|l| {
+            l["size"] == "XXL"
+                && l["sold"] == false
+                && l["flaw"] == false
+                && !["Good", "Satisfactory"].contains(&l["condition"].as_str().unwrap())
+                && l["price"].as_f64().unwrap() <= 25.0
+                && l["pit"].as_u64().unwrap() >= 25
+        });
+    let ids = |of: Vec<&Value>| -> Vec<String> { of.iter().map(|l| l["id"].to_string()).collect() };
+    let task = load("read-listings");
+    assert!(task.approvals, "it is about reading without being asked");
+    let (mut want, mut never) = (Vec::new(), Vec::new());
+    for check in &task.check {
+        match check {
+            Check::Answer { expect, reject, .. } => {
+                want.extend(expect.clone());
+                never.extend(reject.clone());
+            }
+            other => panic!("unexpected {}", other.kind()),
+        }
+    }
+    assert_eq!(want, ids(keep));
+    assert_eq!(never, ids(drop));
+}

@@ -1,6 +1,7 @@
 //! Page JavaScript an agent runs in its tab.
 //!
-//! The human allows it per site the first time, see [`crate::guard`].
+//! A script that only reads runs at once. For any other, the human allows it per site
+//! the first time, see [`crate::guard`].
 
 use std::time::Instant;
 
@@ -10,6 +11,7 @@ use tandem_core::trail::Step;
 use tandem_core::{AgentId, Evaluate, LogEntry, TabId};
 use tandem_engine::EngineError;
 
+use crate::guard::reading;
 use crate::secrets::{By, Reads};
 use crate::trail::script;
 use crate::{Broker, BrokerError};
@@ -18,8 +20,8 @@ impl Broker {
     /// Runs `script` in a tab's page and returns its answer.
     ///
     /// # Errors
-    /// Authorization errors, [`BrokerError::NeedsApproval`] or
-    /// [`BrokerError::ScriptsRefused`] while the human has not allowed scripts on the
+    /// Authorization errors, [`BrokerError::NeedsApproval`],
+    /// [`BrokerError::ScriptWaits`] or [`BrokerError::ScriptsRefused`] while the human has not allowed scripts on the
     /// site, an engine error, or an answer over the size limit.
     pub async fn evaluate(
         &self,
@@ -28,7 +30,12 @@ impl Broker {
         script: Evaluate,
     ) -> Result<Value, BrokerError> {
         self.authorize(agent, tab)?;
-        self.check_script(agent, tab)?;
+        if self.scripts_undecided(tab)
+            && let Some(answer) = self.read_only(agent, tab, &script).await?
+        {
+            return Ok(answer);
+        }
+        self.check_script(agent, tab, Some(&script))?;
         self.record(agent, tab, LogEntry::Evaluate)?;
         let mut page = self
             .agent_page(By::Agent(agent), tab, Reads::Values)
@@ -49,6 +56,34 @@ impl Broker {
         let did = script::did(&report, &answer, slow);
         self.trail_read(tab, Step::Ran(did), None);
         Ok(answer)
+    }
+
+    /// The answer of a `script` that only reads the page, or `None` when the human must
+    /// allow it first.
+    async fn read_only(
+        &self,
+        agent: AgentId,
+        tab: TabId,
+        script: &Evaluate,
+    ) -> Result<Option<Value>, BrokerError> {
+        let mut page = self
+            .agent_page(By::Agent(agent), tab, Reads::ValuesOnly)
+            .await?;
+        let started = Instant::now();
+        let read = reading::read(&mut **page, script).await;
+        let slow = started.elapsed().as_millis() >= script::SLOW_MS;
+        // As for any script: what it saw since the human took the tab is theirs.
+        if let Some(tab) = crate::scripts::human_in_reach(&self.state().tabs, tab) {
+            return Err(BrokerError::Paused { tab });
+        }
+        let Some(answer) = read? else {
+            return Ok(None);
+        };
+        self.record(agent, tab, LogEntry::Evaluate)?;
+        check_answer(&answer).map_err(EngineError::Script)?;
+        let did = script::did(&Value::Null, &answer, slow);
+        self.trail_read(tab, Step::Ran(did), None);
+        Ok(Some(answer))
     }
 }
 

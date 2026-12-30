@@ -41,5 +41,9 @@ harness = false # WebKit needs the main thread, which the harness keeps for itse
 name = "saved_page"
 harness = false # As above.
 
+[[test]]
+name = "failed_load"
+harness = false # As above.
+
 [lints]
 workspace = true

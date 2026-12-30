@@ -17,11 +17,11 @@
     "verify": "astro check && pnpm test && astro build && node scripts/check-budget.mjs"
   },
   "dependencies": {
-    "@astrojs/vercel": "^12.0.1",
+    "@astrojs/vercel": "^12.0.3",
     "@fontsource/geist": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
     "@fontsource/newsreader": "^5.3.1",
-    "astro": "^7.5.1"
+    "astro": "^7.5.3"
   },
   "private": true,
   "devDependencies": {

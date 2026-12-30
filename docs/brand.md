@@ -375,7 +375,7 @@ The core of tandem is showing who is in control. Every agent tab is in one of fi
 - With "Only when it needs me", a working tab's line turns `ink-3` and its dot hides.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
-- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes.
+- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. If the agent comes back before you use the tab, it may take it up again, and the tab shows it working as before.
 
 ### The trail
 

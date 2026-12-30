@@ -9,13 +9,13 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 /// The pinned Playwright MCP release, so baselines stay comparable.
-pub const PLAYWRIGHT_MCP: &str = "@playwright/mcp@0.0.86";
+pub const PLAYWRIGHT_MCP: &str = "@playwright/mcp@0.0.88";
 
 /// The pinned Chrome DevTools MCP release.
-pub const CHROME_DEVTOOLS_MCP: &str = "chrome-devtools-mcp@1.14.0";
+pub const CHROME_DEVTOOLS_MCP: &str = "chrome-devtools-mcp@1.17.0";
 
 /// The pinned browser-use release, run through `uvx`.
-pub const BROWSER_USE: &str = "browser-use[cli]==1.0.9";
+pub const BROWSER_USE: &str = "browser-use[cli]==1.0.12";
 
 /// Starts browser-use's MCP server on a Chromium of its own, headless, on the run's fresh
 /// profile. Its CLI has no headless flag and shows a window when a display exists, and

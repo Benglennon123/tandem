@@ -2,7 +2,8 @@
 //!
 //! It loads nothing. Each test says what a snapshot returns. Pages record the actions
 //! they get and answer with the last URL they were sent to. The tests check the MCP
-//! layer's arguments and results, never page behaviour.
+//! layer's arguments and results, never page behaviour. A page that is dropped stays
+//! open as a tab its agent left, as in the shell.
 
 #![allow(dead_code, unreachable_pub, clippy::unwrap_used)] // Each test binary uses a part.
 
@@ -11,8 +12,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use tandem_broker::Broker;
 use tandem_core::{
-    Action, ActionResult, Evaluate, PointMap, Screenshot, ScreenshotOptions, Snapshot,
-    SnapshotNode, SnapshotOptions,
+    Action, ActionResult, Evaluate, HumanTab, PointMap, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotNode, SnapshotOptions, TabId,
 };
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
 use url::Url;
@@ -24,6 +25,7 @@ pub type Actions = Arc<Mutex<Vec<Action>>>;
 pub struct Scripted {
     snapshot: Snapshot,
     actions: Actions,
+    free: Arc<Mutex<Vec<HumanTab>>>,
 }
 
 impl Scripted {
@@ -32,7 +34,18 @@ impl Scripted {
         Self {
             snapshot,
             actions: Arc::default(),
+            free: Arc::default(),
         }
+    }
+
+    fn page(&self, tab: TabId) -> Box<dyn Page> {
+        Box::new(ScriptedPage {
+            tab,
+            free: Arc::clone(&self.free),
+            snapshot: self.snapshot.clone(),
+            actions: Arc::clone(&self.actions),
+            url: None,
+        })
     }
 
     /// The actions every page got.
@@ -79,23 +92,45 @@ pub fn with_approvals(snapshot: Snapshot, on: bool) -> (Arc<Broker>, Actions) {
 
 #[async_trait]
 impl EngineBackend for Scripted {
-    async fn open_page(&self, _request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
-        Ok(Box::new(ScriptedPage {
-            snapshot: self.snapshot.clone(),
-            actions: Arc::clone(&self.actions),
-            url: None,
-        }))
+    async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
+        Ok(self.page(request.tab))
     }
 
-    fn close_page(&self, _tab: tandem_core::TabId) -> Result<(), EngineError> {
+    async fn human_tabs(&self) -> Vec<HumanTab> {
+        self.free.lock().unwrap().clone()
+    }
+
+    async fn take_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
+        let mut free = self.free.lock().unwrap();
+        let at = free.iter().position(|t| t.id == request.tab);
+        let at = at.ok_or_else(|| EngineError::Refused("no such tab".to_owned()))?;
+        free.remove(at);
+        Ok(self.page(request.tab))
+    }
+
+    fn close_page(&self, _tab: TabId) -> Result<(), EngineError> {
         Ok(())
     }
 }
 
 struct ScriptedPage {
+    tab: TabId,
+    free: Arc<Mutex<Vec<HumanTab>>>,
     snapshot: Snapshot,
     actions: Actions,
     url: Option<Url>,
+}
+
+impl Drop for ScriptedPage {
+    fn drop(&mut self) {
+        self.free.lock().unwrap().push(HumanTab {
+            id: self.tab,
+            url: self.url.as_ref().map(Url::to_string).unwrap_or_default(),
+            title: "Page".to_owned(),
+            active: false,
+            left: true,
+        });
+    }
 }
 
 #[async_trait]

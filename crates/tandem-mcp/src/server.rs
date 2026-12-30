@@ -37,6 +37,7 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::Upload(_)
         | BrokerError::HumansTab(_)
         | BrokerError::NotTaken(_)
+        | BrokerError::ScriptWaits
         | BrokerError::SiteRule(_)
         | BrokerError::TailorsOff
         | BrokerError::Tailor(_) => McpError::invalid_params(e.to_string(), data),
@@ -243,7 +244,8 @@ fn error_kind(e: &McpError) -> &'static str {
 
 /// What the server tells agents. `execute` is the way in.
 const INSTRUCTIONS: &str = "tandem is a browser shared with a human. Drive it with \
-     execute. Do a whole task in one run.";
+     execute. Do a whole task in one run and one tab. Open another only to keep a \
+     page's state.";
 
 /// What a build with recipes on adds to the instructions.
 const RECIPES_HINT: &str = " Recipes are on. Before a task, check list_recipes for the \

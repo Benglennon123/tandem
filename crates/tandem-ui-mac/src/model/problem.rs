@@ -222,6 +222,16 @@ impl PageProblem {
         Self::new(ProblemKind::from_termination_status(status), url, false)
     }
 
+    /// The same problem without Visit anyway, for an engine that cannot accept a broken
+    /// certificate.
+    #[must_use]
+    pub fn without_visit_anyway(mut self) -> Self {
+        self.secondary = self
+            .secondary
+            .filter(|action| *action != ProblemAction::VisitAnyway);
+        self
+    }
+
     /// The page's process crashed or ran out of memory.
     #[must_use]
     pub fn crashed(url: &str) -> Self {
@@ -553,6 +563,16 @@ mod tests {
         assert_eq!(fresh.primary, ProblemAction::TryAgain);
         let name = PageProblem::load_failed(URL, net::CERT_COMMON_NAME_INVALID, false).unwrap();
         assert!(name.message.contains("different site"));
+    }
+
+    #[test]
+    fn an_engine_that_cannot_accept_a_certificate_does_not_offer_to() {
+        let page = |code| PageProblem::load_failed("https://a.com/", code, true).unwrap();
+        let certificate = page(net::CERT_DATE_INVALID).without_visit_anyway();
+        assert_eq!(certificate.primary, ProblemAction::GoBack);
+        assert_eq!(certificate.secondary, None);
+        let offline = page(net::INTERNET_DISCONNECTED);
+        assert_eq!(offline.clone().without_visit_anyway(), offline);
     }
 
     #[test]
