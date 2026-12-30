@@ -28,6 +28,7 @@ Launch it through Launch Services without activating (`open -g`), with `TANDEM_L
 
 - `just snapshot <path.png>` draws the chrome offscreen to a PNG with the chrome flags (`--demo compact|peek|command|edit|space|agent|notice|hold-left|hold-right|tab-card`, `--dark`, `--light`). It never shows a window or takes focus, and needs no permission. Pages are placeholders, so it does not show web content.
 - `just bundle-shell` then `just visual-check` checks for stray dialogs or clipped and overlapping text. It draws each welcome step from inside a background run, with no screen permission. See `docs/visual-checks.md`.
+- To show images in a pull request, run `scripts/dev/pr-assets.sh <name> <image>...` and paste the lines it prints. It pushes them to a `pr-assets/` branch with Vercel deploys turned off. Don't make that branch by hand: Vercel fails on a branch with no `site/` folder.
 - Every image you read stays in context for the rest of the session. Crop to the part you need and read as few as you can.
 
 ## Benchmarks
