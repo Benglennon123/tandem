@@ -58,6 +58,11 @@ pub(crate) const PREPARE: &str = r"function(mode, text) {
 }";
 
 /// The `Runtime.callFunctionOn` parameters that run [`PREPARE`] on a node.
+///
+/// It carries a user gesture, as a person's click into the field would. Chromium lets a
+/// sandboxed frame, or one whose permissions policy turns off
+/// `focus-without-user-activation`, focus itself only after one. Without it the focus
+/// is dropped with no error, and the text goes nowhere.
 #[must_use]
 pub(crate) fn prepare(object_id: &str, mode: TypeMode, text: &str) -> Value {
     let mode = match mode {
@@ -70,6 +75,7 @@ pub(crate) fn prepare(object_id: &str, mode: TypeMode, text: &str) -> Value {
         "arguments": [{ "value": mode }, { "value": text }],
         "returnByValue": true,
         "awaitPromise": false,
+        "userGesture": true,
     })
 }
 
@@ -156,6 +162,12 @@ mod tests {
                 .unwrap_or("")
                 .starts_with("function(mode, text)")
         );
+    }
+
+    #[test]
+    fn prepare_carries_a_user_gesture_so_a_sandboxed_frame_takes_focus() {
+        let p = prepare("obj-1", TypeMode::Replace, "hi");
+        assert_eq!(p["userGesture"], true);
     }
 
     #[test]
