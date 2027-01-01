@@ -11,3 +11,6 @@ overrides:
   # both. Drop these two once svgo moves to css-select 7.
   css-what@<8.1.0: ^8.1.0
   css-select@<7.0.0: ^7.0.0
+  # @astrojs/vercel > @vercel/nft 1.11.23 (latest) asks for glob ^14, which has GHSA-ph72-6qx5-m2gq.
+  # glob 15.0.5 fixes it with the same API. Drop this once nft moves to glob 15.
+  glob@>=10.4.0 <15.0.5: ^15.0.5
