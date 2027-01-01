@@ -8,6 +8,10 @@
 /// Something the context menu can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MenuAction {
+    /// Swap the misspelled word for the suggestion at this index.
+    ReplaceSpelling(usize),
+    /// Add the misspelled word to the dictionary.
+    AddToDictionary,
     /// Open the link under the pointer in a new tab.
     OpenLinkInNewTab,
     /// Copy the link's URL.
@@ -57,6 +61,10 @@ pub(crate) enum MenuEntry {
 /// What was under the pointer at the right click.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct MenuContext {
+    /// The misspelled word, if the click was on one in an editable field.
+    pub misspelled: Option<String>,
+    /// Spellings offered for that word, best first.
+    pub suggestions: Vec<String>,
     /// The link's URL, if the click was on a link.
     pub link: Option<String>,
     /// The image's URL, if the click was on an image.
@@ -80,6 +88,9 @@ pub(crate) struct MenuContext {
     /// Tailors are on, so the page menu offers them.
     pub tailors: bool,
 }
+
+/// Most spellings the menu offers for one word.
+const MAX_SUGGESTIONS: usize = 5;
 
 /// Longest selection quoted in the search item before it is cut short.
 const QUOTE_CHARS: usize = 24;
@@ -113,6 +124,20 @@ fn item(action: MenuAction, title: &str, enabled: bool) -> MenuEntry {
 pub(crate) fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
     use MenuAction as A;
     let mut groups: Vec<Vec<MenuEntry>> = Vec::new();
+    // Spelling leads, as in other browsers: it is why one right clicks such a word.
+    if ctx.misspelled.is_some() {
+        if !ctx.suggestions.is_empty() {
+            groups.push(
+                ctx.suggestions
+                    .iter()
+                    .take(MAX_SUGGESTIONS)
+                    .enumerate()
+                    .map(|(i, word)| item(A::ReplaceSpelling(i), word, true))
+                    .collect(),
+            );
+        }
+        groups.push(vec![item(A::AddToDictionary, "Add to dictionary", true)]);
+    }
     if ctx.link.is_some() {
         groups.push(vec![
             item(A::OpenLinkInNewTab, "Open link in new tab", true),
@@ -223,6 +248,63 @@ mod tests {
                 Some(MenuAction::InspectElement),
             ]
         );
+    }
+
+    #[test]
+    fn a_misspelled_word_leads_with_its_spellings() {
+        let ctx = MenuContext {
+            misspelled: Some("teh".into()),
+            suggestions: vec!["the".into(), "ten".into()],
+            editable: true,
+            ..MenuContext::default()
+        };
+        let entries = menu_items(&ctx);
+        assert_eq!(
+            entries[0],
+            MenuEntry::Item {
+                action: MenuAction::ReplaceSpelling(0),
+                title: "the".into(),
+                enabled: true,
+            }
+        );
+        assert_eq!(
+            actions(&entries)[1..6],
+            [
+                Some(MenuAction::ReplaceSpelling(1)),
+                None,
+                Some(MenuAction::AddToDictionary),
+                None,
+                Some(MenuAction::Cut),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_word_with_no_spellings_can_still_be_added() {
+        let ctx = MenuContext {
+            misspelled: Some("qzxv".into()),
+            editable: true,
+            ..MenuContext::default()
+        };
+        assert_eq!(
+            actions(&menu_items(&ctx))[0],
+            Some(MenuAction::AddToDictionary)
+        );
+    }
+
+    #[test]
+    fn spellings_are_capped() {
+        let ctx = MenuContext {
+            misspelled: Some("teh".into()),
+            suggestions: vec!["the".into(); 9],
+            editable: true,
+            ..MenuContext::default()
+        };
+        let offered = actions(&menu_items(&ctx))
+            .iter()
+            .filter(|a| matches!(a, Some(MenuAction::ReplaceSpelling(_))))
+            .count();
+        assert_eq!(offered, MAX_SUGGESTIONS);
     }
 
     #[test]
