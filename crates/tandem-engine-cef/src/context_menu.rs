@@ -65,7 +65,11 @@ fn context_of(browser: &Browser, params: &ContextMenuParams, main: bool) -> Menu
     let edit = params.edit_state_flags().as_ref().0;
     let image =
         params.media_type() == ContextMenuMediaType::IMAGE && params.has_image_contents() != 0;
+    let mut suggestions = CefStringList::new();
+    params.dictionary_suggestions(Some(&mut suggestions));
     MenuContext {
+        misspelled: non_empty(&params.misspelled_word()),
+        suggestions: suggestions.into_iter().collect(),
         link: (types & TYPE_LINK != 0)
             .then(|| non_empty(&params.link_url()))
             .flatten(),
@@ -135,6 +139,16 @@ fn run(
 ) {
     let frame = frame.or_else(|| browser.focused_frame());
     match action {
+        MenuAction::ReplaceSpelling(i) => {
+            if let (Some(host), Some(word)) = (browser.host(), ctx.suggestions.get(i)) {
+                host.replace_misspelling(Some(&CefString::from(word.as_str())));
+            }
+        }
+        MenuAction::AddToDictionary => {
+            if let (Some(host), Some(word)) = (browser.host(), &ctx.misspelled) {
+                host.add_word_to_dictionary(Some(&CefString::from(word.as_str())));
+            }
+        }
         MenuAction::OpenLinkInNewTab => {
             if let Some(link) = ctx.link.clone() {
                 events(PageEvent::OpenTab(link));
