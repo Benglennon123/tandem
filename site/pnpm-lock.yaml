@@ -19,8 +19,8 @@ importers:
         specifier: ^12.0.3
         version: 12.0.3(astro@7.5.4(@types/node@26.6.12)(@vercel/functions@3.12.3)(yaml@2.9.1))
       '@fontsource/geist':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/geist-mono':
         specifier: ^5.3.1
         version: 5.3.1
@@ -305,8 +305,8 @@ packages:
   '@fontsource/geist-mono@5.3.1':
     resolution: {integrity: sha512-Zln23k+Zpo++dJfjTYZ0rJ9fBmWoNBP2b2F60kkeViwTzx1J0EmpEvSMpP4IBrpxJvNTnp3AVCCjgZA4hffS5g==}
 
-  '@fontsource/geist@5.3.1':
-    resolution: {integrity: sha512-6qMzazwZ7/0dEGlaMOdLrTa79YpWIEs/OLQ7OOD2K2dSnAguZj08gcVa6/6rviX7Gp+OLMaUYRpA8xnW37A0+w==}
+  '@fontsource/geist@6.0.1':
+    resolution: {integrity: sha512-h6hGmfEm5lMd8PFJ6+Bc3iR1AydF/LdbhGahs5M9of9eFB/czNxns++zCk+foBsAdkOWTo5+vambtulS179vSg==}
 
   '@fontsource/newsreader@5.3.1':
     resolution: {integrity: sha512-J5p6/1kMOBRwz09Jg+7S2TI3nIe/zYrIIW9ZK1LA4Xm2onRR2vd5BYMoisQ3/jeu/i9bzbTuf6i8b6BJCrdRdw==}
@@ -2376,7 +2376,7 @@ snapshots:
 
   '@fontsource/geist-mono@5.3.1': {}
 
-  '@fontsource/geist@5.3.1': {}
+  '@fontsource/geist@6.0.1': {}
 
   '@fontsource/newsreader@5.3.1': {}
 
