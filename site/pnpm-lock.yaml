@@ -25,8 +25,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/newsreader':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.3
+        version: 6.0.3
       astro:
         specifier: ^7.5.4
         version: 7.5.4(@types/node@26.6.12)(@vercel/functions@3.12.3)(yaml@2.9.1)
@@ -308,8 +308,8 @@ packages:
   '@fontsource/geist@6.0.1':
     resolution: {integrity: sha512-h6hGmfEm5lMd8PFJ6+Bc3iR1AydF/LdbhGahs5M9of9eFB/czNxns++zCk+foBsAdkOWTo5+vambtulS179vSg==}
 
-  '@fontsource/newsreader@5.3.1':
-    resolution: {integrity: sha512-J5p6/1kMOBRwz09Jg+7S2TI3nIe/zYrIIW9ZK1LA4Xm2onRR2vd5BYMoisQ3/jeu/i9bzbTuf6i8b6BJCrdRdw==}
+  '@fontsource/newsreader@6.0.3':
+    resolution: {integrity: sha512-L4SpksDdFNRPqofYF1ClmuHwef6qxcVYAHyXA5ijYIzy7UQVi6oxXA97UI8ZSMwRDOtNvr7X6+OrCUsPpDG/Og==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2378,7 +2378,7 @@ snapshots:
 
   '@fontsource/geist@6.0.1': {}
 
-  '@fontsource/newsreader@5.3.1': {}
+  '@fontsource/newsreader@6.0.3': {}
 
   '@img/colour@1.1.0':
     optional: true
